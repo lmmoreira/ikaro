@@ -112,6 +112,12 @@ const variableService = makeHotsiteService({
   },
 });
 
+// A leg's requirement carries the id its options entry names, so the basket joins them by id.
+const withId = <T extends { requirementId: string }>(requirement: T, requirementId: string): T => ({
+  ...requirement,
+  requirementId,
+});
+
 const legs: HotsiteServiceLeg[] = [
   {
     legIndex: 0,
@@ -126,7 +132,7 @@ const legs: HotsiteServiceLeg[] = [
     durationMinutes: 50,
     transitionGapAfterMinutes: 5,
     resourceRequirements: [
-      choiceRequirement('STAFF'),
+      withId(choiceRequirement('STAFF'), 'requirement-1'),
       requirementOf('ROOM', 'AUTO_FUNGIBLE_POOL', 1),
     ],
   },
@@ -135,7 +141,7 @@ const legs: HotsiteServiceLeg[] = [
     name: 'Relaxamento',
     durationMinutes: 20,
     transitionGapAfterMinutes: 0,
-    resourceRequirements: [choiceRequirement('EQUIPMENT')],
+    resourceRequirements: [withId(choiceRequirement('EQUIPMENT'), 'requirement-2')],
   },
 ];
 
