@@ -8,7 +8,7 @@
 - **Created**: 2026-12-16
 - **Discovered**: Product review of the service CRUD resource section: a photo studio service needs "1 lighting kit and 1 camera", and Ikaro can only model "1 equipment among these".
 - **Prototypes**: drawn 2026-12-16 for Stories 2, 5, 6 and 7 (photo studio example, "Lume Studio"), referenced in each story; all eight are now marked built in their journeys.
-- **Decision status**: Stories 0 to 7 are merged and their open decisions resolved; Story 8 (the end-to-end follow-up and the locale cleanup) was discovered 2026-12-22 and is ready to implement.
+- **Decision status**: Stories 0 to 8 are merged and their open decisions resolved; TD72 is fully done (Story 8, the end-to-end follow-up and the locale cleanup, merged via PR #959, 2026-12-22).
 - **Related**: `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` § 6. Historical audit trail, item 19 (the decision this TD reverses), `docs/DOMAIN_MODEL.md` (`ResourceRequirement`, `ServiceLeg`), `docs/BUSINESS_LOGIC_REFERENCE.md` § selectionMode resolution algorithm, `docs/LOCK_CATALOG.md`, `docs/DATABASE_SCHEMA.md` (booking schema requirement, assignment and occupancy tables), `docs/API_CONTRACTS.md` (services, resource-options, bookings, recurring), `docs/USE_CASES.md` UC-050, UC-051, UC-052, UC-056, UC-061, UC-064, UC-065, UC-069, UC-070, UC-071.
 
 ## Problem
@@ -699,7 +699,7 @@ Locked at discovery (2026-12-22); commit order inside the one PR: (1) public pro
 - **Independent review:** Codex, 2 rounds (round 1 `BLOCKED_NEEDS_DECISION`: 1 Critical, 4 Important, all accepted; the delta review after the user's answers `CHANGES_REQUESTED`: 0 Critical, 4 Important, all accepted and reflected here).
 - **Not verified:** external callers of the legacy `resourceSelections` shape (bookmarked API URLs); the full inventory of typed public-service fixtures and manifest or contract specs that the new mandatory fields break (found by `tsc` and grep at implementation); whether the backend always populates `id` and `label` for every requirement it returns to the BFF (the BFF input type says so, upstream not traced); the exact existing assertions of the legacy-shape integration specs that are rewritten.
 
-### Story 8 — End-to-end coverage of the same-type requirement flows left to unit tests; remove the orphaned detail-card locale keys
+### Story 8 — End-to-end coverage of the same-type requirement flows left to unit tests; remove the orphaned detail-card locale keys ✅ Done
 
 **Agent:** web-ts
 **Complexity:** M
@@ -737,7 +737,7 @@ Add the missing same-type steps to the studio journey, then delete the dead loca
 
 **Acceptance criteria — technical:**
 - E2E, `photo-studio-journey.spec.ts`, steps in this order:
-  - "a customer requests a recurring schedule through the form": two `new-schedule-resource` groups titled `Equipamento · <label>`; pick kit B and camera B; `review-resource` and `review-resource-1` name both labelled lines and items; confirm gives `recurring-schedule-pending`; `listMySchedules` shows `resourceAssignments` pairing each `requirementId` with its resource.
+  - "a customer requests a recurring schedule through the form": two `new-schedule-resource` groups titled `Equipamento · <label>`; pick kit B and camera B; `review-resource` and `review-resource-1` name both labelled lines and items; confirm gives `recurring-schedule-pending`; the detail read (`GET /v1/recurring-booking-schedules/:id`, via `readMySchedule`) shows `resourceAssignments` pairing each `requirementId` with its resource.
   - "the renewal opens with each pick in its own group": the manager approves (`approveScheduleViaApi`), the customer ends it (`endScheduleViaApi`), `?renewFrom=<id>` opens with kit B checked in the kit group and camera B in the camera group (not the first options, so a first-option fallback fails).
   - "staff create a recurrence": `startRecurrenceFromMenu`, `chooseCustomerForRecurrence` (customer from `seedCustomerWithPhone`), one group per requirement, kit B and camera B, `createStaffThroughForm`, `staff-schedule-outcome[data-outcome=ACTIVE]` names both labelled rows.
   - These three run before the existing "deactivating kit A" step; the schedules they create are ended in the `finally`.
