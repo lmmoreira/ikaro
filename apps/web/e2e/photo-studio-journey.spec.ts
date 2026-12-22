@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import { approveBookingAsStaff, bookAsNewCustomer, deactivateResource } from './helpers/booking';
 import {
@@ -18,16 +18,19 @@ import {
 } from './helpers/booking-form';
 import { newLoggedInCustomerPage } from './helpers/availability-alert';
 import { markScheduleEnded } from './helpers/db/e2e-db';
+import { expectLabelledRow } from './helpers/labelled-rows';
 import {
   approveScheduleViaApi,
   chooseRecurringService,
   desktopPane,
   endScheduleViaApi,
+  expectGroupChecked,
+  expectGroupTitle,
+  expectOnlyGroupEmpty,
   fillRecurringForm,
   listMySchedules,
   NEW_SCHEDULE_PATH,
   readMySchedule,
-  resourceGroup,
   tenantDate,
   termDate,
   type FormPattern,
@@ -162,47 +165,29 @@ async function firstSlotFromDay(
   throw new Error(`no slot found for service ${serviceId} from day +${fromDay}`);
 }
 
-// The term of the schedules the steps below create: Tuesdays over three weeks (the tenant is
-// closed on Sundays), far enough out to clear the booking window. The kit and the camera picked are the SECOND of each pool, so a form
-// that fell back to the first option of a group (what a lost requirement id would do) fails.
-const TERM_START = termDate(5);
-const TERM_END = termDate(19);
-
+// The schedules the steps below create run on Tuesdays (the tenant is closed on Sundays) over
+// three weeks, far enough out to clear the booking window. The kit and the camera picked are the
+// SECOND of each pool, so a form that fell back to the first option of a group (what a lost
+// requirement id would do) fails. The dates are read when the pattern is built, never at load.
 function formPattern(studio: Studio, picks: readonly string[]): Omit<FormPattern, 'startTime'> {
   return {
     service: { serviceId: studio.serviceId, name: studio.serviceName },
     weekdays: ['tuesday'],
-    startsOn: TERM_START,
-    endsOn: TERM_END,
+    startsOn: termDate(5),
+    endsOn: termDate(19),
     picks,
   };
 }
 
-// A recap row (a `dl` row of the review or of the staff result) holds the labelled requirement and
-// the item picked for it side by side; asserting the pair is what tells two same-type rows apart.
-async function expectRecapRow(recap: Locator, rowLabel: string, itemName: string): Promise<void> {
-  await expect(recap.locator('dl > div').filter({ hasText: rowLabel })).toContainText(itemName);
+// The kit group is the first customer-chosen requirement, the camera group the second.
+async function expectKitAndCameraGroups(page: Page): Promise<void> {
+  await expectGroupTitle(page, 0, KIT_ROW);
+  await expectGroupTitle(page, 1, CAMERA_ROW);
 }
 
-async function expectGroupTitles(page: Page): Promise<void> {
-  await expect(resourceGroup(page, 0).getByRole('radiogroup', { name: KIT_ROW })).toBeVisible();
-  await expect(resourceGroup(page, 1).getByRole('radiogroup', { name: CAMERA_ROW })).toBeVisible();
-}
-
-// The item checked in the group of a requirement.
-async function expectChecked(page: Page, choiceIndex: number, resourceId: string): Promise<void> {
-  await expect(
-    resourceGroup(page, choiceIndex).locator(
-      '[data-testid="new-schedule-resource-option"][aria-checked="true"]',
-    ),
-  ).toHaveAttribute('data-value', resourceId);
-}
-
-// The camera group has no resource to offer, so it says so; the kit group still has its pick.
-async function expectOnlyCameraGroupEmpty(page: Page): Promise<void> {
-  await expect(resourceGroup(page, 1).getByTestId('new-schedule-resource-empty')).toBeVisible();
-  await expect(resourceGroup(page, 0).getByTestId('new-schedule-resource-empty')).toHaveCount(0);
-  await expect(resourceGroup(page, 0).getByRole('radio').first()).toBeVisible();
+async function expectPicked(page: Page, kitId: string, cameraId: string): Promise<void> {
+  await expectGroupChecked(page, 0, kitId);
+  await expectGroupChecked(page, 1, cameraId);
 }
 
 async function newGuestPage(browser: Browser): Promise<{ page: Page; close: () => Promise<void> }> {
@@ -293,14 +278,13 @@ test.describe('TD72-S07 — a photo studio with a lighting kit and a camera', ()
           ...formPattern(studio, [kitB.id, cameraB.id]),
           startTime: '11:00',
         });
-        await expectGroupTitles(customerPage);
-        await expectChecked(customerPage, 0, kitB.id);
-        await expectChecked(customerPage, 1, cameraB.id);
+        await expectKitAndCameraGroups(customerPage);
+        await expectPicked(customerPage, kitB.id, cameraB.id);
 
         await desktopPane(customerPage).getByTestId('new-schedule-review').click();
         const review = customerPage.getByTestId('new-schedule-review');
-        await expectRecapRow(review, KIT_ROW, kitB.name);
-        await expectRecapRow(review, CAMERA_ROW, cameraB.name);
+        await expectLabelledRow(review, kitB.name, KIT_ROW);
+        await expectLabelledRow(review, cameraB.name, CAMERA_ROW);
         await desktopPane(customerPage).getByTestId('new-schedule-confirm').click();
         await expect(customerPage.getByTestId('recurring-schedule-pending')).toBeVisible();
 
@@ -335,9 +319,8 @@ test.describe('TD72-S07 — a photo studio with a lighting kit and a camera', ()
 
         await customerPage.goto(`${NEW_SCHEDULE_PATH}?renewFrom=${formScheduleId}`);
         await expect(customerPage.getByTestId('new-schedule-renewal-banner')).toBeVisible();
-        await expectGroupTitles(customerPage);
-        await expectChecked(customerPage, 0, kitB.id);
-        await expectChecked(customerPage, 1, cameraB.id);
+        await expectKitAndCameraGroups(customerPage);
+        await expectPicked(customerPage, kitB.id, cameraB.id);
       });
 
       await test.step('a staff member creates a recurrence; the result names both labelled lines', async () => {
@@ -345,13 +328,13 @@ test.describe('TD72-S07 — a photo studio with a lighting kit and a camera', ()
         await startRecurrenceFromMenu(page);
         await chooseCustomerForRecurrence(page, staffCustomer.email);
         await chooseRecurringService(page, studio.serviceName);
-        await expectGroupTitles(page);
+        await expectKitAndCameraGroups(page);
 
         await createStaffThroughForm(page, formPattern(studio, [kitB.id, cameraB.id]));
         await expect(outcome(page, 'ACTIVE')).toBeVisible();
         const result = page.getByTestId('staff-schedule-result');
-        await expectRecapRow(result, KIT_ROW, kitB.name);
-        await expectRecapRow(result, CAMERA_ROW, cameraB.name);
+        await expectLabelledRow(result, kitB.name, KIT_ROW);
+        await expectLabelledRow(result, cameraB.name, CAMERA_ROW);
         // Release the kit and the camera: the next steps book and reassign the same pools.
         await endAllSchedules(staffCustomer.page);
       });
@@ -447,13 +430,13 @@ test.describe('TD72-S07 — a photo studio with a lighting kit and a camera', ()
         await startRecurrenceFromMenu(page);
         await chooseCustomerForRecurrence(page, staffCustomer!.email);
         await chooseRecurringService(page, studio.serviceName);
-        await expectOnlyCameraGroupEmpty(page);
+        await expectOnlyGroupEmpty(page, 1, 0);
         await expect(desktopPane(page).getByTestId('new-schedule-create')).toBeDisabled();
 
         const customerPage = formCustomer!.page;
         await customerPage.goto(NEW_SCHEDULE_PATH);
         await chooseRecurringService(customerPage, studio.serviceName);
-        await expectOnlyCameraGroupEmpty(customerPage);
+        await expectOnlyGroupEmpty(customerPage, 1, 0);
         await expect(desktopPane(customerPage).getByTestId('new-schedule-review')).toBeDisabled();
       });
     } finally {

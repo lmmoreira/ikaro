@@ -291,6 +291,46 @@ export function resourceGroup(page: Page, choiceIndex: number): Locator {
   return page.locator(`[data-testid="new-schedule-resource"][data-index="${choiceIndex}"]`);
 }
 
+/** The group of the requirement at `choiceIndex` is titled `title` (the radio group's name). */
+export async function expectGroupTitle(
+  page: Page,
+  choiceIndex: number,
+  title: string,
+): Promise<void> {
+  await expect(resourceGroup(page, choiceIndex).getByRole('radiogroup')).toHaveAttribute(
+    'aria-label',
+    title,
+  );
+}
+
+/** The resource checked in the group of the requirement at `choiceIndex`. */
+export async function expectGroupChecked(
+  page: Page,
+  choiceIndex: number,
+  resourceId: string,
+): Promise<void> {
+  await expect(
+    resourceGroup(page, choiceIndex).locator(
+      '[data-testid="new-schedule-resource-option"][aria-checked="true"]',
+    ),
+  ).toHaveAttribute('data-value', resourceId);
+}
+
+/** One group has no resource to offer and says so, while another still offers its picks. */
+export async function expectOnlyGroupEmpty(
+  page: Page,
+  emptyIndex: number,
+  usableIndex: number,
+): Promise<void> {
+  await expect(
+    resourceGroup(page, emptyIndex).getByTestId('new-schedule-resource-empty'),
+  ).toBeVisible();
+  await expect(
+    resourceGroup(page, usableIndex).getByTestId('new-schedule-resource-empty'),
+  ).toHaveCount(0);
+  await expect(resourceGroup(page, usableIndex).getByRole('radio').first()).toBeVisible();
+}
+
 /** Types the pattern into the form, leaving it on step 1 (the review is one click further). */
 export async function fillRecurringForm(page: Page, pattern: FormPattern): Promise<void> {
   await chooseRecurringService(page, pattern.service.name);
