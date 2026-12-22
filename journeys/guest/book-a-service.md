@@ -44,7 +44,7 @@ flowchart TD
 | Step 2 | `AvailabilityCarousel` + `SlotPicker` | M12-S07 | ✅ Existing |
 | Step 3 | `PersonalInfoStep` + `PhotoUpload` | M12-S07 | ✅ Existing |
 | Step 4 | `ConfirmationStep` | M12-S07 | ✅ Existing |
-| Step 2 — picker, several requirements of one type (`05i`, `05j`, `05k`) | `ResourcePicker` (per-requirement sections, labels, held-resource hint, section message) | TD72 Story 6 (`td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md`) | ✅ Built (TD72-S06) |
+| Step 2 — picker, several requirements of one type (`05i`, `05j`, `05k`) | `ResourcePicker` (per-requirement sections, labels, held-resource hint, section message) | TD72 Story 6 (`archive/td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md`) | ✅ Built (TD72-S06) |
 | Final step — labelled own picks (`04l`) | `ConfirmationStep` + `BasketLines` | TD72 Story 6 | ✅ Built (TD72-S06) |
 | Success — labelled resource lines (`04k`) | `BookingSubmittedDetails` | TD72 Story 6 | ✅ Built (TD72-S06) |
 

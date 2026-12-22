@@ -475,7 +475,7 @@ The pattern step (service, resources, weekdays, time, dates) moves to the shared
 
 ---
 
-## ✅ Built — TD72: several requirements of the same type (screens `02i`, `13i`, `13j`, `15l`; `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7)
+## ✅ Built — TD72: several requirements of the same type (screens `02i`, `13i`, `13j`, `15l`; `archive/td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7)
 
 **Status:** built (TD72 Story 7). The screens draw how the four customer surfaces that show a requirement's resource look once a service may hold several requirements of one type, each with a tenant-entered **label**. Example data on all of them: tenant "Lume Studio", service "Ensaio Fotográfico" (R$ 350,00, 60 min) with Profissional "Fotógrafo" = Rafael Lima (customer's choice), a Sala (automatic, resolved to "Estúdio de fotografia"), Equipamento "Kit de iluminação" = Kit Softbox (choice) and Equipamento "Câmera do estúdio" = Câmera full frame A (choice). Every title reads "{tipo} · {rótulo}" (i18n key for "{type} ({label})" rows, Story 7).
 

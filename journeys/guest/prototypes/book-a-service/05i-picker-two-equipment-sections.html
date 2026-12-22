@@ -36,7 +36,7 @@
 </head>
 <body>
   <!--
-    COMPONENT: ResourcePicker  apps/web/features/booking/components/public/ResourcePicker.tsx  (BUILT, M23-S11a; the per-requirement sections: td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6)
+    COMPONENT: ResourcePicker  apps/web/features/booking/components/public/ResourcePicker.tsx  (BUILT, M23-S11a; the per-requirement sections: archive/td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6)
     VARIANT OF: 05f-picker-varias-secoes.html (same step, same classes). Built from the real JSX: the legend is ALWAYS visible, the radio is visually hidden (sr-only) and the checked option shows only the primary border, every avatar is --ba-primary, and the "pick-hint" line shows while any section is unpicked.
     TD72: a service can now have SEVERAL requirements of the SAME type, each with a tenant-entered LABEL and its own pool. One section per CUSTOMER_CHOICE requirement; the section title is the requirement LABEL, the resource TYPE is a small caption above it (the sibling's `.section-title small`). Radio group name is unique per requirement (today it is keyed by serviceId + legIndex + resourceType, which would merge two same-type sections into ONE group — hence the story). Picks are keyed by requirement.
     SCENARIO: "Ensaio Fotográfico" R$ 350 / 60 min — Profissional "Fotógrafo" (CUSTOMER_CHOICE), Equipamento "Kit de iluminação" (CUSTOMER_CHOICE), Equipamento "Câmera do estúdio" (CUSTOMER_CHOICE), Sala "Estúdio de fotografia" (AUTO_ANY: no section).

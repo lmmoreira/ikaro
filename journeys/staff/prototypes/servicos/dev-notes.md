@@ -429,7 +429,7 @@ When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/services/
 
 ## TD72 — several requirements of the same resource type (`03k`–`03o`) — Built (TD72 Story 5)
 
-Fronts `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` **Story 5**, built there. A service can hold several requirements of one type; each has an id and a tenant-entered label. These screens draw the Recursos tab for that.
+Fronts `archive/td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` **Story 5**, built there. A service can hold several requirements of one type; each has an id and a tenant-entered label. These screens draw the Recursos tab for that.
 
 | File | Screen | Real component (`apps/web/features/booking/components/dashboard/services/`) | Status |
 |---|---|---|---|
