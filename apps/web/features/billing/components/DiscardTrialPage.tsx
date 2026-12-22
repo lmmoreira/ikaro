@@ -143,7 +143,7 @@ function DiscardPageContent({
 }
 
 // The discard confirmation of a never-paid tenant (UC-141): one card with what is erased and kept, the
-// typed slug, and a pane with the destructive action and "Voltar". The `200` ends on a static closing
+// typed slug, and a pane with the destructive action and "Cancelar". The `200` ends on a static closing
 // message built from the response: the summary observer goes away with the form (it is not mounted in
 // the closing state), so nothing reads the billing summary again and the page never polls. A STAFF or
 // CUSTOMER session never reaches it (the proxy redirects it), and this guard keeps it that way: it makes

@@ -1795,7 +1795,7 @@ Subscription {
   cancelAt:          DateTime | null   -- end of the last paid period when the manager cancelled
   planConfirmedAt:   DateTime | null   -- the manager confirmed the first paid selection
   suspendedAt:       DateTime | null   -- starts the clean-up clock
-  purgeAt:           DateTime | null   -- computed, not stored independently: suspendedAt + 90 days (hasEverPaid = false) or + 180 days (true), or suspendedAt + 24 h when the reason is `SELF_DISCARD` (UC-141, M27-S16b, planned); nominal date carried by SubscriptionSuspended. M27 summary applies the UC-132 seven-day floor after the warning mark
+  purgeAt:           DateTime | null   -- computed, not stored independently: suspendedAt + 90 days (hasEverPaid = false) or + 180 days (true), or suspendedAt + 24 h when the reason is `SELF_DISCARD` (UC-141, M27-S16b, built); nominal date carried by SubscriptionSuspended. M27 summary applies the UC-132 seven-day floor after the warning mark
   suspendsAt:        DateTime | null   -- computed (M26-S14): PAST_DUE only, the end of the grace period (graceUntil, else pastDueSince + 14 days)
   planConfirmationRequired: Boolean    -- computed (M26-S14): not exempt, TRIALING and planConfirmedAt is null
   planConfirmationFallbackDate: Date | null -- computed (M26-S14): the trial's first due date minus PLAN_CONFIRM_FALLBACK_DAYS (3) while a confirmation is required; anchored to the trial end, not to nextDueDate, which moves once the first invoice is issued
