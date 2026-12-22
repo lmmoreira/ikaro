@@ -238,6 +238,7 @@ describe('DashboardShell: the subscription banner (UC-130)', () => {
     '/dashboard/billing',
     '/dashboard/billing/',
     '/dashboard/billing/cancel',
+    '/dashboard/billing/discard',
     '/dashboard/billing/history',
   ])('leaves it out of the billing section (%s), which carries the same alerts', (pathname) => {
     navigation.pathname = pathname;

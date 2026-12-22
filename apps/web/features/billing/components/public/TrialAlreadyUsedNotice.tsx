@@ -15,7 +15,9 @@ interface TrialAlreadyUsedNoticeProps {
 
 // Prototype `03c` / UC-127 A3: the trial rule refused this visitor. With an existing tenant of the
 // same Google account the visitor can sign in to it; otherwise (a CPF/CNPJ match) the only way on is
-// "fale com a gente". Discarding the unpaid trial is a later milestone, so the page says to ask us.
+// "fale com a gente". Discarding the unpaid trial (UC-141, M27-S20) needs a signed-in manager of that
+// tenant, and the login has no return path, so the notice guides: sign in, open Assinatura, discard. It
+// is shown only with the existing tenant of the same Google account, never for a tax-id match.
 export function TrialAlreadyUsedNotice({
   existingTenantSlug,
   email,
@@ -54,7 +56,12 @@ export function TrialAlreadyUsedNotice({
         )}
       </TrialActionRow>
       {hasExisting && (
-        <p className="mt-3 text-center text-[0.8125rem] opacity-70">{t('restartHint')}</p>
+        <p
+          className="mt-3 text-center text-[0.8125rem] opacity-70"
+          data-testid="trial-restart-hint"
+        >
+          {t('restartHint')}
+        </p>
       )}
     </div>
   );

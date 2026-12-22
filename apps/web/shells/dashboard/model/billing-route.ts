@@ -2,12 +2,19 @@
 //
 // `/dashboard/billing` is a top-level page: the bottom bar stays (its own mobile action bar is lifted
 // above it). `/dashboard/billing/cancel` is the cancel confirmation, a separate page built by M26-S31,
-// and it is a drill-down like a service's deactivate page: the bar hides and the topbar shows a back
-// link to the billing page.
+// and `/dashboard/billing/discard` the discard confirmation (M27-S20): both are drill-downs like a
+// service's deactivate page: the bar hides and the topbar shows a back link to the billing page.
 const BILLING_CANCEL_PATH = '/dashboard/billing/cancel';
 
 export function isBillingCancelRoute(pathname: string): boolean {
   return pathname === BILLING_CANCEL_PATH || pathname.startsWith(`${BILLING_CANCEL_PATH}/`);
+}
+
+const BILLING_DISCARD_PATH = '/dashboard/billing/discard';
+
+// The discard confirmation of a never-paid tenant (M27-S20, UC-141): a drill-down like the cancel page.
+export function isBillingDiscardRoute(pathname: string): boolean {
+  return pathname === BILLING_DISCARD_PATH || pathname.startsWith(`${BILLING_DISCARD_PATH}/`);
 }
 
 const BILLING_PAGE_PATH = '/dashboard/billing';

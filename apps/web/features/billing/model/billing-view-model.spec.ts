@@ -492,7 +492,12 @@ describe('retention, discard and the empty history', () => {
     expect(view.primary).toBe('REACTIVATE');
   });
 
-  it('shows no interim discard line next to the banner of an account that was already discarded', () => {
+  it('offers the discard exactly when the backend says the account can be discarded (named)', () => {
+    expect(buildBillingView(makeBillingSummary({ canDiscard: true })).showDiscard).toBe(true);
+    expect(buildBillingView(makeBillingSummary({ canDiscard: false })).showDiscard).toBe(false);
+  });
+
+  it('offers no discard next to the banner of an account that was already discarded', () => {
     const discarded = makeBillingSummary({
       status: 'SUSPENDED',
       suspensionReason: 'SELF_DISCARD',
@@ -500,18 +505,7 @@ describe('retention, discard and the empty history', () => {
       canDiscard: false,
     });
 
-    expect(buildBillingView(discarded).discardInterim).toBe(false);
-  });
-
-  it('shows the interim discard line only for a never-paid trial or suspended account', () => {
-    const trial = makeBillingSummary({ status: 'TRIALING', hasEverPaid: false });
-    const suspended = makeBillingSummary({ status: 'SUSPENDED', hasEverPaid: false });
-
-    expect(buildBillingView(trial).discardInterim).toBe(true);
-    expect(buildBillingView(suspended).discardInterim).toBe(true);
-    expect(buildBillingView(makeBillingSummary({ hasEverPaid: false })).discardInterim).toBe(false);
-    expect(buildBillingView({ ...trial, hasEverPaid: true }).discardInterim).toBe(false);
-    expect(buildBillingView({ ...trial, exempt: true }).discardInterim).toBe(false);
+    expect(buildBillingView(discarded).showDiscard).toBe(false);
   });
 
   it.each([

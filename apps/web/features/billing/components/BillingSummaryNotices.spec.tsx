@@ -52,6 +52,12 @@ describe('BillingSummaryNotices', () => {
     expect(screen.queryByTestId('billing-notice-past-due')).not.toBeInTheDocument();
   });
 
+  it('draws no "talk to us to discard" line for a never-paid trial any more: the pane carries the discard (M27-S20)', () => {
+    renderNotices({ status: 'TRIALING', hasEverPaid: false, canDiscard: false });
+
+    expect(screen.queryByTestId('billing-notice-discard')).not.toBeInTheDocument();
+  });
+
   it('draws no next-invoice line while a charge is open', () => {
     renderNotices({ openCharge: makeOpenCharge() });
 

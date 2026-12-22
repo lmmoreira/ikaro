@@ -49,6 +49,7 @@ function useSummaryActionLabels(): SummaryActionLabels {
   const identity = tPay('identity');
   const reactivate = t('reactivate');
   const cancel = t('cancel');
+  const discard = t('discard');
   return useMemo(
     () => ({
       confirmPlan,
@@ -61,6 +62,7 @@ function useSummaryActionLabels(): SummaryActionLabels {
       identity,
       reactivate,
       cancel,
+      discard,
     }),
     [
       confirmPlan,
@@ -73,6 +75,7 @@ function useSummaryActionLabels(): SummaryActionLabels {
       identity,
       reactivate,
       cancel,
+      discard,
     ],
   );
 }

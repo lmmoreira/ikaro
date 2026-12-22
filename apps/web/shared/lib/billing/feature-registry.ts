@@ -44,6 +44,8 @@ export const UNGATED_ROUTES: readonly string[] = [
   // The cancel confirmation (M26-S31) is a page of its own, and the registry spec requires every
   // `page.tsx` to be listed exactly: the prefix match of `featureForPath` is not enough for it.
   '/dashboard/billing/cancel',
+  // The discard confirmation of a never-paid tenant (M27-S20): same exact-listing rule as the cancel page.
+  '/dashboard/billing/discard',
   // "Somente Ikaro" (M26-S42): the platform owner's own pages. They sell nothing and belong to no feature,
   // so a missing feature never locks them; the owner flag (layout `notFound()`, backend guard) gates them.
   '/dashboard/platform',

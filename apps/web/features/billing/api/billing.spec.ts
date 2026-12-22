@@ -6,6 +6,7 @@ import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data
 import {
   cancelBillingSubscription,
   createPaymentLink,
+  discardTrial,
   getBillingCharges,
   getBillingIdentity,
   getBillingPlan,
@@ -214,5 +215,20 @@ describe('reactivateBillingSubscription', () => {
       cancelAt: null,
       openCharge: null,
     });
+  });
+});
+
+describe('discardTrial', () => {
+  it('posts the typed slug to /billing/discard and returns the earliest erase instant', async () => {
+    mock.onPost('/billing/discard').reply(200, { purgeAt: '2026-12-23T14:30:00.000Z' });
+
+    await expect(discardTrial('lavacar')).resolves.toEqual({ purgeAt: '2026-12-23T14:30:00.000Z' });
+    expect(JSON.parse(mock.history.post[0]?.data as string)).toEqual({ confirmSlug: 'lavacar' });
+  });
+
+  it('rejects a refusal with an ApiError', async () => {
+    mock.onPost('/billing/discard').reply(409, { code: 'BILLING_DISCARD_NOT_ALLOWED' });
+
+    await expect(discardTrial('lavacar')).rejects.toBeInstanceOf(ApiError);
   });
 });

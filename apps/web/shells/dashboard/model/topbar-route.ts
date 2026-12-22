@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import { isBillingCancelRoute } from './billing-route';
+import { isBillingCancelRoute, isBillingDiscardRoute } from './billing-route';
 import { matchPlatformRoute } from './platform-route';
 import { isBookingCreateRoute, matchBookingDetailRoute } from './booking-route';
 import { isResourceCreateRoute, matchResourceRoute } from './resource-route';
@@ -213,12 +213,18 @@ function resolveRecurringScheduleTitleAndBackLink(
   };
 }
 
-// The cancel confirmation of the subscription (M26-S31): a drill-down of the billing page. The billing
-// page itself is a top-level page (title from PAGE_TITLE_KEYS, no back link).
+// The cancel confirmation of the subscription (M26-S31) and the discard confirmation of a never-paid
+// tenant (M27-S20): drill-downs of the billing page. The billing page itself is a top-level page (title
+// from PAGE_TITLE_KEYS, no back link).
 function resolveBillingTitleAndBackLink(ctx: TopbarRouteContext): TitleAndBackLink | null {
-  if (!isBillingCancelRoute(ctx.pathname)) return null;
+  const confirmation = [
+    [isBillingCancelRoute, 'billing.cancel.pageTitle'],
+    [isBillingDiscardRoute, 'billing.discard.pageTitle'],
+  ] as const;
+  const match = confirmation.find(([matches]) => matches(ctx.pathname));
+  if (match === undefined) return null;
   return {
-    pageTitle: ctx.dashboardT('billing.cancel.pageTitle'),
+    pageTitle: ctx.dashboardT(match[1]),
     backHref: '/dashboard/billing',
     backLabel: ctx.dashboardT('nav.billing'),
   };
