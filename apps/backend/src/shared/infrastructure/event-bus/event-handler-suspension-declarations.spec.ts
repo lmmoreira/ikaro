@@ -61,6 +61,7 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
     'plan-changed-notification.handler.ts',
     'billing-reminder-notification.handler.ts',
     'price-change-announced-notification.handler.ts',
+    'tenant-purge-warning.handler.ts', // warns a tenant that is suspended by definition (M27-S22)
   ]);
 
   describe('Notification', () => {
@@ -86,10 +87,10 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
       },
     );
 
-    it('has 21 send subscriptions declared true and 13 declared false (34 sites)', () => {
+    it('has 21 send subscriptions declared true and 14 declared false (35 sites)', () => {
       const all = files.flatMap((file) => declarations('notification', file));
       expect(all.filter((value) => value === 'skipWhenSuspended true')).toHaveLength(21);
-      expect(all.filter((value) => value === 'skipWhenSuspended false')).toHaveLength(13);
+      expect(all.filter((value) => value === 'skipWhenSuspended false')).toHaveLength(14);
     });
   });
 
@@ -169,6 +170,7 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
       ['notification', 'subscription-past-due-notification.handler.ts'],
       ['notification', 'subscription-reactivated-notification.handler.ts'],
       ['notification', 'subscription-cancelled-notification.handler.ts'],
+      ['notification', 'tenant-purge-warning.handler.ts'],
     ];
 
     // Runs while a purge is requested, by design: the audit trail, the three hotsite revalidations
@@ -184,7 +186,8 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
       'subscription-suspended-hotsite-revalidation.handler.ts',
       'dead-letter.handler.ts',
     ]);
-    const PURGE_PARTICIPANT_HANDLER = /^tenant-purge-.*\.handler\.ts$/;
+    // The warning handler (M27-S22) is a send handler, not a participant: it must skip when purging.
+    const PURGE_PARTICIPANT_HANDLER = /^tenant-purge-(?!warning\.).*\.handler\.ts$/;
 
     function contexts(): string[] {
       return readdirSync(CONTEXTS_DIR, { withFileTypes: true })
@@ -199,8 +202,8 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
         });
     }
 
-    it('has 18 subscriptions that must skip when purging', () => {
-      expect(MUST_SKIP_WHEN_PURGING).toHaveLength(18);
+    it('has 19 subscriptions that must skip when purging', () => {
+      expect(MUST_SKIP_WHEN_PURGING).toHaveLength(19);
     });
 
     it.each(MUST_SKIP_WHEN_PURGING.map(([context, file]) => [context, file]))(
