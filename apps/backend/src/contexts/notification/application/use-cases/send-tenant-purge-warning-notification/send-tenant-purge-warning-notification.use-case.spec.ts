@@ -7,6 +7,14 @@ import {
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import { SendTenantPurgeWarningNotificationUseCase } from './send-tenant-purge-warning-notification.use-case';
 
+// The use case reads Billing's access answer through property injection, so the spec sets it.
+function withAccess(
+  fixture: BillingNotificationFixture,
+): SendTenantPurgeWarningNotificationUseCase {
+  const useCase = fixture.build(SendTenantPurgeWarningNotificationUseCase);
+  return Object.assign(useCase, { tenantAccess: fixture.access });
+}
+
 describe('SendTenantPurgeWarningNotificationUseCase (UC-132)', () => {
   let fixture: BillingNotificationFixture;
   let useCase: SendTenantPurgeWarningNotificationUseCase;
@@ -17,7 +25,7 @@ describe('SendTenantPurgeWarningNotificationUseCase (UC-132)', () => {
   beforeEach(() => {
     fixture = new BillingNotificationFixture();
     fixture.access.seedSuspended(BILLING_FIXTURE_TENANT_ID);
-    useCase = fixture.build(SendTenantPurgeWarningNotificationUseCase, fixture.access);
+    useCase = withAccess(fixture);
   });
 
   it('sends_the_warning_to_the_billing_email_with_the_date_in_the_tenant_timezone_and_the_billing_link', async () => {
@@ -52,7 +60,7 @@ describe('SendTenantPurgeWarningNotificationUseCase (UC-132)', () => {
     async (locale) => {
       const localized = new BillingNotificationFixture(locale);
       localized.access.seedSuspended(BILLING_FIXTURE_TENANT_ID);
-      const send = localized.build(SendTenantPurgeWarningNotificationUseCase, localized.access);
+      const send = withAccess(localized);
 
       await send.execute(dto().build());
 
@@ -78,6 +86,20 @@ describe('SendTenantPurgeWarningNotificationUseCase (UC-132)', () => {
     const result = await useCase.execute(dto().build());
 
     expect(result).toEqual({ emailSent: false });
+    expect(fixture.dispatcher.dispatched).toEqual([]);
+    expect(fixture.logRepo.all).toEqual([]);
+  });
+
+  it('fails_the_delivery_when_the_access_lookup_is_degraded_instead_of_acknowledging_a_warning_it_never_sent', async () => {
+    fixture.access.seed(BILLING_FIXTURE_TENANT_ID, {
+      status: 'ACTIVE',
+      suspensionReason: null,
+      operational: true,
+      features: [],
+      degraded: true,
+    });
+
+    await expect(useCase.execute(dto().build())).rejects.toThrow('degraded');
     expect(fixture.dispatcher.dispatched).toEqual([]);
     expect(fixture.logRepo.all).toEqual([]);
   });

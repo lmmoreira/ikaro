@@ -233,6 +233,17 @@ describe('SweepTenantPurgeUseCase', () => {
     ).toBe('NOT_FOUND');
   });
 
+  it('answers_NOT_FOUND_for_another_tenant_and_leaves_an_eligible_subscription_untouched', async () => {
+    const eligible = await seed(suspendedDaysAgo(83).build());
+
+    const result = await useCase.execute({ tenantId: 'other-tenant', correlationId: CORRELATION });
+
+    expect(result.outcome).toBe('NOT_FOUND');
+    expect((await subscriptions.findByTenantId(eligible.tenantId))?.purgeWarning7SentAt).toBeNull();
+    expect(outbox.published).toEqual([]);
+    expect(jobs.saved).toEqual([]);
+  });
+
   it('skips_a_purge_the_coordinator_no_longer_admits_instead_of_failing_the_run', async () => {
     const subscription = await seed(
       new SubscriptionBuilder()

@@ -68,7 +68,7 @@ export class SweepTenantPurgeUseCase {
 
   async execute(input: SweepTenantPurgeUseCaseInput): Promise<SweepTenantPurgeUseCaseResult> {
     const { tenantId, correlationId } = input;
-    const snapshot = await this.subscriptions.findByTenantId(tenantId);
+    const snapshot = await this.subscriptions.findFreshByTenantId(tenantId);
     if (snapshot === null) return { outcome: 'NOT_FOUND' };
     const now = this.clock.now();
     if (snapshot.isPurgeWarningDue(now)) {

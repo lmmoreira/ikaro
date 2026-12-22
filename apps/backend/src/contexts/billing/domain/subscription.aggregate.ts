@@ -338,11 +338,13 @@ export class Subscription extends AggregateRoot {
    * The effective clean-up date; null while not suspended. The nominal deadline is `suspendedAt` + 90
    * days (never paid) or + 180 (paid at least once), + 24 h for a discard. Once the seven-day warning is
    * marked it is the later of the nominal deadline and the mark + 7 days (UC-132), so before the mark
-   * the date is a lower bound.
+   * the date is a lower bound. A discard is never warned and keeps `suspendedAt` + 24 h even when the
+   * tenant was marked during an earlier `NON_PAYMENT` suspension.
    */
   get purgeAt(): Date | null {
     const nominal = this.nominalPurgeAt;
     if (nominal === null || this._purgeWarning7SentAt === null) return nominal;
+    if (this._suspensionReason === 'SELF_DISCARD') return nominal;
     const afterWarning = this._purgeWarning7SentAt.getTime() + PURGE_WARNING_DAYS * DAY_MS;
     return new Date(Math.max(nominal.getTime(), afterWarning));
   }

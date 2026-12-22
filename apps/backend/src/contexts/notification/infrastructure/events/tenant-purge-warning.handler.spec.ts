@@ -20,7 +20,10 @@ describe('TenantPurgeWarningHandler', () => {
   beforeEach(() => {
     fixture = new BillingNotificationFixture();
     fixture.access.seedSuspended(BILLING_FIXTURE_TENANT_ID);
-    useCase = fixture.build(SendTenantPurgeWarningNotificationUseCase, fixture.access);
+    // The use case reads Billing's access answer through property injection, so the spec sets it.
+    useCase = Object.assign(fixture.build(SendTenantPurgeWarningNotificationUseCase), {
+      tenantAccess: fixture.access,
+    });
     eventBus = new InMemoryEventBus();
     handler = new TenantPurgeWarningHandler(useCase, eventBus);
   });

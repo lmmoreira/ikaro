@@ -108,4 +108,13 @@ describe('Subscription.purgeAt with the warning mark (UC-132)', () => {
 
     expect(subscription.purgeAt).toEqual(new Date(daysAgo(1).getTime() + DAY_MS));
   });
+
+  it('a_discard_of_a_tenant_already_marked_keeps_suspended_at_plus_24_hours_not_the_mark_floor', () => {
+    const subscription = new SubscriptionBuilder()
+      .withSuspension('SELF_DISCARD', daysAgo(1))
+      .withPurgeWarnedAt(daysAgo(-2))
+      .build();
+
+    expect(subscription.purgeAt).toEqual(new Date(daysAgo(1).getTime() + DAY_MS));
+  });
 });

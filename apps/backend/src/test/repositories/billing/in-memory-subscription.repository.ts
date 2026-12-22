@@ -170,10 +170,11 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
       this.saved.flatMap((s) => {
         if (s.status !== 'SUSPENDED' || s.exempt || s.purgeRequestedAt !== null) return [];
         if (s.suspendedAt === null) return [];
+        const nominalDays = s.hasEverPaid ? PURGE_DAYS_PAID : PURGE_DAYS_NEVER_PAID;
         const lead =
           s.suspensionReason === 'SELF_DISCARD'
             ? PURGE_MIN_SUSPENSION_HOURS / 24
-            : (s.hasEverPaid ? PURGE_DAYS_PAID : PURGE_DAYS_NEVER_PAID) - PURGE_WARNING_DAYS;
+            : nominalDays - PURGE_WARNING_DAYS;
         return s.suspendedAt.getTime() <= now.getTime() - lead * day
           ? [{ tenantId: s.tenantId, dueAt: s.suspendedAt }]
           : [];

@@ -24,7 +24,7 @@ export const BILLING_FIXTURE_TENANT_ID = 'aaaaaaaa-0026-4000-8000-000000000001';
 export const BILLING_FIXTURE_OTHER_TENANT_ID = 'aaaaaaaa-0026-4000-8000-000000000002';
 export const BILLING_FIXTURE_FRONTEND_URL = 'https://app.example.com';
 
-type BillingUseCaseConstructor<T, E extends unknown[] = []> = new (
+type BillingUseCaseConstructor<T> = new (
   logRepo: INotificationLogRepository,
   inboxRepo: IInboxRepository,
   dispatcher: INotificationDispatcher,
@@ -34,7 +34,6 @@ type BillingUseCaseConstructor<T, E extends unknown[] = []> = new (
   templateRepo: INotificationTemplateRepository,
   localizationPort: ILocalizationPort,
   config: IApplicationConfig,
-  ...extra: E
 ) => T;
 
 // The ports a Billing send use case is built from, in memory, with the real localization catalog (so a
@@ -86,7 +85,7 @@ export class BillingNotificationFixture {
     }
   }
 
-  build<T, E extends unknown[] = []>(useCase: BillingUseCaseConstructor<T, E>, ...extra: E): T {
+  build<T>(useCase: BillingUseCaseConstructor<T>): T {
     return new useCase(
       this.logRepo,
       this.inboxRepo,
@@ -97,7 +96,6 @@ export class BillingNotificationFixture {
       this.templateRepo,
       this.localization,
       fakeConfig({ FRONTEND_URL: BILLING_FIXTURE_FRONTEND_URL }),
-      ...extra,
     );
   }
 }
