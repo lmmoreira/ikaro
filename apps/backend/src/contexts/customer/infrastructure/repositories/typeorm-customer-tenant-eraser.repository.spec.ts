@@ -59,7 +59,9 @@ describe('TypeOrmCustomerTenantEraserRepository', () => {
 
   it('refuses a table outside the closed list before building any SQL', async () => {
     const query = jest.fn();
-    const outside = 'customers"; DROP TABLE x; --' as unknown as CustomerPurgeTable;
+    // A plain string widened to the closed union: the one input the type forbids by design.
+    const hostile: string = 'customers"; DROP TABLE x; --';
+    const outside = hostile as CustomerPurgeTable;
 
     await expect(build(query).hasRows('tenant-a', outside)).rejects.toThrow(
       'is not a customer table',

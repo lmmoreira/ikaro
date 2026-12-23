@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../shared/domain/uuid-v7';
 
 /**
- * Seeds `count` customers for a tenant with one INSERT … SELECT, so a spec can put more than one
+ * Seeds `count` customers for a tenant with one INSERT … SELECT over a uuidv7 array, so a spec can put more than one
  * purge batch (500 rows) in the table without 1,000 round trips. Each row gets its own Google
  * `sub` (`<prefix>-<n>`), so the `(tenant_id, google_oauth_id)` unique key holds.
  */
@@ -12,11 +12,12 @@ export async function seedCustomers(
   count: number,
   subPrefix = 'sub',
 ): Promise<void> {
+  const ids = Array.from({ length: count }, () => uuidv7());
   await ds.query(
     `INSERT INTO "customer"."customers" ("id", "tenant_id", "google_oauth_id", "email", "name")
-     SELECT gen_random_uuid(), $1, $2 || '-' || n, 'c' || n || '@example.com', 'Cliente ' || n
-       FROM generate_series(1, $3::int) AS n`,
-    [tenantId, subPrefix, count],
+     SELECT ids.id, $1, $2 || '-' || ids.n, 'c' || ids.n || '@example.com', 'Cliente ' || ids.n
+       FROM unnest($3::uuid[]) WITH ORDINALITY AS ids(id, n)`,
+    [tenantId, subPrefix, ids],
   );
 }
 

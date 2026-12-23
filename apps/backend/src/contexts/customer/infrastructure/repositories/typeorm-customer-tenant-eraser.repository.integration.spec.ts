@@ -144,8 +144,9 @@ describe('TypeOrmCustomerTenantEraserRepository (integration — real Postgres)'
 
     it('refuses a table name outside the closed list before it reaches the SQL', async () => {
       const tenantId = uuidv7();
-      const injected =
-        'customers"; DROP TABLE x; --' as unknown as (typeof CUSTOMER_PURGE_TABLES)[number];
+      // A plain string widened to the closed union: the one input the type forbids by design.
+      const hostile: string = 'customers"; DROP TABLE x; --';
+      const injected = hostile as (typeof CUSTOMER_PURGE_TABLES)[number];
 
       await expect(eraser.hasRows(tenantId, injected)).rejects.toThrow('is not a customer table');
       await expect(txManager.run(() => eraser.deleteBatch(tenantId, injected, 1))).rejects.toThrow(

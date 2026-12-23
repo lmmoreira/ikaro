@@ -2,10 +2,13 @@ import { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { GenericErrorCode } from '@ikaro/types';
+import { BillingErrorCode, GenericErrorCode } from '@ikaro/types';
 import { CustomerEntityBuilder } from '../../../../test/builders/customer';
 import { CustomerEntity } from '../entities/customer.entity';
 import { InternalApiGuard } from '../../../../shared/guards/internal-api.guard';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
+import { TENANT_ACCESS_PORT } from '../../../../shared/ports/tenant-access.port';
+import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { createCustomerIntegrationApp } from '../../../../test/utils/customer-integration-app';
 
 const INTERNAL_KEY = 'integ-cust-key-integ-cust-key-xxx'; // 34 chars (≥32)
@@ -124,5 +127,46 @@ describe('InternalCustomerController (integration)', () => {
     const tenantIds = (body as { tenantId: string }[]).map((r) => r.tenantId);
     expect(tenantIds).toContain('00000000-0000-0000-0000-000000000023');
     expect(tenantIds).toContain('00000000-0000-0000-0000-000000000024');
+  });
+
+  describe('POST /internal/customers at a tenant with a purge requested', () => {
+    const register = (tenantId: string, googleOAuthId: string) =>
+      request(app.getHttpServer())
+        .post('/internal/customers')
+        .set('X-Internal-Key', INTERNAL_KEY)
+        .send({ tenantId, googleOAuthId, email: 'novo@example.com', name: 'Novo Cliente' });
+
+    it('refuses a new customer with 403 TENANT_SUSPENDED and writes no row', async () => {
+      const tenantId = uuidv7();
+      app.get<InMemoryTenantAccessPort>(TENANT_ACCESS_PORT).seedPurging(tenantId);
+
+      const { body } = await register(tenantId, 'sub-purging-new').expect(403);
+
+      expect(body.code).toBe(BillingErrorCode.TENANT_SUSPENDED);
+      expect(await ds.getRepository(CustomerEntity).countBy({ tenantId })).toBe(0);
+    });
+
+    it('still answers a customer that already exists (a login is not a registration)', async () => {
+      const tenantId = uuidv7();
+      const entity = new CustomerEntityBuilder()
+        .withTenantId(tenantId)
+        .withGoogleOAuthId('sub-purging-existing')
+        .build();
+      await ds.getRepository(CustomerEntity).save(entity);
+      app.get<InMemoryTenantAccessPort>(TENANT_ACCESS_PORT).seedPurging(tenantId);
+
+      const { body } = await register(tenantId, 'sub-purging-existing').expect(200);
+
+      expect(body).toEqual({ customerId: entity.id, created: false });
+    });
+
+    it('registers a new customer at a tenant with no purge requested', async () => {
+      const tenantId = uuidv7();
+
+      const { body } = await register(tenantId, 'sub-operational-new').expect(200);
+
+      expect(body.created).toBe(true);
+      expect(await ds.getRepository(CustomerEntity).countBy({ tenantId })).toBe(1);
+    });
   });
 });

@@ -7,6 +7,7 @@ import {
   CustomerAddressValidationError,
   CustomerDomainError,
   CustomerNotFoundError,
+  CustomerTenantPurgingError,
 } from '../../domain/errors/customer-domain.error';
 
 export function mapCustomerError(err: unknown): never {
@@ -21,6 +22,9 @@ export function mapCustomerError(err: unknown): never {
       detail: err.message,
     };
     throw new HttpException(body, HttpStatus.BAD_REQUEST);
+  }
+  if (err instanceof CustomerTenantPurgingError) {
+    throw throwProblemDetail(HttpStatus.FORBIDDEN, err.code, err.message);
   }
   mapSharedAddressError(err);
   mapSharedVoError(err);

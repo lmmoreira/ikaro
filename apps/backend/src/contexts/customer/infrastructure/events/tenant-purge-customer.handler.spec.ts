@@ -152,6 +152,8 @@ describe('TenantPurgeCustomerHandler', () => {
     const delivered = JSON.parse(JSON.stringify(event)) as { data: Record<string, unknown> };
     delivered.data['reason'] = 'NOT_A_REASON';
 
+    // A delivered message is parsed JSON, not the class: there is no typed way to build a payload
+    // whose `reason` the `PurgeReason` type forbids, and that is the runtime guard under test.
     await expect(handler.handle(delivered as unknown as typeof event)).rejects.toThrow(
       '[CUSTOMER] TenantPurgeCustomerHandler cannot run TenantPurgeRequested',
     );

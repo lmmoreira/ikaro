@@ -48,6 +48,6 @@ export class InternalCustomerController {
       email: dto.email,
       name: dto.name,
     };
-    return this.findOrCreateCustomer.execute(input);
+    return this.findOrCreateCustomer.execute(input).catch(mapCustomerError);
   }
 }

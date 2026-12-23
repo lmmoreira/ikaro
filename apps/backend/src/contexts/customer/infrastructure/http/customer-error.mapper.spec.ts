@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import {
   AddressErrorCode,
+  BillingErrorCode,
   CountryCodeErrorCode,
   CustomerErrorCode,
   EmailErrorCode,
@@ -14,6 +15,7 @@ import {
   CustomerAddressValidationError,
   CustomerDomainError,
   CustomerNotFoundError,
+  CustomerTenantPurgingError,
 } from '../../domain/errors/customer-domain.error';
 import { mapCustomerError } from './customer-error.mapper';
 
@@ -27,6 +29,12 @@ function call(err: unknown): HttpException {
 }
 
 describe('mapCustomerError', () => {
+  it('maps CustomerTenantPurgingError to 403 with the tenant-suspended code', () => {
+    const err = call(new CustomerTenantPurgingError('tenant-1'));
+    expect(err.getStatus()).toBe(HttpStatus.FORBIDDEN);
+    expect(err.getResponse()).toMatchObject({ code: BillingErrorCode.TENANT_SUSPENDED });
+  });
+
   it('maps CustomerAddressValidationError to 400 with code and field', () => {
     const err = call(
       new CustomerAddressValidationError('Invalid CEP: 123', AddressErrorCode.POSTAL_CODE_INVALID),

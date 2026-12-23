@@ -109,11 +109,12 @@ describe('PurgeCustomerTenantDataUseCase', () => {
     const tenantId = uuidv7();
     world.eraser.seed(tenantId, 'customers', 1);
     let lateWritten = false;
-    world.eraser.afterBatch = (table) => {
-      // The first time the table reports empty, a customer lands in it.
-      if (!lateWritten && world.eraser.count(tenantId, table) === 0) {
+    world.eraser.afterBatch = (table, deleted) => {
+      // After the empty batch that ends the table's loop, a customer lands in it: only the
+      // verification pass can still find it.
+      if (!lateWritten && deleted === 0) {
         lateWritten = true;
-        world.eraser.seed(tenantId, 'customers', 1);
+        world.eraser.seed(tenantId, table, 1);
       }
     };
 
@@ -128,19 +129,20 @@ describe('PurgeCustomerTenantDataUseCase', () => {
     const world = build();
     const tenantId = uuidv7();
     let passes = 0;
-    world.eraser.afterBatch = (table) => {
-      if (world.eraser.count(tenantId, table) === 0) {
+    world.eraser.afterBatch = (table, deleted) => {
+      // Every pass ends with one empty batch that a late customer follows.
+      if (deleted === 0) {
         passes++;
-        world.eraser.seed(tenantId, 'customers', 1);
+        world.eraser.seed(tenantId, table, 1);
       }
     };
 
-    await expect(world.useCase.execute(input(tenantId))).rejects.toThrow(
-      TenantPurgeEraserExhaustedError,
-    );
+    const failure = await world.useCase.execute(input(tenantId)).catch((err: unknown) => err);
 
-    // Every pass ends with one empty batch that a late customer follows.
-    expect(passes).toBeGreaterThanOrEqual(CUSTOMER_VERIFY_MAX_PASSES);
+    // The use case's own cap, not the batch eraser's: the error names the number of passes.
+    expect(failure).toBeInstanceOf(TenantPurgeEraserExhaustedError);
+    expect((failure as TenantPurgeEraserExhaustedError).maxPasses).toBe(CUSTOMER_VERIFY_MAX_PASSES);
+    expect(passes).toBe(CUSTOMER_VERIFY_MAX_PASSES);
     expect(completions(world)).toEqual([]);
   });
 

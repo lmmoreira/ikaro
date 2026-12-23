@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { Response } from 'express';
 import { BffErrorCode } from '@ikaro/types';
 import { BackendHttpService } from '../../shared/http/backend-http.service';
@@ -165,19 +165,36 @@ export async function handleTenantLogin(
     return;
   }
 
-  const { customerId } = await backendHttp.post<FindOrCreateCustomerResponse>(
-    '/internal/customers',
-    {
-      tenantId: tenantInfo.id,
-      googleOAuthId: profile.googleOAuthId,
-      email: profile.email,
-      name: profile.name,
-    },
-  );
+  const registration = await registerCustomer(backendHttp, tenantInfo.id, profile);
+  if (registration === null) {
+    // The backend refuses a new customer at a tenant whose purge was requested (403): to a visitor
+    // that tenant is gone, which is what the not-found page says.
+    res.redirect(`${frontendUrl}/auth/error?reason=tenant-not-found`);
+    return;
+  }
+  const { customerId } = registration;
 
   const token = issueCustomerToken(jwtIssuer, customerId, tenantInfo, profile.name);
   res.cookie(SESSION_COOKIE_NAME, token, JWT_COOKIE_OPTIONS);
   authLoginLogger.log('Customer login', { tenantId: tenantInfo.id, customerId });
   const redirectPath = returnTo ?? `/${tenantInfo.slug}`;
   res.redirect(`${frontendUrl}${redirectPath}`);
+}
+
+async function registerCustomer(
+  backendHttp: BackendHttpService,
+  tenantId: string,
+  profile: GoogleProfile,
+): Promise<FindOrCreateCustomerResponse | null> {
+  try {
+    return await backendHttp.post<FindOrCreateCustomerResponse>('/internal/customers', {
+      tenantId,
+      googleOAuthId: profile.googleOAuthId,
+      email: profile.email,
+      name: profile.name,
+    });
+  } catch (err) {
+    if (err instanceof HttpException && err.getStatus() === HttpStatus.FORBIDDEN) return null;
+    throw err;
+  }
 }
