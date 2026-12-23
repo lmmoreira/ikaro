@@ -1,30 +1,14 @@
 /* ============================================================
-   Ikaro — shared branding tokens
-   Single source of truth for ALL journey prototypes.
-   Source: DEFAULT_HOTSITE_BRANDING in hotsite-config.aggregate.ts
-           + derivation logic in apps/web/features/platform/hotsite/apply-branding.ts
+   Ikaro — shared branding tokens (legacy look-alike, frozen until TD78 Story 20)
+   The --ba-* defaults are GENERATED from apply-branding.ts and DEFAULT_HOTSITE_BRANDING into
+   design-system/tokens/hotsite-defaults.css (pnpm design-system:tokens); never copy a value here.
+   The reusable classes below stay hand-written until Story 5 compiles them from the app.
    DO NOT duplicate this file per prototype — always reference via ../../../shared/tokens.css
    ============================================================ */
+@import url('../../design-system/tokens/hotsite-defaults.css');
+
 :root {
   color-scheme: only light;
-  --ba-primary:       #2563eb;
-  --ba-secondary:     #eff6ff;
-  --ba-background:    #ffffff;
-  --ba-text:          #111827;
-  --ba-heading-font:  'Inter', sans-serif;
-  --ba-body-font:     'Inter', sans-serif;
-  --ba-radius:        8px;           /* borderRadius: 'rounded' */
-  --ba-section-py:    5rem;          /* spacing: 'comfortable' */
-  --ba-shadow:        0 1px 3px rgba(0,0,0,0.10); /* shadowStyle: 'subtle' */
-  --ba-btn-bg:        #2563eb;       /* buttonStyle: 'filled' -> bg = primary */
-  --ba-btn-text:      #ffffff;
-  --ba-btn-border:    #2563eb;
-  --ba-btn-hover-bg:  #2563eb;
-  --ba-hero-text:     #ffffff;
-  /* Derived (apply-branding.ts, TD51-S06): the first of 21 steps from --ba-background towards
-     --ba-text that reaches 3:1 against both --ba-background and --ba-secondary, so a branded
-     form control always has a visible edge (WCAG 1.4.11). Default palette: step 10 of 20. */
-  --ba-field-border:  #888c93;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

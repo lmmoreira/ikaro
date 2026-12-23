@@ -36,9 +36,9 @@ Three vocabularies exist today. They are not interchangeable.
 |---|---|---|---|
 | **Semantic tokens** (`--primary`, `--border`, `--surface-app`, …) | `apps/web/app/globals.css`, checked by `apps/web/shared/lib/design-tokens/globals-css-tokens.spec.ts` | dashboard and customer account | the source of truth; stays |
 | **`--ba-*`** | defaults in `apps/web/features/platform/hotsite/default-branding.ts`, applied by `applyBranding()`; mapping and derived tokens in `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § 2. Branding & Design Token System | the tenant-branded hotsite only | stays; each tenant overrides it |
-| **`--ik-*`** | `journeys/shared/customer-shell.css` and `journeys/shared/reschedule-picker.css` only; no file in `apps/web` reads it | customer-account prototypes | **retiring**: TD78 Story 4 maps it to the semantic tokens, Story 19 migrates its last consumer, Story 20 removes it |
+| **`--ik-*`** | `journeys/shared/customer-shell.css` and `journeys/shared/reschedule-picker.css` only; no file in `apps/web` reads it | customer-account prototypes | **retiring**: since TD78 Story 4 its values are generated into `design-system/tokens/ik-tokens.css` from what the built customer shell renders (six from the app, four literals with no app token), Story 19 migrates its last consumer, Story 20 removes it |
 
-Until Story 20, the hand-written look-alikes `journeys/shared/tokens.css`, `customer-shell.css`, `feedback-pane.css` and `--ik-*` stay for the prototypes that still link them. That is the one known exception to "prototype styles are generated, never copied"; nothing new links them.
+Until Story 20, the hand-written look-alikes `journeys/shared/tokens.css`, `customer-shell.css`, `feedback-pane.css` stay for the prototypes that still link them, but their token values are no longer hand-copied: `tokens.css` imports `design-system/tokens/hotsite-defaults.css` and `customer-shell.css` imports `design-system/tokens/ik-tokens.css`. Their reusable classes are the one known exception to "prototype styles are generated, never copied"; nothing new links them.
 
 The layer a token lives in (layer 1) and what may import it: `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
 
@@ -88,7 +88,7 @@ There are no per-section owners: this is a single-developer repository and the r
 
 | When this changes | The same PR updates | Enforced by |
 |---|---|---|
-| a token in `app/globals.css` or a default in `default-branding.ts` | the generated token stylesheet; the hotsite-unchanged proof | Story 4 (generated output, screenshot proof); `globals-css-tokens.spec.ts` and `hotsite-token-isolation.spec.ts` today |
+| a token in `app/globals.css` or a default in `default-branding.ts` | the generated token stylesheet; the hotsite-unchanged proof | Story 4 (`pnpm design-system:tokens`; `generated-files.spec.ts` fails on a stale output; `contrast.spec.ts` keeps every token pair at its WCAG threshold); `globals-css-tokens.spec.ts` and `hotsite-token-isolation.spec.ts` pin the hotsite-safe values. The visual-comparison harness is Story 5 |
 | a primitive in `shared/components/ui/` | its catalog entry and the compiled component CSS | Story 6b's `catalog-coverage` check; review until then |
 | a shell in `shells/` or `features/customer/components/` | the shell partials regenerated from it | Story 5 (generator) |
 | a journey's status, screens or stories | its manifest, and what the manifest generates (hub, README index row, pages table) | Stories 13 and 14 |
@@ -146,7 +146,8 @@ Dates, money, durations and numbers are formatted by the helpers in `apps/web/sh
 
 | Open | Story |
 |---|---|
-| Create `design-system/` and `prototypes/`, generate tokens, extend `doc-link-integrity` to the new roots, build the visual-comparison harness | 4 |
+| Create `design-system/` and `prototypes/`, generate tokens, extend `doc-link-integrity` to `design-system/` | 4 |
+| Build the visual-comparison harness (pinned image and font, the CI job, baselines) | 5 |
 | Compiled component CSS and shell partials; pin the clock for date-bearing renders | 5 |
 | Catalog harness, entry format, accessibility checklist, `allowBuilds` decision for Storybook | 6 |
 | Foundations; `catalog-coverage` check | 6a, 6b |

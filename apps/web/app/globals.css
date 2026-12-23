@@ -1,8 +1,11 @@
 @import 'tailwindcss';
 
-/* Design tokens (TD58 Story 7). Each value is the Tailwind v4 palette step the components render,
+/* Design tokens (TD58 Story 7). Each value is a Tailwind v4 palette step the components render,
    copied as an oklch literal from node_modules/tailwindcss/theme.css (a literal, not a
-   var(--color-*) reference: v4 emits palette variables only when a utility uses them).
+   var(--color-*) reference: v4 emits palette variables only when a utility uses them). Four tokens
+   (--muted-foreground, --destructive, --input, --subtle-foreground) sit a few lightness points off
+   their palette step, because the step itself fails WCAG 2.2 AA contrast; the comment on each line
+   says which, and `design-system/tokens/contrast.spec.ts` keeps every pair above its threshold.
 
    The foreground/background family below stays on its original hex on purpose: `body` reads
    --foreground and --background and the tenant hotsite inherits body text, so retuning them would
@@ -22,18 +25,18 @@
   --secondary: oklch(92.8% 0.006 264.531); /* gray-200 */
   --secondary-foreground: #0f172a;
   --muted: oklch(96.7% 0.003 264.542); /* gray-100 */
-  --muted-foreground: oklch(55.1% 0.027 264.364); /* gray-500 */
+  --muted-foreground: oklch(54% 0.027 264.364); /* gray-500, 1.5% darker for 4.5:1 on --muted */
   --accent: oklch(97% 0.014 254.604); /* blue-50 */
   --accent-foreground: oklch(48.8% 0.243 264.376); /* blue-700 */
-  --destructive: oklch(57.7% 0.245 27.325); /* red-600 */
+  --destructive: oklch(56% 0.245 27.325); /* red-600, 1.7% darker for 4.5:1 on --destructive-tint */
   --destructive-foreground: #ffffff;
   --border: oklch(92.8% 0.006 264.531); /* gray-200 */
-  --input: oklch(92.8% 0.006 264.531); /* gray-200 */
+  --input: oklch(66% 0.01 258.338); /* between gray-400 and gray-300: a 3:1 field edge (WCAG 1.4.11) */
   --ring: oklch(62.3% 0.214 259.815); /* blue-500, the focus colour every field uses */
 
   --surface-app: oklch(98.5% 0.002 247.839); /* gray-50: page background behind the shells */
   --sidebar: oklch(21% 0.034 264.665); /* gray-900: the dashboard sidebar rail */
-  --subtle-foreground: oklch(70.7% 0.022 261.325); /* gray-400: placeholder, disabled text */
+  --subtle-foreground: oklch(54% 0.022 261.325); /* between gray-500 and gray-600: a 4.5:1 placeholder on --background and --destructive-tint */
   --border-strong: oklch(87.2% 0.01 258.338); /* gray-300: hover borders */
   --destructive-tint: oklch(97.1% 0.013 17.38); /* red-50: invalid-field background */
 }

@@ -1,0 +1,550 @@
+{
+  "tokens": [
+    {
+      "file": "semantic.css",
+      "name": "--background",
+      "value": "#ffffff",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--foreground",
+      "value": "#0f172a",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--card",
+      "value": "#ffffff",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--card-foreground",
+      "value": "#0f172a",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--popover",
+      "value": "#ffffff",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--popover-foreground",
+      "value": "#0f172a",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--primary",
+      "value": "oklch(54.6% 0.245 262.881)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--primary-foreground",
+      "value": "#ffffff",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--secondary",
+      "value": "oklch(92.8% 0.006 264.531)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--secondary-foreground",
+      "value": "#0f172a",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--muted",
+      "value": "oklch(96.7% 0.003 264.542)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--muted-foreground",
+      "value": "oklch(54% 0.027 264.364)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--accent",
+      "value": "oklch(97% 0.014 254.604)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--accent-foreground",
+      "value": "oklch(48.8% 0.243 264.376)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--destructive",
+      "value": "oklch(56% 0.245 27.325)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--destructive-foreground",
+      "value": "#ffffff",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--border",
+      "value": "oklch(92.8% 0.006 264.531)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--input",
+      "value": "oklch(66% 0.01 258.338)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--ring",
+      "value": "oklch(62.3% 0.214 259.815)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--surface-app",
+      "value": "oklch(98.5% 0.002 247.839)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--sidebar",
+      "value": "oklch(21% 0.034 264.665)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--subtle-foreground",
+      "value": "oklch(54% 0.022 261.325)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--border-strong",
+      "value": "oklch(87.2% 0.01 258.338)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--destructive-tint",
+      "value": "oklch(97.1% 0.013 17.38)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-background",
+      "value": "var(--background)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-foreground",
+      "value": "var(--foreground)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-card",
+      "value": "var(--card)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-card-foreground",
+      "value": "var(--card-foreground)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-popover",
+      "value": "var(--popover)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-popover-foreground",
+      "value": "var(--popover-foreground)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-primary",
+      "value": "var(--primary)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-primary-foreground",
+      "value": "var(--primary-foreground)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-secondary",
+      "value": "var(--secondary)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-secondary-foreground",
+      "value": "var(--secondary-foreground)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-muted",
+      "value": "var(--muted)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-muted-foreground",
+      "value": "var(--muted-foreground)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-accent",
+      "value": "var(--accent)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-accent-foreground",
+      "value": "var(--accent-foreground)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-destructive",
+      "value": "var(--destructive)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-destructive-foreground",
+      "value": "var(--destructive-foreground)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-border",
+      "value": "var(--border)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-input",
+      "value": "var(--input)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-ring",
+      "value": "var(--ring)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-surface-app",
+      "value": "var(--surface-app)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-sidebar",
+      "value": "var(--sidebar)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-subtle-foreground",
+      "value": "var(--subtle-foreground)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-border-strong",
+      "value": "var(--border-strong)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-destructive-tint",
+      "value": "var(--destructive-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-inter",
+      "value": "'Inter', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-poppins",
+      "value": "'Poppins', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-playfair-display",
+      "value": "'Playfair Display', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-montserrat",
+      "value": "'Montserrat', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-raleway",
+      "value": "'Raleway', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-oswald",
+      "value": "'Oswald', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-lato",
+      "value": "'Lato', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-roboto",
+      "value": "'Roboto', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-manrope",
+      "value": "'Manrope', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--font-dm-sans",
+      "value": "'DM Sans', sans-serif",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-primary",
+      "value": "#2563EB",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-secondary",
+      "value": "#EFF6FF",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-background",
+      "value": "#FFFFFF",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-text",
+      "value": "#111827",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-heading-font",
+      "value": "var(--font-inter)",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-body-font",
+      "value": "var(--font-inter)",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-radius",
+      "value": "8px",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-btn-radius",
+      "value": "8px",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-section-py",
+      "value": "5rem",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-shadow",
+      "value": "0 1px 3px rgba(0,0,0,0.10)",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-btn-variant",
+      "value": "filled",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-btn-bg",
+      "value": "var(--ba-primary)",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-btn-text",
+      "value": "#ffffff",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-btn-border",
+      "value": "var(--ba-primary)",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-btn-hover-bg",
+      "value": "var(--ba-primary)",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-hero-bg",
+      "value": "#2563EB",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-hero-text",
+      "value": "#FFFFFF",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-divider",
+      "value": "none",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-secondary-text",
+      "value": "#111827",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-secondary-muted",
+      "value": "#4F5663",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-field-border",
+      "value": "#888C93",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-secondary-divider",
+      "value": "#B8BFC9",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "hotsite-defaults.css",
+      "name": "--ba-secondary-accent",
+      "value": "#2563EB",
+      "origin": "applyBranding(DEFAULT_HOTSITE_BRANDING) and FONT_MAP"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-primary",
+      "value": "oklch(54.6% 0.245 262.881)",
+      "origin": "app/globals.css --primary"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-on-primary",
+      "value": "#ffffff",
+      "origin": "app/globals.css --primary-foreground"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-soft",
+      "value": "oklch(97% 0.014 254.604)",
+      "origin": "app/globals.css --accent"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-text",
+      "value": "oklch(21% 0.034 264.665)",
+      "origin": "tailwindcss/theme.css --color-gray-900"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-bg",
+      "value": "oklch(98.5% 0.002 247.839)",
+      "origin": "app/globals.css --surface-app"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-border",
+      "value": "oklch(96.7% 0.003 264.542)",
+      "origin": "tailwindcss/theme.css --color-gray-100"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-radius",
+      "value": "0.5rem",
+      "origin": "tailwindcss/theme.css --radius-lg"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-radius-card",
+      "value": "0.75rem",
+      "origin": "tailwindcss/theme.css --radius-xl"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-shadow",
+      "value": "none",
+      "origin": "literal: no app token"
+    },
+    {
+      "file": "ik-tokens.css",
+      "name": "--ik-font",
+      "value": "'Geist', 'Inter', system-ui, sans-serif",
+      "origin": "literal: no app token"
+    }
+  ]
+}

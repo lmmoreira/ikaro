@@ -34,7 +34,7 @@ Decided with the user (2026-12-22):
    - `design-system/` (new, target path confirmed in Story 2/3) holds generated tokens, compiled component CSS, generated shell partials and the generated output of the component/pattern catalog. The catalog's own code (harness, stories, generators, baselines) lives in `apps/web`, where the real components, the `@/` alias, lint and type-check already apply (Story 2 record, D6).
    - `prototypes/` (new, target path confirmed in Story 2/3) holds **new** prototypes, built from the design system.
    - `docs/DESIGN_SYSTEM.md` (new) is the entry point agents load. It lives in the repo's top-level docs folder, the only place the `doc-orientation` mechanism recognises (`ORIENTATION_DOC_REGEX` in `packages/architecture-check/src/doc-tags.ts` matches only that folder's top-level `.md` files and `journeys/README.md`): a file anywhere else would get no `When to load`/`Tags` contract and no `docs-for` routing. Story 3 created it and every citation uses the full path.
-   - `doc-link-integrity` only checks paths that start with `docs`, `plan`, `td`, `journeys` or `infra` (`detectors/doc-link-integrity.ts`), so citations of `design-system/` and `prototypes/` are not verified today. Story 4 creates both roots (each with a short README) and extends the detector's prefix list in the same change, so later "link integrity clean" claims are not vacuous.
+   - `doc-link-integrity` only checks paths that start with `docs`, `plan`, `td`, `journeys` or `infra` (`detectors/doc-link-integrity.ts`), so citations of `design-system/` are not verified today (`prototypes/` cannot be added: journey docs cite their own `prototypes/<name>/` folders relative to the journey, 12 such citations in `journeys/` and `plan/`, which a root-anchored check flags as missing). Story 4 creates both roots (each with a short README) and adds `design-system` to the detector's prefix list in the same change, so later "link integrity clean" claims are not vacuous.
 3. **Freeze, do not hand-align, shipped prototypes.** For a shipped screen the built code is the reference (the repo's own code-wins rule). Shipped prototypes are marked **Built, frozen** mechanically, kept as history, excluded from default agent context and never copied from. Planned and draft journeys are aligned or regenerated from the inventory. A shipped journey that is about to be extended gets a *new* prototype in `prototypes/`, which supersedes the old one. A banner alone leaves 592 files greppable and copyable, so Story 17 discovery decides with the user between (a) freezing in place with the banner plus a "never load" rule in `.copilot/context.md`, and (b) moving frozen journeys to an `archive/`-style path (already in the "Never load" set) using Story 18's link-rewriting script. Option (b) is recommended if the rewrite script proves reliable.
 4. **Lifecycle.** Every journey is `Exploration` → `Approved` → `Built (frozen)` → `Retired`, recorded in its manifest.
 5. **Two prototype tiers, decided by a spike.** (a) low-fidelity HTML explorations, disposable, written against the generated CSS and shell partials; (b) spec screens composed from the real React components with fixtures. If the spike (Story 2) shows rendering real screens is too costly, tier (b) is dropped and tier (a) is the only path; the TD then still removes hex, inline-style and shell copy-paste drift, but its prototypes are not literally built from components. The decision record states which.
@@ -68,7 +68,7 @@ Decided with the user (2026-12-22):
 | Where frozen journeys live (in place with banner vs an `archive/`-style path) | Story 17 discovery, with the user |
 | Cut of Story 19 into per-journey stories | Story 1 inventory output |
 
-Where the table says a story writes into `design-system/catalog/` (Stories 6 to 12), read it as the catalog folder inside `apps/web` that Story 3 names. The top-level `design-system/` and `prototypes/` roots hold **no TSX or TS source**: they take generated static output (HTML, CSS, the catalog tool's built JavaScript bundles and images, if Story 6 decides to commit the built catalog) and markdown (Story 2 record, D6).
+The catalog's code folder is `apps/web/design-system/catalog/` (Story 3); where the table says a story writes into it (Stories 6 to 12), that is the folder. The top-level `design-system/` and `prototypes/` roots hold **no TSX or TS source**: they take generated static output (HTML, CSS, the catalog tool's built JavaScript bundles and images, if Story 6 decides to commit the built catalog) and markdown (Story 2 record, D6).
 
 ## Dependencies
 
@@ -297,7 +297,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
   - [ ] `color.spec.ts`: oklch and hex to relative luminance pinned to known values (black on white 21:1, equal colours 1:1, Tailwind steps).
   - [ ] `contrast.spec.ts`: every pair in `token-pairs.ts` (each with source file, state, role and threshold 4.5 or 3:1) meets its threshold, no exception list; a class combination found in `shared/components/ui` and not in the inventory fails the spec.
   - [ ] `globals-css-tokens.spec.ts`: pins amended for exactly the changed tokens, nothing else; `hotsite-token-isolation.spec.ts` green and unchanged.
-  - [ ] `doc-link-integrity.spec.ts`: a missing path under `design-system/` fails, under `prototypes/` fails, an existing path passes.
+  - [ ] `doc-link-integrity.spec.ts`: a missing path under `design-system/` fails, an existing path passes.
 - E2E: none. Evidence in the PR body (not tests): hotsite before and after for `/lavacar-beloauto`, `/autospa-premium`, `/ikaro` at two viewports on identical seed data, footer year masked; before and after of the dashboard and account screens that use the three fixed tokens; a sample of frozen customer prototypes before and after (computed font and `color-scheme`, a page linking only `customer-shell.css`); a negative control that stale generated output fails `design-system:tokens:check` in CI.
 - [ ] `git diff --name-only` shows no app-source change except `app/globals.css` and the spec pins.
 - [ ] Coverage ≥80% on changed code; `tsc --noEmit`, lint and `pnpm dep-cruise` clean.
@@ -353,7 +353,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** `journeys/shared/feedback-pane.css` and representative screens using the three components.
 **New migration / i18n keys / env vars / feature flags:** none anticipated; discovery lists any in both locales.
 **Files to create/modify:**
-- `design-system/catalog/` (or the location Story 2 decides) — harness config and the three entries.
+- `apps/web/design-system/catalog/` (or the location Story 2 decides) — harness config and the three entries.
 - `apps/web/shared/components/ui/button.tsx`, `feedback-message.tsx`, `action-pane.tsx`, `dialog.tsx`, `alert-dialog.tsx` and their specs — only if a defect is proven.
 - `journeys/shared/feedback-pane.css` — replaced by generated classes.
 
@@ -381,7 +381,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** `journeys/shared/tokens.css`, `journeys/shared/customer-shell.css`.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- `design-system/catalog/` foundation entries; `apps/web/app/globals.css` and `apps/web/shared/lib/design-tokens/` specs only where a defect is proven.
+- `apps/web/design-system/catalog/` foundation entries; `apps/web/app/globals.css` and `apps/web/shared/lib/design-tokens/` specs only where a defect is proven.
 
 **Acceptance criteria — product:**
 - [ ] A reader finds every colour role, type, spacing, radius, elevation, icon, motion, breakpoint and layering rule with its token name, context and usage guidance, and no foundation exists only in a prototype.
@@ -427,7 +427,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** form screens in `journeys/manager/prototypes/configuracoes/`, `equipe/`, `resources/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
-- `design-system/catalog/` entries; `apps/web/shared/components/ui/` files and specs only where a defect is proven.
+- `apps/web/design-system/catalog/` entries; `apps/web/shared/components/ui/` files and specs only where a defect is proven.
 
 **Acceptance criteria — product:**
 - [ ] Every listed control has an entry with all its states, usage guidance and the matching generated HTML classes.
@@ -449,7 +449,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** list and detail screens across `journeys/manager/prototypes/` and `journeys/staff/prototypes/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
-- `design-system/catalog/` entries; `apps/web/shared/components/ui/` files and specs only where a defect is proven.
+- `apps/web/design-system/catalog/` entries; `apps/web/shared/components/ui/` files and specs only where a defect is proven.
 
 **Acceptance criteria — product:**
 - [ ] Every listed primitive has an entry with variants, states, usage guidance and generated HTML classes.
@@ -471,7 +471,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** `journeys/shared/reschedule-picker.css`, scheduling and picker screens under `journeys/staff/prototypes/agenda/`, `horarios/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
-- `design-system/catalog/` entries; `apps/web/shared/components/ui/` and `apps/web/features/booking/components/public/` files and specs only where a defect is proven; `journeys/shared/reschedule-picker.css` replaced.
+- `apps/web/design-system/catalog/` entries; `apps/web/shared/components/ui/` and `apps/web/features/booking/components/public/` files and specs only where a defect is proven; `journeys/shared/reschedule-picker.css` replaced.
 
 **Acceptance criteria — product:**
 - [ ] Every listed component has an entry with open/closed and keyboard states and its generated HTML classes where static HTML needs them.
@@ -493,7 +493,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** `journeys/shared/hotsite.html`, `hotsite-logged-in.html`, `journeys/guest/prototypes/`, `journeys/customer/prototypes/book-a-service/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
-- `design-system/catalog/` branded entries; `apps/web/shared/components/hotsite/` and `apps/web/shells/hotsite/components/` files only where a defect (or a Story 2-approved view/container split) is proven.
+- `apps/web/design-system/catalog/` branded entries; `apps/web/shared/components/hotsite/` and `apps/web/shells/hotsite/components/` files only where a defect (or a Story 2-approved view/container split) is proven.
 
 **Acceptance criteria — product:**
 - [ ] Each branded component shows default and at least two tenant-customised brandings and states the permitted customisation.
@@ -515,7 +515,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** `journeys/manager/prototypes/resources/`, `journeys/manager/prototypes/form-actions/`, `journeys/customer/prototypes/form-actions/`, `journeys/staff/prototypes/agenda/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
-- `design-system/catalog/` pattern entries and fixtures; `docs/DESIGN_SYSTEM.md` pattern index; `apps/web/` files only where an inconsistency is proven.
+- `apps/web/design-system/catalog/` pattern entries and fixtures; `docs/DESIGN_SYSTEM.md` pattern index; `apps/web/` files only where an inconsistency is proven.
 
 **Acceptance criteria — product:**
 - [ ] Each pattern states when to use it, its built sibling, its components, its required states and its known prototype-only simulation.
@@ -538,7 +538,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** `journeys/shared/dashboard-shell.html`, `customer-dashboard.html`, `hotsite.html`, `journeys/platform/prototypes/`.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- `design-system/catalog/` shell entries; `apps/web/shells/`, `apps/web/features/customer/components/` and `apps/web/shared/components/ShellNavLink.tsx` files only where a defect is proven (or where Story 3 decided the customer shell moves).
+- `apps/web/design-system/catalog/` shell entries; `apps/web/shells/`, `apps/web/features/customer/components/` and `apps/web/shared/components/ShellNavLink.tsx` files only where a defect is proven (or where Story 3 decided the customer shell moves).
 
 **Acceptance criteria — product:**
 - [ ] Each shell has desktop and mobile entries with its states and the context it belongs to.

@@ -52,7 +52,7 @@ function runProject(project) {
       '--progress',
       'none',
       '--exclude',
-      '(^|/)(node_modules|dist|[.]next)(/|$)|(^|/)(vitest|playwright|eslint)[.]config[.][cm]?[jt]s$|(^|/)next-env[.]d[.]ts$',
+      '(^|/)(node_modules|dist|[.]next)(/|$)|(^|/)(vitest|playwright|eslint)[.]config[.][cm]?[jt]s$|(^|/)design-system/tokens/generate-tokens[.]mjs$|(^|/)next-env[.]d[.]ts$',
       source,
     ],
     {
