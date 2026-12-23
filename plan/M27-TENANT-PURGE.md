@@ -952,7 +952,7 @@ STORAGE is one of the nine participants (`tenant_purge_steps.participant = 'STOR
 
 ---
 
-### M27-S06 — BOOKING participant: erase the Booking context's tenant data in FK order (UC-132)
+### M27-S06 — BOOKING participant: erase the Booking context's tenant data in FK order (UC-132) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** L
