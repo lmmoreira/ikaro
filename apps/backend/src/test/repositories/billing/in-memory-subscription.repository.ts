@@ -11,7 +11,15 @@ import {
   SweepDueRef,
 } from '../../../contexts/billing/application/ports/subscription-repository.port';
 import { SubscriptionAlreadyExistsError } from '../../../contexts/billing/domain/errors/billing-domain.error';
-import { GRACE_DAYS } from '../../../contexts/billing/domain/subscription.types';
+import {
+  PURGE_MIN_SUSPENSION_HOURS,
+  PURGE_WARNING_DAYS,
+} from '../../../contexts/billing/domain/billing-constants';
+import {
+  GRACE_DAYS,
+  PURGE_DAYS_NEVER_PAID,
+  PURGE_DAYS_PAID,
+} from '../../../contexts/billing/domain/subscription.types';
 import type { Subscription } from '../../../contexts/billing/domain/subscription.aggregate';
 
 export class InMemorySubscriptionRepository implements ISubscriptionRepository {
@@ -147,6 +155,30 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
           ? [{ tenantId: s.tenantId, dueAt: s.pastDueSince }]
           : [],
       ),
+      limit,
+      after,
+    );
+  }
+
+  async findPurgeCandidatesForJob(
+    now: Date,
+    limit: number,
+    after?: SweepDueRef,
+  ): Promise<SweepDueRef[]> {
+    const day = 24 * 60 * 60 * 1000;
+    return this.sweepPage(
+      this.saved.flatMap((s) => {
+        if (s.status !== 'SUSPENDED' || s.exempt || s.purgeRequestedAt !== null) return [];
+        if (s.suspendedAt === null) return [];
+        const nominalDays = s.hasEverPaid ? PURGE_DAYS_PAID : PURGE_DAYS_NEVER_PAID;
+        const lead =
+          s.suspensionReason === 'SELF_DISCARD'
+            ? PURGE_MIN_SUSPENSION_HOURS / 24
+            : nominalDays - PURGE_WARNING_DAYS;
+        return s.suspendedAt.getTime() <= now.getTime() - lead * day
+          ? [{ tenantId: s.tenantId, dueAt: s.suspendedAt }]
+          : [];
+      }),
       limit,
       after,
     );

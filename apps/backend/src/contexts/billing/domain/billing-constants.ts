@@ -123,3 +123,9 @@ export const AMBIGUOUS_CREATION_RUN_BUDGET_MS = 15_000;
  * (plan/M27-TENANT-PURGE.md § Re-plan 2026-12-15). A code constant, not a tenant setting.
  */
 export const PURGE_MIN_SUSPENSION_HOURS = 24;
+
+/**
+ * The one purge warning (UC-132 step 1): the daily sweep marks and sends it this many days before the
+ * clean-up deadline, and the purge waits this long after the mark. A code constant, not a tenant setting.
+ */
+export const PURGE_WARNING_DAYS = 7;

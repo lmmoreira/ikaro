@@ -246,7 +246,7 @@
   "TenantPurgeWarning": {
     "manager": {
       "subject": "The {{tenantName}} data will be deleted in {{daysBefore}} days",
-      "body": "<p>Hello!</p><p>The Ikaro subscription of <strong>{{tenantName}}</strong> is still suspended. On <strong>{{purgeDate}}</strong>, the account data will be permanently deleted.</p><p>To avoid the deletion, settle the payment: <a href=\"{{billingUrl}}\">open charges</a>.</p>"
+      "body": "<p>Hello!</p><p>The Ikaro subscription of <strong>{{tenantName}}</strong> is still suspended. On <strong>{{purgeDate}}</strong>, the account data will be permanently deleted.</p><p>To avoid the deletion, settle the payment: <a href=\"{{billingUrl}}\">open charges</a>. If Ikaro suspended the account, please contact our support.</p>"
     }
   }
 }

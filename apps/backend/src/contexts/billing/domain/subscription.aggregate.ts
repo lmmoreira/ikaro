@@ -12,7 +12,11 @@ import {
   utcDateToLocalDate,
 } from '../../../shared/utils/calendar-date';
 import type { PurgeReason } from '../../../shared/purge/purge-reason';
-import { PLAN_CONFIRM_FALLBACK_DAYS, PURGE_MIN_SUSPENSION_HOURS } from './billing-constants';
+import {
+  PLAN_CONFIRM_FALLBACK_DAYS,
+  PURGE_MIN_SUSPENSION_HOURS,
+  PURGE_WARNING_DAYS,
+} from './billing-constants';
 import {
   ExemptProtectedError,
   GraceNotAllowedError,
@@ -37,6 +41,7 @@ import { SubscriptionCancelled } from './events/subscription-cancelled.event';
 import { SubscriptionPastDue } from './events/subscription-past-due.event';
 import { SubscriptionReactivated } from './events/subscription-reactivated.event';
 import { SubscriptionSuspended } from './events/subscription-suspended.event';
+import { TenantPurgeWarning } from './events/tenant-purge-warning.event';
 import { assertPurgeReasonAdmissible } from './purge-admission';
 import { defaultSelection, type SelectionEntry, validateSelection } from './plan-selection';
 import {
@@ -88,6 +93,7 @@ import {
 export * from './subscription.types';
 
 const SYSTEM_ACTOR = 'SYSTEM';
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What the proposed tier does to the plan's current one: a tier that appears, goes or changes. */
 function selectionChangeKind(
@@ -127,7 +133,6 @@ export class Subscription extends AggregateRoot {
   private _cancelAt: Date | null;
   private _planConfirmedAt: Date | null;
   private _suspendedAt: Date | null;
-  private _purgeWarning30SentAt: Date | null;
   private _purgeWarning7SentAt: Date | null;
   private _purgeRequestedAt: Date | null;
   private _hasEverPaid: boolean;
@@ -159,7 +164,6 @@ export class Subscription extends AggregateRoot {
     this._cancelAt = props.cancelAt;
     this._planConfirmedAt = props.planConfirmedAt;
     this._suspendedAt = props.suspendedAt;
-    this._purgeWarning30SentAt = props.purgeWarning30SentAt;
     this._purgeWarning7SentAt = props.purgeWarning7SentAt;
     this._purgeRequestedAt = props.purgeRequestedAt;
     this._hasEverPaid = props.hasEverPaid;
@@ -243,7 +247,6 @@ export class Subscription extends AggregateRoot {
       cancelAt: null,
       planConfirmedAt: null,
       suspendedAt: null,
-      purgeWarning30SentAt: null,
       purgeWarning7SentAt: null,
       purgeRequestedAt: null,
       hasEverPaid: false,
@@ -303,9 +306,6 @@ export class Subscription extends AggregateRoot {
   get suspendedAt(): Date | null {
     return this._suspendedAt;
   }
-  get purgeWarning30SentAt(): Date | null {
-    return this._purgeWarning30SentAt;
-  }
   get purgeWarning7SentAt(): Date | null {
     return this._purgeWarning7SentAt;
   }
@@ -334,8 +334,23 @@ export class Subscription extends AggregateRoot {
     return this._status !== 'SUSPENDED';
   }
 
-  /** `suspendedAt` + 90 days (never paid) or + 180 days (paid at least once); null while not suspended. */
+  /**
+   * The effective clean-up date; null while not suspended. The nominal deadline is `suspendedAt` + 90
+   * days (never paid) or + 180 (paid at least once), + 24 h for a discard. Once the seven-day warning is
+   * marked it is the later of the nominal deadline and the mark + 7 days (UC-132), so before the mark
+   * the date is a lower bound. A discard is never warned and keeps `suspendedAt` + 24 h even when the
+   * tenant was marked during an earlier `NON_PAYMENT` suspension.
+   */
   get purgeAt(): Date | null {
+    const nominal = this.nominalPurgeAt;
+    if (nominal === null || this._purgeWarning7SentAt === null) return nominal;
+    if (this._suspensionReason === 'SELF_DISCARD') return nominal;
+    const afterWarning = this._purgeWarning7SentAt.getTime() + PURGE_WARNING_DAYS * DAY_MS;
+    return new Date(Math.max(nominal.getTime(), afterWarning));
+  }
+
+  /** The nominal clean-up deadline, before the seven-day floor; null while not suspended. */
+  get nominalPurgeAt(): Date | null {
     return this._suspendedAt === null ? null : this.purgeAtFrom(this._suspendedAt);
   }
 
@@ -646,6 +661,8 @@ export class Subscription extends AggregateRoot {
         exempt: this._exempt,
         suspensionReason: this._suspensionReason,
         hasEverPaid: this._hasEverPaid,
+        nominalPurgeAt: this.nominalPurgeAt,
+        purgeWarnedAt: this._purgeWarning7SentAt,
       },
       now,
     );
@@ -660,6 +677,47 @@ export class Subscription extends AggregateRoot {
   requestPurge(now: Date): void {
     if (this._purgeRequestedAt !== null) return;
     this._purgeRequestedAt = now;
+  }
+
+  /**
+   * Whether the seven-day clean-up warning is due now (UC-132 step 1): suspended for a reason that is
+   * warned (not `SELF_DISCARD`, which the sweep purges after 24 hours with no e-mail), not exempt, no
+   * purge requested, not yet warned, and `now` is at or past the nominal deadline minus seven days.
+   */
+  isPurgeWarningDue(now: Date): boolean {
+    const nominal = this.nominalPurgeAt;
+    if (
+      nominal === null ||
+      this._status !== 'SUSPENDED' ||
+      this._exempt ||
+      this._suspensionReason === 'SELF_DISCARD' ||
+      this._purgeRequestedAt !== null ||
+      this._purgeWarning7SentAt !== null
+    ) {
+      return false;
+    }
+    return now.getTime() >= nominal.getTime() - PURGE_WARNING_DAYS * DAY_MS;
+  }
+
+  /**
+   * Marks the seven-day warning as handed to Notification and raises one `TenantPurgeWarning` carrying
+   * the effective purge date (the later of the nominal deadline and `now` + 7 days). Returns `false`
+   * with no change and no event when the warning is not due or was already marked, so a second run the
+   * same day sends nothing. The mark is cleared on reactivation, so a later suspension is warned again.
+   */
+  markPurgeWarned(now: Date, correlationId: string, recipientEmail: string | null): boolean {
+    if (!this.isPurgeWarningDue(now)) return false;
+    this._purgeWarning7SentAt = now;
+    this.addDomainEvent(
+      new TenantPurgeWarning(this.tenantId, correlationId, {
+        subscriptionId: this.id,
+        daysBefore: PURGE_WARNING_DAYS,
+        purgeAt: (this.purgeAt as Date).toISOString(),
+        suspensionReason: this._suspensionReason,
+        recipientEmail,
+      }),
+    );
+    return true;
   }
 
   /** The manager confirms the trial's first paid selection unchanged (UC-136 A13). */
@@ -1416,7 +1474,6 @@ export class Subscription extends AggregateRoot {
   private clearSuspension(): void {
     this._suspensionReason = null;
     this._suspendedAt = null;
-    this._purgeWarning30SentAt = null;
     this._purgeWarning7SentAt = null;
   }
 

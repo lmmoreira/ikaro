@@ -12,6 +12,7 @@ import {
   PurgeProtectedError,
 } from '../../domain/errors/purge.errors';
 import type { Subscription } from '../../domain/subscription.aggregate';
+import { TenantPurgeRequesterService } from '../services/tenant-purge-requester.service';
 import { RequestTenantPurgeUseCase } from './request-tenant-purge.use-case';
 
 const NOW = new Date('2026-12-10T12:00:00.000Z');
@@ -42,12 +43,14 @@ describe('RequestTenantPurgeUseCase', () => {
     jobs = new InMemoryTenantPurgeJobRepository();
     platform = new InMemoryBillingPlatformPort();
     useCase = new RequestTenantPurgeUseCase(
-      subscriptions,
-      jobs,
-      outbox,
-      platform,
-      txManager,
-      new AdvanceableClock(NOW),
+      new TenantPurgeRequesterService(
+        subscriptions,
+        jobs,
+        outbox,
+        platform,
+        txManager,
+        new AdvanceableClock(NOW),
+      ),
     );
   });
 

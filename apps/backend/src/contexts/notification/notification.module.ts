@@ -89,6 +89,8 @@ import { ChargePaidNotificationHandler } from './infrastructure/events/charge-pa
 import { SendSubscriptionPastDueNotificationUseCase } from './application/use-cases/send-subscription-past-due-notification/send-subscription-past-due-notification.use-case';
 import { SubscriptionPastDueNotificationHandler } from './infrastructure/events/subscription-past-due-notification.handler';
 import { SendSubscriptionSuspendedNotificationUseCase } from './application/use-cases/send-subscription-suspended-notification/send-subscription-suspended-notification.use-case';
+import { SendTenantPurgeWarningNotificationUseCase } from './application/use-cases/send-tenant-purge-warning-notification/send-tenant-purge-warning-notification.use-case';
+import { TenantPurgeWarningHandler } from './infrastructure/events/tenant-purge-warning.handler';
 import { SubscriptionSuspendedNotificationHandler } from './infrastructure/events/subscription-suspended-notification.handler';
 import { SendSubscriptionReactivatedNotificationUseCase } from './application/use-cases/send-subscription-reactivated-notification/send-subscription-reactivated-notification.use-case';
 import { SubscriptionReactivatedNotificationHandler } from './infrastructure/events/subscription-reactivated-notification.handler';
@@ -172,6 +174,7 @@ import { PriceChangeAnnouncedNotificationHandler } from './infrastructure/events
     SendChargePaidNotificationUseCase,
     SendSubscriptionPastDueNotificationUseCase,
     SendSubscriptionSuspendedNotificationUseCase,
+    SendTenantPurgeWarningNotificationUseCase,
     SendSubscriptionReactivatedNotificationUseCase,
     SendSubscriptionCancelledNotificationUseCase,
     SendPlanChangedNotificationUseCase,
@@ -204,6 +207,7 @@ import { PriceChangeAnnouncedNotificationHandler } from './infrastructure/events
     ChargePaidNotificationHandler,
     SubscriptionPastDueNotificationHandler,
     SubscriptionSuspendedNotificationHandler,
+    TenantPurgeWarningHandler,
     SubscriptionReactivatedNotificationHandler,
     SubscriptionCancelledNotificationHandler,
     PlanChangedNotificationHandler,

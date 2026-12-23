@@ -15,6 +15,7 @@ import { InMemoryNotificationDispatcher } from '../infrastructure/in-memory-noti
 import { InMemoryNotificationPlatformPort } from '../infrastructure/in-memory-notification-platform.port';
 import { InMemoryNotificationStaffPort } from '../infrastructure/in-memory-notification-staff.port';
 import { InMemoryTransactionManager } from '../infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAccessPort } from '../infrastructure/in-memory-tenant-access.port';
 import { InMemoryNotificationLogRepository } from '../repositories/notification/in-memory-notification-log.repository';
 import { InMemoryNotificationTemplateRepository } from '../repositories/notification/in-memory-notification-template.repository';
 import { fakeConfig } from './fake-config';
@@ -45,6 +46,9 @@ export class BillingNotificationFixture {
   readonly tenantPort = new InMemoryNotificationPlatformPort();
   readonly templateRepo = new InMemoryNotificationTemplateRepository();
   readonly localization = new JsonLocalizationAdapter();
+  // Billing's access answer, for the one send that reads it (the purge warning, UC-132): a tenant
+  // nobody seeded is operational.
+  readonly access = new InMemoryTenantAccessPort();
 
   // seedTemplates = false leaves the platform template table empty: every lookup misses.
   constructor(locale = 'pt-BR', seedTemplates = true) {

@@ -1,5 +1,5 @@
 import type { PurgeReason } from '../../../shared/purge/purge-reason';
-import { PURGE_MIN_SUSPENSION_HOURS } from './billing-constants';
+import { PURGE_MIN_SUSPENSION_HOURS, PURGE_WARNING_DAYS } from './billing-constants';
 import { PurgeNotAllowedError } from './errors/purge.errors';
 import type { SubscriptionStatus, SuspensionReason } from './subscription.types';
 
@@ -10,6 +10,10 @@ export interface PurgeAdmissionFacts {
   exempt: boolean;
   suspensionReason: SuspensionReason | null;
   hasEverPaid: boolean;
+  /** `suspendedAt` + 90 days (never paid) or 180 (paid at least once), or + 24 h for a discard; null while not suspended. */
+  nominalPurgeAt: Date | null;
+  /** When the seven-day warning was handed to Notification; null before it. */
+  purgeWarnedAt: Date | null;
 }
 
 /** Throws `PurgeNotAllowedError` when the tenant may not be purged for this reason, returns otherwise. */
@@ -62,12 +66,32 @@ const selfServiceDiscard: PurgeAdmissionRule = (facts, now) => {
 };
 
 /**
- * A reason whose complete rule depends on a story that is not built yet. It refuses every
- * tenant, so no incomplete rule can admit a request (M27-S13): the owner of the missing fact
- * replaces the entry (S22 for `SUSPENSION_AGE`).
+ * UC-132: the sweep requests the purge of a tenant suspended for its 90 or 180 days (any suspension
+ * reason but a discard, which is `SELF_SERVICE_DISCARD`'s) once the seven-day warning was marked and
+ * is itself at least seven days old: the effective date is the later of the nominal deadline and the
+ * mark plus seven days. Age alone never admits, so a tenant overdue when the sweep first runs is warned
+ * that day and purged seven days later. A missing warning refuses with no date: the sweep marks it first.
  */
-const notYetAvailable: PurgeAdmissionRule = () => {
-  throw new PurgeNotAllowedError('This purge reason is not available yet');
+const suspensionAge: PurgeAdmissionRule = (facts, now) => {
+  if (facts.exempt) {
+    throw new PurgeNotAllowedError('An exempt tenant is never purged by the clean-up');
+  }
+  if (
+    facts.status !== 'SUSPENDED' ||
+    facts.suspendedAt === null ||
+    facts.nominalPurgeAt === null ||
+    facts.suspensionReason === 'SELF_DISCARD'
+  ) {
+    throw new PurgeNotAllowedError('The tenant is not suspended for the clean-up');
+  }
+  if (facts.purgeWarnedAt === null) {
+    throw new PurgeNotAllowedError('The tenant has not been warned yet');
+  }
+  const afterWarning = facts.purgeWarnedAt.getTime() + PURGE_WARNING_DAYS * 24 * HOUR_MS;
+  const availableAt = new Date(Math.max(facts.nominalPurgeAt.getTime(), afterWarning));
+  if (now.getTime() < availableAt.getTime()) {
+    throw new PurgeNotAllowedError('The tenant has not waited long enough', availableAt);
+  }
 };
 
 /**
@@ -76,7 +100,7 @@ const notYetAvailable: PurgeAdmissionRule = () => {
  */
 export const PURGE_ADMISSION_RULES: Readonly<Record<PurgeReason, PurgeAdmissionRule>> = {
   OPERATOR_REQUEST: operatorRequest,
-  SUSPENSION_AGE: notYetAvailable,
+  SUSPENSION_AGE: suspensionAge,
   SELF_SERVICE_DISCARD: selfServiceDiscard,
 };
 

@@ -22,11 +22,9 @@ describe('TenantPurgeWarning', () => {
 
     expect(Object.keys(data).sort()).toEqual([
       'daysBefore',
-      'noticeId',
       'purgeAt',
       'recipientEmail',
       'subscriptionId',
-      'suspendedAt',
       'suspensionReason',
     ]);
   });

@@ -246,7 +246,7 @@
   "TenantPurgeWarning": {
     "manager": {
       "subject": "Os dados de {{tenantName}} serão excluídos em {{daysBefore}} dias",
-      "body": "<p>Olá!</p><p>A assinatura de <strong>{{tenantName}}</strong> na Ikaro continua suspensa. Em <strong>{{purgeDate}}</strong>, os dados da conta serão excluídos definitivamente.</p><p>Para evitar a exclusão, regularize o pagamento: <a href=\"{{billingUrl}}\">abrir cobranças</a>.</p>"
+      "body": "<p>Olá!</p><p>A assinatura de <strong>{{tenantName}}</strong> na Ikaro continua suspensa. Em <strong>{{purgeDate}}</strong>, os dados da conta serão excluídos definitivamente.</p><p>Para evitar a exclusão, regularize o pagamento: <a href=\"{{billingUrl}}\">abrir cobranças</a>. Se a suspensão foi feita pela Ikaro, entre em contato com o nosso suporte.</p>"
     }
   }
 }
