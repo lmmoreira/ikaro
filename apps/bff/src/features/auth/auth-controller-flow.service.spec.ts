@@ -1,6 +1,7 @@
 import {
   ConflictException,
   HttpException,
+  HttpStatus,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -117,6 +118,44 @@ describe('AuthControllerFlowService', () => {
         expect.objectContaining({ httpOnly: true }),
       );
       expect(res.redirect).toHaveBeenCalledWith('http://localhost:3000/lavacar-bh');
+    });
+
+    it('redirects to the tenant-not-found page and issues no session when the backend refuses the registration', async () => {
+      const backendHttp = makeBackendHttp({
+        get: jest.fn().mockResolvedValue({
+          id: TENANT_ID_A,
+          slug: 'lavacar-bh',
+          name: 'Lavacar BH',
+        }),
+        post: jest
+          .fn()
+          .mockRejectedValue(new HttpException({ code: 'TENANT_SUSPENDED' }, HttpStatus.FORBIDDEN)),
+      });
+      const service = makeService(backendHttp);
+      const res = makeRes();
+
+      await service.handleGoogleCallback(customerProfile, res);
+
+      expect(res.cookie).not.toHaveBeenCalled();
+      expect(res.redirect).toHaveBeenCalledWith(
+        'http://localhost:3000/auth/error?reason=tenant-not-found',
+      );
+    });
+
+    it('rethrows a registration failure that is not a refusal', async () => {
+      const backendHttp = makeBackendHttp({
+        get: jest.fn().mockResolvedValue({
+          id: TENANT_ID_A,
+          slug: 'lavacar-bh',
+          name: 'Lavacar BH',
+        }),
+        post: jest.fn().mockRejectedValue(new Error('backend down')),
+      });
+      const service = makeService(backendHttp);
+
+      await expect(service.handleGoogleCallback(customerProfile, makeRes())).rejects.toThrow(
+        'backend down',
+      );
     });
 
     it('redirects to returnTo instead of the hotsite home when the profile carries one (M20-S09)', async () => {

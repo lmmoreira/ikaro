@@ -254,6 +254,8 @@ Owned by: **Customer Context** (`src/contexts/customer/`)
 
 > No UNIQUE on `google_oauth_id` alone — same person can be a customer in multiple tenants as separate rows.
 
+Tenant purge (UC-132, M27-S07): the schema's tables are erased in the order of `CUSTOMER_PURGE_TABLES` (`src/contexts/customer/domain/customer-purge-tables.ts`). It lists every table of this schema (no foreign key leaves or enters the schema), and `typeorm-customer-tenant-eraser.repository.integration.spec.ts` fails if a table or a foreign-key order is missing from it. A new `customer` table is added to the list in the same change. Deleting `WHERE tenant_id = $1` leaves the same Google account's rows at other tenants untouched.
+
 ---
 
 ## Schema: `staff`

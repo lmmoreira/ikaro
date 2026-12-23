@@ -1,4 +1,5 @@
 import { CustomerBuilder } from '../../../../test/builders/customer';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryCustomerRepository } from '../../../../test/repositories/customer/in-memory-customer.repository';
 import { FindOrCreateCustomerDto } from '../../application/dtos/find-or-create-customer.dto';
@@ -14,7 +15,11 @@ describe('InternalCustomerController', () => {
     repo = new InMemoryCustomerRepository();
     controller = new InternalCustomerController(
       new GetCustomerTenantsUseCase(repo),
-      new FindOrCreateCustomerUseCase(repo, new InMemoryTransactionManager()),
+      new FindOrCreateCustomerUseCase(
+        repo,
+        new InMemoryTransactionManager(),
+        new InMemoryTenantAccessPort(),
+      ),
     );
   });
 

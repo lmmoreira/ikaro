@@ -3,6 +3,7 @@ import {
   CountryCodeErrorCode,
   CustomerErrorCode,
 } from '@ikaro/types/protocol/errors';
+import { BillingErrorCode } from '@ikaro/types';
 import { DomainErrorShape } from '../../../../shared/domain/domain-error-shape';
 
 export class CustomerDomainError extends Error implements DomainErrorShape {
@@ -63,5 +64,22 @@ export class CustomerAddressValidationError extends Error implements DomainError
     this.code = code;
     this.field = 'contactAddress';
     this.params = params;
+  }
+}
+
+/**
+ * A customer cannot be registered at a tenant whose purge was requested. The registration call is
+ * pre-auth and carries no tenant header, so `TenantAccessGuard` never sees it; the use case asks
+ * the access port for the body tenant instead. The code is Billing's own `TENANT_SUSPENDED`, the
+ * answer every other route gives that tenant, so it does not extend `CustomerDomainError`
+ * (its `code` belongs to `CustomerErrorCode`).
+ */
+export class CustomerTenantPurgingError extends Error implements DomainErrorShape {
+  readonly code = BillingErrorCode.TENANT_SUSPENDED;
+
+  constructor(tenantId: string) {
+    super(`Tenant ${tenantId} has a purge requested: no customer can be registered`);
+    Object.setPrototypeOf(this, new.target.prototype);
+    this.name = 'CustomerTenantPurgingError';
   }
 }
