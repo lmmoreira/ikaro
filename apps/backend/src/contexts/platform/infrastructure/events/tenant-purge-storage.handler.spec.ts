@@ -1,0 +1,105 @@
+import { TenantPurgeRequestedEventBuilder } from '../../../../test/builders/shared';
+import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import { InMemoryTenantPurgeFailureRecorder } from '../../../../test/infrastructure/in-memory-tenant-purge-failure-recorder';
+import { TenantPurgeParticipantError } from '../../../../shared/purge/tenant-purge-work.errors';
+import type {
+  PurgeTenantStorageUseCase,
+  PurgeTenantStorageUseCaseInput,
+} from '../../application/use-cases/purge-tenant-storage.use-case';
+import { TenantPurgeStorageHandler } from './tenant-purge-storage.handler';
+
+class RecordingPurgeTenantStorage {
+  readonly inputs: PurgeTenantStorageUseCaseInput[] = [];
+  failWith: Error | null = null;
+
+  async execute(input: PurgeTenantStorageUseCaseInput): Promise<{ status: 'COMPLETED' }> {
+    this.inputs.push(input);
+    if (this.failWith) throw this.failWith;
+    return { status: 'COMPLETED' };
+  }
+}
+
+describe('TenantPurgeStorageHandler', () => {
+  let bus: InMemoryEventBus;
+  let recorder: InMemoryTenantPurgeFailureRecorder;
+  let useCase: RecordingPurgeTenantStorage;
+  let handler: TenantPurgeStorageHandler;
+
+  beforeEach(() => {
+    bus = new InMemoryEventBus();
+    recorder = new InMemoryTenantPurgeFailureRecorder();
+    useCase = new RecordingPurgeTenantStorage();
+    // The handler calls only `execute()`; the recorder stands in for the class without its dependencies.
+    handler = new TenantPurgeStorageHandler(
+      useCase as unknown as PurgeTenantStorageUseCase,
+      bus,
+      recorder,
+    );
+  });
+
+  it('subscribes only to TenantPurgeRequested, never the root event, with skipWhenSuspended false', () => {
+    handler.onModuleInit();
+
+    expect(bus.subscriptions).toHaveLength(1);
+    expect(bus.subscriptions[0]).toMatchObject({
+      eventName: 'TenantPurgeRequested',
+      consumerName: 'purge-tenant-storage',
+      options: { skipWhenSuspended: false },
+    });
+  });
+
+  it('calls exactly one use case and passes the event correlationId and reason through', async () => {
+    const event = new TenantPurgeRequestedEventBuilder()
+      .withTenantId('tenant-a')
+      .withPurgeJobId('job-1')
+      .withCorrelationId('corr-7')
+      .withReason('SELF_SERVICE_DISCARD')
+      .build();
+
+    await handler.handle(event);
+
+    expect(useCase.inputs).toEqual([
+      {
+        tenantId: 'tenant-a',
+        purgeJobId: 'job-1',
+        correlationId: 'corr-7',
+        reason: 'SELF_SERVICE_DISCARD',
+      },
+    ]);
+  });
+
+  it('prefixes a transient error with [STORAGE] and rethrows so the message is redelivered', async () => {
+    useCase.failWith = new Error('gcs unavailable');
+
+    const thrown = await handler
+      .handle(new TenantPurgeRequestedEventBuilder().build())
+      .catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(TenantPurgeParticipantError);
+    expect((thrown as Error).message).toBe('[STORAGE] gcs unavailable');
+    expect(recorder.failures).toEqual([]);
+  });
+
+  it('records a permanent database error on the job as STORAGE and acknowledges', async () => {
+    useCase.failWith = Object.assign(new Error('violates check'), {
+      code: '23514',
+      constraint: 'CHK_shared_tenant_purge_work_counts',
+    });
+    const event = new TenantPurgeRequestedEventBuilder()
+      .withTenantId('tenant-a')
+      .withPurgeJobId('job-1')
+      .build();
+
+    await expect(handler.handle(event)).resolves.toBeUndefined();
+
+    expect(recorder.failures).toEqual([
+      {
+        tenantId: 'tenant-a',
+        jobId: 'job-1',
+        participant: 'STORAGE',
+        code: 'CHECK_VIOLATION',
+        constraint: 'CHK_shared_tenant_purge_work_counts',
+      },
+    ]);
+  });
+});

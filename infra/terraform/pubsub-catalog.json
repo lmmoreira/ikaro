@@ -305,7 +305,8 @@
   {
     "event": "TenantPurgeRequested",
     "consumers": [
-      "audit-log"
+      "audit-log",
+      "purge-tenant-storage"
     ]
   },
   {

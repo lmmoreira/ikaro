@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { Storage } from '@google-cloud/storage';
+import { InvalidStoragePrefixError } from '../../domain/invalid-storage-prefix.error';
 import { GcsSignedUrlAdapter } from './gcs-signed-url.adapter';
 
 jest.mock('@google-cloud/storage');
@@ -22,6 +23,7 @@ describe('GcsSignedUrlAdapter', () => {
   let mockBucket: jest.Mock;
   let mockDelete: jest.Mock;
   let mockCopy: jest.Mock;
+  let mockGetFiles: jest.Mock;
 
   function makeConfig(overrides: Record<string, string | undefined> = {}): ConfigService {
     return {
@@ -50,7 +52,12 @@ describe('GcsSignedUrlAdapter', () => {
     });
     mockBucketExists = jest.fn().mockResolvedValue([true]);
     mockCreateBucket = jest.fn().mockResolvedValue(undefined);
-    mockBucket = jest.fn().mockReturnValue({ exists: mockBucketExists, file: mockFile });
+    mockGetFiles = jest.fn().mockResolvedValue([[]]);
+    mockBucket = jest.fn().mockReturnValue({
+      exists: mockBucketExists,
+      file: mockFile,
+      getFiles: mockGetFiles,
+    });
 
     MockStorage.mockImplementation(
       () =>
@@ -321,6 +328,68 @@ describe('GcsSignedUrlAdapter', () => {
       const service = makeService({});
       await service.delete('tenants/t1/uploads/uuid/car.jpg');
       expect(mockDelete).toHaveBeenCalledWith({ ignoreNotFound: true });
+    });
+  });
+
+  describe('deletePrefix()', () => {
+    const listed = (count: number) => Array.from({ length: count }, () => ({ delete: mockDelete }));
+
+    it('lists one page under the prefix with the cap, deletes each file and returns the count', async () => {
+      mockGetFiles.mockResolvedValue([listed(3)]);
+      const service = makeService({});
+
+      const deleted = await service.deletePrefix('tenants/t1/', 'private', 1000);
+
+      expect(deleted).toBe(3);
+      expect(mockBucket).toHaveBeenCalledWith('ikaro-local');
+      expect(mockGetFiles).toHaveBeenCalledWith({
+        prefix: 'tenants/t1/',
+        maxResults: 1000,
+        autoPaginate: false,
+      });
+      expect(mockDelete).toHaveBeenCalledTimes(3);
+      expect(mockDelete).toHaveBeenCalledWith({ ignoreNotFound: true });
+    });
+
+    it('uses the public bucket when asked and returns 0 for a missing prefix', async () => {
+      const service = makeService({});
+
+      await expect(service.deletePrefix('tenants/t1/', 'public', 10)).resolves.toBe(0);
+
+      expect(mockBucket).toHaveBeenCalledWith('ikaro-local-public');
+      expect(mockDelete).not.toHaveBeenCalled();
+    });
+
+    it('deletes a page larger than its concurrency in slices', async () => {
+      mockGetFiles.mockResolvedValue([listed(120)]);
+      const service = makeService({});
+
+      await expect(service.deletePrefix('tmp/t1/', 'private', 1000)).resolves.toBe(120);
+
+      expect(mockDelete).toHaveBeenCalledTimes(120);
+    });
+
+    it.each(['', 'tenants/t1', 'tenants/', '/'])(
+      'refuses the prefix %j before any call',
+      async (prefix) => {
+        const service = makeService({});
+
+        await expect(service.deletePrefix(prefix, 'private', 10)).rejects.toThrow(
+          InvalidStoragePrefixError,
+        );
+
+        expect(mockGetFiles).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([0, -1, 1.5, Number.NaN])('refuses maxObjects %p', async (maxObjects) => {
+      const service = makeService({});
+
+      await expect(service.deletePrefix('tenants/t1/', 'private', maxObjects)).rejects.toThrow(
+        RangeError,
+      );
+
+      expect(mockGetFiles).not.toHaveBeenCalled();
     });
   });
 });

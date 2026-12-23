@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { InvalidStoragePrefixError } from '../../domain/invalid-storage-prefix.error';
 import { GcsSignedUrlAdapter } from './gcs-signed-url.adapter';
 
 // Exercises the real adapter against the real fake-gcs-server emulator started in
@@ -109,5 +110,73 @@ describe('GcsSignedUrlAdapter (integration — real GCS emulator)', () => {
     expect(adapter.getPublicUrl(filePath)).toBe(
       `${process.env['GCS_PUBLIC_BASE_URL']}/${process.env['GCS_PUBLIC_BUCKET_NAME']}/${filePath}`,
     );
+  });
+
+  describe('deletePrefix()', () => {
+    async function put(path: string, bucket: 'private' | 'public'): Promise<void> {
+      const { signedUrl } = await adapter.generateWriteSignedUrl(path, 'text/plain', bucket);
+      const res = await fetch(signedUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'text/plain' },
+        body: 'x',
+      });
+      expect(res.status).toBe(200);
+    }
+
+    const uniqueTenant = () => `delete-prefix-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+    it('drains a prefix in bounded calls, returns the exact count per call, then 0, and keeps another tenant', async () => {
+      const tenant = uniqueTenant();
+      const other = uniqueTenant();
+      const prefix = `tenants/${tenant}/`;
+      for (let index = 0; index < 5; index++)
+        await put(`${prefix}bookings/b${index}.txt`, 'private');
+      await put(`tenants/${other}/bookings/keep.txt`, 'private');
+
+      const first = await adapter.deletePrefix(prefix, 'private', 2);
+      const second = await adapter.deletePrefix(prefix, 'private', 2);
+      const third = await adapter.deletePrefix(prefix, 'private', 2);
+      const fourth = await adapter.deletePrefix(prefix, 'private', 2);
+
+      expect([first, second, third, fourth]).toEqual([2, 2, 1, 0]);
+      await expect(adapter.exists(`${prefix}bookings/b0.txt`, 'private')).resolves.toBe(false);
+      await expect(adapter.exists(`tenants/${other}/bookings/keep.txt`, 'private')).resolves.toBe(
+        true,
+      );
+      await adapter.deletePrefix(`tenants/${other}/`, 'private', 10);
+    });
+
+    it('deletes in the named bucket only', async () => {
+      const tenant = uniqueTenant();
+      const path = `tenants/${tenant}/hotsite/hero.txt`;
+      await put(path, 'private');
+      await put(path, 'public');
+
+      await expect(adapter.deletePrefix(`tenants/${tenant}/`, 'public', 10)).resolves.toBe(1);
+
+      await expect(adapter.exists(path, 'public')).resolves.toBe(false);
+      await expect(adapter.exists(path, 'private')).resolves.toBe(true);
+      await adapter.deletePrefix(`tenants/${tenant}/`, 'private', 10);
+    });
+
+    it('returns 0 for a prefix that holds nothing', async () => {
+      await expect(adapter.deletePrefix(`tenants/${uniqueTenant()}/`, 'private', 10)).resolves.toBe(
+        0,
+      );
+    });
+
+    it('refuses a prefix without the trailing slash, so one tenant id can never match another', async () => {
+      const tenant = uniqueTenant();
+      await put(`tenants/${tenant}0/bookings/other.txt`, 'private');
+
+      await expect(adapter.deletePrefix(`tenants/${tenant}`, 'private', 10)).rejects.toThrow(
+        InvalidStoragePrefixError,
+      );
+
+      await expect(
+        adapter.exists(`tenants/${tenant}0/bookings/other.txt`, 'private'),
+      ).resolves.toBe(true);
+      await adapter.deletePrefix(`tenants/${tenant}0/`, 'private', 10);
+    });
   });
 });
