@@ -12,7 +12,7 @@ export interface SemanticTokens {
 }
 
 const COMMENT = /\/\*[\s\S]*?\*\//g;
-const DECLARATION = /(--[a-z0-9-]+)\s*:\s*([^;]+);/g;
+const DECLARATION = /(--[a-z0-9-]+)\s*:([^;]+);/g;
 
 // The text between the braces of the first block that starts with `opener`, nesting respected.
 function blockBody(css: string, opener: RegExp): string {

@@ -30,7 +30,7 @@ const GRAY_200 = 'oklch(92.8% 0.006 264.531)';
 // The tokens the product renders: retuned from the old slate hex values to the palette the
 // components actually use (TD58 Story 7).
 const RETUNED: Record<string, string> = {
-  '--primary': 'oklch(54.6% 0.245 262.881)', // blue-600
+  '--primary': 'oklch(54% 0.245 262.881)', // blue-600, darkened for the hover contrast
   '--ring': 'oklch(62.3% 0.214 259.815)', // blue-500
   '--secondary': GRAY_200,
   '--muted': 'oklch(96.7% 0.003 264.542)', // gray-100

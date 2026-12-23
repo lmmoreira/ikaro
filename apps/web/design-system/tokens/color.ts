@@ -17,9 +17,9 @@ function encode(channel: number): number {
 
 function parseHex(hex: string): LinearRgb {
   const digits =
-    hex.length === 4 ? [...hex.slice(1)].map((digit) => digit + digit).join('') : hex.slice(1);
+    hex.length === 4 ? hex.slice(1).replaceAll(/./g, (digit) => digit + digit) : hex.slice(1);
   const channels = [0, 2, 4].map((start) =>
-    decode(parseInt(digits.slice(start, start + 2), 16) / 255),
+    decode(Number.parseInt(digits.slice(start, start + 2), 16) / 255),
   );
   return [channels[0], channels[1], channels[2]];
 }

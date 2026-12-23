@@ -39,7 +39,7 @@
     {
       "file": "semantic.css",
       "name": "--primary",
-      "value": "oklch(54.6% 0.245 262.881)",
+      "value": "oklch(54% 0.245 262.881)",
       "origin": "apps/web/app/globals.css (:root and @theme inline)"
     },
     {
@@ -489,7 +489,7 @@
     {
       "file": "ik-tokens.css",
       "name": "--ik-primary",
-      "value": "oklch(54.6% 0.245 262.881)",
+      "value": "oklch(54% 0.245 262.881)",
       "origin": "app/globals.css --primary"
     },
     {

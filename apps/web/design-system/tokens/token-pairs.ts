@@ -52,9 +52,14 @@ const nonText = (
   usedBy,
 });
 
-// Pairs drawn only while a control is disabled: WCAG 1.4.3 exempts inactive components, so they
-// are not measured. Named here so the scan in `contrast.spec.ts` knows they were reviewed.
-export const EXEMPT_PAIRS: readonly string[] = ['subtle-foreground|muted'];
+// Combinations the scan in `contrast.spec.ts` finds in a class list that are not a measurable pair:
+// a disabled control (WCAG 1.4.3 exempts inactive components) or the branches of a conditional.
+// Each is reviewed and named with its reason.
+export const REVIEWED_NOT_PAIRS: Record<string, string> = {
+  'subtle-foreground|muted': 'disabled control: exempt from WCAG 1.4.3 (pill-select.tsx)',
+  'primary-foreground|background':
+    'two branches of one conditional class list, never drawn together (filter-chip.tsx)',
+};
 
 export const TOKEN_PAIRS: readonly TokenPair[] = [
   text('--foreground', '--background', 'rest', [
@@ -73,6 +78,13 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
     'filter-chip.tsx',
     'pill-select.tsx',
   ]),
+  {
+    foreground: { token: '--primary-foreground' },
+    background: { token: '--primary', alpha: 0.9, over: '--background' },
+    role: 'text',
+    state: 'hover',
+    usedBy: ['button.tsx'],
+  },
   text('--secondary-foreground', '--secondary', 'rest', ['button.tsx', 'badge.tsx']),
   text('--destructive-foreground', '--destructive', 'rest', ['button.tsx', 'badge.tsx']),
   text('--accent-foreground', '--accent', 'rest', ['button.tsx', 'pill-multi-select.tsx']),

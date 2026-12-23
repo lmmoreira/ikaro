@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type LinearRgb, compositeOver, contrastRatio, parseColor } from './color';
 import { readSemanticTokens } from './read-semantic-tokens';
-import { EXEMPT_PAIRS, REQUIRED_RATIO, TOKEN_PAIRS, type PairColor } from './token-pairs';
+import { REVIEWED_NOT_PAIRS, REQUIRED_RATIO, TOKEN_PAIRS, type PairColor } from './token-pairs';
 
 const webRoot = join(__dirname, '..', '..');
 const globalsCss = readFileSync(join(webRoot, 'app/globals.css'), 'utf8');
@@ -19,6 +19,30 @@ function colorOf({ token, alpha, over }: PairColor): LinearRgb {
     : compositeOver(color, alpha, colorOf({ token: over }));
 }
 
+// Every class list a source file builds: each quoted string (single, double or template quote,
+// over several lines), plus the strings inside one `cn(...)` or `clsx(...)` call joined into one
+// list, because the arguments of a call are applied to the same element.
+export function classLists(source: string): string[] {
+  const literal = /'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g;
+  const strings = (text: string): string[] =>
+    [...text.matchAll(literal)].map(
+      ([, single, double, template]) => single ?? double ?? template ?? '',
+    );
+  const lists = strings(source);
+  for (const call of source.matchAll(/\b(?:cn|clsx)\(/g)) {
+    let depth = 1;
+    let index = call.index + call[0].length;
+    const start = index;
+    while (depth > 0 && index < source.length) {
+      if (source[index] === '(') depth += 1;
+      if (source[index] === ')') depth -= 1;
+      index += 1;
+    }
+    lists.push(strings(source.slice(start, index - 1)).join(' '));
+  }
+  return lists;
+}
+
 describe('design token contrast (WCAG 2.2 AA)', () => {
   it.each(
     TOKEN_PAIRS.map(
@@ -33,6 +57,23 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
   it('lists every pair once', () => {
     const keys = TOKEN_PAIRS.map((p) => `${p.foreground.token}|${p.background.token}|${p.state}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  describe('classLists', () => {
+    it('reads single, double and template quotes and joins the strings of a cn() call', () => {
+      const lists = classLists(
+        "const a = 'text-muted-foreground'; const b = \"bg-muted\"; const c = cn('text-primary', cond && `bg-accent`);",
+      );
+      expect(lists).toContain('text-muted-foreground');
+      expect(lists).toContain('bg-muted');
+      expect(lists).toContain('text-primary bg-accent');
+    });
+
+    it('reads a template literal that spans lines', () => {
+      expect(classLists('const a = `text-primary\n  bg-accent`;')).toContain(
+        'text-primary\n  bg-accent',
+      );
+    });
   });
 
   it('fails a pair that falls under its threshold (negative control)', () => {
@@ -56,18 +97,16 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
     );
     const known = new Set([
       ...TOKEN_PAIRS.map((p) => `${p.foreground.token.slice(2)}|${p.background.token.slice(2)}`),
-      ...EXEMPT_PAIRS,
+      ...Object.keys(REVIEWED_NOT_PAIRS),
     ]);
     const uiDir = join(webRoot, 'shared/components/ui');
     const unclassified: string[] = [];
     for (const file of readdirSync(uiDir).filter(
       (f) => f.endsWith('.tsx') && !f.endsWith('.spec.tsx'),
     )) {
-      const source = readFileSync(join(uiDir, file), 'utf8');
-      for (const [, single, template] of [...source.matchAll(/'([^'\n]*)'|`([^`\n]*)`/g)]) {
-        const literal = single ?? template ?? '';
-        for (const [, text] of literal.matchAll(textClass)) {
-          for (const [, surface] of literal.matchAll(surfaceClass)) {
+      for (const classList of classLists(readFileSync(join(uiDir, file), 'utf8'))) {
+        for (const [, text] of classList.matchAll(textClass)) {
+          for (const [, surface] of classList.matchAll(surfaceClass)) {
             if (!known.has(`${text}|${surface}`))
               unclassified.push(`${file}: text-${text} on bg-${surface}`);
           }
