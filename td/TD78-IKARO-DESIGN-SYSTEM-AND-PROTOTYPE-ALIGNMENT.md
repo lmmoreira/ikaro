@@ -210,7 +210,7 @@ Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-ba
 - **Independent review:** Codex, 1 round, partial, `VERDICT: BLOCKED_NEEDS_DECISION` — 2 Important accepted (defect rule vs no-production-change line, explicit pilot rows for dialog, branded step and static CSS), 1 added question settled by the user (decision 3).
 - **Not verified:** Storybook support for Next 16.4, Vite 8, Vitest 4 and Tailwind 4; Ladle with React 19 and Vite 8; that any fixture render works; font and OS determinism; real CI cost; collisions of a top-level `design-system/` root with tool globs.
 
-### Story 3 — Design-system entry doc: contexts, lifecycle, ownership, target layout
+### Story 3 — Design-system entry doc: contexts, lifecycle, ownership, target layout ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** Story 1 inventory and Story 2 decision record; `journeys/README.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § The `--ba-*` exception; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (the branding sections).
