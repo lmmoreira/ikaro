@@ -14,6 +14,16 @@ const names = [
   'hotsite-shell-customer',
   'hotsite-shell-staff',
   'hotsite-shell-footer',
+  'hotsite-module-hero',
+  'hotsite-module-about',
+  'hotsite-module-booking-cta',
+  'hotsite-module-contact',
+  'hotsite-module-content-block',
+  'hotsite-module-gallery',
+  'hotsite-module-lead-form',
+  'hotsite-module-service-list',
+  'hotsite-module-testimonials',
+  'hotsite-module-trial-signup-cta',
 ];
 for (const n of names) {
   test(`${n}`, async ({ page }, info) => {

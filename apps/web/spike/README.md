@@ -8,7 +8,7 @@ when the browser matching the installed Playwright version is present.
 node spike/build-css.mjs
 
 # Q1 + Q4 render real screens and shells from fixtures to static HTML (jsdom, no app, no stack)
-./node_modules/.bin/vitest run spike/render-static.spec.tsx spike/render-hotsite-shell.spec.tsx
+./node_modules/.bin/vitest run spike/render-static.spec.tsx spike/render-hotsite-shell.spec.tsx spike/render-hotsite-modules.spec.tsx
 
 # Q3 visual comparison, Playwright toHaveScreenshot at threshold 0 (first run: add --update-snapshots)
 ./node_modules/.bin/playwright test -c spike/pw/playwright.spike.config.ts
