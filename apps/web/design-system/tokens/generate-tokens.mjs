@@ -13,16 +13,25 @@ const webRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outputDir = join(webRoot, '..', '..', 'design-system', 'tokens');
 const check = process.argv.includes('--check');
 
-const loaded = await loadConfigFromFile({ command: 'serve', mode: 'test' }, join(webRoot, 'vitest.config.ts'));
+const loaded = await loadConfigFromFile(
+  { command: 'serve', mode: 'test' },
+  join(webRoot, 'vitest.config.ts'),
+);
 if (!loaded) throw new Error('apps/web/vitest.config.ts not found');
-const { module } = await runnerImport(join(webRoot, 'design-system/tokens/generate-token-files.ts'), {
-  root: webRoot,
-  plugins: loaded.config.plugins,
-  resolve: { alias: loaded.config.resolve?.alias },
-});
+const { module } = await runnerImport(
+  join(webRoot, 'design-system/tokens/generate-token-files.ts'),
+  {
+    root: webRoot,
+    plugins: loaded.config.plugins,
+    resolve: { alias: loaded.config.resolve?.alias },
+  },
+);
 const inputs = {
   globalsCss: readFileSync(join(webRoot, 'app/globals.css'), 'utf8'),
-  tailwindThemeCss: readFileSync(createRequire(import.meta.url).resolve('tailwindcss/theme.css'), 'utf8'),
+  tailwindThemeCss: readFileSync(
+    createRequire(import.meta.url).resolve('tailwindcss/theme.css'),
+    'utf8',
+  ),
 };
 const files = module.generateTokenFiles(inputs);
 
@@ -33,7 +42,9 @@ const stale = files.filter((file) => {
 
 if (check) {
   if (stale.length > 0) {
-    console.error(`Stale generated tokens: ${stale.map((file) => file.path).join(', ')}. Run: pnpm design-system:tokens`);
+    console.error(
+      `Stale generated tokens: ${stale.map((file) => file.path).join(', ')}. Run: pnpm design-system:tokens`,
+    );
     process.exit(1);
   }
   console.log('Generated tokens are up to date.');
