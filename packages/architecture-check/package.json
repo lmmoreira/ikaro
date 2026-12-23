@@ -13,7 +13,8 @@
     "test:cov": "jest --coverage",
     "check": "tsc -p tsconfig.json && node --max-old-space-size=4096 dist/cli.js",
     "docs-for": "tsc -p tsconfig.json && node dist/docs-for.js",
-    "english-names": "tsc -p tsconfig.json && node dist/english-names-cli.js"
+    "english-names": "tsc -p tsconfig.json && node dist/english-names-cli.js",
+    "journey-inventory": "tsc -p tsconfig.json && node dist/journey-inventory-cli.js"
   },
   "dependencies": {
     "picomatch": "^4.0.7",
