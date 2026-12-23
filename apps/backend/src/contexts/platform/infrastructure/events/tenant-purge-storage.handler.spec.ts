@@ -1,4 +1,7 @@
-import { TenantPurgeRequestedEventBuilder } from '../../../../test/builders/shared';
+import {
+  TenantPurgeRequestedEventBuilder,
+  TenantPurgeRootRequestedEventBuilder,
+} from '../../../../test/builders/shared';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantPurgeFailureRecorder } from '../../../../test/infrastructure/in-memory-tenant-purge-failure-recorder';
 import { TenantPurgeParticipantError } from '../../../../shared/purge/tenant-purge-work.errors';
@@ -101,5 +104,25 @@ describe('TenantPurgeStorageHandler', () => {
         constraint: 'CHK_shared_tenant_purge_work_counts',
       },
     ]);
+  });
+
+  it('runs the use case when the bus delivers the event to its registered subscription', async () => {
+    handler.onModuleInit();
+    const event = new TenantPurgeRequestedEventBuilder().withTenantId('tenant-a').build();
+
+    await bus.subscriptions[0]?.handler(event);
+
+    expect(useCase.inputs).toHaveLength(1);
+    expect(useCase.inputs[0]?.tenantId).toBe('tenant-a');
+  });
+
+  it('refuses the root event: it carries no reason and STORAGE never runs with the root', async () => {
+    const thrown = await handler
+      .handle(new TenantPurgeRootRequestedEventBuilder().build())
+      .catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(TenantPurgeParticipantError);
+    expect((thrown as Error).message).toContain('received TenantPurgeRootRequested');
+    expect(useCase.inputs).toEqual([]);
   });
 });
