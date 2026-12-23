@@ -19,9 +19,12 @@ export interface TenantStoragePrefix {
  */
 export function tenantStoragePrefixes(tenantId: string): readonly TenantStoragePrefix[] {
   if (!isUuidV7(tenantId)) throw new InvalidStoragePrefixError(`tenants/${tenantId}/`);
+  // Object names are case-sensitive and `uuidv7()` writes them lowercase, while an operator route
+  // can hand over an uppercase id: build the prefixes from the lowercase form.
+  const id = tenantId.toLowerCase();
   return [
-    { bucket: 'private', prefix: `tenants/${tenantId}/`, countKey: 'gcs_private_tenants' },
-    { bucket: 'public', prefix: `tenants/${tenantId}/`, countKey: 'gcs_public_tenants' },
-    { bucket: 'private', prefix: `tmp/${tenantId}/`, countKey: 'gcs_private_tmp' },
+    { bucket: 'private', prefix: `tenants/${id}/`, countKey: 'gcs_private_tenants' },
+    { bucket: 'public', prefix: `tenants/${id}/`, countKey: 'gcs_public_tenants' },
+    { bucket: 'private', prefix: `tmp/${id}/`, countKey: 'gcs_private_tmp' },
   ];
 }

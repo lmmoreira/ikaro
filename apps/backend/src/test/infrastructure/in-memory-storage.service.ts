@@ -82,7 +82,7 @@ export class InMemoryStorageService implements IStorageService {
 
   /** The paths still stored in one bucket, sorted. */
   objectsIn(bucket: StorageBucket): string[] {
-    return [...this.bucketPaths[bucket]].sort();
+    return [...this.bucketPaths[bucket]].sort((first, second) => first.localeCompare(second));
   }
 
   async deletePrefix(prefix: string, bucket: StorageBucket, maxObjects: number): Promise<number> {
@@ -96,7 +96,10 @@ export class InMemoryStorageService implements IStorageService {
       .slice(0, maxObjects);
     for (const path of matching) {
       this.bucketPaths[bucket].delete(path);
-      this.existingPaths.delete(path);
+      // `exists()` is bucket-blind: the path stays existing while the other bucket still holds it.
+      if (!this.bucketPaths.private.has(path) && !this.bucketPaths.public.has(path)) {
+        this.existingPaths.delete(path);
+      }
     }
     return matching.length;
   }

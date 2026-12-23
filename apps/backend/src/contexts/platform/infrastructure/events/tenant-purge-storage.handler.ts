@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/ports/tenant-purge-failure-recorder.port';
 import { TenantPurgeRequested } from '../../../../shared/purge/events/tenant-purge-requested.event';
 import type { PurgeParticipant } from '../../../../shared/purge/purge-participants';
+import { PURGE_REASONS } from '../../../../shared/purge/purge-reason';
 import {
   TenantPurgeParticipantHandler,
   type TenantPurgePhaseEvent,
@@ -45,15 +46,21 @@ export class TenantPurgeStorageHandler extends TenantPurgeParticipantHandler<Pur
   }
 
   protected toInput(event: TenantPurgePhaseEvent): PurgeTenantStorageUseCaseInput {
-    // Subscribed to `TenantPurgeRequested` only, so the root event (no `reason`) never arrives.
-    if (!(event instanceof TenantPurgeRequested)) {
-      throw new TypeError(`TenantPurgeStorageHandler received ${event.eventName}`);
+    // A delivery is the parsed JSON of the envelope (a plain object, never a class instance), so
+    // the event is recognised by its name and payload, not by `instanceof`.
+    const reason = PURGE_REASONS.find(
+      (candidate) =>
+        event.eventName === TenantPurgeRequested.name &&
+        candidate === (event.data as { reason?: unknown }).reason,
+    );
+    if (reason === undefined) {
+      throw new TypeError(`TenantPurgeStorageHandler cannot run ${event.eventName}`);
     }
     return {
       tenantId: event.tenantId,
       purgeJobId: event.data.purgeJobId,
       correlationId: event.correlationId,
-      reason: event.data.reason,
+      reason,
     };
   }
 

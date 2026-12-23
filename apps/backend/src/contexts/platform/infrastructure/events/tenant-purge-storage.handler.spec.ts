@@ -122,7 +122,39 @@ describe('TenantPurgeStorageHandler', () => {
       .catch((error: unknown) => error);
 
     expect(thrown).toBeInstanceOf(TenantPurgeParticipantError);
-    expect((thrown as Error).message).toContain('received TenantPurgeRootRequested');
+    expect((thrown as Error).message).toContain('cannot run TenantPurgeRootRequested');
+    expect(useCase.inputs).toEqual([]);
+  });
+
+  it('accepts the envelope as Pub/Sub delivers it: parsed JSON, not a class instance', async () => {
+    const event = new TenantPurgeRequestedEventBuilder()
+      .withTenantId('tenant-a')
+      .withPurgeJobId('job-1')
+      .withCorrelationId('corr-9')
+      .withReason('SUSPENSION_AGE')
+      .build();
+    const delivered = JSON.parse(JSON.stringify(event)) as typeof event;
+
+    await handler.handle(delivered);
+
+    expect(useCase.inputs).toEqual([
+      {
+        tenantId: 'tenant-a',
+        purgeJobId: 'job-1',
+        correlationId: 'corr-9',
+        reason: 'SUSPENSION_AGE',
+      },
+    ]);
+  });
+
+  it('refuses a request event whose reason is missing or unknown', async () => {
+    const event = new TenantPurgeRequestedEventBuilder().build();
+    const delivered = JSON.parse(JSON.stringify(event)) as { data: Record<string, unknown> };
+    delivered.data['reason'] = 'NOT_A_REASON';
+
+    await expect(handler.handle(delivered as unknown as typeof event)).rejects.toThrow(
+      '[STORAGE] TenantPurgeStorageHandler cannot run TenantPurgeRequested',
+    );
     expect(useCase.inputs).toEqual([]);
   });
 });

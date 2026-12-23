@@ -10,7 +10,7 @@ export function assertStoragePrefix(prefix: string): void {
   const segments = prefix.split('/');
   // `a/b/` splits into ['a', 'b', '']: the last entry is the empty one after the trailing slash.
   const isFolderPath = segments.length >= 3 && segments.at(-1) === '';
-  if (!isFolderPath || segments.slice(0, -1).some((segment) => segment === '')) {
+  if (!isFolderPath || segments.slice(0, -1).includes('')) {
     throw new InvalidStoragePrefixError(prefix);
   }
 }

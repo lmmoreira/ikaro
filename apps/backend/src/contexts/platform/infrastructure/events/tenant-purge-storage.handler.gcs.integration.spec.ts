@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
+import { TenantPurgeRequested } from '../../../../shared/purge/events/tenant-purge-requested.event';
 import { TenantPurgeContextCompleted } from '../../../../shared/purge/events/tenant-purge-context-completed.event';
 import { STORAGE_SERVICE, IStorageService } from '../../../../shared/ports/storage.service.port';
 import { TenantPurgeRequestedEventBuilder } from '../../../../test/builders/shared';
@@ -77,14 +78,21 @@ describe('TenantPurgeStorageHandler (integration — real kit and real GCS emula
     return { tenantId, jobId, paths: placed.map(([path]) => path) };
   }
 
-  async function deliver(tenantId: string, jobId: string): Promise<void> {
+  /** The envelope as Pub/Sub hands it to a handler: parsed JSON, not the class instance. */
+  function envelope(tenantId: string, jobId: string): TenantPurgeRequested {
+    const event = new TenantPurgeRequestedEventBuilder()
+      .withTenantId(tenantId)
+      .withPurgeJobId(jobId)
+      .build();
+    return JSON.parse(JSON.stringify(event)) as TenantPurgeRequested;
+  }
+
+  async function deliver(event: TenantPurgeRequested): Promise<void> {
     const subscription = eventBus.subscriptions.find(
       (entry) => entry.consumerName === 'purge-tenant-storage',
     );
     if (!subscription) throw new Error('the STORAGE handler did not subscribe');
-    await subscription.handler(
-      new TenantPurgeRequestedEventBuilder().withTenantId(tenantId).withPurgeJobId(jobId).build(),
-    );
+    await subscription.handler(event);
   }
 
   function completionsFor(tenantId: string): TenantPurgeContextCompleted[] {
@@ -98,7 +106,7 @@ describe('TenantPurgeStorageHandler (integration — real kit and real GCS emula
     const a = await seedTenant();
     const b = await seedTenant();
 
-    await deliver(a.tenantId, a.jobId);
+    await deliver(envelope(a.tenantId, a.jobId));
 
     await expect(storage.exists(a.paths[0], 'private')).resolves.toBe(false);
     await expect(storage.exists(a.paths[1], 'private')).resolves.toBe(false);
@@ -117,11 +125,12 @@ describe('TenantPurgeStorageHandler (integration — real kit and real GCS emula
 
   it('re-emits the original counts on a second delivery without touching storage', async () => {
     const a = await seedTenant();
-    await deliver(a.tenantId, a.jobId);
+    const delivery = envelope(a.tenantId, a.jobId);
+    await deliver(delivery);
     // A write after the step completed: a replay must not look at storage, so it survives.
     await put(`tenants/${a.tenantId}/bookings/late.txt`, 'private');
 
-    await deliver(a.tenantId, a.jobId);
+    await deliver(delivery);
 
     const completions = completionsFor(a.tenantId);
     expect(completions).toHaveLength(2);

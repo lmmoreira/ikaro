@@ -360,13 +360,29 @@ describe('GcsSignedUrlAdapter', () => {
       expect(mockDelete).not.toHaveBeenCalled();
     });
 
-    it('deletes a page larger than its concurrency in slices', async () => {
+    it('deletes a page larger than its concurrency in slices of 50', async () => {
+      const releases: Array<() => void> = [];
+      mockDelete.mockImplementation(
+        () => new Promise<void>((resolve) => releases.push(() => resolve())),
+      );
       mockGetFiles.mockResolvedValue([listed(120)]);
       const service = makeService({});
 
-      await expect(service.deletePrefix('tmp/t1/', 'private', 1000)).resolves.toBe(120);
+      const deleted = service.deletePrefix('tmp/t1/', 'private', 1000);
+      await new Promise((resolve) => setImmediate(resolve));
 
+      expect(mockDelete).toHaveBeenCalledTimes(50);
+
+      releases.splice(0).forEach((release) => release());
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(mockDelete).toHaveBeenCalledTimes(100);
+
+      releases.splice(0).forEach((release) => release());
+      await new Promise((resolve) => setImmediate(resolve));
       expect(mockDelete).toHaveBeenCalledTimes(120);
+
+      releases.splice(0).forEach((release) => release());
+      await expect(deleted).resolves.toBe(120);
     });
 
     it.each(['', 'tenants/t1', 'tenants/', '/'])(

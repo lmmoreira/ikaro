@@ -13,6 +13,12 @@ describe('tenantStoragePrefixes', () => {
     ]);
   });
 
+  it('builds the prefixes from the lowercase id when handed an uppercase one', () => {
+    const tenantId = uuidv7();
+
+    expect(tenantStoragePrefixes(tenantId.toUpperCase())).toEqual(tenantStoragePrefixes(tenantId));
+  });
+
   it.each(['', 'tenant-a', '../x', 'tenants/', uuidv7() + '/'])(
     'rejects %j as a tenant id',
     (tenantId) => {
