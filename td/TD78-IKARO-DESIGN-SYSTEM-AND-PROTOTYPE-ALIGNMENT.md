@@ -125,19 +125,44 @@ Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-ba
 
 **Prototype references:** `journeys/{manager,staff,customer,guest,platform}/prototypes/`, `journeys/shared/`.
 **New migration / i18n keys / env vars / feature flags:** none.
-**Files to create/modify:**
-- `scripts/` — the inventory script (exact name in discovery; check existing `scripts/lib/`).
-- `docs/` — generated inventory summary (path agreed in Story 3; until then a path named in discovery).
+**Files to create/modify (locked in story-discovery, 2026-12-23):**
+- `packages/architecture-check/src/journey-inventory.ts` — create: pure `buildInventory(rootDir, reader)`, scanners, markdown renderer (sibling: `doc-tags.ts`, `docs-for.ts`).
+- `packages/architecture-check/src/journey-inventory-cli.ts` — create: CLI entry with `runJourneyInventory(argv, rootDir, io)` and fs reader (sibling: `docs-for.ts` shape, `english-names-cli.ts`).
+- `packages/architecture-check/src/journey-inventory.spec.ts` — create: Jest spec over temp fixture trees (sibling: `docs-for.spec.ts`).
+- `packages/architecture-check/package.json` — modify: script `journey-inventory` (explicit yes given in discovery).
+- `inventory.json` and `inventory.md` in a new `design-system` folder under `docs` — create: generated, committed snapshot (path may be moved by Story 3).
+- `packages/architecture-check/architecture-policy.json` — verify-only (`portugueseWords` is read, not edited).
 
 **Acceptance criteria — product:**
-- [ ] Every journey prototype file is accounted for with actor, journey, context and status or `unknown`; counts match `find journeys -path '*prototypes*' -name '*.html'`.
-- [ ] A reader can list the planned/draft journeys that Story 19 must cover and the shipped ones that Story 17 freezes.
-**Acceptance criteria — technical:**
+- [ ] Every journey prototype file is accounted for with actor, journey, context and status or `unknown`; counts match `find journeys -path '*prototypes*' -name '*.html'` (592 on 2026-12-22); `journeys/shared/*.html` is a separate kind.
+- [ ] A reader can list the planned/draft journeys that Story 19 must cover and the shipped ones that Story 17 freezes; a journey whose signals conflict is `unknown` with the reason, never shipped.
+- [ ] Each journey lists its UCs and story links and a manifest-readiness flag (Story 13/17 input); the overlap field is citation-based (`td/*.md` files and `docs/ANTI_PATTERNS.md` rows citing the journey folder slug or `journeys/<actor>/…` path).
+**Acceptance criteria — technical** (all in `packages/architecture-check/src/journey-inventory.spec.ts` unless stated):
 - Unit:
-  - [ ] Script spec over a small fixture tree: classifies a shipped, a planned and an unknown journey; counts inline styles and hex; reports a Portuguese path and a broken link.
-- E2E: none — no behaviour change.
-- [ ] Re-running produces byte-identical output on an unchanged tree.
-- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+  - [ ] Status: Status line, pages-table Status column and linked stories' done-state all agree → shipped / planned; any disagreement or no signal → `unknown` with reason; `GAP`/`EXISTS` markers are counted but never decide.
+  - [ ] A shipped journey whose prototype still carries `GAP` stays shipped and is reported with a marker signal count.
+  - [ ] Per-file metrics: inline `style=` count, total and distinct hex, `<style>` block, local CSS/JS, linked shared assets, size.
+  - [ ] Context: each actor folder, and a `customer-shell.css` / `tokens.css` link, maps to its context; ambiguous → `prototype-only`/`unknown` with reason.
+  - [ ] Components: `COMPONENT (GAP): X`, `COMPONENT: Y (EXISTS) — path` and `dev-notes.md` `## Screen N — … (`Component`)` headings parsed; none → empty.
+  - [ ] Portuguese path segment flagged from the policy words; English path clean; `contact` not flagged.
+  - [ ] Broken relative `href`/`src`/md link flagged; existing, anchor-only and absolute URLs not.
+  - [ ] Completeness: every `prototypes/**/*.html` appears exactly once and the kind counts equal a `find`-style count.
+  - [ ] Lists `shared/components/ui/*.tsx` without specs; a component under `features/**/components` imported from ≥2 distinct groups (`features/<f>`, `shells/<s>`, `shared`, `app`) is listed with its groups, one imported by a single group is not; a relative import is resolved.
+  - [ ] UCs and story IDs extracted from a journey `.md`; a journey without a parseable status or UC list gets `manifestReady: false`.
+  - [ ] Citations: a `td/*.md` citing a journey folder slug is listed under that journey; none → empty.
+  - [ ] Determinism: building twice, and with the reader's file order reversed, gives identical JSON and markdown; no timestamp, sha or absolute path in the output.
+  - [ ] CLI: `runJourneyInventory` writes both files and returns 0; unknown flag → 2.
+- Integration / tenant isolation / E2E: none — an offline script reading no tenant data.
+- [ ] Manual, recorded in the PR body: on the real tree the JSON's prototype-html count equals the `find` count, and a second run leaves `git diff` empty.
+- [ ] Jest coverage of the new module ≥80% (`pnpm --filter @ikaro/architecture-check test:cov`; Sonar does not analyse this package); `tsc --noEmit`, lint and `pnpm architecture-check` clean.
+
+**Resolved during story-discovery (2026-12-23):**
+- **Pattern:** plain composition (pure builder + injected reader + thin CLI) — force: the spec runs on fixture trees without touching the repo and Story 14's `journey-integrity` detector reuses the scanner.
+- **Decisions:** 1. Home → `packages/architecture-check` TS CLI, not `scripts/*.cjs` (decided by: user; evidence: its Jest suite already runs in `pr-quality.yml`, Story 14 reuses it). 2. Status classification → combine Status line, pages table and story links; any conflict → `unknown`; markers never decide (user; 320 of 592 files carry markers and shipped screens still say GAP). 3. Outputs → generated JSON + md committed in the new `design-system` folder under `docs` as a snapshot, no staleness gate; package.json script approved (user). 4. Overlap → citation-based (user; only 2 TDs and 0 ANTI_PATTERNS rows cite `journeys/`). 5. Cross-feature component = ≥2 distinct importer groups, owner counted when a sibling file imports it (author). 6. Coverage AC reworded: Sonar does not cover this package (reviewer-independent, `sonar-project.properties`).
+- **Design review:** inventory generator — `InventoryReader` port → fs reader (CLI) · second adapter = in-memory/temp-tree reader in the spec · likely next changes: Story 14 detector reuses the scanner (2 files); new status keyword or context (1 file + a spec row). Not a hot path.
+- **Out of scope / Non-goals:** editing any prototype, freeze banner (Story 17), manifest (13), renames (18), CI gate on the snapshot (Story 14's ratchet).
+- **Independent review:** Codex, 1 round, partial (the report says it is incomplete), `VERDICT: BLOCKED_NEEDS_DECISION` — 2 Important accepted (pages-table/story-link signals, UC/story extraction and manifest-ready flag), 1 decision resolved by the user (conflict → unknown).
+- **Not verified:** the full status-keyword set (28 of 75 journey `.md` sampled; implementation extends it from the full run and leaves the rest `unknown`); that the new `design-system` folder under `docs` collides with no tool glob (run `pnpm architecture-check` first); scan runtime over 9.7 MB.
 
 ### Story 2 — Spike and decision record: render from real components, token pipeline, catalog tool
 **Agent:** frontend-ts
