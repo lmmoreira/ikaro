@@ -939,7 +939,14 @@ STORAGE is one of the nine participants (`tenant_purge_steps.participant = 'STOR
 - **Design review:** `deletePrefix` → `IStorageService` / `GcsSignedUrlAdapter` · second adapter `InMemoryStorageService` · provided by `StorageModule`. `PurgeTenantStorageUseCase` composes `TenantPurgeWorkService` and `STORAGE_SERVICE`. Likely next changes: a further prefix = one entry in `tenantStoragePrefixes` + one count key; another storage provider = a new adapter, no use-case change. Load: per-tenant job, off the request path, at most `STORAGE_BATCH_SIZE` objects per call and 40 s per delivery.
 - **Out of scope / Non-goals:** exact crash-proof counts; GCS soft-delete and CDN residuals; the real-bucket check (S25); the coordinator and the other participants.
 - **Independent review:** Codex, 1 round, final VERDICT: BLOCKED_NEEDS_DECISION (1 Critical, 1 Important; the Critical was the count rule, settled by the user; the Important accepted). The review was partial (it states it could not check every claim); the author verified the draft's claims against the code.
-- **Not verified:** that the fake-gcs-server emulator honours `maxResults` and `prefix` on listing (check first, in the adapter integration spec); whether `error-mapper-coverage` needs a policy entry; real GCS behaviour (S25).
+- **Not verified:** real GCS behaviour (S25). Checked at implementation: the emulator honours `maxResults` and `prefix` (adapter integration spec, 5 objects drained 2+2+1+0); `error-mapper-coverage` needed no policy entry.
+
+**Implementation deviations (2026-12-23):**
+- `deletePrefix` returns `{ listed, deleted }`, not one number: the drain ends when `listed` is 0, and the count records only `deleted` (an object that vanished between the listing and its delete, 404, is listed but not counted), so a count never overstates, as the acceptance criterion requires.
+- `STORAGE_BATCH_MARGIN_MS` (10 s): the kit checks the time budget before it records a batch, so a batch that ran past the deadline was deleted but never counted. The use case now calls `session.continueWith(checkpoint)` before a batch when less than the margin remains.
+- `apps/backend/src/shared/domain/assert-storage-prefix.ts` (+ spec) added: one guard both `deletePrefix` implementations call. It also refuses a single top-level folder (`tenants/`, `tmp/`), beyond the story's "empty or no trailing slash".
+- The handler integration spec is `tenant-purge-storage.handler.gcs.integration.spec.ts` (a real-storage spec must carry `gcs` in its name to run in the `integration-gcs` project).
+- **Root-cause fix folded in (S14's handler):** `TenantPurgeRootRequestedPlatformHandler` was wired to the event bus instead of its use case (the base class's `@Inject(EVENT_BUS)` shadows an undecorated first constructor parameter), so the first real root delivery would have thrown `execute is not a function`. Fixed with an explicit `@Inject(PurgeTenantRootUseCase)` and pinned by the new `tenant-purge-root-requested-platform.handler.integration.spec.ts` (mutation-checked: it fails without the fix); the rule is in `docs/ENGINEERING_RULES_BACKEND.md` § Event Handlers (Pub/Sub consumers).
 
 ---
 

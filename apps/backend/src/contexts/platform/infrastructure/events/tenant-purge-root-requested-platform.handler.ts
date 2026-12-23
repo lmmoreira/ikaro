@@ -25,6 +25,10 @@ export class TenantPurgeRootRequestedPlatformHandler extends TenantPurgeParticip
   protected readonly participant: PurgeParticipant = 'PLATFORM';
 
   constructor(
+    // Explicit `@Inject`: the base class's own `@Inject(EVENT_BUS)` sits at index 0 of the same
+    // inherited metadata array and would win over the reflected type of this parameter (without
+    // it Nest injected the event bus here and the first real delivery threw `execute is not a function`).
+    @Inject(PurgeTenantRootUseCase)
     private readonly purgeTenantRoot: PurgeTenantRootUseCase,
     @Inject(EVENT_BUS) eventBus: IEventBus,
     @Inject(TENANT_PURGE_FAILURE_RECORDER) failureRecorder: ITenantPurgeFailureRecorder,
