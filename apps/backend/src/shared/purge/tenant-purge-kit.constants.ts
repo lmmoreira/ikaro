@@ -1,7 +1,8 @@
 /**
  * Starting values of the tenant-purge participant kit (M27-S04). The plan leaves them to be tuned
- * against the largest staging tenant (plan/M27-TENANT-PURGE.md, Known open items; tuned in S06), so
- * they are code constants in one place and no participant carries an env var of its own.
+ * against the largest staging tenant (plan/M27-TENANT-PURGE.md, Known open items; tuned in the S25
+ * staging drill), so they are code constants in one place and no participant carries an env var of
+ * its own.
  */
 
 /** Rows one `deleteBatch(limit)` call may delete. */

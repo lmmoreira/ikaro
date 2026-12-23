@@ -143,6 +143,7 @@ const PERSISTENCE_BYPASS_IGNORES = [
   'src/contexts/booking/infrastructure/repositories/typeorm-feature-removal-blockers.repository.ts',
   'src/contexts/booking/infrastructure/repositories/typeorm-resource.repository.ts',
   'src/contexts/booking/infrastructure/repositories/typeorm-resource-occupancy.repository.ts',
+  'src/contexts/booking/infrastructure/repositories/typeorm-booking-tenant-eraser.repository.ts',
   'src/contexts/booking/infrastructure/repositories/typeorm-resource-occupancy.write-queries.ts',
   'src/contexts/booking/infrastructure/repositories/typeorm-resource-occupancy.read-queries.ts',
   'src/contexts/booking/infrastructure/repositories/typeorm-schedule-closure.repository.ts',
