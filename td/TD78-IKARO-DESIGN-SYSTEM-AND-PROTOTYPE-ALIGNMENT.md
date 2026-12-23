@@ -114,7 +114,7 @@ Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-ba
 
 ## Phase 0 — Measure and decide
 
-### Story 1 — Generated inventory and classification
+### Story 1 — Generated inventory and classification ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `journeys/README.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model; `docs/STORY_SCHEMA.md`.
@@ -678,6 +678,7 @@ Register the doc in the `architecture-check` doc-tag/orientation mechanism so `d
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
 - `DESIGN_SYSTEM.md` and the generated inventory; `journeys/README.md`; leftover shared assets removed; `apps/web/` only for fixes reconciliation proves.
+- Retire the Story 1 inventory tooling once the final reconciliation run is recorded in the handoff: delete `packages/architecture-check/src/journey-inventory-cli.ts`, its `journey-inventory` script in `packages/architecture-check/package.json`, and the committed snapshot under `docs/design-system/` (`inventory.json`, `inventory.md`); keep only the scanner and builder code that Story 14's `journey-integrity` check imports (`journey-inventory-scan.ts`, and what of `journey-inventory.ts` it uses), renamed if its name no longer fits. The inventory is a migration tool, so nothing may keep reading the snapshot after this (added after TD78-S01 merged).
 
 **Acceptance criteria — product:**
 - [ ] The final inventory shows zero unaccounted files and zero uncatalogued primitives without a tracked gap; Story 6b's baseline is empty or every remaining entry is a registered exemption with owner and review date.
@@ -689,3 +690,4 @@ Register the doc in the `architecture-check` doc-tag/orientation mechanism so `d
 - E2E: named journeys if production behaviour changes; otherwise none.
 - [ ] Full `journey-integrity`, `architecture-check`, hotsite-isolation and visual comparison suites green; documentation audit run (`/docs-audit` on the changed docs).
 - [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+- [ ] The Story 1 inventory CLI, its package script and the committed snapshot are deleted, no file or doc still points at them (`pnpm architecture-check` dead-pointer check clean), and the scanner code `journey-integrity` uses keeps its own spec.
