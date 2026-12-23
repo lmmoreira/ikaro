@@ -62,13 +62,13 @@ Decided with the user (2026-12-22):
 | Whether tier (b) TSX spec screens ship | Settled by the Story 2 record: tier (b) ships (D1) |
 | Visual-comparison tool, baseline storage, tolerance and CI cost (no screenshot infrastructure exists today; Story 4 needs it) | Settled by the Story 2 record: Playwright `toHaveScreenshot` at threshold 0, projected cost bound 6 runner-minutes; cross-host determinism stays open for Story 4 (D4, D7, O1); Story 6 records the per-entry tolerance |
 | Whether shell partials are rendered from the real components or authored once and guarded by a parity test | Settled by the Story 2 record: rendered from the real components by a generator (D2) |
-| Whether hotsite modules (server components that fetch their own data) can render from fixtures | Settled by the Story 2 record: the ten `*Module.tsx` files are props-driven (no `'use client'`, no fetch) and render from typed fixtures |
+| Whether hotsite modules (server components that fetch their own data) can render from fixtures | Settled by the Story 2 record for the two modules rendered (`HeroModule`, `AboutModule`) and for the hotsite shell (`HotsiteAuthBar` in five session states, plus `Footer`): all render from typed fixtures. The ten `*Module.tsx` files are props-driven by grep (no `'use client'`, no fetch), but the other eight are not rendered yet, and four of them call `useTranslations` (the harness already supplies that provider); rendering all ten is open item O7, owned by Story 5 |
 | Exact root names `design-system/` and `prototypes/` | Story 3 (must not collide with `.gitignore`, workspaces or lint globs) |
 | Boundary between design-system components and reusable feature components (`features/**/components`) and where the customer shell lives (`features/customer/components/`, not `shells/`) | Story 3 |
 | Where frozen journeys live (in place with banner vs an `archive/`-style path) | Story 17 discovery, with the user |
 | Cut of Story 19 into per-journey stories | Story 1 inventory output |
 
-Where the table says a story writes into `design-system/catalog/` (Stories 6 to 12), read it as the catalog folder inside `apps/web` that Story 3 names; only generated static output (HTML, CSS, markdown) lands in the top-level `design-system/` and `prototypes/` roots, which hold no TSX (Story 2 record, D6).
+Where the table says a story writes into `design-system/catalog/` (Stories 6 to 12), read it as the catalog folder inside `apps/web` that Story 3 names. The top-level `design-system/` and `prototypes/` roots hold **no TSX or TS source**: they take generated static output (HTML, CSS, the catalog tool's built JavaScript bundles and images, if Story 6 decides to commit the built catalog) and markdown (Story 2 record, D6).
 
 ## Dependencies
 
@@ -578,7 +578,7 @@ Register the doc in the `architecture-check` doc-tag/orientation mechanism so `d
 **Prototype references:** the pilot planned journey named in discovery.
 **New migration / i18n keys / env vars / feature flags:** none anticipated; copy lives in locale values in both locales.
 **Files to create/modify:**
-- `prototypes/<actor>/<journey>/` — pilot screens and fixtures; harness/provider wrapper and export script under `design-system/`; the pilot journey's manifest.
+- TSX screens, fixtures, the provider wrapper and the export script — in the catalog folder inside `apps/web` that Story 3 names (TSX stays in `apps/web`, where `@/`, lint and type-check apply; Story 2 record, D6); `prototypes/<actor>/<journey>/` — the exported static HTML and the pilot journey's manifest only.
 
 **Acceptance criteria — product:**
 - [ ] The pilot journey is clickable from its generated index, shows every state of its manifest, and a missing component is labelled `GAP` instead of imitated.

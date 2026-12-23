@@ -2,21 +2,32 @@
 
 **Date:** 2026-12-23 · **Story:** TD78-S02 (`td/TD78-IKARO-DESIGN-SYSTEM-AND-PROTOTYPE-ALIGNMENT.md`) · **Status:** decided; open items listed at the end.
 
-**Spike code:** branch `spike/td78-s02-render-catalog-pilots` at commit `4e165f30373ae9fbbfb2ce09a657bb30c4661f93`, pushed and kept, never merged. Every command below is in `apps/web/spike/README.md` on that branch.
+**Spike code:** branch `spike/td78-s02-render-catalog-pilots` at commit `6c2f03694cc702a70bc993c8edb116476e7ae7c8` (it adds the hotsite shell pilot to `4e165f30373ae9fbbfb2ce09a657bb30c4661f93`), pushed and kept, never merged. Every command below is in `apps/web/spike/README.md` on that branch.
 
-**Environment of every measurement:** 2 vCPU, 7 GB RAM, Ubuntu 26.04, Node 24.21.0, pnpm 11.1.1, Next 16.4.6 (Turbopack), Vite 8, Vitest 4.1.12, Tailwind 4, React 19, `@playwright/test` 1.65.1 driving the chromium headless shell build 1254 that was already on the host (the matching 1255 build was not installed). **Time used:** one working session of about 1 h of spike work, far inside the 3-day budget; no question is left unanswered.
+**Environment of every measurement:** 2 vCPU, 7 GB RAM, Ubuntu 26.04, Node 24.21.0, pnpm 11.1.1, Next 16.4.6 (Turbopack), Vite 8, Vitest 4.1.12, Tailwind 4, React 19, `@playwright/test` 1.65.1 driving the chromium headless shell build 1254 that was already on the host (the matching 1255 build was not installed). **Container check:** `mcr.microsoft.com/playwright:v1.65.1-noble` (Ubuntu 24.04, the same base as CI's `ubuntu-latest`; Chromium build 1255; image 3.67 GB), run as the host user against a scratch clone, never against the repository workspace.
+
+**Time used** (reconstructed from the session's tool timestamps; the pilots overlapped, so the windows do too; no question was left unanswered). The first pilot pass ran 15:57 to 16:23 UTC, about 26 minutes; repairs, the clean-clone check and the review-round additions came after.
+
+| Question | Window | Fixes needed before it worked |
+|---|---|---|
+| Q1 render from real components | 15:57 to 16:03 (about 6 min) | 1: the first spec resolved its output path with `import.meta.url`, which is not a `file:` URL under jsdom |
+| Q2 token and CSS pipeline | 15:59 to 16:03 (about 4 min) | none for the build; the isolation experiment ran once |
+| Q3 catalog tool and visual comparison | 16:00 to 16:23 (about 23 min, five pilots) | Playwright 1 (`{projectName}` in the snapshot path); Vitest browser 3 (CJS alias, config key, `optimizeDeps`); Ladle 0; Storybook 1 (a lint fix in `preview.tsx`); in-app route 2 (type-check, then the slug guard at push) |
+| Q4 static shells and hotsite | dashboard and customer shells 15:59 to 16:03; hotsite shell added after review, about 25 min including three compare runs and the isolation re-run | 0 |
+| Clean-clone reproduction | 16:43 to 16:50; route build repeated after review, about 10 min | 0 |
+| Cross-host container run (added after review) | about 12 min including the 65 s image pull | 0 |
 
 ## Decisions
 
 | # | Decision | Evidence |
 |---|---|---|
-| D1 | **Tier (b) ships.** A prototype screen can be a React screen built from the real components with fixtures, rendered to static HTML. | Q1, Q4: six screens and three shells rendered from the real components in 3.7 s. |
-| D2 | **Shell partials are rendered from the real components by a generator**, not authored once with a parity test. | Q4: `DashboardShell`, `CustomerShell` and hotsite modules render from fixtures with only a `next/navigation` stub. |
+| D1 | **Tier (b) ships.** A prototype screen can be a React screen built from the real components with fixtures, rendered to static HTML. | Q1, Q4: six screens render in 3.7 s, and the dashboard, customer and hotsite shells (header bar in five session states, footer) render from the real components. |
+| D2 | **Shell partials are rendered from the real components by a generator**, not authored once with a parity test. | Q4: `DashboardShell`, `CustomerShell`, `HotsiteAuthBar` (loading, signed out, customer, staff) and `Footer` render from fixtures with a `next/navigation` stub, plus a stubbed `fetch` for the hotsite bar (it reads `/api/session` in an effect). |
 | D3 | **Prototype stylesheet = the app's real Tailwind v4 entry compiled with PostCSS** (`@tailwindcss/postcss` on `app/globals.css`). | Q2: 116,002 bytes, 0.5 to 1.3 s, identical hash on repeat, no new dependency. |
-| D4 | **Visual comparison = Playwright `toHaveScreenshot`**, threshold 0 and `maxDiffPixels` 0, one baseline per project (viewport). Not Vitest browser mode. | Q3: no new dependency; 12 screens, three consecutive runs, zero diff. |
+| D4 | **Visual comparison = Playwright `toHaveScreenshot`**, threshold 0 and `maxDiffPixels` 0, one baseline per project (viewport). Not Vitest browser mode. | Q3: no new dependency; 22 screens (11 x 2 viewports), three consecutive runs, zero diff; the same baselines pass in an Ubuntu 24.04 container. |
 | D5 | **Catalog tool = Storybook 11 with `@storybook/nextjs-vite`.** Ladle is the named fallback; the in-app route is rejected; Histoire is rejected. Stories use CSF so the tool stays swappable. | Q3 matrix below. |
-| D6 | **Catalog code, harness and generators live in `apps/web`** (a new folder there, named by Story 3). The top-level `design-system/` and `prototypes/` roots hold **generated static output and docs only (HTML, CSS, markdown), no TSX.** | Q3 layout checks below. |
-| D7 | **Baselines and CI.** Baselines are committed beside the specs and are produced and compared only in one pinned browser build, in a container image shared by local runs and CI. Per-PR cost bound: at most 6 runner-minutes, in a job parallel to the existing ones (projected, see Q3). | Q3; cross-host determinism is open (O1). |
+| D6 | **Catalog code, harness and generators live in `apps/web`** (a new folder there, named by Story 3). The top-level `design-system/` and `prototypes/` roots hold **no TSX or TS source**: generated static output (HTML, CSS, and the catalog tool's built JavaScript bundles and images if Story 6 commits the built catalog) and markdown only. | Q3 layout checks below. |
+| D7 | **Baselines and CI.** Baselines are committed beside the specs and are produced and compared in one pinned image (`mcr.microsoft.com/playwright`, version equal to `@playwright/test`), shared by local runs and CI. Per-PR cost bound: at most 6 runner-minutes, in a job parallel to the existing ones (projected from the container measurements, see Q3). | Q3: baselines made on the host passed in the container at zero diff (22 of 22, twice); the CI run itself is still unmeasured (O6). |
 
 ## Q1. Render from the real components
 
@@ -27,9 +38,10 @@ Method: `apps/web/spike/render-static.spec.tsx` (Vitest, jsdom, the repo's exist
 | List screen | `ResourceListPage` with its real `useResources` hook | A `QueryClient` seeded under `['resources', tenantId, undefined]`, `TenantProvider`, `FormattingProvider`, `NextIntlClientProvider` with the real pt-BR messages, and a `next/navigation` stub | Renders correctly (filters, grouped rows, badges, actions). No hook mock and **no view/container split was needed**. |
 | Dialog | `ui/alert-dialog` | Same providers; a Radix portal renders into `document.body`, so the capture is `document.body.innerHTML` | Renders correctly with the overlay. |
 | Tenant-branded hotsite step | `ContactInfoFields` (branded inputs) | A wrapper whose `style` is `applyBranding(DEFAULT_HOTSITE_BRANDING)` | Renders with the `--ba-*` values, including the invalid-field state. |
-| Hotsite modules | `HeroModule`, `AboutModule` | Typed props only | Render. All ten `shells/hotsite/components/*Module.tsx` files have no `'use client'` and no fetch call (grep), so the TD's premise that "several fetch their own data" does not hold for them: their data comes through props. My `HeroModule` fixture was cast and rendered no headline, so fixtures must be typed from `@ikaro/types`. |
+| Hotsite modules | `HeroModule`, `AboutModule` | Typed props only | Render. All ten `shells/hotsite/components/*Module.tsx` files have no `'use client'` and no fetch call (grep), so the TD's premise that "several fetch their own data" does not hold for them: their data comes through props. **Only these two were rendered**; the other eight are props-driven by grep only, and four of them (`ContactModule`, `GalleryModule`, `TestimonialsModule`, `ServiceListModule`) call `useTranslations`, which the harness's intl provider already supplies. Rendering all ten is O7. My `HeroModule` fixture was cast and rendered no headline, so fixtures must be typed from `@ikaro/types`. |
+| Hotsite shell | `HotsiteAuthBar` (with `HotsiteNavigation` and `HotsiteAuthBarSignedOut`) and `Footer`, the pieces the `[slug]` pages and `HotsiteModuleView` compose | `fetch` stubbed per session state (the bar renders a skeleton, then reads `/api/session`), the same providers and `next/navigation` stub, typed `HotsiteNavigationItem[]` and `HotsiteBusinessInfoResponse` fixtures | Five captures render: loading skeleton, signed out, customer, staff, footer. No component change. The `[slug]` page and layout files are server components and were not rendered; Story 5 assembles the shell from these pieces. |
 
-Cost: the six renders take **3.65 s** wall in one Vitest run (import 1.69 s, tests 0.55 s). The provider harness is 45 lines; each screen adds 10 to 20 lines of fixture. The existing `next/link`, `next/image` and `next/font/google` aliases in `apps/web/vitest.config.ts` are reused; only `next/navigation` needs a stub (`usePathname`, `useRouter`, `useSearchParams`, `useParams`).
+Cost: the six renders take **3.65 s** wall in one Vitest run (import 1.69 s, tests 0.55 s); the hotsite shell spec adds five captures (11 tests in 4.4 s with both specs). The provider harness is 45 lines; each screen adds 10 to 20 lines of fixture. The existing `next/link`, `next/image` and `next/font/google` aliases in `apps/web/vitest.config.ts` are reused; only `next/navigation` needs a stub (`usePathname`, `useRouter`, `useSearchParams`, `useParams`).
 
 Not exercised: mutations (the reactivate and deactivate actions), screens that call a bespoke hook with no React Query cache behind it. Both are Story 6 and 11 concerns.
 
@@ -40,7 +52,7 @@ Not exercised: mutations (the reactivate and deactivate actions), screens that c
 `apps/web/spike/build-css.mjs` runs PostCSS with `@tailwindcss/postcss` over the unmodified `app/globals.css`.
 
 - Output `app.css`: **116,002 bytes**, compiled in 0.5 to 1.3 s, **identical sha256 on repeated runs**, with no new dependency. A static HTML file links it and renders the app's real styles (screenshots above).
-- **Hotsite isolation experiment** (spike branch only, reverted): changing `--primary` in `globals.css` and recompiling changed the list screen, dialog, dashboard shell and customer shell (desktop) and the first three on mobile, while the hotsite step and hotsite modules stayed **pixel-identical at threshold 0 in both viewports**. Reverting restored 12 of 12. This is a cheap, stack-free proxy for "the hotsite did not move" and Story 4 should keep it as its fast check.
+- **Token isolation experiment** (spike branch only, reverted), one token: changing `--primary` in `globals.css` and recompiling failed 7 of 22 comparisons, all of them dashboard-side (list screen, dialog and dashboard shell on both viewports, customer shell on desktop), while all 14 hotsite renders (hotsite step, hotsite modules and the five hotsite-shell captures, on both viewports) stayed **pixel-identical at threshold 0**. Reverting restored 22 of 22, and the stylesheet hash returned to its original value. The same experiment in the container gave the same split (7 failed, 15 passed). This proves isolation from **one dashboard token** on static renders, not from every dashboard token; it is a cheap, stack-free proxy for "the hotsite did not move", and Story 4 should keep it as its fast check and widen it to the tokens its own diff touches.
 - Limit: this proves the static hotsite renders are isolated from dashboard tokens, not that the app's own hotsite pages (layout, `next/font`, `PublicEnvScript`) are pixel-unchanged. Story 4 still needs its full-page hotsite screenshots on the local E2E stack for that claim.
 - Not measured: class-level parity between this stylesheet and the Next build's CSS (the screens match visually; a count of classes was too noisy to be evidence).
 
@@ -51,9 +63,9 @@ Not exercised: mutations (the reactivate and deactivate actions), screens that c
 | | Playwright `toHaveScreenshot` | Vitest browser `toMatchScreenshot` |
 |---|---|---|
 | New dependencies | none (`@playwright/test` and `@axe-core/playwright` are already in `apps/web`) | `@vitest/browser-playwright` (pinned to the Vitest version), `vitest-browser-react` |
-| Determinism at threshold 0 | 12 screens (6 x 2 viewports): **three consecutive compare runs, zero diff** | 1 screen: two consecutive runs, zero diff |
-| Time | 12 screens plus axe: **14 to 20 s** per run | 11 to 14 s for one test (start-up dominated) |
-| Baseline size | 344 KB for 12 | 38 KB for 1 |
+| Determinism at threshold 0 | 22 screens (11 x 2 viewports): **three consecutive compare runs, zero diff**; the same baselines pass in the Ubuntu 24.04 container (below) | 1 screen: two consecutive runs, zero diff |
+| Time | 22 screens plus axe: **21 to 26 s** per run on the host | 11 to 14 s for one test (start-up dominated) |
+| Baseline size | about 440 KB for 22 | 38 KB for 1 |
 | Setup traps found | `snapshotPathTemplate` must contain `{projectName}`, or the mobile run overwrites the desktop baseline (6 false failures in my first run) | config key is `test.browser.expect.toMatchScreenshot` (a top-level `test.expect` is ignored); CJS alias; `optimizeDeps.include` or Vite reloads the test; baseline file name embeds `chromium-linux` |
 | Verdict | **chosen** | rejected: heavier, OS-named baselines, adds two dependencies for no capability the chosen path lacks |
 
@@ -85,15 +97,30 @@ Hosted visual-review services (for example Chromatic) are rejected without a pil
 
 Consequence (D6): the harness, stories, generators and baselines live in `apps/web` where the real components, aliases and lint already apply; the generators write static output to the top-level roots. This amends the TD's wording that the catalog sits in `design-system/`.
 
-### CI cost bound (projected, not measured on CI)
+### Cross-host check (container, added after review)
 
-Existing jobs in the latest green `pr-tests.yml` run: Web Unit Tests 705 s (660 s of tests), Playwright E2E 701 s and 710 s per shard, change detection 12 s, `pnpm install` 31 s. A new design-system job would add: install 31 s, browser install (the E2E job allows 3 min), CSS 1 s, render spec 4 s, 12 screenshots with axe 14 to 20 s on 2 vCPU, Storybook build 11 s. **Stated bound: at most 6 runner-minutes and 15 MB of artifacts per PR, in a job parallel to the 12-minute ones, so wall-clock neutral.** The 12-screen figure scales roughly 1.7 s per screenshot; Story 6 must re-measure once the catalog has more than 12.
+Baselines were made on the host (Ubuntu 26.04, chromium headless shell 1254) and compared, unchanged, in `mcr.microsoft.com/playwright:v1.65.1-noble` (Ubuntu 24.04, Chromium 1255), with the repository clone mounted and the container running as the host user:
+
+| Run | Result |
+|---|---|
+| Compare, `--update-snapshots=none` (a missing baseline fails), run 1 | **22 passed**, 22.2 s of tests, 23.8 s wall including container start |
+| Same, run 2 | **22 passed**, 25.9 s, 28.9 s wall |
+| Negative control: `--primary` changed, same command | 7 failed, 15 passed: the same split as on the host, so the comparison is live |
+
+For these static pages the baselines are portable across the two environments, at threshold 0. This narrows O1 but does not close it: the pages use the system sans fallback (`next/font/google` is aliased to a mock), both environments happened to resolve it to the same rendering, and a font change on a runner would move every baseline, so the image stays pinned (D7). Not measured: a real CI run (O6).
+
+**A determinism trap found here:** the footer prints the current year ("© 2026"), so its baseline would change on 1 January. The generator must pin the clock for any render that shows a date (Story 5 owns it, O7), the same rule the repo applies to tests that depend on the calendar day.
+
+### CI cost bound (projected from the container measurements, not measured on CI)
+
+Existing jobs in the latest green `pr-tests.yml` run: Web Unit Tests 705 s (660 s of tests), Playwright E2E 701 s and 710 s per shard, change detection 12 s, `pnpm install` 31 s. A new design-system job would add: install 31 s, the pinned image pull (65 s measured here for 3.67 GB, replacing the E2E job's browser install, which allows 3 min), CSS 1 s, render specs 5 s, 22 screenshots with axe 24 to 29 s wall in the container, Storybook build 11 s: about 2.5 minutes in total. **Stated bound: at most 6 runner-minutes and 15 MB of artifacts per PR, in a job parallel to the 12-minute ones, so wall-clock neutral.** The 22-screen figure scales roughly 1.1 s per screenshot; Story 6 must re-measure once the catalog has more than 22.
 
 ## Q4. Static shell and hotsite rendering
 
 - `DashboardShell` (sidebar, topbar, bottom nav, "more" sheet, manager nav) renders around the real list screen with the providers above and the `usePathname` stub; the screenshot matches the app's look (dark rail, blue active item, badges). `SubscriptionBanner` mounts for a manager and did not appear in the capture; its states (suspended, trial) were not exercised.
 - `CustomerShell` (`features/customer/components`, outside `shells/`) renders from plain props: tenant name, slug, user name.
-- Hotsite modules render from fixtures (Q1).
+- The hotsite shell renders from fixtures: `HotsiteAuthBar` with its navigation in four states (loading skeleton, signed out, customer, staff) and `Footer` (Q1 table). Its session state comes from a `fetch('/api/session')` in an effect, so the generator stubs `fetch` per state and waits for the skeleton to leave; no component change was needed. The footer shows the current year, which the generator must pin (Cross-host check above).
+- Hotsite modules: `HeroModule` and `AboutModule` rendered; the other eight are not yet rendered (O7).
 - Decision D2: Story 5's partials are produced by a generator that renders the real components, so they cannot drift from them by construction, instead of a hand-authored file plus a parity test. The static output has no interactivity (menus, sheets); prototypes need the closed state and explicit variant files, which is what the journeys already do.
 - Tier (b) screens cost 10 to 20 lines of typed fixture per screen plus the shared harness. The fallback, if a screen needs a hook with no cache behind it, is a tier (a) HTML exploration against the same stylesheet and partials.
 
@@ -105,17 +132,20 @@ None proven by the pilots. The `@ikaro/types` and `@ikaro/i18n` CommonJS builds 
 
 | # | Open | Owner |
 |---|---|---|
-| O1 | **Cross-host determinism.** All zero-diff runs used one host and one browser build. Baselines made on another OS or font set will differ (the static pages fall back to the system sans font because `next/font/google` is aliased to a mock). Pin one container image and a self-hosted Inter for the catalog, then re-run the three-times check in CI. | Story 4 |
+| O1 | **Cross-host determinism, narrowed by measurement.** Host baselines passed in an Ubuntu 24.04 container at zero diff, twice (Cross-host check). Still open: the pages fall back to the system sans font (`next/font/google` is aliased to a mock), so a runner font change would move every baseline. Pin the image and a self-hosted Inter for the catalog, and repeat the three-run check on a real CI run. | Story 4 |
 | O2 | Full-page hotsite screenshots on the local E2E stack (the real app, with layout and fonts) for the "hotsite unchanged" claim. | Story 4 |
 | O3 | Decide `allowBuilds` for `esbuild` and `msw` (supply-chain review) before adopting Storybook. | Story 6 |
 | O4 | Sonar and dependency-cruiser treatment of the catalog folder in `apps/web`; reserve nothing in `app/`. | Story 6 |
 | O5 | Mutation flows and hook-without-cache screens; `SubscriptionBanner` states. | Stories 6 and 11 |
 | O6 | Per-PR CI cost measured on a real CI run. | Story 4 and 6 |
+| O7 | Render the other eight hotsite modules and pin the clock for date-bearing renders (the footer year); compose the shell pieces into the `[slug]` page layout. | Story 5 |
 
 ## Reproduce
 
 On a clean checkout of the spike commit: `pnpm install --frozen-lockfile`, then the commands in `apps/web/spike/README.md`, run from `apps/web`.
 
-**Done on 2026-12-23 from a fresh clone of the pushed branch (commit above), outside the working tree:** install 53.9 s; `build-css.mjs` 116,002 bytes with the same sha256 prefix (`0a72ce74d9635e3`...) as in the working tree; render spec 6 passed; Playwright baseline creation 12 passed, then two compare runs 12 passed (17.8 s and 17.0 s); Vitest browser mode failed once by design (new baseline) and passed on the second run; `ladle build` 8 s (1.71 MiB); `storybook build` 5.7 s. The cold-cache figures in Q3 (14 s and 11 s) are higher than these warm ones; both are inside the CI bound.
+**Done on 2026-12-23 from a fresh clone of the pushed branch (the first commit, `4e165f30`), outside the working tree:** install 53.9 s; `build-css.mjs` 116,002 bytes with the same sha256 prefix (`0a72ce74d9635e3`...) as in the working tree; render spec 6 passed; Playwright baseline creation 12 passed, then two compare runs 12 passed (17.8 s and 17.0 s); Vitest browser mode failed once by design (new baseline) and passed on the second run; `ladle build` 8 s (1.71 MiB); `storybook build` 5.7 s. The cold-cache figures in Q3 (14 s and 11 s) are higher than these warm ones; both are inside the CI bound.
 
-The `next build` route pilot is not repeated there: its files are kept under `spike/in-app-route/` and must be copied to `app/ds-spike/` first (see the README).
+**Route pilot, repeated in the same clone after review:** `spike/in-app-route/` copied to `app/ds-spike/` (not committed), `next build` compiled in 29.3 s (1 m 09.8 s wall, peak 1.95 GB), `/ds-spike` answered 200 (first request 1.12 s), and the screenshot and axe script reported the same three page-level findings as in the working tree. The server was stopped by its pid and the copied folder removed.
+
+**Hotsite shell commit `6c2f0369`:** in the same scratch clone (fetched and checked out; the lockfile is unchanged from the first commit): `build-css.mjs` 116,002 bytes, render specs 11 passed, and the container comparison above 22 of 22.
