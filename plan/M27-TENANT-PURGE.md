@@ -863,7 +863,7 @@ Transient errors that persist until Pub/Sub gives up end in the consumer's DLQ w
 
 ### M27-S05 — STORAGE participant: `IStorageService.deletePrefix` and the Platform-owned storage erasure (UC-132) ✅ Done
 
-  - ⚠️ Post-merge Foundation apply for the new `purge-tenant-storage` subscription (and its `-dlq` topic) is not run yet: dispatch `foundation-deploy.yml` with `apply=true` from `main`, approve the staging and production Foundation Environments, then confirm the subscriber and DLQ publisher IAM bindings in both projects (evidence for PR #963 is the `Re: live verification — runs after the merge` comment). Real-GCS behaviour is M27-S25's check, 2026-12-23.
+  - Foundation applied 2026-12-23 (`foundation-deploy.yml` run 51386051069): the `purge-tenant-storage` subscriber and `-dlq` publisher bindings were created in `ikaro-staging` and `ikaro-prod`. Real-GCS behaviour is M27-S25's check.
 
 **Agent:** backend-ts
 **Complexity:** M
