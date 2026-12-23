@@ -3184,7 +3184,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ---
 
-### **UC-132: System Erases Tenants Left Suspended Too Long** — *slice G (M27, planned)*
+### **UC-132: System Erases Tenants Left Suspended Too Long** — *slice G (M27, partly built: the sweep and the seven-day warning, S22; the trigger, S23)*
 
 - **Actor:** System (daily trigger `cron-billing-tenant-purge`; `POST /cron/billing-tenant-purge` is the manual path). The same job, steps and participants also serve UC-141 (`SELF_SERVICE_DISCARD`, requested by this same sweep 24 hours after a discard) and the operator delete (`OPERATOR_REQUEST`, UC-147).
 - **Preconditions:** The tenant is `SUSPENDED` for at least 90 days (`has_ever_paid = false`) or at least 180 days (`has_ever_paid = true`), for any suspension reason (a `SELF_DISCARD` suspension, UC-141: at least 24 hours, with no warning), and is not `exempt`, not Ikaro's own tenant, has `purge_requested_at` unset and no job in flight. These are minimum ages for erasure. The warning is sent seven days before the deadline and deletion also requires that seven-day wait (step 1).
@@ -3637,7 +3637,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-129 | First-run onboarding after signup *(planned, optional: only if M24 UC-075 ships)* | Manager | Trial banner and "Confirmar plano" added to the onboarding checklist |
 | UC-130 | Trial banner and first charge *(built: the first invoice from the confirmed plan, M26-S05 and M26-S19b, and the banner, M26-S32)* | Manager | `SubscriptionBanner` for the trial, past-due and missing-address states, dismissible until reload; first invoice from the confirmed plan |
 | UC-131 | Manager configures the `TRIAL_SIGNUP_CTA` module *(contract built M26-S26; editor and component built M26-S34)* | Manager (Ikaro tenant) | 13th module type, platform-owner tenant only; always links to `/ikaro-trial` |
-| UC-132 | System erases tenants left suspended too long *(planned, M27, slice G)* | System | 90/180-day clean-up: a seven-day warning, a durable `TenantPurgeJob` and `purge_requested_at`, eight contexts erase idempotently, then Platform removes the tenant root and the slug last |
+| UC-132 | System erases tenants left suspended too long *(M27, slice G; sweep and warning built S22, trigger planned S23)* | System | 90/180-day clean-up: a seven-day warning, a durable `TenantPurgeJob` and `purge_requested_at`, eight contexts erase idempotently, then Platform removes the tenant root and the slug last |
 | UC-133 | Manager cancels the subscription *(built: the route and the use case, M26-S20; the cancel page, M26-S31)* | Manager | `cancelAt` set (`ACTIVE`, paid trial) or immediate `SUSPENDED` (`PAST_DUE`, unpaid trial); `SubscriptionCancelled` |
 | UC-134 | Manager reactivates a cancelled or suspended subscription *(built: the route and the use case, M26-S20; the "Reativar assinatura" action, M26-S31)* | Manager | `cancelAt` cleared, or stale charge cancelled and a one-month `RECOVERY` charge issued |
 | UC-135 | Manager enables or disables automatic charging, Pix Automático *(planned, deferred release gate)* | Manager | Provider-hosted authorization; Ikaro keeps issuing each charge |
