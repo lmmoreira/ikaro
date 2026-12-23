@@ -132,12 +132,12 @@ None proven by the pilots. The `@ikaro/types` and `@ikaro/i18n` CommonJS builds 
 
 | # | Open | Owner |
 |---|---|---|
-| O1 | **Cross-host determinism, narrowed by measurement.** Host baselines passed in an Ubuntu 24.04 container at zero diff, twice (Cross-host check). Still open: the pages fall back to the system sans font (`next/font/google` is aliased to a mock), so a runner font change would move every baseline. Pin the image and a self-hosted Inter for the catalog, and repeat the three-run check on a real CI run. | Story 4 |
-| O2 | Full-page hotsite screenshots on the local E2E stack (the real app, with layout and fonts) for the "hotsite unchanged" claim. | Story 4 |
+| O1 | **Cross-host determinism, narrowed by measurement.** Host baselines passed in an Ubuntu 24.04 container at zero diff, twice (Cross-host check). Still open: the pages fall back to the system sans font (`next/font/google` is aliased to a mock), so a runner font change would move every baseline. Pin the image and a self-hosted Inter for the catalog, and repeat the three-run check on a real CI run. | Story 5 |
+| O2 | Full-page hotsite screenshots on the local E2E stack (the real app, with layout and fonts) for the "hotsite unchanged" claim. Story 4 proves it with a one-off before and after (not a committed harness). | Story 4 (one-off) |
 | O3 | Decide `allowBuilds` for `esbuild` and `msw` (supply-chain review) before adopting Storybook. | Story 6 |
 | O4 | Sonar and dependency-cruiser treatment of the catalog folder in `apps/web`; reserve nothing in `app/`. | Story 6 |
 | O5 | Mutation flows and hook-without-cache screens; `SubscriptionBanner` states. | Stories 6 and 11 |
-| O6 | Per-PR CI cost measured on a real CI run. | Story 4 and 6 |
+| O6 | Per-PR CI cost measured on a real CI run. | Story 5 and 6 |
 | O7 | Pin the clock for date-bearing renders (the footer year) in the generator; compose the shell pieces and modules into the `[slug]` page layout. | Story 5 |
 
 ## Reproduce

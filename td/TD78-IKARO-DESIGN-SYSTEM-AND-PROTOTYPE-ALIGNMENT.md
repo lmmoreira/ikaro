@@ -39,7 +39,7 @@ Decided with the user (2026-12-22):
 4. **Lifecycle.** Every journey is `Exploration` → `Approved` → `Built (frozen)` → `Retired`, recorded in its manifest.
 5. **Two prototype tiers, decided by a spike.** (a) low-fidelity HTML explorations, disposable, written against the generated CSS and shell partials; (b) spec screens composed from the real React components with fixtures. If the spike (Story 2) shows rendering real screens is too costly, tier (b) is dropped and tier (a) is the only path; the TD then still removes hex, inline-style and shell copy-paste drift, but its prototypes are not literally built from components. The decision record states which.
 6. **Parity is enforced mechanically, not by prose.** A journey manifest plus a `journey-integrity` check in `packages/architecture-check` with a ratchet baseline (the count of today's violations may fall, never grow; new or changed prototypes must be clean). No claim that skill text alone prevents drift.
-7. **Existing infrastructure first.** Reuse Vitest + jsdom + RTL, jest-axe, Playwright + `@axe-core/playwright`, `globals-css-tokens.spec.ts`, `hotsite-token-isolation.spec.ts` and the `architecture-check` detectors. A catalog tool (Storybook, Ladle, Histoire or an in-app route) and a visual-comparison tool are chosen in Story 2 from a working pilot; none is assumed. **No screenshot or snapshot spec exists in `apps/web` today** (and `playwright.config.ts` sets no `threshold`/`maxDiff`), so every "threshold-0 screenshot" in this TD depends on a harness Story 2 selects and Story 4 builds first: baseline storage, OS/font determinism, tolerance and CI cost.
+7. **Existing infrastructure first.** Reuse Vitest + jsdom + RTL, jest-axe, Playwright + `@axe-core/playwright`, `globals-css-tokens.spec.ts`, `hotsite-token-isolation.spec.ts` and the `architecture-check` detectors. A catalog tool (Storybook, Ladle, Histoire or an in-app route) and a visual-comparison tool are chosen in Story 2 from a working pilot; none is assumed. **No screenshot or snapshot spec exists in `apps/web` today** (and `playwright.config.ts` sets no `threshold`/`maxDiff`), so every "threshold-0 screenshot" in this TD depends on a harness Story 2 selects and Story 5 builds first: baseline storage, OS/font determinism, tolerance and CI cost (Story 4 proves the hotsite with a one-off before and after instead).
 8. **Foundations and governance are part of the system, not an afterthought.** Components sit on documented foundations (colour roles, type, spacing, radius, elevation, icons, motion, breakpoints, layering; Story 6a). A change to a `shared/components/ui/` primitive without its catalog entry fails a mechanical check (Story 6b), so the catalog cannot drift the way the prototypes did. Contribution, deprecation and decision rights are written in Story 3.
 
 **Out of scope:** `docs/discovery/**` prototypes are not retrofitted (future discovery work may use the design system). Dark mode is out of scope (the app is light-only today); the foundations doc states so explicitly, together with the `color-scheme` and `forced-colors` position. No change to production visuals except a defect the catalog proves, fixed in the same story.
@@ -60,7 +60,7 @@ Decided with the user (2026-12-22):
 |---|---|
 | Catalog tool (Storybook / Ladle / Histoire / in-app route) and where its code lives (workspace vs `apps/web`) | Settled by the Story 2 record (`spike-decision-record.md` in the design-system folder under `docs`): Storybook 11 with `@storybook/nextjs-vite`, Ladle as fallback, code in `apps/web` (D5, D6) |
 | Whether tier (b) TSX spec screens ship | Settled by the Story 2 record: tier (b) ships (D1) |
-| Visual-comparison tool, baseline storage, tolerance and CI cost (no screenshot infrastructure exists today; Story 4 needs it) | Settled by the Story 2 record: Playwright `toHaveScreenshot` at threshold 0, projected cost bound 6 runner-minutes; cross-host determinism stays open for Story 4 (D4, D7, O1); Story 6 records the per-entry tolerance |
+| Visual-comparison tool, baseline storage, tolerance and CI cost (no screenshot infrastructure exists today; Story 5 builds it) | Settled by the Story 2 record: Playwright `toHaveScreenshot` at threshold 0, projected cost bound 6 runner-minutes; cross-host determinism stays open for Story 5 (D4, D7, O1); Story 6 records the per-entry tolerance |
 | Whether shell partials are rendered from the real components or authored once and guarded by a parity test | Settled by the Story 2 record: rendered from the real components by a generator (D2) |
 | Whether hotsite modules (server components that fetch their own data) can render from fixtures | Settled by the Story 2 record: all ten `*Module.tsx` files render from typed fixtures, and so does the hotsite shell (`HotsiteAuthBar` in four session states, plus `Footer`). The modules are props-driven (no `'use client'`, no fetch). Open for Story 5 (O7): pinning the clock for date-bearing renders and composing the pieces into the `[slug]` layout |
 | Exact root names `design-system/` and `prototypes/` | Settled by Story 3: top-level `design-system/` (generated output and markdown only) and `prototypes/` (new prototypes only); no collision with `.gitignore`, workspaces, Sonar or dependency-cruiser configs; the catalog's code folder in `apps/web` is `apps/web/design-system/` (`docs/DESIGN_SYSTEM.md` § 4) |
@@ -266,32 +266,49 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 4 — Token pipeline: generated prototype tokens and hotsite-isolation proof
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § tokens; `docs/ENGINEERING_RULES_FRONTEND.md` § Hotsite full-page components.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § 2. Colour System — Fixed SaaS Palette (NOT the hotsite `--ba-*` tokens); `docs/ENGINEERING_RULES_FRONTEND.md` § Hotsite full-page components must explicitly paint `--ba-background`.
 **Dependencies:** TD78-S03
 **Pattern:** build-time generation from a single source.
 
-**Description:** Generate, from `apps/web/app/globals.css` and `apps/web/features/platform/hotsite/default-branding.ts` (with `apply-branding` mappings), the stylesheets prototypes link: SaaS semantic tokens (dashboard and account) and `--ba-*` defaults, with each token's origin recorded. Map `--ik-*` to the semantic tokens and retire it once Story 19 migrates its last consumer (frozen files keep working because the old files stay until Story 20). `journeys/shared/tokens.css` stops being a hand-maintained source: its `--ba-*` block is replaced by the generated one, its reusable classes move to Story 5's compiled CSS. Contrast of every token pair actually used is validated by a test. Prove the hotsite is unchanged: threshold-0 screenshots of representative hotsite pages before and after, plus the existing `hotsite-token-isolation.spec.ts` and `globals-css-tokens.spec.ts`. No screenshot spec exists in the repo today, so this story first builds the visual-comparison harness Story 2 chose (baseline storage, deterministic fonts and OS, a documented update procedure) and reuses it in Stories 5, 6 and 10. The story also creates the `design-system/` and `prototypes/` roots (each with a short README) and extends the `doc-link-integrity` prefix list to cover them, so citations of the new roots are verified from here on. Known exception to "no hand-copied tokens": the legacy `journeys/shared/*.css` files and `--ik-*` stay as hand-written look-alikes for the frozen prototypes until Story 20 retires them; the exception is listed in `docs/DESIGN_SYSTEM.md`.
+**Description:** Generate, from `apps/web/app/globals.css` and `apps/web/features/platform/hotsite/default-branding.ts` (through the real `applyBranding`), the stylesheets prototypes link: the SaaS semantic tokens (dashboard and account), the `--ba-*` defaults with the `--font-*` family definitions, and the `--ik-*` values, each token's origin recorded in a manifest. The built app is the source of truth: `--ik-primary`, `--ik-on-primary`, `--ik-soft`, `--ik-text`, `--ik-bg` and `--ik-border` take the app's values; `--ik-radius`, `--ik-radius-card`, `--ik-shadow` and `--ik-font` have no app token and stay literals, checked against the rendered app. `journeys/shared/tokens.css` stops being a hand-maintained source (its `--ba-*` lines are replaced by an import of the generated file; `color-scheme: only light` stays), and `customer-shell.css` imports the generated `--ik-*` file first, so a customer page that links only that stylesheet resolves them; `reschedule-picker.css` keeps its fallbacks. Its reusable classes move to Story 5's compiled CSS. A contrast spec covers every token pair the system uses, and this story fixes the three pairs that fail AA today (see the contract below). The hotsite is proven unchanged by the isolation specs, a diff that shows the only app-source change is the three token values, and a one-off before and after render of the seeded hotsite pages (not committed). The permanent visual-comparison harness is built by Story 5, where the first static render needs it. The story also creates the `design-system/` and `prototypes/` roots (each with a short README) and extends the `doc-link-integrity` prefix list to cover them.
 
-**Prototype references:** `journeys/shared/tokens.css`, `journeys/shared/customer-shell.css`.
+**Prototype references:** `journeys/shared/tokens.css`, `journeys/shared/customer-shell.css`, `journeys/shared/reschedule-picker.css`.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- `design-system/` generated token output and its generator script (names per Story 3).
-- `journeys/shared/tokens.css`, `journeys/shared/customer-shell.css` — consume the generated tokens.
-- `apps/web/shared/lib/design-tokens/` — a spec that the generated file matches the sources.
-- The visual-comparison harness (location per Story 2), the two root READMEs, and `packages/architecture-check/src/detectors/doc-link-integrity.ts` (+ spec) to cover `design-system/` and `prototypes/`.
+- `apps/web/design-system/tokens/` (create): `read-semantic-tokens.ts`, `build-hotsite-defaults.ts`, `render-token-files.ts`, `color.ts`, `token-pairs.ts`, `generate-tokens.mjs` (thin entry using Vite `runnerImport` with the web vitest alias for `next/font/google`), each with its `.spec.ts`; `contrast.spec.ts`; `generated-files.spec.ts`.
+- `design-system/tokens/` (generated, create): `semantic.css`, `hotsite-defaults.css`, `ik-tokens.css`, `tokens.manifest.json`; `design-system/README.md`, `prototypes/README.md`.
+- `journeys/shared/tokens.css`, `journeys/shared/customer-shell.css` (modify); `journeys/shared/reschedule-picker.css` (verify-only).
+- `apps/web/app/globals.css` (3 token values and the comments that call every token a palette step), `apps/web/shared/lib/design-tokens/globals-css-tokens.spec.ts` (the 3 pins only); `hotsite-token-isolation.spec.ts` verify-only, unchanged.
+- `packages/architecture-check/src/detectors/doc-link-integrity.ts` + `.spec.ts`.
+- Scripts `design-system:tokens` and `design-system:tokens:check` in `apps/web/package.json` and root `package.json` (explicit yes); `apps/web/vitest.config.ts` coverage `include` adds `design-system/**` (explicit yes); `.github/workflows/pr-tests.yml` adds `design-system/**` to the `app` filter of `detect-changes` (explicit yes), so an output-only edit runs `web-unit`.
+- Docs: `docs/DESIGN_SYSTEM.md` (final file names, the `--ik-*` and exception wording, lines about the harness owner), `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (the "each token is a palette step" claim), `docs/design-system/spike-decision-record.md` (O1/O6 owners to Story 5).
 
 **Acceptance criteria — product:**
-- [ ] Changing a token in `globals.css` or the hotsite defaults and re-running the generator changes the prototype stylesheet; no token value is copied by hand.
-- [ ] The tenant hotsite renders identically before and after.
+- [ ] Changing a token in `globals.css` or the hotsite defaults and re-running the generator changes the prototype stylesheets; no token value is copied by hand.
+- [ ] The tenant hotsite renders identically before and after (one-off render, zero diff, same-revision repeat also zero diff).
+- [ ] Every colour pair the system uses meets WCAG AA at its role's threshold; the three pairs that failed (muted text on muted, destructive text on its tint, placeholder text) are fixed with the smallest change, and the user approved the before and after screenshots.
+- [ ] A customer prototype that links only `customer-shell.css` resolves all `--ik-*`; the frozen customer prototypes now show the app's values.
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] Generator spec: output contains every semantic token and every `--ba-*` default; a changed source value changes the output.
-  - [ ] Contrast spec for the used token pairs.
-- E2E: a Playwright screenshot spec at threshold 0 for the hotsite pages named in discovery.
-- [ ] `hotsite-token-isolation.spec.ts` and `globals-css-tokens.spec.ts` green and unchanged.
-- [ ] The screenshot harness runs deterministically twice in a row (zero diff on an unchanged tree) locally and in CI, and its CI cost is recorded.
-- [ ] `doc-link-integrity` spec: a citation of a missing path under `design-system/` or `prototypes/` fails.
-- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+- Unit (specs under `apps/web/design-system/tokens/` unless named):
+  - [ ] `read-semantic-tokens.spec.ts`: emits every `:root` token and its `--color-*` alias; ignores non-token rules (gallery grid, `body`, dashboard border).
+  - [ ] `build-hotsite-defaults.spec.ts`: emits every key `applyBranding(DEFAULT_HOTSITE_BRANDING)` returns, and a `--font-<id>` for every `FONT_MAP` entry; a changed default changes the output.
+  - [ ] `render-token-files.spec.ts`: a changed source value changes the output; the manifest names the origin of every token; output is byte-identical on two runs.
+  - [ ] `generated-files.spec.ts`: committed files equal generated output; the 14 `--ba-*` values `tokens.css` defined before this change equal the generated ones after resolving variables; `customer-shell.css` starts with the import of `ik-tokens.css` and no longer defines the six repointed `--ik-*`.
+  - [ ] `color.spec.ts`: oklch and hex to relative luminance pinned to known values (black on white 21:1, equal colours 1:1, Tailwind steps).
+  - [ ] `contrast.spec.ts`: every pair in `token-pairs.ts` (each with source file, state, role and threshold 4.5 or 3:1) meets its threshold, no exception list; a class combination found in `shared/components/ui` and not in the inventory fails the spec.
+  - [ ] `globals-css-tokens.spec.ts`: pins amended for exactly the changed tokens, nothing else; `hotsite-token-isolation.spec.ts` green and unchanged.
+  - [ ] `doc-link-integrity.spec.ts`: a missing path under `design-system/` fails, under `prototypes/` fails, an existing path passes.
+- E2E: none. Evidence in the PR body (not tests): hotsite before and after for `/lavacar-beloauto`, `/autospa-premium`, `/ikaro` at two viewports on identical seed data, footer year masked; before and after of the dashboard and account screens that use the three fixed tokens; a sample of frozen customer prototypes before and after (computed font and `color-scheme`, a page linking only `customer-shell.css`); a negative control that stale generated output fails `design-system:tokens:check` in CI.
+- [ ] `git diff --name-only` shows no app-source change except `app/globals.css` and the spec pins.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit`, lint and `pnpm dep-cruise` clean.
+
+**Resolved during story-discovery (2026-12-23):**
+- **Pattern:** build-time generation from one source: pure functions plus a thin `.mjs` entry — force: the prototype stylesheets stop being hand-copied from `globals.css` and `applyBranding`, so they cannot drift.
+- **Decisions:** 1. Generator runs through Vite `runnerImport` (direct devDependency, `apps/web/package.json:50`) with the web vitest alias for `next/font/google`; extracting `FONT_MAP` would not remove the need for a TS runner because `apply-branding.ts` imports extensionless `./color-math` and `./field-border` (evidence; reviewer-checked). 2. `--ik-*`: real app values win (user): six variables repointed, four stay literals; the generated `ik-tokens.css` holds literal resolved values with origin recorded, imported first by `customer-shell.css`. 3. Contrast: fix the three failing pairs in this story (user): the smallest change reaching 4.5, shades computed first and approved on before and after screenshots; no exception list; if the inventory finds more failures than these three, stop and ask before widening scope. 4. No permanent visual harness, no CI screenshot job (user: heavy for a rare event); a one-off hotsite before and after instead; the harness, pinned image and font, and CI cost move to Story 5; an unstable zero-diff on the same revision is a stuck condition, not proof. 5. Drift guard: `design-system/**` added to the `detect-changes` `app` filter plus a negative control (reviewer-accepted; the filter otherwise skips `web-unit` for output-only edits). 6. `tokens.css` keeps `color-scheme: only light`; the font test compares resolved values. 7. Pair inventory is explicit and source-referenced per state and role; a class scan is only a change detector (reviewer-accepted). 8. Script names `design-system:tokens` and `design-system:tokens:check` with root aliases (precedent `test:e2e`).
+- **Design review:** generator: candidates (A) `runnerImport` entry (chosen), (B) `tsx` plus loader alias, (C) extract `FONT_MAP`, (D) hand copy rejected; port: n/a offline script; next changes: a new semantic token or a new derived `--ba-*` regenerates with no other file edit; load: n/a not a hot path.
+- **Out of scope / Non-goals:** the permanent visual harness and CI screenshot job (Story 5); compiled component CSS and shell partials (Story 5); catalog (Story 6); changing any token other than the three approved; migrating `--ik-*` consumers (Story 19); deleting the legacy CSS (Story 20); self-hosted Inter for static pages (Story 5).
+- **Independent review:** Codex, 2 rounds, final `VERDICT: CHANGES_REQUESTED` on the delta (0 Critical, 5 Important, 1 Minor), all accepted and applied.
+- **Not verified:** exact contrast ratios (my estimates: muted on muted 4.39, destructive on tint 4.36, placeholder 2.60) and that three fixes suffice for every real use; stability of the real hotsite renders and fonts; binary and doc behaviour of the new roots under Sonar and dependency-cruiser (Story 6 / O4); a `design-system/**` filter edit running the whole `app` job set on output-only PRs.
 
 ### Story 5 — Compiled component CSS and generated shell partials
 **Agent:** frontend-ts
@@ -306,6 +323,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
 - `design-system/` — compiled CSS, partials, build script.
+- The visual-comparison harness moved from Story 4 (Playwright `toHaveScreenshot` at threshold 0, `{projectName}` snapshot path, pinned `mcr.microsoft.com/playwright` image, baselines beside the specs, a documented update procedure, a self-hosted Inter for static pages, CI cost recorded); its first use is the shell comparison below.
 - `apps/web/shells/` — only if a shell's markup needs a testable seam; verified in discovery.
 
 **Acceptance criteria — product:**
@@ -316,6 +334,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
   - [ ] Build spec: partials contain the real shell's landmarks and nav items; compiled CSS contains the utility classes the partials use.
 - E2E: none unless a production shell file changes.
 - [ ] Desktop/mobile screenshot comparison of a generated shell against the app's shell, tolerance and method recorded.
+  - [ ] The harness runs deterministically twice in a row (zero diff on an unchanged tree) locally and, if run in CI, twice there too, with its CI cost recorded (moved from Story 4; open items O1 and O6).
 - [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
 
 ---
@@ -481,7 +500,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Acceptance criteria — technical:**
 - Unit:
   - [ ] Entry smoke + axe under each branding; a spec that a branded entry never resolves a dashboard-only token.
-- E2E: hotsite screenshot spec at threshold 0 for any touched component.
+- E2E: hotsite screenshot spec at threshold 0 for any touched component, using the Story 5 harness.
 - [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
 
 ### Story 11 — Catalog: patterns
