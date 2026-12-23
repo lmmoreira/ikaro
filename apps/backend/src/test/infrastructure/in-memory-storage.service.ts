@@ -1,5 +1,9 @@
 import { assertStoragePrefix } from '../../shared/domain/assert-storage-prefix';
-import { GenerateSignedUrlResult, IStorageService } from '../../shared/ports/storage.service.port';
+import {
+  DeletePrefixResult,
+  GenerateSignedUrlResult,
+  IStorageService,
+} from '../../shared/ports/storage.service.port';
 
 type StorageBucket = 'private' | 'public';
 
@@ -85,7 +89,11 @@ export class InMemoryStorageService implements IStorageService {
     return [...this.bucketPaths[bucket]].sort((first, second) => first.localeCompare(second));
   }
 
-  async deletePrefix(prefix: string, bucket: StorageBucket, maxObjects: number): Promise<number> {
+  async deletePrefix(
+    prefix: string,
+    bucket: StorageBucket,
+    maxObjects: number,
+  ): Promise<DeletePrefixResult> {
     assertStoragePrefix(prefix);
     if (!Number.isInteger(maxObjects) || maxObjects < 1) {
       throw new RangeError('deletePrefix needs a positive whole maxObjects');
@@ -101,6 +109,6 @@ export class InMemoryStorageService implements IStorageService {
         this.existingPaths.delete(path);
       }
     }
-    return matching.length;
+    return { listed: matching.length, deleted: matching.length };
   }
 }

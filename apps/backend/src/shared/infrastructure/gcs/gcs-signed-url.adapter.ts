@@ -2,13 +2,30 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Storage } from '@google-cloud/storage';
 import { assertStoragePrefix } from '../../domain/assert-storage-prefix';
-import { IStorageService, GenerateSignedUrlResult } from '../../ports/storage.service.port';
+import {
+  DeletePrefixResult,
+  GenerateSignedUrlResult,
+  IStorageService,
+} from '../../ports/storage.service.port';
 import { CloudRunGcsV4Signer } from './cloud-run-gcs-v4-signer';
 import { CloudRunGcsAuthClient } from './cloud-run-gcs-auth-client';
 
 const SIGNED_URL_TTL_MS = 15 * 60 * 1000;
 /** Object deletions in flight at once inside one `deletePrefix` call. */
 const DELETE_PREFIX_CONCURRENCY = 50;
+
+const NOT_FOUND = 404;
+
+/** Deletes one object; `false` when it was already gone, so a caller never counts it as removed. */
+async function deleteIfPresent(file: { delete(): Promise<unknown> }): Promise<boolean> {
+  try {
+    await file.delete();
+    return true;
+  } catch (error) {
+    if ((error as { code?: number }).code === NOT_FOUND) return false;
+    throw error;
+  }
+}
 
 @Injectable()
 export class GcsSignedUrlAdapter implements IStorageService, OnApplicationBootstrap {
@@ -138,7 +155,7 @@ export class GcsSignedUrlAdapter implements IStorageService, OnApplicationBootst
     prefix: string,
     bucket: 'private' | 'public',
     maxObjects: number,
-  ): Promise<number> {
+  ): Promise<DeletePrefixResult> {
     assertStoragePrefix(prefix);
     if (!Number.isInteger(maxObjects) || maxObjects < 1) {
       throw new RangeError('deletePrefix needs a positive whole maxObjects');
@@ -147,10 +164,12 @@ export class GcsSignedUrlAdapter implements IStorageService, OnApplicationBootst
     const target = this.storage.bucket(bucketName);
     // One listing page, no auto-pagination: the caller drains by calling again until 0.
     const [files] = await target.getFiles({ prefix, maxResults: maxObjects, autoPaginate: false });
+    let deleted = 0;
     for (let start = 0; start < files.length; start += DELETE_PREFIX_CONCURRENCY) {
       const slice = files.slice(start, start + DELETE_PREFIX_CONCURRENCY);
-      await Promise.all(slice.map((file) => file.delete({ ignoreNotFound: true })));
+      const outcomes = await Promise.all(slice.map((file) => deleteIfPresent(file)));
+      deleted += outcomes.filter(Boolean).length;
     }
-    return files.length;
+    return { listed: files.length, deleted };
   }
 }

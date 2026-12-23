@@ -942,6 +942,7 @@ STORAGE is one of the nine participants (`tenant_purge_steps.participant = 'STOR
 - **Not verified:** real GCS behaviour (S25). Checked at implementation: the emulator honours `maxResults` and `prefix` (adapter integration spec, 5 objects drained 2+2+1+0); `error-mapper-coverage` needed no policy entry.
 
 **Implementation deviations (2026-12-23):**
+- `deletePrefix` returns `{ listed, deleted }`, not one number: the drain ends when `listed` is 0, and the count records only `deleted` (an object that vanished between the listing and its delete, 404, is listed but not counted), so a count never overstates, as the acceptance criterion requires.
 - `STORAGE_BATCH_MARGIN_MS` (10 s): the kit checks the time budget before it records a batch, so a batch that ran past the deadline was deleted but never counted. The use case now calls `session.continueWith(checkpoint)` before a batch when less than the margin remains.
 - `apps/backend/src/shared/domain/assert-storage-prefix.ts` (+ spec) added: one guard both `deletePrefix` implementations call. It also refuses a single top-level folder (`tenants/`, `tmp/`), beyond the story's "empty or no trailing slash".
 - The handler integration spec is `tenant-purge-storage.handler.gcs.integration.spec.ts` (a real-storage spec must carry `gcs` in its name to run in the `integration-gcs` project).

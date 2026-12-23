@@ -145,12 +145,12 @@ describe('PurgeTenantStorageUseCase', () => {
     const deletePrefix = world.storage.deletePrefix.bind(world.storage);
     let spent = false;
     world.storage.deletePrefix = async (prefix, bucket, max) => {
-      const deleted = await deletePrefix(prefix, bucket, max);
+      const result = await deletePrefix(prefix, bucket, max);
       if (!spent) {
         spent = true;
         world.clock.advanceMs(PURGE_TIME_BUDGET_MS - STORAGE_BATCH_MARGIN_MS + 1);
       }
-      return deleted;
+      return result;
     };
 
     const first = await world.useCase.execute(input(tenantId));
@@ -175,13 +175,13 @@ describe('PurgeTenantStorageUseCase', () => {
     const deletePrefix = world.storage.deletePrefix.bind(world.storage);
     let lateWritten = false;
     world.storage.deletePrefix = async (prefix, bucket, max) => {
-      const deleted = await deletePrefix(prefix, bucket, max);
+      const result = await deletePrefix(prefix, bucket, max);
       // The first time the last folder reports empty, a write lands in the first one.
-      if (!lateWritten && prefix.startsWith('tmp/') && deleted === 0) {
+      if (!lateWritten && prefix.startsWith('tmp/') && result.listed === 0) {
         lateWritten = true;
         world.storage.markAsUploaded(`tenants/${tenantId}/bookings/late/photo.jpg`, 'private');
       }
-      return deleted;
+      return result;
     };
 
     const result = await world.useCase.execute(input(tenantId));
@@ -200,7 +200,8 @@ describe('PurgeTenantStorageUseCase', () => {
       const key = `${bucket}:${prefix}`;
       const count = (calls.get(key) ?? 0) + 1;
       calls.set(key, count);
-      return count % 2 === 0 ? 1 : 0;
+      const found = count % 2 === 0 ? 1 : 0;
+      return { listed: found, deleted: found };
     };
 
     await expect(world.useCase.execute(input(tenantId))).rejects.toThrow(
@@ -215,7 +216,7 @@ describe('PurgeTenantStorageUseCase', () => {
     let calls = 0;
     world.storage.deletePrefix = async () => {
       calls++;
-      return 1;
+      return { listed: 1, deleted: 1 };
     };
 
     await expect(world.useCase.execute(input(tenantId))).rejects.toThrow(
@@ -266,5 +267,27 @@ describe('PurgeTenantStorageUseCase', () => {
     expect(result).toEqual({ status: 'REFUSED', reason: 'JOB_NOT_ACTIVE' });
     expect(world.storage.deletePrefixCalls).toEqual([]);
     expect(world.storage.objectsIn('private')).toHaveLength(4);
+  });
+
+  it('counts only the objects its own call removed, not ones that vanished after the listing', async () => {
+    const world = build();
+    const tenantId = uuidv7();
+    for (let index = 0; index < 4; index++) {
+      world.storage.markAsUploaded(`tenants/${tenantId}/bookings/b/photo${index}.jpg`, 'private');
+    }
+    const deletePrefix = world.storage.deletePrefix.bind(world.storage);
+    let first = true;
+    world.storage.deletePrefix = async (prefix, bucket, max) => {
+      const result = await deletePrefix(prefix, bucket, max);
+      if (first && result.listed > 0) {
+        first = false;
+        return { listed: result.listed, deleted: result.deleted - 3 };
+      }
+      return result;
+    };
+
+    await world.useCase.execute(input(tenantId));
+
+    expect(completion(world)?.data.counts).toMatchObject({ gcs_private_tenants: 1 });
   });
 });

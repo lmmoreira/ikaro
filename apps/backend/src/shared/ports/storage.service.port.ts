@@ -5,6 +5,12 @@ export interface GenerateSignedUrlResult {
   expiresAt: Date;
 }
 
+/** What one bounded `deletePrefix` call found and removed. */
+export interface DeletePrefixResult {
+  readonly listed: number;
+  readonly deleted: number;
+}
+
 export interface IStorageService {
   /**
    * `bucket` decides the signed URL's destination — it's cryptographically bound to a
@@ -41,12 +47,19 @@ export interface IStorageService {
   /** `bucket` defaults to private — pass `'public'` to delete from the hotsite public bucket. */
   delete(storagePath: string, bucket?: 'private' | 'public'): Promise<void>;
   /**
-   * Deletes at most `maxObjects` objects under `prefix` and returns how many it deleted; `0` means
-   * nothing is left under it (a missing prefix included), so a caller drains a prefix by calling
-   * until it returns `0`. Bounded on purpose: the tenant purge checks its time budget and renews
-   * its lease between calls. The prefix must end in `/` and sit inside a top-level folder
-   * (`tenants/<id>/`, never `tenants/`): anything else throws `InvalidStoragePrefixError`
-   * (`assertStoragePrefix`). `bucket` has no default: a bulk delete names its bucket.
+   * Deletes at most `maxObjects` objects under `prefix`. `listed` is how many objects the call found
+   * and `deleted` how many of them this call removed: an object that vanished between the listing
+   * and the delete (a lifecycle rule, a concurrent delete) is listed but not deleted, so `deleted`
+   * never overstates. `listed: 0` means nothing is left under the prefix (a missing prefix
+   * included), so a caller drains a prefix by calling until `listed` is `0`. Bounded on purpose: the
+   * tenant purge checks its time budget and renews its lease between calls. The prefix must end in
+   * `/` and sit inside a top-level folder (`tenants/<id>/`, never `tenants/`): anything else throws
+   * `InvalidStoragePrefixError` (`assertStoragePrefix`). `bucket` has no default: a bulk delete
+   * names its bucket.
    */
-  deletePrefix(prefix: string, bucket: 'private' | 'public', maxObjects: number): Promise<number>;
+  deletePrefix(
+    prefix: string,
+    bucket: 'private' | 'public',
+    maxObjects: number,
+  ): Promise<DeletePrefixResult>;
 }

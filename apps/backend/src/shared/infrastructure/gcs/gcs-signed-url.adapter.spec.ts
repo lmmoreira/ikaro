@@ -338,9 +338,9 @@ describe('GcsSignedUrlAdapter', () => {
       mockGetFiles.mockResolvedValue([listed(3)]);
       const service = makeService({});
 
-      const deleted = await service.deletePrefix('tenants/t1/', 'private', 1000);
+      const result = await service.deletePrefix('tenants/t1/', 'private', 1000);
 
-      expect(deleted).toBe(3);
+      expect(result).toEqual({ listed: 3, deleted: 3 });
       expect(mockBucket).toHaveBeenCalledWith('ikaro-local');
       expect(mockGetFiles).toHaveBeenCalledWith({
         prefix: 'tenants/t1/',
@@ -348,16 +348,40 @@ describe('GcsSignedUrlAdapter', () => {
         autoPaginate: false,
       });
       expect(mockDelete).toHaveBeenCalledTimes(3);
-      expect(mockDelete).toHaveBeenCalledWith({ ignoreNotFound: true });
     });
 
     it('uses the public bucket when asked and returns 0 for a missing prefix', async () => {
       const service = makeService({});
 
-      await expect(service.deletePrefix('tenants/t1/', 'public', 10)).resolves.toBe(0);
+      await expect(service.deletePrefix('tenants/t1/', 'public', 10)).resolves.toEqual({
+        listed: 0,
+        deleted: 0,
+      });
 
       expect(mockBucket).toHaveBeenCalledWith('ikaro-local-public');
       expect(mockDelete).not.toHaveBeenCalled();
+    });
+
+    it('lists an object that vanished before its delete but does not count it as removed', async () => {
+      mockGetFiles.mockResolvedValue([listed(3)]);
+      mockDelete
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(Object.assign(new Error('No such object'), { code: 404 }))
+        .mockResolvedValueOnce(undefined);
+      const service = makeService({});
+
+      await expect(service.deletePrefix('tmp/t1/', 'private', 1000)).resolves.toEqual({
+        listed: 3,
+        deleted: 2,
+      });
+    });
+
+    it('rethrows a delete error that is not a missing object', async () => {
+      mockGetFiles.mockResolvedValue([listed(2)]);
+      mockDelete.mockRejectedValueOnce(Object.assign(new Error('forbidden'), { code: 403 }));
+      const service = makeService({});
+
+      await expect(service.deletePrefix('tmp/t1/', 'private', 1000)).rejects.toThrow('forbidden');
     });
 
     it('deletes a page larger than its concurrency in slices of 50', async () => {
@@ -382,7 +406,7 @@ describe('GcsSignedUrlAdapter', () => {
       expect(mockDelete).toHaveBeenCalledTimes(120);
 
       releases.splice(0).forEach((release) => release());
-      await expect(deleted).resolves.toBe(120);
+      await expect(deleted).resolves.toEqual({ listed: 120, deleted: 120 });
     });
 
     it.each(['', 'tenants/t1', 'tenants/', '/'])(

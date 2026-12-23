@@ -106,12 +106,13 @@ export class PurgeTenantStorageUseCase {
       // Ends this delivery with the checkpoint as it stands and enqueues the continuation.
       if (session.remainingMs() < STORAGE_BATCH_MARGIN_MS)
         session.continueWith({ ...session.checkpoint });
-      const deleted = await this.storage.deletePrefix(
+      const { listed, deleted } = await this.storage.deletePrefix(
         folder.prefix,
         folder.bucket,
         STORAGE_BATCH_SIZE,
       );
-      if (deleted === 0) return total;
+      // Empty is what the listing says; the count is only what this call removed.
+      if (listed === 0) return total;
       total += deleted;
       await this.record(folder.countKey, deleted, session);
     }

@@ -138,7 +138,12 @@ describe('GcsSignedUrlAdapter (integration — real GCS emulator)', () => {
       const third = await adapter.deletePrefix(prefix, 'private', 2);
       const fourth = await adapter.deletePrefix(prefix, 'private', 2);
 
-      expect([first, second, third, fourth]).toEqual([2, 2, 1, 0]);
+      expect([first, second, third, fourth]).toEqual([
+        { listed: 2, deleted: 2 },
+        { listed: 2, deleted: 2 },
+        { listed: 1, deleted: 1 },
+        { listed: 0, deleted: 0 },
+      ]);
       await expect(adapter.exists(`${prefix}bookings/b0.txt`, 'private')).resolves.toBe(false);
       await expect(adapter.exists(`tenants/${other}/bookings/keep.txt`, 'private')).resolves.toBe(
         true,
@@ -152,7 +157,10 @@ describe('GcsSignedUrlAdapter (integration — real GCS emulator)', () => {
       await put(path, 'private');
       await put(path, 'public');
 
-      await expect(adapter.deletePrefix(`tenants/${tenant}/`, 'public', 10)).resolves.toBe(1);
+      await expect(adapter.deletePrefix(`tenants/${tenant}/`, 'public', 10)).resolves.toEqual({
+        listed: 1,
+        deleted: 1,
+      });
 
       await expect(adapter.exists(path, 'public')).resolves.toBe(false);
       await expect(adapter.exists(path, 'private')).resolves.toBe(true);
@@ -160,9 +168,12 @@ describe('GcsSignedUrlAdapter (integration — real GCS emulator)', () => {
     });
 
     it('returns 0 for a prefix that holds nothing', async () => {
-      await expect(adapter.deletePrefix(`tenants/${uniqueTenant()}/`, 'private', 10)).resolves.toBe(
-        0,
-      );
+      await expect(
+        adapter.deletePrefix(`tenants/${uniqueTenant()}/`, 'private', 10),
+      ).resolves.toEqual({
+        listed: 0,
+        deleted: 0,
+      });
     });
 
     it('refuses a prefix without the trailing slash, so one tenant id can never match another', async () => {
