@@ -58,7 +58,7 @@ Decided with the user (2026-12-22):
 
 | Decision | Settled by |
 |---|---|
-| Catalog tool (Storybook / Ladle / Histoire / in-app route) and where its code lives (workspace vs `apps/web`) | Story 2 pilot and decision record |
+| Catalog tool (Storybook / Ladle / Histoire / in-app route) and where its code lives (workspace vs `apps/web`) | Story 2 pilot and its decision record (`spike-decision-record.md` in the design-system folder under `docs`) |
 | Whether tier (b) TSX spec screens ship | Story 2 render-from-real-components spike |
 | Visual-comparison tool, baseline storage, tolerance and CI cost (no screenshot infrastructure exists today; Story 4 needs it) | Story 2 pilot; Story 6 records the per-entry tolerance |
 | Whether shell partials are rendered from the real components or authored once and guarded by a parity test | Story 2 question 4 |
@@ -175,19 +175,38 @@ Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-ba
 
 **Prototype references:** `journeys/manager/prototypes/resources/`, `journeys/shared/dashboard-shell.html`, `journeys/shared/customer-dashboard.html`, `journeys/shared/hotsite.html`.
 **New migration / i18n keys / env vars / feature flags:** none.
-**Files to create/modify:**
-- `docs/` — decision record (path in Story 3).
-- Spike code on a throwaway branch or an explicitly named spike folder; adopted code is re-landed by the story that owns it.
+**Files to create/modify (locked in story-discovery, 2026-12-23):**
+- The decision record, named `spike-decision-record.md`, in the design-system folder under `docs` (beside Story 1's inventory; a nested file, so it needs no orientation header; Story 3 may move it and rewrite citations) — create.
+- This TD file — modify: the Deferred-decisions rows settled by the record, and Story 2's own status line.
+- Spike code on a pushed branch `spike/td78-s02-*` (pilot devDependencies, lockfile, throwaway files): **not merged**, kept, its SHA cited in the record; adopted code is re-landed by the story that owns it.
+- `apps/web/**`, `packages/**`, `package.json`, `pnpm-workspace.yaml` on the PR branch — verify-only: the PR diff must not contain them, except a production defect the spike proves (see the last technical bullet).
 
 **Acceptance criteria — product:**
 - [ ] The decision record answers the four questions with evidence (timings, bundle/CI cost, what broke) and states the chosen approach and the fallback.
-- [ ] It names the visual-comparison tool, baseline storage, tolerance model and the CI cost bound, and states how shell partials and hotsite modules are produced.
-- [ ] It states whether `design-system/` and `prototypes/` hold TSX, HTML or both, and where catalog code lives.
+- [ ] It names the visual-comparison tool, baseline storage, tolerance model and the CI cost bound (labelled projected when not measured on CI), and states how shell partials and hotsite modules are produced.
+- [ ] It states whether `design-system/` and `prototypes/` hold TSX, HTML or both, and where catalog code lives, checked against the tsconfig `@/` alias, `apps/web/eslint.config.js` globs, dependency-cruiser, `sonar-project.properties` and the vitest `include` (evidence per tool, not assumed).
+- [ ] Every candidate tool piloted or rejected carries a reason; Histoire is rejected for lack of React support and hosted visual services for sending UI to an external service.
 **Acceptance criteria — technical:**
 - Unit: none — spike; any adopted code lands with specs in its owning story.
 - E2E: none.
-- [ ] The pilots run in CI-equivalent conditions locally; results are reproducible from commands in the record.
-- [ ] No production file changes in this story.
+- Pilot evidence (each recorded in the record with command, result and timing; manual, no spec):
+  - [ ] Question 1: `ResourceListPage` (list screen), one dialog and one tenant-branded hotsite step each render outside the app from the real component with fixtures; the cost of providers, `next-intl`, React Query and router stubs is stated, and whether the data-fetching container is separable from the view without production refactors.
+  - [ ] Question 2: the real Tailwind v4 output and `globals.css` tokens compile to a stylesheet that a static HTML file links, and the hotsite renders unchanged with it (a screenshot comparison at threshold 0 or the reason it cannot yet be taken).
+  - [ ] Question 3: at least Storybook (`@storybook/nextjs-vite`), Ladle and an in-app route are piloted for the catalog, and Vitest browser `toMatchScreenshot` against Playwright `toHaveScreenshot` for visual comparison, with build time, axe support, baseline storage, OS and font determinism (two runs, zero diff), tolerance model and a stated per-PR CI cost bound.
+  - [ ] Question 4: the dashboard shell, `CustomerShell` and the hotsite shell render to static HTML with their auth, tenant, locale and router context, and the hotsite modules render from fixtures; the record decides whether Story 5's partials are rendered from components or authored once with a parity test.
+  - [ ] The record states whether tier (b) TSX spec screens ship and the fallback if not.
+- [ ] Reproducible: on a clean worktree of the cited spike SHA every command in the record is re-run and matches within the stated variance; the result is pasted in the PR body.
+- [ ] `git diff --name-only origin/main...HEAD` of the PR is pasted in the PR body and lists only the record and this TD file, except a production defect the spike proves, which is fixed in the same PR with its own spec and a hotsite-unchanged proof (the TD's same-story rule).
+- [ ] `pnpm architecture-check` clean (doc-link-integrity, doc orientation).
+- Time budget: each question gets bounded attempts and its elapsed time is recorded; an unfinished question is logged as open in the record, and an extension needs the user's yes.
+
+**Resolved during story-discovery (2026-12-23):**
+- **Pattern:** none: a timeboxed spike ending in one decision record — force: Stories 3 to 6 and 15 build on its choices, so they must come from working evidence, not opinion.
+- **Decisions:** 1. Spike code → pushed branch `spike/td78-s02-*`, kept, SHA cited; not merged (decided by: user; alternative was a named folder in the PR). 2. Permissions on the spike worktree → pilot devDependencies and lockfile, local pilot servers and one `next build` allowed; the compose stack stays off (user). 3. A production defect the spike proves → fixed in the same PR with its own spec and hotsite-unchanged proof, the strict "no production changes" line is relaxed only for that (user; evidence: TD hard constraints). 4. Candidates → catalog: Storybook `@storybook/nextjs-vite`, Ladle, in-app route; visual: Vitest browser `toMatchScreenshot` vs Playwright `toHaveScreenshot`; Histoire rejected (no React in its docs), hosted services rejected (user). 5. Record path → the design-system folder under `docs`, which resolves the Story 2/3 circularity (author; evidence: `ORIENTATION_DOC_REGEX` in `doc-tags.ts` only matches top-level docs files). 6. Time budget → bounded attempts per question plus recorded elapsed time (author). 7. CI cost → measured locally in a CI-equivalent container and projected against existing job durations read with `gh`, labelled projected (author).
+- **Design review:** n/a — no new production component.
+- **Out of scope / Non-goals:** building the catalog, token pipeline, partials (Stories 4 to 6), the final root names (Story 3), any production change other than a proven defect.
+- **Independent review:** Codex, 1 round, partial, `VERDICT: BLOCKED_NEEDS_DECISION` — 2 Important accepted (defect rule vs no-production-change line, explicit pilot rows for dialog, branded step and static CSS), 1 added question settled by the user (decision 3).
+- **Not verified:** Storybook support for Next 16.4, Vite 8, Vitest 4 and Tailwind 4; Ladle with React 19 and Vite 8; that any fixture render works; font and OS determinism; real CI cost; collisions of a top-level `design-system/` root with tool globs.
 
 ### Story 3 — Design-system entry doc: contexts, lifecycle, ownership, target layout
 **Agent:** frontend-ts
