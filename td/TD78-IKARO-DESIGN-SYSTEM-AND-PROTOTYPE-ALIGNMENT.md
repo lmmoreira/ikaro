@@ -33,7 +33,7 @@ Decided with the user (2026-12-22):
    - `journeys/` keeps the *what and why*: journey `.md`, `use-cases.md` and the new journey manifest. Existing prototypes stay in place (links and story citations keep working).
    - `design-system/` (new, target path confirmed in Story 2/3) holds generated tokens, compiled component CSS, generated shell partials and the generated output of the component/pattern catalog. The catalog's own code (harness, stories, generators, baselines) lives in `apps/web`, where the real components, the `@/` alias, lint and type-check already apply (Story 2 record, D6).
    - `prototypes/` (new, target path confirmed in Story 2/3) holds **new** prototypes, built from the design system.
-   - `DESIGN_SYSTEM.md` (new) is the entry point agents load. It lives in the repo's top-level docs folder, the only place the `doc-orientation` mechanism recognises (`ORIENTATION_DOC_REGEX` in `packages/architecture-check/src/doc-tags.ts` matches only that folder's top-level `.md` files and `journeys/README.md`): a file anywhere else would get no `When to load`/`Tags` contract and no `docs-for` routing. It is cited by file name until Story 3 creates it, because the `doc-link-integrity` check rejects a path that does not exist yet; Story 3 then rewrites these citations to the full path.
+   - `docs/DESIGN_SYSTEM.md` (new) is the entry point agents load. It lives in the repo's top-level docs folder, the only place the `doc-orientation` mechanism recognises (`ORIENTATION_DOC_REGEX` in `packages/architecture-check/src/doc-tags.ts` matches only that folder's top-level `.md` files and `journeys/README.md`): a file anywhere else would get no `When to load`/`Tags` contract and no `docs-for` routing. Story 3 created it and every citation uses the full path.
    - `doc-link-integrity` only checks paths that start with `docs`, `plan`, `td`, `journeys` or `infra` (`detectors/doc-link-integrity.ts`), so citations of `design-system/` and `prototypes/` are not verified today. Story 4 creates both roots (each with a short README) and extends the detector's prefix list in the same change, so later "link integrity clean" claims are not vacuous.
 3. **Freeze, do not hand-align, shipped prototypes.** For a shipped screen the built code is the reference (the repo's own code-wins rule). Shipped prototypes are marked **Built, frozen** mechanically, kept as history, excluded from default agent context and never copied from. Planned and draft journeys are aligned or regenerated from the inventory. A shipped journey that is about to be extended gets a *new* prototype in `prototypes/`, which supersedes the old one. A banner alone leaves 592 files greppable and copyable, so Story 17 discovery decides with the user between (a) freezing in place with the banner plus a "never load" rule in `.copilot/context.md`, and (b) moving frozen journeys to an `archive/`-style path (already in the "Never load" set) using Story 18's link-rewriting script. Option (b) is recommended if the rewrite script proves reliable.
 4. **Lifecycle.** Every journey is `Exploration` → `Approved` → `Built (frozen)` → `Retired`, recorded in its manifest.
@@ -63,8 +63,8 @@ Decided with the user (2026-12-22):
 | Visual-comparison tool, baseline storage, tolerance and CI cost (no screenshot infrastructure exists today; Story 4 needs it) | Settled by the Story 2 record: Playwright `toHaveScreenshot` at threshold 0, projected cost bound 6 runner-minutes; cross-host determinism stays open for Story 4 (D4, D7, O1); Story 6 records the per-entry tolerance |
 | Whether shell partials are rendered from the real components or authored once and guarded by a parity test | Settled by the Story 2 record: rendered from the real components by a generator (D2) |
 | Whether hotsite modules (server components that fetch their own data) can render from fixtures | Settled by the Story 2 record: all ten `*Module.tsx` files render from typed fixtures, and so does the hotsite shell (`HotsiteAuthBar` in four session states, plus `Footer`). The modules are props-driven (no `'use client'`, no fetch). Open for Story 5 (O7): pinning the clock for date-bearing renders and composing the pieces into the `[slug]` layout |
-| Exact root names `design-system/` and `prototypes/` | Story 3 (must not collide with `.gitignore`, workspaces or lint globs) |
-| Boundary between design-system components and reusable feature components (`features/**/components`) and where the customer shell lives (`features/customer/components/`, not `shells/`) | Story 3 |
+| Exact root names `design-system/` and `prototypes/` | Settled by Story 3: top-level `design-system/` (generated output and markdown only) and `prototypes/` (new prototypes only); no collision with `.gitignore`, workspaces, Sonar or dependency-cruiser configs; the catalog's code folder in `apps/web` is `apps/web/design-system/` (`docs/DESIGN_SYSTEM.md` § 4) |
+| Boundary between design-system components and reusable feature components (`features/**/components`) and where the customer shell lives (`features/customer/components/`, not `shells/`) | Settled by Story 3: the boundary is `docs/DESIGN_SYSTEM.md` § 6; the customer shell stays where it is |
 | Where frozen journeys live (in place with banner vs an `archive/`-style path) | Story 17 discovery, with the user |
 | Cut of Story 19 into per-journey stories | Story 1 inventory output |
 
@@ -217,7 +217,7 @@ Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-ba
 **Dependencies:** TD78-S01, TD78-S02
 **Pattern:** single canonical entry point with pointers, not restated rules.
 
-**Description:** Create `DESIGN_SYSTEM.md` in the repo's top-level docs folder (with the `When to load` and `Tags` header the `doc-orientation` detector requires), the one place an agent or designer starts. It states: the three design contexts and their boundaries (dashboard/staff, customer account, tenant-branded hotsite and its `--ba-*` exception; platform as a dashboard variant) and the token vocabulary map (`--ba-*`, `--ik-*`, semantic tokens) with what is being retired; the layer model (pointing at `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, not copied); the journey lifecycle (`Exploration`, `Approved`, `Built (frozen)`, `Retired`) and what each allows; the final root names and layout of `design-system/` and `prototypes/` as decided in this story (Resolved block); the update rule (which artifact changes with which in the same PR when a component changes: React, generated CSS, catalog entry, manifest), with no named owners: this is a single-developer repository and the repository author is the only decision-maker; the discrepancy-resolution policy (code wins for shipped UI; a mismatch is evidence, not proof of a defect; a new design decision is reviewed, never inferred from appearance); the WCAG 2.2 AA target; the explicit dark-mode out-of-scope statement; and the prototype i18n rule (HTML prototypes carry locale values, never new key names; English identifiers). It also fixes, once:
+**Description:** Create `docs/DESIGN_SYSTEM.md` in the repo's top-level docs folder (with the `When to load` and `Tags` header the `doc-orientation` detector requires), the one place an agent or designer starts. It states: the three design contexts and their boundaries (dashboard/staff, customer account, tenant-branded hotsite and its `--ba-*` exception; platform as a dashboard variant) and the token vocabulary map (`--ba-*`, `--ik-*`, semantic tokens) with what is being retired; the layer model (pointing at `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, not copied); the journey lifecycle (`Exploration`, `Approved`, `Built (frozen)`, `Retired`) and what each allows; the final root names and layout of `design-system/` and `prototypes/` as decided in this story (Resolved block); the update rule (which artifact changes with which in the same PR when a component changes: React, generated CSS, catalog entry, manifest), with no named owners: this is a single-developer repository and the repository author is the only decision-maker; the discrepancy-resolution policy (code wins for shipped UI; a mismatch is evidence, not proof of a defect; a new design decision is reviewed, never inferred from appearance); the WCAG 2.2 AA target; the explicit dark-mode out-of-scope statement; and the prototype i18n rule (HTML prototypes carry locale values, never new key names; English identifiers). It also fixes, once:
 - **Scope boundary:** what counts as a design-system component (`shared/components/ui/`, `shared/components/hotsite/`, the shells) versus a reusable feature component (`features/**/components`, e.g. resource list pages, `TenantOptionRow`, `TopbarStatusBadge`), and where the customer account shell lives (`features/customer/components/`, outside `shells/`): it stays, with the reason, or moves in a named story. The platform "Somente Ikaro" section is stated as a dashboard variant.
 - **Governance:** how a component is added, changed or deprecated; the rule that a primitive change ships its catalog entry (enforced by Story 6b); who decides a new design decision; the deprecation path for a primitive still used by feature code.
 - **Content and voice (pt-BR first):** microcopy rules, form-label and error-message tone, empty-state and error wording, date, money and number formatting (pointing at the existing formatting helpers, not copying them).
@@ -229,9 +229,9 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
 **Files to create/modify (locked in story-discovery, 2026-12-23):**
-- `DESIGN_SYSTEM.md` — create, in the top-level docs folder (a top-level `*.md` there is recognised by `ORIENTATION_DOC_REGEX`). Cited by file name here because `doc-link-integrity` rejects a path that does not exist yet.
+- `docs/DESIGN_SYSTEM.md` — create, in the top-level docs folder (a top-level `*.md` there is recognised by `ORIENTATION_DOC_REGEX`).
 - `docs/README.md` — modify: add the doc to the "## Reading order" list (`doc-orientation` fails without it).
-- `td/TD78-IKARO-DESIGN-SYSTEM-AND-PROTOTYPE-ALIGNMENT.md` — modify: rewrite the 24 bare `DESIGN_SYSTEM.md` citations (and the interim sentence in Chosen approach 2) to the full path under the top-level docs folder, and record the decided names in the Deferred-decisions rows.
+- `td/TD78-IKARO-DESIGN-SYSTEM-AND-PROTOTYPE-ALIGNMENT.md` — modify: rewrite the bare `DESIGN_SYSTEM.md` citations (and the interim sentence in Chosen approach 2) to the full path, and record the decided names in the Deferred-decisions rows.
 - `packages/architecture-check/architecture-policy.json`, `src/doc-tags.ts`, `src/detectors/doc-link-integrity.ts` — verify-only (tags exist; the prefix list extension is Story 4).
 - `docs/design-system/inventory.*`, `spike-decision-record.md` — verify-only (stay: the inventory CLI default dir and its spec hard-code the path).
 - `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` — not edited (WCAG 2.1 AA stays for production UI).
@@ -244,9 +244,9 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - [ ] The scope boundary, governance, content/voice and display-mode sections exist and each states its update rule (which artifact changes with which); no section names an owner.
 **Acceptance criteria — technical:**
 - Unit / integration / tenant isolation / E2E: none — documentation, no code and no data. The checks below are the repo's own.
-- [ ] `pnpm architecture-check` exits 0: `doc-orientation` has no finding for `DESIGN_SYSTEM.md` and none for `docs/README.md`'s Reading order; `doc-link-integrity` has no finding (every `path § heading` pointer in the new doc and every `DESIGN_SYSTEM.md` citation in the TD resolves).
+- [ ] `pnpm architecture-check` exits 0: `doc-orientation` has no finding for `docs/DESIGN_SYSTEM.md` and none for `docs/README.md`'s Reading order; `doc-link-integrity` has no finding (every `path § heading` pointer in the new doc and every `docs/DESIGN_SYSTEM.md` citation in the TD resolves).
 - [ ] `pnpm --filter @ikaro/architecture-check test` passes (existing `doc-tags.spec.ts`, `doc-link-integrity` and `detectors/doc-orientation.spec.ts` suites).
-- [ ] `pnpm --filter @ikaro/architecture-check docs-for --file apps/web/shared/components/ui/button.tsx` and `docs-for --tag prototypes` both list `DESIGN_SYSTEM.md`; output pasted in the PR body.
+- [ ] `pnpm --filter @ikaro/architecture-check docs-for --file apps/web/shared/components/ui/button.tsx` and `docs-for --tag prototypes` both list `docs/DESIGN_SYSTEM.md`; output pasted in the PR body.
 - [ ] Negative control, local and not committed: removing the README line makes `pnpm architecture-check` fail; restored afterwards; result noted in the PR body.
 - [ ] Manual checklist in the PR body: three contexts, token map (`--ba-*`, `--ik-*`, semantic), four lifecycle states with what each allows, the update rule, the scope boundary, governance, content/voice, display modes, WCAG target, links to the Story 1 inventory and the Story 2 record, every TD78 citation rewritten, and no rule copied from another doc (each is a `§ heading` pointer).
 - [ ] Citations use `path § heading`: the detector strips `#` fragments, so an anchor-only link is not validated and is not used.
@@ -266,11 +266,11 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 4 — Token pipeline: generated prototype tokens and hotsite-isolation proof
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 2 decision record; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § tokens; `docs/ENGINEERING_RULES_FRONTEND.md` § Hotsite full-page components.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § tokens; `docs/ENGINEERING_RULES_FRONTEND.md` § Hotsite full-page components.
 **Dependencies:** TD78-S03
 **Pattern:** build-time generation from a single source.
 
-**Description:** Generate, from `apps/web/app/globals.css` and `apps/web/features/platform/hotsite/default-branding.ts` (with `apply-branding` mappings), the stylesheets prototypes link: SaaS semantic tokens (dashboard and account) and `--ba-*` defaults, with each token's origin recorded. Map `--ik-*` to the semantic tokens and retire it once Story 19 migrates its last consumer (frozen files keep working because the old files stay until Story 20). `journeys/shared/tokens.css` stops being a hand-maintained source: its `--ba-*` block is replaced by the generated one, its reusable classes move to Story 5's compiled CSS. Contrast of every token pair actually used is validated by a test. Prove the hotsite is unchanged: threshold-0 screenshots of representative hotsite pages before and after, plus the existing `hotsite-token-isolation.spec.ts` and `globals-css-tokens.spec.ts`. No screenshot spec exists in the repo today, so this story first builds the visual-comparison harness Story 2 chose (baseline storage, deterministic fonts and OS, a documented update procedure) and reuses it in Stories 5, 6 and 10. The story also creates the `design-system/` and `prototypes/` roots (each with a short README) and extends the `doc-link-integrity` prefix list to cover them, so citations of the new roots are verified from here on. Known exception to "no hand-copied tokens": the legacy `journeys/shared/*.css` files and `--ik-*` stay as hand-written look-alikes for the frozen prototypes until Story 20 retires them; the exception is listed in `DESIGN_SYSTEM.md`.
+**Description:** Generate, from `apps/web/app/globals.css` and `apps/web/features/platform/hotsite/default-branding.ts` (with `apply-branding` mappings), the stylesheets prototypes link: SaaS semantic tokens (dashboard and account) and `--ba-*` defaults, with each token's origin recorded. Map `--ik-*` to the semantic tokens and retire it once Story 19 migrates its last consumer (frozen files keep working because the old files stay until Story 20). `journeys/shared/tokens.css` stops being a hand-maintained source: its `--ba-*` block is replaced by the generated one, its reusable classes move to Story 5's compiled CSS. Contrast of every token pair actually used is validated by a test. Prove the hotsite is unchanged: threshold-0 screenshots of representative hotsite pages before and after, plus the existing `hotsite-token-isolation.spec.ts` and `globals-css-tokens.spec.ts`. No screenshot spec exists in the repo today, so this story first builds the visual-comparison harness Story 2 chose (baseline storage, deterministic fonts and OS, a documented update procedure) and reuses it in Stories 5, 6 and 10. The story also creates the `design-system/` and `prototypes/` roots (each with a short README) and extends the `doc-link-integrity` prefix list to cover them, so citations of the new roots are verified from here on. Known exception to "no hand-copied tokens": the legacy `journeys/shared/*.css` files and `--ik-*` stay as hand-written look-alikes for the frozen prototypes until Story 20 retires them; the exception is listed in `docs/DESIGN_SYSTEM.md`.
 
 **Prototype references:** `journeys/shared/tokens.css`, `journeys/shared/customer-shell.css`.
 **New migration / i18n keys / env vars / feature flags:** none.
@@ -296,7 +296,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 5 — Compiled component CSS and generated shell partials
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 2 decision record; Story 4 output; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (shell sections).
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; Story 4 output; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (shell sections).
 **Dependencies:** TD78-S04
 **Pattern:** generated artefacts consumed by static HTML.
 
@@ -325,7 +325,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 6 — Catalog harness and pilot: button, feedback-message, dialog
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 2 decision record; `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure; `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure; `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives.
 **Dependencies:** TD78-S05
 **Pattern:** state-matrix catalog entry (one entry per component: intent, usage, variants, states, a11y, code path, HTML equivalent).
 
@@ -353,7 +353,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 6a — Catalog: foundations
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 6 entry template; `apps/web/app/globals.css`; `apps/web/features/platform/hotsite/default-branding.ts`.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 6 entry template; `apps/web/app/globals.css`; `apps/web/features/platform/hotsite/default-branding.ts`.
 **Dependencies:** TD78-S06
 **Pattern:** state-matrix catalog entry for tokens, rendered from the generated token output (Story 4), never typed by hand.
 
@@ -399,7 +399,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 7 — Catalog: form controls
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 6 entry format; `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives (form-field conventions).
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 6 entry format; `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives (form-field conventions).
 **Dependencies:** TD78-S06, TD78-S06a
 **Pattern:** state-matrix catalog entry.
 
@@ -421,7 +421,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 8 — Catalog: display primitives
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 6 entry format; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 6 entry format; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
 **Dependencies:** TD78-S06, TD78-S06a
 **Pattern:** state-matrix catalog entry.
 
@@ -443,7 +443,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 9 — Catalog: navigation, overlays and pickers
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 6 entry format; `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 6 entry format; `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives.
 **Dependencies:** TD78-S06, TD78-S06a
 **Pattern:** state-matrix catalog entry.
 
@@ -465,7 +465,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 10 — Catalog: tenant-branded hotsite component set
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (branding and module sections); `docs/ENGINEERING_RULES_FRONTEND.md` § The `--ba-*` exception, § Hotsite full-page components.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (branding and module sections); `docs/ENGINEERING_RULES_FRONTEND.md` § The `--ba-*` exception, § Hotsite full-page components.
 **Dependencies:** TD78-S06, TD78-S06a
 **Pattern:** separate implementations for separate branding systems (never one component reading both).
 
@@ -487,7 +487,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 11 — Catalog: patterns
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives, § A form's error or success message lives in the action pane, § Form actions and unsaved changes; `journeys/README.md` (state checklist).
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives, § A form's error or success message lives in the action pane, § Form actions and unsaved changes; `journeys/README.md` (state checklist).
 **Dependencies:** TD78-S07, TD78-S08, TD78-S09
 **Pattern:** documented composition of catalogued components, with a built sibling per pattern.
 
@@ -496,7 +496,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** `journeys/manager/prototypes/resources/`, `journeys/manager/prototypes/form-actions/`, `journeys/customer/prototypes/form-actions/`, `journeys/staff/prototypes/agenda/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
-- `design-system/catalog/` pattern entries and fixtures; `DESIGN_SYSTEM.md` pattern index; `apps/web/` files only where an inconsistency is proven.
+- `design-system/catalog/` pattern entries and fixtures; `docs/DESIGN_SYSTEM.md` pattern index; `apps/web/` files only where an inconsistency is proven.
 
 **Acceptance criteria — product:**
 - [ ] Each pattern states when to use it, its built sibling, its components, its required states and its known prototype-only simulation.
@@ -510,7 +510,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 12 — Catalog: shells
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
 **Dependencies:** TD78-S11
 **Pattern:** composition of shells from catalogued patterns; documented context boundaries.
 
@@ -537,7 +537,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 13 — Journey manifest schema and generator
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; `journeys/README.md`; `docs/STORY_SCHEMA.md`; Story 1 inventory format.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; `journeys/README.md`; `docs/STORY_SCHEMA.md`; Story 1 inventory format.
 **Dependencies:** TD78-S04, TD78-S11
 **Pattern:** single machine-readable source generating human views.
 
@@ -586,7 +586,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 15 — TSX spec-screen authoring path (tier b), piloted on one planned journey
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 2 decision record; Stories 11–12 patterns and shells; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; Stories 11–12 patterns and shells; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
 **Dependencies:** TD78-S02, TD78-S12, TD78-S13
 **Pattern:** composition of real components with fixtures, exported to static review output.
 
@@ -614,7 +614,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Dependencies:** TD78-S14, TD78-S15
 **Pattern:** one canonical doc per concern, others point at it.
 
-**Description:** Update the agent and human entry points to the new workflow. `/prototype` and the `create-discovery` skill load `DESIGN_SYSTEM.md`, build new prototypes in `prototypes/` from the catalog and generated CSS, record a missing component as a `GAP` instead of inventing a look-alike, distinguish prototype simulation from production behaviour, never copy from a frozen prototype, and keep the journey `.md`-before-prototype order and the `/docs-audit` baseline. Split `journeys/README.md` into: the spec (folder structure, journey file template, mermaid conventions, workflow), a pointer to `DESIGN_SYSTEM.md` for assets and patterns, and an archived lessons log (the Part 4 items that Story 12 made obsolete are removed, the rest kept short). Update `.copilot/context.md` §15 and §10 loading table (write to `.copilot/context.md` directly, never through the symlinks) so frozen prototypes are in the "never load" set and the design-system doc is in the frontend loading rows. Edit `docs/DEFINITION_OF_DONE.md` only for the journey GAP-status rule that now reads the manifest. State plainly what the checks cannot prove.
+**Description:** Update the agent and human entry points to the new workflow. `/prototype` and the `create-discovery` skill load `docs/DESIGN_SYSTEM.md`, build new prototypes in `prototypes/` from the catalog and generated CSS, record a missing component as a `GAP` instead of inventing a look-alike, distinguish prototype simulation from production behaviour, never copy from a frozen prototype, and keep the journey `.md`-before-prototype order and the `/docs-audit` baseline. Split `journeys/README.md` into: the spec (folder structure, journey file template, mermaid conventions, workflow), a pointer to `docs/DESIGN_SYSTEM.md` for assets and patterns, and an archived lessons log (the Part 4 items that Story 12 made obsolete are removed, the rest kept short). Update `.copilot/context.md` §15 and §10 loading table (write to `.copilot/context.md` directly, never through the symlinks) so frozen prototypes are in the "never load" set and the design-system doc is in the frontend loading rows. Edit `docs/DEFINITION_OF_DONE.md` only for the journey GAP-status rule that now reads the manifest. State plainly what the checks cannot prove.
 
 **Prototype references:** none.
 **New migration / i18n keys / env vars / feature flags:** none.
@@ -623,7 +623,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - `journeys/README.md`; `.copilot/context.md`; `docs/DEFINITION_OF_DONE.md`.
 
 **Acceptance criteria — product:**
-- [ ] An agent asked for a new prototype finds `DESIGN_SYSTEM.md`, builds in `prototypes/`, flags a missing component and does not copy from a frozen prototype.
+- [ ] An agent asked for a new prototype finds `docs/DESIGN_SYSTEM.md`, builds in `prototypes/`, flags a missing component and does not copy from a frozen prototype.
 - [ ] `journeys/README.md` is a short spec; nothing rule-bearing is lost (every removed rule is either moved, made obsolete with a reason, or enforced by Story 14).
 **Acceptance criteria — technical:**
 - Unit: none — docs and skills; `architecture-check` guard of `.copilot/context.md` (section budgets, symlinks in sync) passes.
@@ -638,7 +638,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 17 — Freeze shipped prototypes
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md` (lifecycle); Story 1 inventory; Story 13–14 manifest and check.
+**Docs to load:** `docs/DESIGN_SYSTEM.md` (lifecycle); Story 1 inventory; Story 13–14 manifest and check.
 **Dependencies:** TD78-S13, TD78-S14
 **Pattern:** mechanical, generated change — no hand edits to screens.
 
@@ -684,7 +684,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 19 — Planned and draft journeys on the design system (cut into per-journey stories)
 **Agent:** frontend-ts
 **Complexity:** L (container — not runnable until cut; `/run-batch` and `/story-discovery` operate only on its cut stories)
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 1 inventory; Stories 11–15 patterns and authoring path; `journeys/README.md`.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 1 inventory; Stories 11–15 patterns and authoring path; `journeys/README.md`.
 **Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18
 **Pattern:** regenerate or align per journey, driven by the manifest and `journey-integrity`.
 
@@ -706,7 +706,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 20 — Full reconciliation and handoff
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `DESIGN_SYSTEM.md`; Story 1 inventory script (re-run); `docs/DEFINITION_OF_DONE.md`; `journeys/README.md`.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 1 inventory script (re-run); `docs/DEFINITION_OF_DONE.md`; `journeys/README.md`.
 **Dependencies:** TD78-S06b, TD78-S12, TD78-S19
 **Pattern:** inventory reconciliation and evidence-based acceptance.
 
@@ -715,13 +715,13 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** all of `journeys/**/prototypes/`, `prototypes/`, `design-system/`.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- `DESIGN_SYSTEM.md` and the generated inventory; `journeys/README.md`; leftover shared assets removed; `apps/web/` only for fixes reconciliation proves.
+- `docs/DESIGN_SYSTEM.md` and the generated inventory; `journeys/README.md`; leftover shared assets removed; `apps/web/` only for fixes reconciliation proves.
 - Retire the Story 1 inventory tooling once the final reconciliation run is recorded in the handoff: delete `packages/architecture-check/src/journey-inventory-cli.ts`, its `journey-inventory` script in `packages/architecture-check/package.json`, and the committed snapshot under `docs/design-system/` (`inventory.json`, `inventory.md`); keep only the scanner and builder code that Story 14's `journey-integrity` check imports (`journey-inventory-scan.ts`, and what of `journey-inventory.ts` it uses), renamed if its name no longer fits. The inventory is a migration tool, so nothing may keep reading the snapshot after this (added after TD78-S01 merged).
 
 **Acceptance criteria — product:**
 - [ ] The final inventory shows zero unaccounted files and zero uncatalogued primitives without a tracked gap; Story 6b's baseline is empty or every remaining entry is a registered exemption with owner and review date.
 - [ ] Adoption is reported against the Problem snapshot (592 files, 12,818 inline styles, 117 hex colours, 501 local `<style>` blocks): final counts for non-frozen prototypes, and the frozen remainder stated separately.
-- [ ] The catalog, generated CSS, shells and `DESIGN_SYSTEM.md` describe the system as it is, including known simulation limits, ownership and the maintenance process.
+- [ ] The catalog, generated CSS, shells and `docs/DESIGN_SYSTEM.md` describe the system as it is, including known simulation limits, ownership and the maintenance process.
 - [ ] Existing discovery prototypes are unchanged.
 **Acceptance criteria — technical:**
 - Unit: named regression tests for any production code corrected here.
