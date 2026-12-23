@@ -166,7 +166,7 @@ Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-ba
 - **Independent review:** Codex, 1 round, partial (the report says it is incomplete), `VERDICT: BLOCKED_NEEDS_DECISION` — 2 Important accepted (pages-table/story-link signals, UC/story extraction and manifest-ready flag), 1 decision resolved by the user (conflict → unknown).
 - **Not verified:** the full status-keyword set (28 of 75 journey `.md` sampled; implementation extends it from the full run and leaves the rest `unknown`); that the new `design-system` folder under `docs` collides with no tool glob (run `pnpm architecture-check` first); scan runtime over 9.7 MB.
 
-### Story 2 — Spike and decision record: render from real components, token pipeline, catalog tool
+### Story 2 — Spike and decision record: render from real components, token pipeline, catalog tool ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model; `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; Story 1 inventory.
