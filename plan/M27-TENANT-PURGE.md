@@ -1058,43 +1058,63 @@ BOOKING is by far the largest participant, and a primary user of the batch loop 
 **Complexity:** S
 **Docs to load:** `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` (CUSTOMER row), `docs/discovery/tenant-purge/tenant-purge.md` CAND-03, `docs/DATABASE_SCHEMA.md` § Schema: `customer`, `docs/ENGINEERING_RULES_BACKEND.md` § Event Handlers, `docs/AGENT_PATTERNS.md` Pattern #1, `docs/TENANT_ISOLATION_STRATEGY.md` (customers are multi-tenant, invariant 5)
 **Dependencies:** M27-S02, M27-S04, M27-S15
-**Pattern:** Port + Adapter (`ICustomerTenantEraser`) around the S04 kit.
+**Pattern:** Port + Adapter (`ICustomerTenantEraser`) around the S04 kit, in the exact shape S06 shipped for BOOKING (ordered table list in `domain/`, per-table `deleteBatch`/`hasRows`, verify passes).
 
 **Description:**
-CUSTOMER erases the `customer.customers` rows of the tenant: names, phones, e-mails and the tenant-scoped Google identity. The context has one table, `customers`, with no foreign keys in or out (verified: no migration references it and no other schema references it), so there is no order to respect. Customers are multi-tenant (invariant 5): the same Google `sub` has one row per tenant, and the unique key is `(tenant_id, google_oauth_id)`, so deleting `WHERE tenant_id = $1` leaves the same person's rows at other tenants untouched. The S04 batched eraser is used even though most tenants fit one batch, so the participant follows the same shape as every other one (the batch loop costs nothing on a small table). Bulk deletion: no `Customer` aggregate is loaded and **no domain event is published** (no `CustomerDeactivated`-style event, which Loyalty or Booking could react to), only `TenantPurgeContextCompleted`. Loyalty and Booking hold `customer_id` values with no FK, and their own participants erase their rows in the same purge.
+CUSTOMER erases the `customer.customers` rows of the tenant: names, phones, e-mails and the tenant-scoped Google identity. The context has one table, `customers`, with no foreign keys in or out (no migration references it and no other schema references it; the integration spec reads `pg_constraint` to prove it), so there is no order to respect today. Customers are multi-tenant (invariant 5): the same Google `sub` has one row per tenant, and the unique key is `(tenant_id, google_oauth_id)`, so deleting `WHERE tenant_id = $1` leaves the same person's rows at other tenants untouched. The participant keeps S06's table-list shape even for one table, so a future `customer` table is one array entry plus its migration. Bulk deletion: no `Customer` aggregate is loaded and **no domain event is published** (no `CustomerDeactivated`-style event), only the kit's `TenantPurgeContextCompleted`. Loyalty and Booking hold `customer_id` values with no FK, and their own participants erase their rows in the same purge. Late writes are excluded by the tenant denial (at least 24 hours before the purge, UC-132 A6), not by a lock: the context has no event consumer, and the only writers are `FindOrCreateCustomerUseCase` and `UpdateCustomerProfileUseCase`, both behind the access decision.
 
 **Backend use case steps:**
-1. Apply S04 admission and durable replay. Resume unfinished work, replay only a verified final result.
-2. Delete the tenant's `customers` rows in bounded batches until a final count is 0.
-3. Publish `TenantPurgeContextCompleted { participant: 'CUSTOMER', counts: { customers: n } }` with `event.correlationId`; failures propagate with `[CUSTOMER]`.
+1. `PurgeCustomerTenantDataUseCase.execute` calls `TenantPurgeWorkService.execute` (admission, durable replay, lease and time budget are the kit's).
+2. For each table of `CUSTOMER_PURGE_TABLES`, `session.eraseTable(table, limit => eraser.deleteBatch(tenantId, table, limit))`; then a verify pass with `hasRows`, up to `CUSTOMER_VERIFY_MAX_PASSES = 3`, else `TenantPurgeEraserExhaustedError`.
+3. The kit publishes `TenantPurgeContextCompleted { participant: 'CUSTOMER', counts: { customers: n } }` with `event.correlationId` at finalize; the use case never publishes. Failures propagate with the `[CUSTOMER]` prefix (the base handler).
 
 **Backend HTTP surface:** none.
-**New migration / i18n keys / env vars / feature flags:** none.
+**New migration / i18n keys / env vars / feature flags:** none. New Pub/Sub consumer `purge-tenant-customer` (see the live check below).
 
 **Files to create/modify:**
+- `apps/backend/src/contexts/customer/domain/customer-purge-tables.ts` (new — `CUSTOMER_PURGE_TABLES`, `CustomerPurgeTable`)
 - `apps/backend/src/contexts/customer/application/ports/customer-tenant-eraser.port.ts` (new — `ICustomerTenantEraser`, `CUSTOMER_TENANT_ERASER`)
-- `apps/backend/src/contexts/customer/application/use-cases/purge-customer-tenant-data.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new)
-- `apps/backend/src/contexts/customer/infrastructure/repositories/typeorm-customer-tenant-eraser.repository.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new)
-- `apps/backend/src/contexts/customer/infrastructure/events/tenant-purge-customer.handler.ts` (+ `.spec.ts`) (new — the context has no `events/` folder yet; create it, `TenantPurgeCustomerHandler`)
-- `apps/backend/src/contexts/customer/customer.module.ts` (modify)
-- `apps/backend/src/test/repositories/customer/in-memory-customer-tenant-eraser.repository.ts` (new); `apps/backend/src/test/builders/customer/` (reuse the customer builder)
+- `apps/backend/src/contexts/customer/application/use-cases/purge-customer-tenant-data.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — `CONSUMER_NAME = 'purge-tenant-customer'`)
+- `apps/backend/src/contexts/customer/infrastructure/repositories/typeorm-customer-tenant-eraser.repository.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — delegates to the shared `deleteTenantRowsBatch`)
+- `apps/backend/src/contexts/customer/infrastructure/events/tenant-purge-customer.handler.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new; the context has no `events/` folder yet — `TenantPurgeCustomerHandler`, explicit `@Inject` on its use case)
+- `apps/backend/src/contexts/customer/customer-purge.module.ts` (new — `CustomerPurgeModule`, imported by `AppModule` only, like `BookingPurgeModule`)
+- `apps/backend/src/app.module.ts` (modify: import `CustomerPurgeModule`) · `apps/backend/eslint.config.js` (modify: `PERSISTENCE_BYPASS_IGNORES` entry for the raw-SQL adapter)
+- `apps/backend/src/test/repositories/customer/in-memory-customer-tenant-eraser.repository.ts` (new)
+- `apps/backend/src/test/utils/customer-integration-app.ts` (modify: opt-in `withPurgeKit` — `TenantPurgeWorkEntity`, `testTenantPurgeParticipantModule()`, `TenantPurgeKitModule`, `CustomerPurgeModule`, a `RoutingInMemoryEventBus` and the returned `eventBus` — and opt-in `useRealOutbox`: keep the real `OUTBOX_PUBLISHER` and register `OutboxEventEntity`; default off, so the three existing customer integration specs keep their bus)
+- `infra/terraform/pubsub-catalog.json` (modify, generated with `pnpm --filter @ikaro/infra-scripts run pubsub-catalog` — consumer `purge-tenant-customer` on `TenantPurgeRequested`)
+- `docs/DATABASE_SCHEMA.md` (modify: a "Tenant purge" line under `customer.customers`, as S06 did for `booking`) · `docs/BOUNDED_CONTEXTS.md` (modify: the Tenant purge paragraph lists CUSTOMER among the built steps)
+- Verify-only: `apps/backend/src/contexts/customer/customer.module.ts` (untouched), `apps/backend/src/test/integration-global-setup.ts` (`CustomerEntity`, its migrations and `TenantPurgeWorkEntity` already registered), `apps/backend/src/test/builders/customer/customer-entity.builder.ts` (reused), `docs/LOCK_CATALOG.md` (no lock), `packages/architecture-check/architecture-policy.json` (an entry only if a detector asks)
 
 **Acceptance criteria — product:**
 - [ ] After a purge, no customer row of the tenant remains; the same person's customer rows at other tenants are untouched.
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] Use case with `InMemoryCustomerTenantEraserRepository`: deletes, publishes one completion with `counts.customers`, correct `correlationId`; redelivery is a no-op that republishes
-  - [ ] **Negative guarantee, pinned:** no domain event other than the completion is published
-  - [ ] Failure propagates with `[CUSTOMER]`; handler spec (literal `{ skipWhenSuspended: false }`, one use case, rethrow)
-- Integration:
-  - [ ] Seed 1 and 250 customers (more than one batch), run, assert 0 remain; second run no-op
-  - [ ] Schema-completeness guard: every `customer` table with a `tenant_id` column is erased
+  - [ ] `walks_the_customers_table_and_loops_it_to_zero` (`purge-customer-tenant-data.use-case.spec.ts`, `InMemoryCustomerTenantEraserRepository` through the in-memory kit as `purge-booking-tenant-data.use-case.spec.ts` builds it): `counts.customers` reaches the work row and the completion with the event's `correlationId`
+  - [ ] `a_row_appearing_after_the_table_was_emptied_triggers_a_second_verify_pass`; `still_non_empty_after_the_verify_cap_throws_eraser_exhausted` (same spec)
+  - [ ] `a_completed_replay_returns_replayed_with_the_original_counts`; `a_failure_propagates_and_a_rerun_resumes` (same spec)
+  - [ ] **Negative guarantee, pinned:** `publishes_nothing_but_the_kits_continuation_and_completion_envelopes` (same spec)
+  - [ ] Handler (`tenant-purge-customer.handler.spec.ts`): `subscribes_only_to_TenantPurgeRequested_with_consumer_purge_tenant_customer_and_skipWhenSuspended_false` (literal); `calls_exactly_one_use_case_and_passes_event_correlationId_and_reason`; `accepts_the_parsed_json_envelope_and_refuses_the_root_event`; `rethrows_with_the_CUSTOMER_prefix`
+  - [ ] Adapter (`typeorm-customer-tenant-eraser.repository.spec.ts`): `delegates_to_deleteTenantRowsBatch_for_schema_customer`; `rejects_a_table_outside_the_list`; `hasRows_reports_true_and_false`
+- Integration (real Postgres):
+  - [ ] `purge-customer-tenant-data.use-case.integration.spec.ts`: seed 1 customer and 1,100 (`generate_series`, three batches at the kit's 500) for a tenant, run, assert 0 remain and `counts.customers` equals what was seeded; `a_second_run_preserves_the_original_result_and_deletes_nothing`
+  - [ ] same spec, negative guarantee (real outbox, `useRealOutbox`, read with `findOutboxRows`): `purging_creates_no_business_event_and_never_touches_another_tenants_outbox_rows` (tenant B gets a real outbox row first)
+  - [ ] `typeorm-customer-tenant-eraser.repository.integration.spec.ts`: `has_no_foreign_key_into_or_out_of_the_customer_schema` (from `pg_constraint`); `schema_completeness_every_customer_table_with_a_tenant_id_column_is_in_the_list`; `every_foreign_key_has_its_child_before_its_parent` (derived from the catalog, vacuous today and a guard for the next table)
+  - [ ] `tenant-purge-customer.handler.integration.spec.ts`: `delivering_through_the_registered_subscription_runs_the_real_use_case_and_publishes_the_CUSTOMER_completion` (mutation-checked: removing the explicit `@Inject` fails it)
 - Tenant isolation:
-  - [ ] The same Google `sub` as a customer of tenant A and tenant B: purging A leaves B's row intact
+  - [ ] `purge-customer-tenant-data.use-case.integration.spec.ts`: `the_same_google_sub_at_tenant_A_and_B_purging_A_leaves_Bs_row_intact`
 - E2E: none — covered by the S24 spanning test
 - [ ] Coverage ≥80% on changed code
-- [ ] `tsc --noEmit` clean, lint clean
+- [ ] `tsc --noEmit` clean, lint clean, `pnpm architecture-check` clean (handler-name uniqueness, literal `{ skipWhenSuspended }`, `global-module-export-pairing`)
+- [ ] Post-merge live check (cannot run before the merge: it adds a consumer): the PR is opened with `--label infra-app-mix-ok`; after merge dispatch `foundation-deploy.yml` with `apply=true` from `main`, approve both Environments, then confirm `gcloud pubsub subscriptions get-iam-policy` on the new `purge-tenant-customer` subscription and its `-dlq` in staging and production
+
+**Resolved during story-discovery (2026-12-23):**
+- **Pattern:** Port + Adapter (`ICustomerTenantEraser` + `TypeOrmCustomerTenantEraserRepository`) around the S04 kit, with the ordered table list as data in `domain/`. Force: S06's shape, so every participant is added the same way and a second `customer` table is one array entry; the use case never touches SQL.
+- **Decisions:** 1. Mirror S06 exactly (table list, per-table `deleteBatch`/`hasRows`, verify loop) rather than a single-table port without a verify pass (decided by: user, against the recommended simpler option, for long-term reuse). 2. `CustomerPurgeModule` of its own, imported by `AppModule` only (evidence: `booking-purge.module.ts` comment, `platform-purge.module.ts`). 3. Late writes are excluded by the tenant denial, not by a lock (evidence: UC-132 A6 `docs/USE_CASES.md:3205`; no `subscribe(` in `contexts/customer`; only two HTTP use cases write `customers`); the verify pass narrows but does not close the check-to-completion window (reviewer-accepted: the draft's "one table cannot be repopulated" was refuted). 4. `customer-integration-app.ts` gets opt-in `withPurgeKit` and `useRealOutbox`; existing specs keep their bus (reviewer-accepted: the real-outbox test needs the real publisher and entity). 5. The multi-batch test seeds 1,100 rows, not 250, because the kit batch is 500 (reviewer-accepted). 6. No lock is taken, so `docs/LOCK_CATALOG.md` is unchanged.
+- **Design review:** `ICustomerTenantEraser` → `TypeOrmCustomerTenantEraserRepository` · second adapter `InMemoryCustomerTenantEraserRepository` · provided by `CustomerPurgeModule` (`useClass`) · likely next changes: a new `customer` table → one list entry plus its migration (the completeness guard fails until then); another participant → one call to the shared `deleteTenantRowsBatch`. Load: n/a, 500-row batches on the `(tenant_id)` index.
+- **Out of scope / Non-goals:** HTTP, BFF and web; any customer domain event; other participants; kit tuning (S25); customer profile edit; data other contexts hold by `customer_id` (their participants erase it).
+- **Independent review:** Codex, 1 round (partial) · VERDICT: BLOCKED_NEEDS_DECISION (critical=0, important=3, minor=1) · all four findings accepted and reflected; the one design choice was decided by the user.
+- **Not verified:** the live `customer` foreign-key inventory (the integration spec proves it from `pg_constraint`); that `pnpm architecture-check` accepts `CustomerPurgeModule` without an `architecture-policy.json` entry; the Postgres plan of the `ctid` delete on Cloud SQL at scale.
 
 ---
 
