@@ -1,0 +1,12 @@
+import { chromium } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const page = await ctx.newPage();
+await page.goto('http://localhost:3199/ds-spike');
+await page.waitForSelector('text=Camila Duarte');
+await page.waitForTimeout(500);
+await page.screenshot({ path: 'spike/out/route-ds-spike.png' });
+const r = await new AxeBuilder({ page }).analyze();
+console.log('axe', r.violations.map((v) => v.id).join(',') || 'none');
+await browser.close();
