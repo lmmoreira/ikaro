@@ -1695,8 +1695,6 @@ Replace the interim "contact Ikaro" line (`discardInterim` in `BillingSummaryNot
 
 ### M27-S22 — Daily eligibility sweep and the seven-day warning ✅ Done
 
-- ⚠️ Post-merge environment apply and Foundation apply (new subscription `send-tenant-purge-warning-notification`, its `-dlq` topic and IAM) not yet run at mark-done — to be run and evidenced on PR #960, 2026-12-23.
-
 **Agent:** backend-ts
 **Complexity:** M
 **Docs to load:** `docs/USE_CASES.md` UC-132 (steps 1–3, A1–A5); `docs/DOMAIN_EVENTS.md` `TenantPurgeWarning`; `docs/BOUNDED_CONTEXTS.md` § Communication Patterns; `docs/ENGINEERING_RULES_BACKEND.md` § Adding a new notification type, § Event Handlers, § Transactions; `docs/ENGINEERING_RULES_TESTING.md` § Standalone index for a cross-tenant system job; `docs/DATABASE_SCHEMA.md` § Schema: `billing` (subscriptions columns and indexes)
