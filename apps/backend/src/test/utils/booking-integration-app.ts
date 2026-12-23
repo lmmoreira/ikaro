@@ -14,6 +14,8 @@ import { EVENT_BUS_TRANSPORT } from '../../shared/ports/event-bus.port';
 import { OUTBOX_PUBLISHER } from '../../shared/ports/outbox-publisher.port';
 import { RequestInterceptor } from '../../shared/request/request.interceptor';
 import { RequestModule } from '../../shared/request/request.module';
+import { TenantPurgeKitModule } from '../../shared/infrastructure/purge/tenant-purge-kit.module';
+import { TenantPurgeWorkEntity } from '../../shared/infrastructure/purge/tenant-purge-work.entity';
 import { BookingEntity } from '../../contexts/booking/infrastructure/entities/booking.entity';
 import { BookingLineEntity } from '../../contexts/booking/infrastructure/entities/booking-line.entity';
 import { ResourceEntity } from '../../contexts/booking/infrastructure/entities/resource.entity';
@@ -42,6 +44,7 @@ import { FutureCommitmentExceptionEntity } from '../../contexts/booking/infrastr
 import { AvailabilityAlertEntity } from '../../contexts/booking/infrastructure/entities/availability-alert.entity';
 import { AvailabilityAlertNotificationAttemptEntity } from '../../contexts/booking/infrastructure/entities/availability-alert-notification-attempt.entity';
 import { BookingModule } from '../../contexts/booking/booking.module';
+import { BookingPurgeModule } from '../../contexts/booking/booking-purge.module';
 import { CustomerEntity } from '../../contexts/customer/infrastructure/entities/customer.entity';
 import { FRONTEND_REVALIDATION_PORT } from '../../contexts/platform/application/ports/frontend-revalidation.port';
 import { HotsiteConfigEntity } from '../../contexts/platform/infrastructure/entities/hotsite-config.entity';
@@ -57,6 +60,7 @@ import { setOutboxEnv } from './outbox-env';
 import { testCacheModule } from './test-cache-module';
 import { testTenantAccessModule } from './test-tenant-access-module';
 import { testConfigModule } from './test-config-module';
+import { testTenantPurgeParticipantModule } from './test-tenant-purge-participant-module';
 
 export interface BookingIntegrationAppOptions {
   extraModules?: NonNullable<ModuleMetadata['imports']>;
@@ -73,6 +77,12 @@ export interface BookingIntegrationAppOptions {
   useRealOutbox?: boolean;
   /** Outbox settings the real publisher and relay read (see `setOutboxEnv`). */
   outboxConfig?: Readonly<Record<string, string | number | boolean>>;
+  /**
+   * Boot Booking's tenant-purge step (M27-S06): the real purge kit (`shared.tenant_purge_work`),
+   * `BookingPurgeModule`, and in-memory stand-ins for the validator and failure recorder Billing
+   * provides in production. Default false.
+   */
+  withPurgeKit?: boolean;
 }
 
 type EntityClass = abstract new (...args: unknown[]) => unknown;
@@ -92,6 +102,7 @@ export async function createBookingIntegrationApp(
     extraEntities = [],
     useRealOutbox = false,
     outboxConfig = {},
+    withPurgeKit = false,
   } = options;
   setOutboxEnv(outboxConfig);
 
@@ -135,6 +146,7 @@ export async function createBookingIntegrationApp(
           StaffEntity,
           InboxRecordEntity,
           ...(useRealOutbox ? [OutboxEventEntity] : []),
+          ...(withPurgeKit ? [TenantPurgeWorkEntity] : []),
           ...extraEntities,
         ],
         synchronize: false,
@@ -145,6 +157,9 @@ export async function createBookingIntegrationApp(
       TransactionManagerModule,
       RequestModule,
       BookingModule,
+      ...(withPurgeKit
+        ? [testTenantPurgeParticipantModule(), TenantPurgeKitModule, BookingPurgeModule]
+        : []),
       ...extraModules,
     ],
     providers: [

@@ -286,6 +286,8 @@ Owned by: **Staff Context** (`src/contexts/staff/`)
 
 Owned by: **Booking Context** (`src/contexts/booking/`)
 
+Tenant purge (UC-132, M27-S06): the context's tables are erased children-first in the order of `BOOKING_PURGE_TABLES` (`src/contexts/booking/domain/booking-purge-tables.ts`). It lists every table of this schema (no foreign key leaves or enters the schema), and `typeorm-booking-tenant-eraser.repository.integration.spec.ts` fails if a table, a foreign-key order or a foreign-key index is missing from it. A new `booking` table is added to the list in the same change.
+
 ### `booking.services`
 | Column | Type | Constraints |
 |--------|------|-------------|
