@@ -259,6 +259,10 @@ describe('prototype file metrics', () => {
 
   it('treats a shared file with no signal as prototype-only', () => {
     expect(file('journeys/shared/hotsite.html').context).toBe('prototype-only');
+    expect(file('journeys/shared/hotsite.html').contextReason).toContain('tokens.css');
+    const linked = file('journeys/manager/prototypes/shipped/00-a.html');
+    expect(linked.sharedAssets).toContain('journeys/shared/tokens.css');
+    expect(linked.context).toBe('dashboard');
   });
 
   it('flags a Portuguese path segment from the policy words and nothing else', () => {

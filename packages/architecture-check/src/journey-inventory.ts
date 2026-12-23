@@ -240,7 +240,12 @@ function contextOf(
   const signals = new Set<DesignContext>();
   if (linked.some((asset) => asset.endsWith('customer-shell.css'))) signals.add('customer-account');
   signals.forEach((signal) => found.add(signal));
-  if (found.size === 0) return { context: 'prototype-only', reason: null };
+  if (found.size === 0) {
+    return {
+      context: 'prototype-only',
+      reason: 'no actor folder, and `tokens.css`, which every context links, decides nothing',
+    };
+  }
   if (found.size === 1) return { context: [...found][0], reason: null };
   return {
     context: 'unknown',

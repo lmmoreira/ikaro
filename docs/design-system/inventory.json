@@ -17913,7 +17913,7 @@
       "folder": null,
       "journey": null,
       "context": "prototype-only",
-      "contextReason": null,
+      "contextReason": "no actor folder, and `tokens.css`, which every context links, decides nothing",
       "tokenVocabularies": [
         "--ba-*"
       ],
@@ -17944,7 +17944,7 @@
       "folder": null,
       "journey": null,
       "context": "prototype-only",
-      "contextReason": null,
+      "contextReason": "no actor folder, and `tokens.css`, which every context links, decides nothing",
       "tokenVocabularies": [
         "--ba-*"
       ],
@@ -17974,7 +17974,7 @@
       "folder": null,
       "journey": null,
       "context": "prototype-only",
-      "contextReason": null,
+      "contextReason": "no actor folder, and `tokens.css`, which every context links, decides nothing",
       "tokenVocabularies": [
         "--ba-*"
       ],
@@ -18004,7 +18004,7 @@
       "folder": null,
       "journey": null,
       "context": "prototype-only",
-      "contextReason": null,
+      "contextReason": "no actor folder, and `tokens.css`, which every context links, decides nothing",
       "tokenVocabularies": [
         "--ba-*"
       ],
@@ -18035,7 +18035,7 @@
       "folder": null,
       "journey": null,
       "context": "prototype-only",
-      "contextReason": null,
+      "contextReason": "no actor folder, and `tokens.css`, which every context links, decides nothing",
       "tokenVocabularies": [
         "--ba-*"
       ],
@@ -18065,7 +18065,7 @@
       "folder": null,
       "journey": null,
       "context": "prototype-only",
-      "contextReason": null,
+      "contextReason": "no actor folder, and `tokens.css`, which every context links, decides nothing",
       "tokenVocabularies": [
         "--ba-*"
       ],
@@ -18094,7 +18094,7 @@
       "folder": null,
       "journey": null,
       "context": "prototype-only",
-      "contextReason": null,
+      "contextReason": "no actor folder, and `tokens.css`, which every context links, decides nothing",
       "tokenVocabularies": [
         "--ba-*"
       ],
