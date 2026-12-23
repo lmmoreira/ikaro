@@ -1647,7 +1647,7 @@ These backend routes are consumed by the BFF (or operator tooling) and have no `
 | `GET /internal/tenants/:tenantId` | Fetch one tenant by id | `InternalApiGuard` |
 | `GET /internal/staff/by-oauth?googleOAuthId=` | List the staff records linked to a Google account (multi-tenant) | `InternalApiGuard` |
 | `GET /internal/staff/by-email?email=&tenantId=` | Find a staff record by email within a tenant | `InternalApiGuard` |
-| `POST /internal/staff/:staffId/link-google` | Link a Google account to an invited staff record (`200`) | `InternalApiGuard` |
+| `POST /internal/staff/:staffId/link-google` | Link a Google account to an invited staff record (`200`); the write is update-only, so a record erased meanwhile (a tenant purge) answers `404` and is never re-created | `InternalApiGuard` |
 | `GET /internal/customers/tenants?googleOAuthId=` | List the tenants a Google account has a customer profile in | `InternalApiGuard` |
 | `POST /internal/customers` | Find or create the customer row for a tenant + Google account (`200`); a new row at a tenant whose purge was requested is `403 TENANT_SUSPENDED` (an existing customer is still returned) | `InternalApiGuard` |
 | `GET /hotsite` | The tenant's hotsite manifest (`GetHotsiteManifestUseCase`); the BFF's public manifest route calls it after resolving the slug | `X-Tenant-ID`, no role guard |

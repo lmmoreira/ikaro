@@ -1140,30 +1140,54 @@ STAFF erases the `staff.staff` rows of the tenant (names, e-mails, the tenant-sc
 **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
+- `apps/backend/src/contexts/staff/domain/staff-purge-tables.ts` (new — `STAFF_PURGE_TABLES = ['staff']`, `StaffPurgeTable`)
 - `apps/backend/src/contexts/staff/application/ports/staff-tenant-eraser.port.ts` (new — `IStaffTenantEraser`, `STAFF_TENANT_ERASER`)
-- `apps/backend/src/contexts/staff/application/use-cases/purge-staff-tenant-data.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new)
-- `apps/backend/src/contexts/staff/infrastructure/repositories/typeorm-staff-tenant-eraser.repository.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new)
-- `apps/backend/src/contexts/staff/infrastructure/events/tenant-purge-staff.handler.ts` (+ `.spec.ts`) (new — `TenantPurgeStaffHandler`; the folder exists with `tenant-provisioned.handler.ts` and `staff-audit-log.handler.ts`)
-- `apps/backend/src/contexts/staff/staff.module.ts` (modify)
-- `apps/backend/src/test/repositories/staff/in-memory-staff-tenant-eraser.repository.ts` (new); `apps/backend/src/test/builders/staff/` (reuse the staff builder)
+- `apps/backend/src/contexts/staff/application/use-cases/purge-staff-tenant-data.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — `CONSUMER_NAME = 'purge-tenant-staff'`, `STAFF_VERIFY_MAX_PASSES = 3`)
+- `apps/backend/src/contexts/staff/infrastructure/repositories/typeorm-staff-tenant-eraser.repository.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — delegates to the shared `deleteTenantRowsBatch`)
+- `apps/backend/src/contexts/staff/infrastructure/events/tenant-purge-staff.handler.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — `TenantPurgeStaffHandler`, explicit `@Inject` on its use case)
+- `apps/backend/src/contexts/staff/staff-purge.module.ts` (new — `StaffPurgeModule`, imported by `AppModule` only, like `CustomerPurgeModule`; `staff.module.ts` is **not** touched)
+- `apps/backend/src/app.module.ts` (modify: import `StaffPurgeModule`) · `apps/backend/eslint.config.js` (modify: `PERSISTENCE_BYPASS_IGNORES` entry for the raw-SQL adapter)
+- `apps/backend/src/test/repositories/staff/in-memory-staff-tenant-eraser.repository.ts` (new) · `apps/backend/src/test/repositories/staff/in-memory-staff.repository.ts` (modify: the new link method)
+- `apps/backend/src/test/utils/staff-integration-app.ts` (new — no staff harness exists; opt-in `withPurgeKit` and `useRealOutbox`, as `customer-integration-app.ts`) · `apps/backend/src/test/utils/seed-staff-tenant.ts` (new — seed, count and cleanup helpers)
+- **Link race (decided):** `apps/backend/src/contexts/staff/application/ports/staff-repository.port.ts` (modify: `linkGoogleAccount(staff): Promise<boolean>`, an update-only write) · `.../infrastructure/repositories/typeorm-staff.repository.ts` (+ `.spec.ts`, `staff.repository.integration.spec.ts`) (modify: `UPDATE staff.staff SET google_oauth_id, name, updated_at WHERE id AND tenant_id`, `23505` still mapped to `StaffAlreadyExistsError`/conflict as `save` does) · `.../application/use-cases/link-google-account.use-case.ts` (+ `.spec.ts`) (modify: call it inside the transaction; `false` → `StaffNotFoundError`) · `.../infrastructure/controllers/internal-staff.controller.integration.spec.ts` (modify) · `apps/bff/src/features/auth/auth-staff-login.flow.ts` (+ `auth-controller-flow.service.spec.ts`) (modify: a `404` on the link call redirects to `invite-not-found`; today it rethrows as a `500`)
+- `infra/terraform/pubsub-catalog.json` (modify, generated with `pnpm --filter @ikaro/infra-scripts run pubsub-catalog` — consumer `purge-tenant-staff` on `TenantPurgeRequested`)
+- `docs/DATABASE_SCHEMA.md` (modify: a "Tenant purge" line under `staff.staff`) · `docs/BOUNDED_CONTEXTS.md` (modify: STAFF among the built steps) · `docs/API_CONTRACTS.md` (modify: the `link-google` row)
+- Verify-only: `apps/backend/src/contexts/staff/staff.module.ts`, `apps/backend/src/test/integration-global-setup.ts` (`StaffEntity` and its migrations registered), `apps/backend/src/test/builders/staff/staff-entity.builder.ts` (reused), `docs/LOCK_CATALOG.md` (no lock: the link is one atomic `UPDATE`), `packages/architecture-check/architecture-policy.json` (an entry only if a detector asks)
 
 **Acceptance criteria — product:**
-- [ ] After a purge, no staff row of the tenant remains; a person who is staff at another tenant keeps that row and can still sign in there.
+- [ ] After a purge, no staff row of the tenant remains; a person who is staff at another tenant keeps that row.
 - [ ] No staff-deactivation side effect (no Booking cascade, no e-mail) is triggered by the erasure.
+- [ ] A staff sign-in that is still in flight when the erasure finishes cannot bring a staff row back.
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] Use case with the in-memory eraser: deletes, publishes one completion with `counts.staff`, `correlationId`; redelivery replays the original result without deleting again
-  - [ ] **Negative guarantee, pinned:** `StaffDeactivated` (and every other event) is never published, only the completion
-  - [ ] Failure propagates with `[STAFF]`; handler spec (literal `{ skipWhenSuspended: false }`, one use case, rethrow)
-- Integration:
-  - [ ] Seed managers and staff (more than one batch), run, assert 0 remain; second run no-op
-  - [ ] Schema-completeness guard for schema `staff`
+  - [ ] `purge-staff-tenant-data.use-case.spec.ts` (in-memory kit and eraser, as the customer spec): `walks_the_staff_table_and_loops_it_to_zero` (`counts.staff`, the event's `correlationId`); `a_row_appearing_after_the_table_was_emptied_triggers_a_second_verify_pass`; `still_non_empty_after_the_verify_cap_throws_eraser_exhausted`; `a_completed_replay_returns_replayed_with_the_original_counts`; `a_failure_propagates_and_a_rerun_resumes`
+  - [ ] **Negative guarantee, pinned:** `publishes_nothing_but_the_kits_continuation_and_completion_envelopes` (same spec: no `StaffDeactivated`, no other event)
+  - [ ] `tenant-purge-staff.handler.spec.ts`: `subscribes_only_to_TenantPurgeRequested_with_consumer_purge_tenant_staff_and_skipWhenSuspended_false` (literal); `calls_exactly_one_use_case_and_passes_event_correlationId_and_reason`; `accepts_the_parsed_json_envelope_and_refuses_the_root_event`; `rethrows_with_the_STAFF_prefix`
+  - [ ] `typeorm-staff-tenant-eraser.repository.spec.ts`: `delegates_to_deleteTenantRowsBatch_for_schema_staff`; `rejects_a_table_outside_the_list`; `hasRows_reports_true_and_false`
+  - [ ] `link-google-account.use-case.spec.ts`: `a_link_that_updates_no_row_throws_StaffNotFoundError`; the existing deactivated, email-mismatch and conflict cases still pass
+  - [ ] BFF `auth-controller-flow.service.spec.ts`: `a_404_on_the_link_call_redirects_to_invite_not_found`; **negative guarantee, pinned:** `a_403_on_the_link_call_still_redirects_to_staff_deactivated`
+- Integration (real Postgres):
+  - [ ] `purge-staff-tenant-data.use-case.integration.spec.ts`: seed 1 manager and 1,100 staff (`generate_series`, three batches at the kit's 500), run, assert 0 remain and `counts.staff` equals the seeded count; `a_second_run_preserves_the_original_result_and_deletes_nothing`
+  - [ ] same spec, negative guarantee (`useRealOutbox`, `findOutboxRows`): `purging_creates_no_business_event_and_never_touches_another_tenants_outbox_rows` (tenant B gets a real outbox row first). The staff context has no e-mail sender (grep of `contexts/staff`), so e-mail leaves only through events: no event means no e-mail
+  - [ ] `typeorm-staff-tenant-eraser.repository.integration.spec.ts`: `has_no_foreign_key_into_or_out_of_the_staff_schema` (from `pg_constraint`); `schema_completeness_every_staff_table_with_a_tenant_id_column_is_in_the_list`; `every_foreign_key_has_its_child_before_its_parent` (vacuous today, a guard for the next table)
+  - [ ] `tenant-purge-staff.handler.integration.spec.ts`: `delivering_through_the_registered_subscription_runs_the_real_use_case_and_publishes_the_STAFF_completion` (mutation-checked: removing the explicit `@Inject` fails it)
+  - [ ] `staff.repository.integration.spec.ts`: `linkGoogleAccount_on_a_deleted_row_returns_false_and_inserts_nothing` (mutation-checked: swapping the `UPDATE` for `save` fails it); `linkGoogleAccount_updates_only_the_row_of_that_tenant`
+  - [ ] `internal-staff.controller.integration.spec.ts`: `link_google_for_a_staff_row_erased_after_the_read_answers_404_and_leaves_no_row` (the row is deleted between the use case's read and its write by a deterministic hook)
 - Tenant isolation:
-  - [ ] The same Google identity staffing tenants A and B: purging A leaves B's row (and its role) intact
+  - [ ] `purge-staff-tenant-data.use-case.integration.spec.ts`: `the_same_google_identity_staffing_tenants_A_and_B_purging_A_leaves_Bs_row_role_and_google_id_intact`. Signing in at B is proved by the row staying intact with its `google_oauth_id` and `is_active`; the end-to-end sign-in is S24's
 - E2E: none — covered by the S24 spanning test (staff session fails closed)
 - [ ] Coverage ≥80% on changed code
-- [ ] `tsc --noEmit` clean, lint clean
+- [ ] `tsc --noEmit` clean, lint clean, `pnpm architecture-check` clean (handler-name uniqueness, literal `{ skipWhenSuspended }`, `global-module-export-pairing`)
+- [ ] Post-merge live check (cannot run before the merge: it adds a consumer): the PR is opened with `--label infra-app-mix-ok`; after merge dispatch `foundation-deploy.yml` with `apply=true` from `main`, approve both Environments, then confirm `gcloud pubsub subscriptions get-iam-policy` on the new `purge-tenant-staff` subscription and its `-dlq` in staging and production
+
+**Resolved during story-discovery (2026-12-23):**
+- **Pattern:** Port + Adapter (`IStaffTenantEraser` + `TypeOrmStaffTenantEraserRepository`) around the S04 kit, ordered table list as data in `domain/`. Force: S07's shape, so every participant is added the same way and a second `staff` table is one array entry; the use case never touches SQL.
+- **Decisions:** 1. Mirror S07/S06 (own `StaffPurgeModule` imported by `AppModule` only, not `staff.module.ts`; evidence `customer-purge.module.ts` comment). 2. A new `staff-integration-app.ts` with opt-in `withPurgeKit`/`useRealOutbox` (none exists; reviewer-agreed that a shared harness is justified only by reuse, and the three specs here reuse it). 3. Late writes by the tenant denial: the guarded routes (invite, update, deactivate, activate) are denied under every policy; `TenantProvisionedHandler` declares `skipWhenPurging: true`; `resend-first-manager-invitation` writes no row. 4. **Link race (decided by: user, "Update-only link"; reviewer-accepted Critical):** `POST /internal/staff/:id/link-google` is pre-auth, sends no `X-Tenant-ID`, reads the row outside the transaction and `save()` is a TypeORM select-then-insert, so it could re-insert an erased row. A check before the write (S07's refusal, a `TenantAccessPort` read) is not atomic and was rejected; the link becomes one `UPDATE … WHERE id AND tenant_id`, `0` rows → `404`, no lock, no new error code. The BFF maps that `404` to `invite-not-found` (today a `500`); a `403` stays `staff-deactivated`. S07's FindOrCreate has the same check-then-write shape and is **not** changed here (a customer is created, not updated, so an update-only form does not apply; out of scope, noted for the owner). 5. No lock, so `docs/LOCK_CATALOG.md` is unchanged. 6. Multi-batch test seeds 1,100 rows (kit batch is 500).
+- **Design review:** `IStaffTenantEraser` → `TypeOrmStaffTenantEraserRepository` · second adapter `InMemoryStaffTenantEraserRepository` · provided by `StaffPurgeModule` (`useClass`) · likely next changes: a new `staff` table → one list entry plus its migration (the completeness guard fails until then); another participant → one call to `deleteTenantRowsBatch`. Load: n/a, 500-row batches on `IDX_staff_staff_tenant_id`.
+- **Out of scope / Non-goals:** HTTP surface, web, any staff domain event, other writers' stale-read saves (behind the denial), the S07 customer check-then-write shape, kit tuning (S25), the `ActiveStaffGuard` comment (S14).
+- **Independent review:** Codex, 1 round · VERDICT: BLOCKED_NEEDS_DECISION (critical=1, important=3, minor=0) · all accepted: the Critical redesigned the link race (user decided); the BFF 403/404 distinction, the other-tenant sign-in wording and the e-mail-path evidence are reflected above.
+- **Not verified:** that `pnpm architecture-check` accepts `StaffPurgeModule` without an `architecture-policy.json` entry; the Postgres plan of the `ctid` delete at scale; that no other caller of `IStaffRepository.save` for a link exists (grep at implementation); the full production e-mail path beyond "the staff context has no sender".
 
 ---
 
