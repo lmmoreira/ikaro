@@ -8,16 +8,24 @@ import {
   type InventoryReader,
 } from './journey-inventory';
 import { runJourneyInventory } from './journey-inventory-cli';
+import { hexColours, statusLineSignal } from './journey-inventory-scan';
 
 const WORDS = ['minha', 'conta', 'equipe'];
 
-function readerOf(files: Record<string, string>, reverse = false): InventoryReader {
+function readerOf(
+  files: Record<string, string>,
+  reverse = false,
+  outside: string[] = [],
+): InventoryReader {
   const names = Object.keys(files);
   if (reverse) names.reverse();
   return {
     files: () => names,
     read: (path) => files[path],
     size: (path) => Buffer.byteLength(files[path]),
+    exists: (path) =>
+      outside.includes(path) ||
+      names.some((name) => name === path || name.startsWith(`${path.replace(/\/$/, '')}/`)),
   };
 }
 
@@ -81,12 +89,14 @@ function tree(overrides: Record<string, string> = {}): Record<string, string> {
     'plan/M21-X_IMPLEMENTATION_DETAILS_IA.md': '### M24-S01 — Ignored ✅ Done',
     'td/TD50-FOO.md': '### Story 3 — A story\nSee journeys/manager/prototypes/shipped here.\n',
     'archive/td/TD72-BAR.md': '### Story 7 — Archived story\n',
+    'archive/td/TD49-Z.md': '## Story 0 — A ✅ Done\n## Story 2 — B ✅ Done\n',
     'docs/ANTI_PATTERNS.md': '| row | manager/shipped.md copied |\n| other |\n',
     ...overrides,
   };
 }
 
-const build = (files: Record<string, string> = tree()) => buildInventory(readerOf(files), WORDS);
+const build = (files: Record<string, string> = tree(), outside: string[] = []) =>
+  buildInventory(readerOf(files, false, outside), WORDS);
 const journey = (id: string, files?: Record<string, string>) =>
   build(files).journeys.find((entry) => entry.id === id)!;
 const file = (path: string, files?: Record<string, string>) =>
@@ -138,7 +148,7 @@ describe('journey status', () => {
       'journeys/manager/shipped.md': journeyDoc(
         '✅ Built',
         ['✅ Done'],
-        'M21-S04 TD50-S3 TD72 Story 7 M24-S02 M99-S01',
+        'M21-S04 TD50-S3 TD72 Story 7 TD49-S02 M24-S02 M99-S01',
       ),
     });
     const states = Object.fromEntries(
@@ -148,9 +158,37 @@ describe('journey status', () => {
       'M21-S04': 'done',
       'M24-S02': 'unresolved',
       'M99-S01': 'unresolved',
+      'TD49-S02': 'done',
       'TD50-S03': 'open',
       'TD72-S07': 'done',
     });
+  });
+
+  it('is unknown, never shipped, when a signal is missing', () => {
+    const files = tree({
+      'journeys/manager/shipped.md':
+        '# J\n**Status:** ✅ Built — M21-S04\n**UCs covered:** UC-044\n',
+    });
+    const missing = journey('manager/shipped', files);
+    expect(missing.signals.pagesTable).toBe('none');
+    expect(missing.status).toBe('unknown');
+    expect(missing.statusReason).toContain('missing or unresolved evidence');
+    expect(missing.manifestReady).toBe(false);
+  });
+
+  it('is unknown when a cited story cannot be resolved', () => {
+    const files = tree({
+      'journeys/manager/shipped.md': journeyDoc('✅ Built', ['✅ Done'], 'M21-S04 M99-S01'),
+    });
+    const unresolved = journey('manager/shipped', files);
+    expect(unresolved.signals.stories).toBe('unresolved');
+    expect(unresolved.status).toBe('unknown');
+  });
+
+  it('reads a negated completion word as planned', () => {
+    expect(statusLineSignal('**Status:** Not built — M24')).toBe('planned');
+    expect(statusLineSignal('**Status:** Not yet implemented')).toBe('planned');
+    expect(statusLineSignal('**Status:** Built — M21')).toBe('shipped');
   });
 
   it('keeps a shipped journey shipped when its prototype still carries GAP markers', () => {
@@ -229,7 +267,7 @@ describe('prototype file metrics', () => {
     ).toEqual(['equipe', 'minha-conta']);
     expect(file('journeys/manager/prototypes/shipped/00-a.html').portugueseSegments).toEqual([]);
     expect(journey('customer/minha-conta').portugueseSegments).toEqual(['minha-conta']);
-    const contact = file('journeys/manager/prototypes/shipped/00-a.html', {
+    const contact = file('journeys/manager/prototypes/shipped/contact-form.html', {
       ...tree(),
       'journeys/manager/prototypes/shipped/contact-form.html': '<html></html>',
     });
@@ -238,6 +276,23 @@ describe('prototype file metrics', () => {
 
   it('flags a broken relative link and ignores anchors, absolute URLs, routes and existing files', () => {
     expect(screen().brokenLinks).toEqual(['missing.html']);
+  });
+
+  it('counts colours with an alpha channel, expanded the same way', () => {
+    expect(hexColours('<i style="box-shadow:0 0 #0002;color:#11223344;fill:#FFF"></i>')).toEqual([
+      '#00000022',
+      '#11223344',
+      '#ffffff',
+    ]);
+  });
+
+  it('does not flag a link to a repository file outside the walked roots', () => {
+    const link = 'journeys/manager/prototypes/shipped/outside.html';
+    const files = { ...tree(), [link]: '<a href="../../../../docs/x.md">x</a>' };
+    expect(build(files, ['docs/x.md']).files.find((e) => e.path === link)!.brokenLinks).toEqual([]);
+    expect(build(files).files.find((e) => e.path === link)!.brokenLinks).toEqual([
+      '../../../../docs/x.md',
+    ]);
   });
 
   it('flags a broken markdown link in dev-notes and reports its screen components', () => {
@@ -279,11 +334,33 @@ describe('completeness', () => {
       'journeys/guest/prototypes/lead-form/00.html': '<html></html>',
     });
     expect(journey('guest/submit', files).prototypeFolders).toEqual(['lead-form']);
+    expect(build(files).folders.find((f) => f.name === 'lead-form')!.journey).toBe('guest/submit');
     const shared = {
       ...files,
       'journeys/guest/other.md': journeyDoc('✅ Built', ['✅ Done'], 'see prototypes/lead-form'),
     };
     expect(journey('guest/submit', shared).prototypeFolders).toEqual([]);
+  });
+});
+
+describe('prototype ownership', () => {
+  it('ignores a mention that names another actor', () => {
+    const files = tree({
+      'journeys/customer/x.md': journeyDoc('✅ Built', ['✅ Done'], 'see guest/prototypes/flow'),
+      'journeys/customer/prototypes/flow/00.html': '<html></html>',
+      'journeys/guest/prototypes/flow/00.html': '<html></html>',
+    });
+    expect(journey('customer/x', files).prototypeFolders).toEqual([]);
+  });
+
+  it('gives the exact-slug journey a folder before a journey that only mentions it', () => {
+    const files = tree({
+      'journeys/manager/a.md': journeyDoc('✅ Built', ['✅ Done'], 'see prototypes/b'),
+      'journeys/manager/b.md': journeyDoc('✅ Built', ['✅ Done']),
+      'journeys/manager/prototypes/b/00.html': '<html></html>',
+    });
+    expect(journey('manager/a', files).prototypeFolders).toEqual([]);
+    expect(journey('manager/b', files).prototypeFolders).toEqual(['b']);
   });
 });
 
@@ -347,6 +424,7 @@ describe('determinism', () => {
     expect(markdown).toContain('### shipped (2)');
     expect(markdown).toContain('| manager/planned |');
     expect(markdown).toContain('## Portuguese path segments');
+    expect(markdown).toContain('| Colour | Occurrences |');
   });
 });
 
@@ -400,6 +478,12 @@ describe('runJourneyInventory', () => {
     expect(JSON.parse(run(root, '--stdout').out).totals.folders).toBe(4);
     expect(run(root, '--out-dir', 'out').code).toBe(0);
     expect(readFileSync(join(root, 'out/inventory.md'), 'utf8')).toContain('# Journey inventory');
+  });
+
+  it('reports an unreadable tree as an input error', () => {
+    const result = run(repo({ journeys: 'not a folder' }));
+    expect(result.code).toBe(2);
+    expect(result.err).not.toBe('');
   });
 
   it('fails on an unknown flag', () => {

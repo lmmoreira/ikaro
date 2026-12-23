@@ -2,7 +2,8 @@
 // facts about it; no filesystem, no ordering across files. Story 14's `journey-integrity` check
 // reuses them, so a prototype is measured the same way by the inventory and by the gate.
 
-export type Signal = 'shipped' | 'planned' | 'conflict' | 'none';
+// `none`: nothing to read; `unresolved`: the evidence names things the repository cannot resolve.
+export type Signal = 'shipped' | 'planned' | 'conflict' | 'unresolved' | 'none';
 
 export interface ComponentRef {
   name: string;
@@ -12,7 +13,7 @@ export interface ComponentRef {
 const STYLE_ATTRIBUTE = /\sstyle\s*=\s*(["'])([\s\S]*?)\1/gi;
 const STYLE_BLOCK = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
 const PAINT_ATTRIBUTE = /\s(?:fill|stroke|stop-color|color)\s*=\s*["'](#[0-9a-fA-F]{3,6})["']/g;
-const HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g;
+const HEX = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b/g;
 const SCRIPT_TAG = /<script\b/gi;
 const LINK_ATTRIBUTE = /\s(?:href|src)\s*=\s*(["'])(.*?)\1/gi;
 const MARKDOWN_LINK = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
@@ -21,6 +22,8 @@ const COMPONENT_EXISTS = /COMPONENT\s*:\s*([A-Za-z0-9_]+)\s*\(EXISTS\)/g;
 const SCREEN_HEADING = /^##\s+Screen\s+\d+[^\n]*\(`([A-Za-z0-9_]+)`\)/gm;
 
 const SHIPPED_WORDS = /✅|\b(?:built|shipped|done|complete|completed|implemented)\b/i;
+const NEGATED_SHIPPED =
+  /\bnot\s+(?:yet\s+|fully\s+)?(?:built|shipped|done|complete|completed|implemented)\b/i;
 const PLANNED_WORDS = /❓|\b(?:draft|gap|planned|proposed|exploration|not yet|pending)\b/i;
 
 function matchAll(text: string, pattern: RegExp, group: number): string[] {
@@ -41,9 +44,8 @@ export function scriptTagCount(html: string): number {
 
 function normaliseHex(raw: string): string {
   const lower = raw.toLowerCase();
-  return lower.length === 4
-    ? `#${lower[1]}${lower[1]}${lower[2]}${lower[2]}${lower[3]}${lower[3]}`
-    : lower;
+  if (lower.length !== 4 && lower.length !== 5) return lower;
+  return `#${[...lower.slice(1)].map((digit) => digit + digit).join('')}`;
 }
 
 // A colour literal is read only where it paints: a `style` attribute, a `<style>` block or an SVG
@@ -102,8 +104,10 @@ export function devNotesComponents(markdown: string): string[] {
 }
 
 function classify(text: string): 'shipped' | 'planned' | 'conflict' | 'other' {
-  const shipped = SHIPPED_WORDS.test(text);
-  const planned = PLANNED_WORDS.test(text);
+  // `Not built` and `not yet implemented` say the opposite of the positive word they contain.
+  const negated = NEGATED_SHIPPED.test(text);
+  const shipped = SHIPPED_WORDS.test(text.replace(new RegExp(NEGATED_SHIPPED, 'gi'), ''));
+  const planned = negated || PLANNED_WORDS.test(text);
   if (shipped && planned) return 'conflict';
   if (shipped) return 'shipped';
   if (planned) return 'planned';

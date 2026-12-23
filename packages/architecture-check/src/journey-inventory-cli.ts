@@ -53,6 +53,7 @@ export function fileSystemReader(rootDir: string): InventoryReader {
     files: () => files,
     read: (path) => readFileSync(resolve(rootDir, path), 'utf8'),
     size: (path) => statSync(resolve(rootDir, path)).size,
+    exists: (path) => existsSync(resolve(rootDir, path)),
   };
 }
 
@@ -75,10 +76,11 @@ export function runJourneyInventory(
   argv: string[],
   rootDir: string,
   io: JourneyInventoryIo,
-  reader: InventoryReader = fileSystemReader(rootDir),
+  makeReader: (rootDir: string) => InventoryReader = fileSystemReader,
 ): number {
   try {
     const { outDir } = parse(argv);
+    const reader = makeReader(rootDir);
     const inventory = buildInventory(reader, loadWords(rootDir));
     if (inventory.totals.prototypeHtml === 0) {
       throw new Error(

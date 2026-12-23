@@ -11,8 +11,8 @@
 | Prototype folders | 34 |
 | Journey documents | 34 |
 | Inline `style=` attributes | 12818 |
-| Hex colour literals (style attributes, `<style>` blocks, SVG paint attributes) | 11110 |
-| Distinct hex colours | 118 |
+| Hex colour literals (style attributes, `<style>` blocks, SVG paint attributes) | 11111 |
+| Distinct hex colours | 119 |
 
 ## Files by actor, context and status
 
@@ -36,19 +36,18 @@
 | Journey status | Files |
 |---|---|
 | planned | 16 |
-| shipped | 422 |
-| unknown | 161 |
+| shipped | 358 |
+| unknown | 225 |
 
 ## Journeys by status
 
 A journey is `shipped` or `planned` only when its Status line, the Status column of its `## Pages referenced` table and the done-state of the stories it cites all agree; any disagreement or silence is `unknown` with the reason. `GAP`/`EXISTS` markers are counted per file and never decide.
 
-### shipped (24)
+### shipped (21)
 
 | Journey | Prototype files | Manifest-ready | Reason |
 |---|---|---|---|
-| customer/form-actions | 9 | no (use cases) | signals agree (statusLine=shipped, stories=shipped) |
-| customer/minha-conta | 103 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
+| customer/minha-conta | 78 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | customer/submit-lead-form | 3 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | guest/ask-chatbot | 7 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | guest/book-a-service | 56 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
@@ -59,7 +58,6 @@ A journey is `shipped` or `planned` only when its Status line, the Status column
 | manager/configuracoes | 6 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | manager/equipe | 8 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | manager/feedback-pane | 10 | no (use cases) | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
-| manager/form-actions | 18 | no (use cases) | signals agree (statusLine=shipped, stories=shipped) |
 | manager/hotsite | 32 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | manager/lead-form-config | 0 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | manager/lead-form-submissions | 6 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
@@ -69,7 +67,6 @@ A journey is `shipped` or `planned` only when its Status line, the Status column
 | staff/agenda | 41 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | staff/fidelidade | 9 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | staff/horarios | 17 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
-| staff/login | 12 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 | staff/servicos | 21 | yes | signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped) |
 
 ### planned (2)
@@ -79,29 +76,29 @@ A journey is `shipped` or `planned` only when its Status line, the Status column
 | guest/book-a-class | 8 | yes | signals agree (statusLine=planned, pagesTable=planned, stories=planned) |
 | staff/turmas | 8 | yes | signals agree (statusLine=planned, pagesTable=planned, stories=planned) |
 
-### unknown (8)
+### unknown (11)
 
 | Journey | Prototype files | Manifest-ready | Reason |
 |---|---|---|---|
-| customer/book-a-service | 0 | no (status) | a signal disagrees with itself (pagesTable=conflict, stories=shipped) |
-| customer/login | 12 | no (status) | a signal disagrees with itself (pagesTable=conflict, stories=shipped) |
+| customer/book-a-service | 25 | no (status) | a signal disagrees with itself (statusLine=none, pagesTable=conflict, stories=shipped) |
+| customer/form-actions | 9 | no (status, use cases) | missing or unresolved evidence (statusLine=shipped, pagesTable=none, stories=shipped) |
+| customer/login | 12 | no (status) | a signal disagrees with itself (statusLine=none, pagesTable=conflict, stories=shipped) |
 | customer/reservar-aula | 11 | no (status) | a signal disagrees with itself (statusLine=planned, pagesTable=conflict, stories=conflict) |
 | guest/ikaro-trial | 17 | no (status) | a signal disagrees with itself (statusLine=shipped, pagesTable=shipped, stories=conflict) |
 | manager/billing | 58 | no (status) | a signal disagrees with itself (statusLine=shipped, pagesTable=conflict, stories=shipped) |
-| manager/onboarding | 3 | no (status) | a signal disagrees with itself (statusLine=conflict, pagesTable=planned, stories=planned) |
+| manager/form-actions | 18 | no (status, use cases) | missing or unresolved evidence (statusLine=shipped, pagesTable=none, stories=shipped) |
+| manager/onboarding | 3 | no (status) | missing or unresolved evidence (statusLine=planned, pagesTable=planned, stories=unresolved) |
 | manager/turmas | 10 | no (status) | a signal disagrees with itself (statusLine=planned, pagesTable=planned, stories=conflict) |
 | platform/accounts | 38 | no (status) | a signal disagrees with itself (statusLine=conflict, pagesTable=conflict, stories=conflict) |
+| staff/login | 12 | no (status) | a signal disagrees with itself (statusLine=shipped, pagesTable=conflict, stories=shipped) |
 
 ## Prototype folders without a journey document
 
-- `journeys/customer/prototypes/lead-form`
-- `journeys/guest/prototypes/lead-form`
 - `journeys/manager/prototypes/lead-form`
-- `journeys/manager/prototypes/leads`
 
 ## Hex colours (top 15)
 
-| Colour | Files |
+| Colour | Occurrences |
 |---|---|
 | #dc2626 | 1152 |
 | #2563eb | 1069 |
@@ -225,7 +222,7 @@ Matched against the `englishNames.portugueseWords` list of the architecture poli
 
 | Where | Broken |
 |---|---|
-| prototype and shared HTML | 2 |
+| prototype and shared HTML | 0 |
 | journey documents | 0 |
 | dev-notes | 0 |
 
@@ -238,7 +235,7 @@ A citation is a line naming a journey document or a prototype folder by path; it
 | customer/book-a-service | td/TD51-GENERAL-FIXES.md:127, td/TD51-GENERAL-FIXES.md:144, td/TD51-GENERAL-FIXES.md:314, td/TD51-GENERAL-FIXES.md:520, td/TD78-IKARO-DESIGN-SYSTEM-AND-PROTOTYPE-ALIGNMENT.md:436 |
 | customer/form-actions | td/TD78-IKARO-DESIGN-SYSTEM-AND-PROTOTYPE-ALIGNMENT.md:458 |
 | customer/login | td/TD51-GENERAL-FIXES.md:520 |
-| customer/minha-conta | td/TD51-GENERAL-FIXES.md:127, td/TD51-GENERAL-FIXES.md:232, td/TD51-GENERAL-FIXES.md:314, td/TD51-GENERAL-FIXES.md:367, td/TD51-GENERAL-FIXES.md:385, td/TD51-GENERAL-FIXES.md:396, td/TD51-GENERAL-FIXES.md:520, td/TD78-IKARO-DESIGN-SYSTEM-AND-PROTOTYPE-ALIGNMENT.md:436 |
+| customer/minha-conta | td/TD51-GENERAL-FIXES.md:232, td/TD51-GENERAL-FIXES.md:367, td/TD51-GENERAL-FIXES.md:385, td/TD51-GENERAL-FIXES.md:396 |
 | guest/book-a-class | td/TD51-GENERAL-FIXES.md:213 |
 | guest/book-a-service | td/TD51-GENERAL-FIXES.md:127, td/TD51-GENERAL-FIXES.md:183, td/TD51-GENERAL-FIXES.md:190, td/TD51-GENERAL-FIXES.md:216, td/TD51-GENERAL-FIXES.md:231, td/TD51-GENERAL-FIXES.md:232, td/TD51-GENERAL-FIXES.md:314, td/TD51-GENERAL-FIXES.md:520 |
 | guest/submit-info | td/TD51-GENERAL-FIXES.md:446, td/TD51-GENERAL-FIXES.md:520 |

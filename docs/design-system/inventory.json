@@ -5,8 +5,8 @@
     "folders": 34,
     "journeys": 34,
     "inlineStyles": 12818,
-    "hexTotal": 11110,
-    "hexDistinct": 118
+    "hexTotal": 11111,
+    "hexDistinct": 119
   },
   "hexColours": [
     {
@@ -406,6 +406,10 @@
       "count": 2
     },
     {
+      "colour": "#00000022",
+      "count": 1
+    },
+    {
       "colour": "#047857",
       "count": 1
     },
@@ -489,7 +493,7 @@
       "actor": "customer",
       "slug": "book-a-service",
       "status": "unknown",
-      "statusReason": "a signal disagrees with itself (pagesTable=conflict, stories=shipped)",
+      "statusReason": "a signal disagrees with itself (statusLine=none, pagesTable=conflict, stories=shipped)",
       "signals": {
         "statusLine": "none",
         "pagesTable": "conflict",
@@ -544,9 +548,9 @@
       "prototypeFolders": [
         "book-a-service"
       ],
-      "prototypeFiles": 0,
-      "inlineStyles": 0,
-      "hexTotal": 0,
+      "prototypeFiles": 25,
+      "inlineStyles": 466,
+      "hexTotal": 99,
       "portugueseSegments": [],
       "brokenLinks": [],
       "citations": [
@@ -577,8 +581,8 @@
       "path": "journeys/customer/form-actions.md",
       "actor": "customer",
       "slug": "form-actions",
-      "status": "shipped",
-      "statusReason": "signals agree (statusLine=shipped, stories=shipped)",
+      "status": "unknown",
+      "statusReason": "missing or unresolved evidence (statusLine=shipped, pagesTable=none, stories=shipped)",
       "signals": {
         "statusLine": "shipped",
         "pagesTable": "none",
@@ -597,6 +601,7 @@
       ],
       "manifestReady": false,
       "manifestMissing": [
+        "status",
         "use cases"
       ],
       "prototypeFolders": [
@@ -620,7 +625,7 @@
       "actor": "customer",
       "slug": "login",
       "status": "unknown",
-      "statusReason": "a signal disagrees with itself (pagesTable=conflict, stories=shipped)",
+      "statusReason": "a signal disagrees with itself (statusLine=none, pagesTable=conflict, stories=shipped)",
       "signals": {
         "statusLine": "none",
         "pagesTable": "conflict",
@@ -831,15 +836,15 @@
         },
         {
           "id": "TD49-S00",
-          "state": "unresolved"
+          "state": "done"
         },
         {
           "id": "TD49-S02",
-          "state": "unresolved"
+          "state": "done"
         },
         {
           "id": "TD49-S03",
-          "state": "unresolved"
+          "state": "done"
         },
         {
           "id": "TD57-S11",
@@ -857,12 +862,11 @@
       "manifestReady": true,
       "manifestMissing": [],
       "prototypeFolders": [
-        "book-a-service",
         "minha-conta"
       ],
-      "prototypeFiles": 103,
-      "inlineStyles": 1784,
-      "hexTotal": 1213,
+      "prototypeFiles": 78,
+      "inlineStyles": 1318,
+      "hexTotal": 1114,
       "portugueseSegments": [
         "minha-conta"
       ],
@@ -870,15 +874,7 @@
       "citations": [
         {
           "file": "td/TD51-GENERAL-FIXES.md",
-          "line": 127
-        },
-        {
-          "file": "td/TD51-GENERAL-FIXES.md",
           "line": 232
-        },
-        {
-          "file": "td/TD51-GENERAL-FIXES.md",
-          "line": 314
         },
         {
           "file": "td/TD51-GENERAL-FIXES.md",
@@ -891,14 +887,6 @@
         {
           "file": "td/TD51-GENERAL-FIXES.md",
           "line": 396
-        },
-        {
-          "file": "td/TD51-GENERAL-FIXES.md",
-          "line": 520
-        },
-        {
-          "file": "td/TD78-IKARO-DESIGN-SYSTEM-AND-PROTOTYPE-ALIGNMENT.md",
-          "line": 436
         }
       ]
     },
@@ -1716,8 +1704,8 @@
       "path": "journeys/manager/form-actions.md",
       "actor": "manager",
       "slug": "form-actions",
-      "status": "shipped",
-      "statusReason": "signals agree (statusLine=shipped, stories=shipped)",
+      "status": "unknown",
+      "statusReason": "missing or unresolved evidence (statusLine=shipped, pagesTable=none, stories=shipped)",
       "signals": {
         "statusLine": "shipped",
         "pagesTable": "none",
@@ -1740,6 +1728,7 @@
       ],
       "manifestReady": false,
       "manifestMissing": [
+        "status",
         "use cases"
       ],
       "prototypeFolders": [
@@ -1838,7 +1827,7 @@
       ],
       "prototypeFiles": 32,
       "inlineStyles": 270,
-      "hexTotal": 156,
+      "hexTotal": 157,
       "portugueseSegments": [],
       "brokenLinks": [],
       "citations": [
@@ -1938,11 +1927,11 @@
       "actor": "manager",
       "slug": "onboarding",
       "status": "unknown",
-      "statusReason": "a signal disagrees with itself (statusLine=conflict, pagesTable=planned, stories=planned)",
+      "statusReason": "missing or unresolved evidence (statusLine=planned, pagesTable=planned, stories=unresolved)",
       "signals": {
-        "statusLine": "conflict",
+        "statusLine": "planned",
         "pagesTable": "planned",
-        "stories": "planned"
+        "stories": "unresolved"
       },
       "ucs": [
         "UC-045",
@@ -2382,11 +2371,11 @@
         },
         {
           "id": "TD49-S00",
-          "state": "unresolved"
+          "state": "done"
         },
         {
           "id": "TD49-S02",
-          "state": "unresolved"
+          "state": "done"
         },
         {
           "id": "TD51-S04",
@@ -2537,15 +2526,15 @@
         },
         {
           "id": "TD44-S02",
-          "state": "unresolved"
+          "state": "done"
         },
         {
           "id": "TD44-S04",
-          "state": "unresolved"
+          "state": "done"
         },
         {
           "id": "TD44-S05",
-          "state": "unresolved"
+          "state": "done"
         },
         {
           "id": "TD57-S12",
@@ -2573,11 +2562,11 @@
       "path": "journeys/staff/login.md",
       "actor": "staff",
       "slug": "login",
-      "status": "shipped",
-      "statusReason": "signals agree (statusLine=shipped, pagesTable=shipped, stories=shipped)",
+      "status": "unknown",
+      "statusReason": "a signal disagrees with itself (statusLine=shipped, pagesTable=conflict, stories=shipped)",
       "signals": {
         "statusLine": "shipped",
-        "pagesTable": "shipped",
+        "pagesTable": "conflict",
         "stories": "shipped"
       },
       "ucs": [
@@ -2615,8 +2604,10 @@
           "state": "done"
         }
       ],
-      "manifestReady": true,
-      "manifestMissing": [],
+      "manifestReady": false,
+      "manifestMissing": [
+        "status"
+      ],
       "prototypeFolders": [
         "login"
       ],
@@ -2681,7 +2672,7 @@
         },
         {
           "id": "TD49-S03",
-          "state": "unresolved"
+          "state": "done"
         },
         {
           "id": "TD56-S03",
@@ -2818,7 +2809,7 @@
       "path": "journeys/customer/prototypes/lead-form",
       "actor": "customer",
       "name": "lead-form",
-      "journey": null,
+      "journey": "customer/submit-lead-form",
       "htmlFiles": 3,
       "otherFiles": {
         "md": 1
@@ -2933,7 +2924,7 @@
       "path": "journeys/guest/prototypes/lead-form",
       "actor": "guest",
       "name": "lead-form",
-      "journey": null,
+      "journey": "guest/submit-lead-form",
       "htmlFiles": 12,
       "otherFiles": {
         "md": 1
@@ -3098,7 +3089,7 @@
       "path": "journeys/manager/prototypes/leads",
       "actor": "manager",
       "name": "leads",
-      "journey": null,
+      "journey": "manager/lead-form-submissions",
       "htmlFiles": 6,
       "otherFiles": {
         "md": 1
@@ -3295,11 +3286,11 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 339,
       "inlineStyles": 0,
       "hexTotal": 0,
@@ -3321,11 +3312,11 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 335,
       "inlineStyles": 0,
       "hexTotal": 0,
@@ -3347,13 +3338,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5926,
       "inlineStyles": 34,
       "hexTotal": 0,
@@ -3377,13 +3368,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6261,
       "inlineStyles": 29,
       "hexTotal": 0,
@@ -3407,13 +3398,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 8420,
       "inlineStyles": 26,
       "hexTotal": 0,
@@ -3437,13 +3428,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 7598,
       "inlineStyles": 19,
       "hexTotal": 0,
@@ -3465,13 +3456,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 7175,
       "inlineStyles": 24,
       "hexTotal": 4,
@@ -3494,13 +3485,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 8473,
       "inlineStyles": 26,
       "hexTotal": 0,
@@ -3524,13 +3515,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6735,
       "inlineStyles": 20,
       "hexTotal": 0,
@@ -3555,13 +3546,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5868,
       "inlineStyles": 17,
       "hexTotal": 0,
@@ -3585,13 +3576,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 4347,
       "inlineStyles": 19,
       "hexTotal": 0,
@@ -3615,13 +3606,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 4710,
       "inlineStyles": 18,
       "hexTotal": 0,
@@ -3646,13 +3637,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6003,
       "inlineStyles": 28,
       "hexTotal": 5,
@@ -3677,13 +3668,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6903,
       "inlineStyles": 17,
       "hexTotal": 0,
@@ -3707,13 +3698,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6230,
       "inlineStyles": 28,
       "hexTotal": 5,
@@ -3738,13 +3729,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 10057,
       "inlineStyles": 20,
       "hexTotal": 9,
@@ -3770,13 +3761,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 10382,
       "inlineStyles": 21,
       "hexTotal": 9,
@@ -3803,13 +3794,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 9926,
       "inlineStyles": 21,
       "hexTotal": 9,
@@ -3835,13 +3826,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 7001,
       "inlineStyles": 15,
       "hexTotal": 9,
@@ -3868,13 +3859,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6586,
       "inlineStyles": 12,
       "hexTotal": 9,
@@ -3901,13 +3892,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6628,
       "inlineStyles": 12,
       "hexTotal": 9,
@@ -3935,13 +3926,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 9198,
       "inlineStyles": 18,
       "hexTotal": 9,
@@ -3968,13 +3959,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 10368,
       "inlineStyles": 21,
       "hexTotal": 9,
@@ -4000,13 +3991,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 10017,
       "inlineStyles": 20,
       "hexTotal": 9,
@@ -4033,13 +4024,13 @@
       "kind": "prototype-html",
       "actor": "customer",
       "folder": "book-a-service",
-      "journey": "customer/minha-conta",
+      "journey": "customer/book-a-service",
       "context": "customer-account",
       "contextReason": null,
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 8008,
       "inlineStyles": 1,
       "hexTotal": 4,
@@ -4069,7 +4060,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5500,
       "inlineStyles": 6,
       "hexTotal": 13,
@@ -4099,7 +4090,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5331,
       "inlineStyles": 6,
       "hexTotal": 13,
@@ -4129,7 +4120,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5405,
       "inlineStyles": 6,
       "hexTotal": 13,
@@ -4159,7 +4150,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5974,
       "inlineStyles": 11,
       "hexTotal": 13,
@@ -4189,7 +4180,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6420,
       "inlineStyles": 7,
       "hexTotal": 13,
@@ -4219,7 +4210,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6193,
       "inlineStyles": 7,
       "hexTotal": 13,
@@ -4249,7 +4240,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5387,
       "inlineStyles": 5,
       "hexTotal": 13,
@@ -4279,7 +4270,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5500,
       "inlineStyles": 6,
       "hexTotal": 13,
@@ -4309,7 +4300,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5111,
       "inlineStyles": 0,
       "hexTotal": 12,
@@ -12768,9 +12759,7 @@
       "existsMarkers": 1,
       "gapMarkers": 37,
       "portugueseSegments": [],
-      "brokenLinks": [
-        "../../../../docs/discovery/tenant-billing/tenant-billing.md"
-      ]
+      "brokenLinks": []
     },
     {
       "path": "journeys/manager/prototypes/configuracoes/01-settings-form.html",
@@ -13513,7 +13502,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12518,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13545,7 +13534,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 13305,
       "inlineStyles": 9,
       "hexTotal": 13,
@@ -13577,7 +13566,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 13516,
       "inlineStyles": 9,
       "hexTotal": 13,
@@ -13609,7 +13598,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12927,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13641,7 +13630,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12952,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13673,7 +13662,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12951,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13707,7 +13696,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12884,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13741,7 +13730,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12502,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13773,7 +13762,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12451,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13805,7 +13794,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12300,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13837,7 +13826,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12716,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13869,7 +13858,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 13556,
       "inlineStyles": 11,
       "hexTotal": 13,
@@ -13901,7 +13890,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 11884,
       "inlineStyles": 7,
       "hexTotal": 13,
@@ -13933,7 +13922,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12291,
       "inlineStyles": 8,
       "hexTotal": 13,
@@ -13965,7 +13954,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 12963,
       "inlineStyles": 16,
       "hexTotal": 13,
@@ -13997,7 +13986,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 13651,
       "inlineStyles": 9,
       "hexTotal": 13,
@@ -14029,7 +14018,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 5681,
       "inlineStyles": 1,
       "hexTotal": 13,
@@ -14059,7 +14048,7 @@
         "--ba-*",
         "--ik-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6514,
       "inlineStyles": 0,
       "hexTotal": 12,
@@ -14642,8 +14631,8 @@
       "status": "shipped",
       "sizeBytes": 23387,
       "inlineStyles": 7,
-      "hexTotal": 2,
-      "hexDistinct": 2,
+      "hexTotal": 3,
+      "hexDistinct": 3,
       "styleBlocks": 0,
       "scriptTags": 3,
       "localAssets": [
@@ -14982,9 +14971,7 @@
       "existsMarkers": 5,
       "gapMarkers": 2,
       "portugueseSegments": [],
-      "brokenLinks": [
-        "../../../../packages/hotsite-templates/definitions/beloauto.json"
-      ]
+      "brokenLinks": []
     },
     {
       "path": "journeys/manager/prototypes/lead-form/01-config.html",
@@ -20121,7 +20108,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 220,
       "inlineStyles": 0,
       "hexTotal": 0,
@@ -20147,7 +20134,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 1836,
       "inlineStyles": 6,
       "hexTotal": 4,
@@ -20175,7 +20162,7 @@
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 3209,
       "inlineStyles": 11,
       "hexTotal": 6,
@@ -20201,7 +20188,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 2985,
       "inlineStyles": 7,
       "hexTotal": 7,
@@ -20228,7 +20215,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 2014,
       "inlineStyles": 7,
       "hexTotal": 7,
@@ -20255,7 +20242,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 2159,
       "inlineStyles": 7,
       "hexTotal": 7,
@@ -20282,7 +20269,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 2232,
       "inlineStyles": 7,
       "hexTotal": 7,
@@ -20309,7 +20296,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 2299,
       "inlineStyles": 7,
       "hexTotal": 7,
@@ -20336,7 +20323,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 2270,
       "inlineStyles": 7,
       "hexTotal": 7,
@@ -20363,7 +20350,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 2858,
       "inlineStyles": 8,
       "hexTotal": 7,
@@ -20390,7 +20377,7 @@
       "context": "dashboard",
       "contextReason": null,
       "tokenVocabularies": [],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 4644,
       "inlineStyles": 17,
       "hexTotal": 20,
@@ -20418,7 +20405,7 @@
       "tokenVocabularies": [
         "--ba-*"
       ],
-      "status": "shipped",
+      "status": "unknown",
       "sizeBytes": 6734,
       "inlineStyles": 5,
       "hexTotal": 6,

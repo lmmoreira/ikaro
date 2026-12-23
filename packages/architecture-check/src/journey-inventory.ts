@@ -31,6 +31,8 @@ export interface InventoryReader {
   files(): string[];
   read(path: string): string;
   size(path: string): number;
+  // A file or a folder anywhere in the repository, not only under the roots `files()` lists.
+  exists(path: string): boolean;
 }
 
 export type StatusClass = 'shipped' | 'planned' | 'unknown';
@@ -157,29 +159,20 @@ function extensionOf(path: string): string {
   return match ? match[1].toLowerCase() : '';
 }
 
-function brokenLinksOf(path: string, targets: string[], known: Set<string>): string[] {
+function brokenLinksOf(
+  path: string,
+  targets: string[],
+  exists: (path: string) => boolean,
+): string[] {
   const directory = posix.dirname(path);
   return unique(
-    targets.filter((target) => {
-      const resolved = posix.normalize(posix.join(directory, target));
-      return (
-        !known.has(resolved) &&
-        !known.has(resolved.replace(/\/$/, '')) &&
-        !hasChild(resolved, known)
-      );
-    }),
+    targets.filter((target) => !exists(posix.normalize(posix.join(directory, target)))),
   );
-}
-
-function hasChild(directory: string, known: Set<string>): boolean {
-  const prefix = directory.endsWith('/') ? directory : `${directory}/`;
-  for (const file of known) if (file.startsWith(prefix)) return true;
-  return false;
 }
 
 // ---- story state ---------------------------------------------------------------------------
 
-const STORY_HEADING = /^###\s+(?:Story\s+(\d+[a-z]?)|((?:M\d+|TD\d+)-S\d+[a-z]?))\b(.*)$/;
+const STORY_HEADING = /^#{2,3}\s+(?:Story\s+(\d+[a-z]?)|((?:M\d+|TD\d+)-S\d+[a-z]?))\b(.*)$/;
 
 function storyStates(reader: InventoryReader): Map<string, StoryState> {
   const states = new Map<string, StoryState>();
@@ -206,10 +199,11 @@ function storyStates(reader: InventoryReader): Map<string, StoryState> {
 }
 
 function storiesSignal(states: StoryState[]): Signal {
-  const resolved = states.filter((state) => state !== 'unresolved');
-  if (resolved.length === 0) return 'none';
-  if (resolved.every((state) => state === 'done')) return 'shipped';
-  if (resolved.every((state) => state === 'open')) return 'planned';
+  if (states.length === 0) return 'none';
+  // A cited story the plans cannot resolve cannot establish agreement either way.
+  if (states.includes('unresolved')) return 'unresolved';
+  if (states.every((state) => state === 'done')) return 'shipped';
+  if (states.every((state) => state === 'open')) return 'planned';
   return 'conflict';
 }
 
@@ -217,13 +211,20 @@ function decideStatus(signals: InventoryJourney['signals']): {
   status: StatusClass;
   reason: string;
 } {
-  const spoken = Object.entries(signals).filter(([, signal]) => signal !== 'none');
-  const describe = spoken.map(([name, signal]) => `${name}=${signal}`).join(', ');
-  if (spoken.length === 0) return { status: 'unknown', reason: 'no signal speaks' };
-  if (spoken.some(([, signal]) => signal === 'conflict')) {
+  const entries = Object.entries(signals);
+  const describe = entries.map(([name, signal]) => `${name}=${signal}`).join(', ');
+  if (entries.every(([, signal]) => signal === 'none')) {
+    return { status: 'unknown', reason: 'no signal speaks' };
+  }
+  if (entries.some(([, signal]) => signal === 'conflict')) {
     return { status: 'unknown', reason: `a signal disagrees with itself (${describe})` };
   }
-  const distinct = new Set(spoken.map(([, signal]) => signal));
+  // Shipped and planned need all three to speak and agree: a missing or unresolved one is
+  // uncertainty, never a vote, because Story 17 freezes what is called shipped.
+  if (entries.some(([, signal]) => signal === 'none' || signal === 'unresolved')) {
+    return { status: 'unknown', reason: `missing or unresolved evidence (${describe})` };
+  }
+  const distinct = new Set(entries.map(([, signal]) => signal));
   if (distinct.size > 1) return { status: 'unknown', reason: `signals disagree (${describe})` };
   return { status: [...distinct][0] as StatusClass, reason: `signals agree (${describe})` };
 }
@@ -260,7 +261,6 @@ function tokenVocabulariesOf(html: string): string[] {
 function scanFile(
   path: string,
   reader: InventoryReader,
-  known: Set<string>,
   words: Set<string>,
   journeyStatus: Map<string, { id: string; status: StatusClass }>,
 ): InventoryFile {
@@ -303,7 +303,7 @@ function scanFile(
     existsMarkers: markers.exists,
     gapMarkers: markers.gap,
     portugueseSegments: portugueseSegmentsOf(path, words),
-    brokenLinks: brokenLinksOf(path, targets, known),
+    brokenLinks: brokenLinksOf(path, targets, reader.exists),
   };
 }
 
@@ -333,16 +333,27 @@ function citationsFor(
   );
 }
 
-// A journey owns the folder named like it; otherwise a folder it alone mentions as
-// `prototypes/<folder>` (`submit-lead-form.md` -> `prototypes/lead-form`). A folder two journeys
-// mention, with no slug match, belongs to neither.
+// A journey owns the folder named like it; otherwise a folder of its own actor that it alone
+// mentions as `prototypes/<folder>` (`submit-lead-form.md` -> `prototypes/lead-form`). A mention
+// that names another actor (`guest/prototypes/book-a-service`) is a reference, not ownership, and a
+// folder two journeys mention, with no slug match, belongs to neither.
+const PROTOTYPE_MENTION = /(?:\b([a-z]+)\/)?prototypes\/([A-Za-z0-9_-]+)/g;
+
+function mentionedFolders(actor: string, markdown: string): string[] {
+  return unique(
+    Array.from(markdown.matchAll(PROTOTYPE_MENTION))
+      .filter((match) => !match[1] || !ACTOR_CONTEXT[match[1]] || match[1] === actor)
+      .map((match) => match[2]),
+  );
+}
+
 function folderClaims(reader: InventoryReader): Map<string, string[]> {
   const claims = new Map<string, string[]>();
   for (const path of reader.files()) {
     const match = JOURNEY_DOC.exec(path);
     if (!match || NOT_JOURNEYS.has(match[2]) || match[1] === 'shared') continue;
-    for (const mention of reader.read(path).matchAll(/prototypes\/([A-Za-z0-9_-]+)/g)) {
-      const key = `${match[1]}/${mention[1]}`;
+    for (const folder of mentionedFolders(match[1], reader.read(path))) {
+      const key = `${match[1]}/${folder}`;
       claims.set(key, unique([...(claims.get(key) ?? []), match[2]]));
     }
   }
@@ -355,15 +366,13 @@ function ownFolders(
   markdown: string,
   folders: Map<string, string[]>,
   claims: Map<string, string[]>,
+  slugOwners: Set<string>,
 ): string[] {
-  const mentioned = unique(
-    Array.from(markdown.matchAll(/prototypes\/([A-Za-z0-9_-]+)/g), (match) => match[1]),
-  );
   return unique([
     ...(folders.has(`${actor}/${slug}`) ? [slug] : []),
-    ...mentioned.filter((folder) => {
+    ...mentionedFolders(actor, markdown).filter((folder) => {
       const key = `${actor}/${folder}`;
-      return folders.has(key) && claims.get(key)?.length === 1;
+      return folders.has(key) && claims.get(key)?.length === 1 && !slugOwners.has(key);
     }),
   ]);
 }
@@ -375,7 +384,6 @@ interface JourneyScan {
 
 function scanJourneys(
   reader: InventoryReader,
-  known: Set<string>,
   words: Set<string>,
   states: Map<string, StoryState>,
 ): JourneyScan {
@@ -387,6 +395,13 @@ function scanJourneys(
     folders.set(key, [...(folders.get(key) ?? []), path]);
   }
   const claims = folderClaims(reader);
+  const slugOwners = new Set(
+    reader
+      .files()
+      .map((path) => JOURNEY_DOC.exec(path))
+      .filter((match) => match && !NOT_JOURNEYS.has(match[2]) && match[1] !== 'shared')
+      .map((match) => `${match![1]}/${match![2]}`),
+  );
   const journeys: InventoryJourney[] = [];
   const statusByFolder = new Map<string, { id: string; status: StatusClass }>();
   for (const path of reader.files()) {
@@ -409,7 +424,7 @@ function scanJourneys(
       ...(status === 'unknown' ? ['status'] : []),
       ...(ucs.length === 0 ? ['use cases'] : []),
     ];
-    const prototypeFolders = ownFolders(actor, slug, markdown, folders, claims);
+    const prototypeFolders = ownFolders(actor, slug, markdown, folders, claims, slugOwners);
     const id = `${actor}/${slug}`;
     for (const folder of prototypeFolders) statusByFolder.set(`${actor}/${folder}`, { id, status });
     journeys.push({
@@ -429,7 +444,7 @@ function scanJourneys(
       inlineStyles: 0,
       hexTotal: 0,
       portugueseSegments: portugueseSegmentsOf(path, words),
-      brokenLinks: brokenLinksOf(path, markdownLinkTargets(markdown), known),
+      brokenLinks: brokenLinksOf(path, markdownLinkTargets(markdown), reader.exists),
       citations: citationsFor(actor, slug, prototypeFolders, reader),
     });
   }
@@ -438,8 +453,7 @@ function scanJourneys(
 
 function scanFolders(
   reader: InventoryReader,
-  known: Set<string>,
-  journeyIds: Set<string>,
+  statusByFolder: Map<string, { id: string }>,
 ): InventoryFolder[] {
   const grouped = new Map<string, string[]>();
   for (const path of reader.files()) {
@@ -461,7 +475,7 @@ function scanFolders(
       path,
       actor,
       name,
-      journey: journeyIds.has(`${actor}/${name}`) ? `${actor}/${name}` : null,
+      journey: statusByFolder.get(`${actor}/${name}`)?.id ?? null,
       htmlFiles: files.filter((file) => file.endsWith('.html')).length,
       otherFiles: Object.fromEntries(
         Object.entries(otherFiles).sort(([a], [b]) => compareText(a, b)),
@@ -469,7 +483,7 @@ function scanFolders(
       hasDevNotes: Boolean(notes),
       hasIndex: files.includes(`${path}/index.html`),
       devNotesComponents: unique(devNotesComponents(noteText)),
-      brokenLinks: notes ? brokenLinksOf(notes, markdownLinkTargets(noteText), known) : [],
+      brokenLinks: notes ? brokenLinksOf(notes, markdownLinkTargets(noteText), reader.exists) : [],
     };
   });
 }
@@ -532,11 +546,11 @@ export function buildInventory(reader: InventoryReader, portugueseWords: string[
   const known = new Set(reader.files());
   const words = new Set(portugueseWords);
   const states = storyStates(reader);
-  const { journeys, statusByFolder } = scanJourneys(reader, known, words, states);
+  const { journeys, statusByFolder } = scanJourneys(reader, words, states);
   const files = reader
     .files()
     .filter((path) => PROTOTYPE_HTML.test(path) || SHARED_HTML.test(path))
-    .map((path) => scanFile(path, reader, known, words, statusByFolder))
+    .map((path) => scanFile(path, reader, words, statusByFolder))
     .sort((left, right) => compareText(left.path, right.path));
   for (const journey of journeys) {
     const own = files.filter((file) => file.journey === journey.id);
@@ -545,8 +559,8 @@ export function buildInventory(reader: InventoryReader, portugueseWords: string[
     journey.hexTotal = own.reduce((sum, file) => sum + file.hexTotal, 0);
   }
   journeys.sort((left, right) => compareText(left.id, right.id));
-  const folders = scanFolders(reader, known, new Set(journeys.map((journey) => journey.id))).sort(
-    (left, right) => compareText(left.path, right.path),
+  const folders = scanFolders(reader, statusByFolder).sort((left, right) =>
+    compareText(left.path, right.path),
   );
   const colourCounts = new Map<string, number>();
   for (const path of files.map((file) => file.path)) {
@@ -662,7 +676,7 @@ export function renderInventoryMarkdown(inventory: Inventory): string {
     '## Hex colours (top 15)',
     '',
     ...table(
-      ['Colour', 'Files'],
+      ['Colour', 'Occurrences'],
       inventory.hexColours.slice(0, 15).map((entry) => [entry.colour, String(entry.count)]),
     ),
     '## Portuguese path segments',
