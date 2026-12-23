@@ -1693,7 +1693,9 @@ Replace the interim "contact Ikaro" line (`discardInterim` in `BillingSummaryNot
 
 ---
 
-### M27-S22 — Daily eligibility sweep and the seven-day warning
+### M27-S22 — Daily eligibility sweep and the seven-day warning ✅ Done
+
+- ⚠️ Post-merge environment apply and Foundation apply (new subscription `send-tenant-purge-warning-notification`, its `-dlq` topic and IAM) not yet run at mark-done — to be run and evidenced on PR #960, 2026-12-23.
 
 **Agent:** backend-ts
 **Complexity:** M
