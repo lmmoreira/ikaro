@@ -313,9 +313,15 @@ function citationsFor(
   folders: string[],
   reader: InventoryReader,
 ): Citation[] {
-  const alternatives = [`${slug}\\.md`, ...folders.map((folder) => `prototypes/${folder}`)];
+  // A journey is cited by its document (`<actor>/<slug>.md`), by its prototype folder under its own
+  // actor, or by the folder slug in a prototype path with no actor in front (`prototypes/<folder>`).
+  // A bare word is never a citation: `hotsite` or `billing` also name source folders.
+  const own = [`${slug}\\.md`, ...folders.map((folder) => `prototypes/${folder}`)];
+  const slugs = folders.length > 0 ? `(?<![A-Za-z]/)prototypes/(?:${folders.join('|')})` : null;
   const pattern = new RegExp(
-    `(?:journeys/)?${actor}/(?:${alternatives.join('|')})(?![A-Za-z0-9_-])`,
+    [`(?:journeys/)?${actor}/(?:${own.join('|')})`, ...(slugs ? [slugs] : [])]
+      .map((alternative) => `(?:${alternative})(?![A-Za-z0-9_-])`)
+      .join('|'),
   );
   const citations: Citation[] = [];
   for (const file of reader.files()) {

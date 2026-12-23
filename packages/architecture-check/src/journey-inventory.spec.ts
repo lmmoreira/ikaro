@@ -404,6 +404,24 @@ describe('citations', () => {
     ]);
     expect(journey('manager/planned').citations).toEqual([]);
   });
+
+  it('counts a prototype folder slug with no actor in front, never a bare word or another actor', () => {
+    const files = tree({
+      'td/TD51-X.md': [
+        'unqualified prototypes/shipped here',
+        'other actor guest/prototypes/shipped here',
+        'a bare shipped word and features/x/shipped/ path',
+      ].join('\n'),
+    });
+    expect(journey('manager/shipped', files).citations).toContainEqual({
+      file: 'td/TD51-X.md',
+      line: 1,
+    });
+    const lines = journey('manager/shipped', files).citations.filter(
+      (c) => c.file === 'td/TD51-X.md',
+    );
+    expect(lines).toEqual([{ file: 'td/TD51-X.md', line: 1 }]);
+  });
 });
 
 describe('determinism', () => {
