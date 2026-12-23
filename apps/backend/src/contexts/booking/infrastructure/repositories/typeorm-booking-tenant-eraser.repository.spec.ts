@@ -48,10 +48,11 @@ describe('TypeOrmBookingTenantEraserRepository', () => {
     const transactional = jest.fn().mockResolvedValue([{ present: true }]);
     const standalone = jest.fn();
 
-    await runWithEntityManager(managerWith(transactional), () =>
+    const present = await runWithEntityManager(managerWith(transactional), () =>
       build(standalone).hasRows('tenant-a', 'resources'),
     );
 
+    expect(present).toBe(true);
     expect(transactional).toHaveBeenCalledTimes(1);
     expect(standalone).not.toHaveBeenCalled();
   });

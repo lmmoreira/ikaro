@@ -315,8 +315,9 @@ export async function deleteBookingTenantRows(
 
 /**
  * Multiplies the tenant's rows of one table `copies` times (new ids, everything else equal), to
- * give a purge more rows than one batch holds without building that many aggregates. The table
- * must have a single-column `id` primary key part that nothing references.
+ * give a purge more rows than one batch holds without building that many aggregates. The tenant
+ * must have exactly one row in the table (each copy repeats every row it has with one new id), and
+ * nothing may reference it.
  */
 export async function multiplyBookingRows(
   ds: DataSource,
@@ -333,12 +334,13 @@ export async function multiplyBookingRows(
   ).map((column) => column.name);
   const insertList = columns.map((name) => `"${name}"`).join(', ');
   const selectList = columns
-    .map((name) => (name === 'id' ? 'gen_random_uuid()' : `t."${name}"`))
+    .map((name) => (name === 'id' ? 'g."new_id"' : `t."${name}"`))
     .join(', ');
+  const newIds = Array.from({ length: copies }, () => uuidv7());
   await ds.query(
     `INSERT INTO "booking"."${table}" (${insertList})
-     SELECT ${selectList} FROM "booking"."${table}" t, generate_series(1, $2::int)
+     SELECT ${selectList} FROM "booking"."${table}" t, unnest($2::uuid[]) AS g("new_id")
       WHERE t."tenant_id" = $1`,
-    [tenantId, copies],
+    [tenantId, newIds],
   );
 }

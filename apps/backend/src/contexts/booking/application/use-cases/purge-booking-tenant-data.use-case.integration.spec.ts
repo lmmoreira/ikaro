@@ -9,6 +9,12 @@ import {
   multiplyBookingRows,
   seedBookingTenant,
 } from '../../../../test/utils/seed-booking-tenant';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
+import { TenantPurgeContextCompletedEventBuilder } from '../../../../test/builders/shared';
 import { PURGE_BATCH_SIZE } from '../../../../shared/purge/tenant-purge-kit.constants';
 import { BOOKING_PURGE_TABLES } from '../../domain/booking-purge-tables';
 import { PurgeBookingTenantDataUseCase } from './purge-booking-tenant-data.use-case';
@@ -128,7 +134,16 @@ describe('PurgeBookingTenantDataUseCase (integration — real Postgres and purge
   it("creates no business event and touches no other tenant's outbox rows", async () => {
     const a = await seedTenant();
     const b = await seedTenant();
+    // Tenant B has an outbox row of its own, so the preservation check compares something.
+    await app
+      .get<ITransactionManager>(TRANSACTION_MANAGER)
+      .run(() =>
+        app
+          .get<IOutboxPublisher>(OUTBOX_PUBLISHER)
+          .publish(new TenantPurgeContextCompletedEventBuilder().withTenantId(b.tenantId).build()),
+      );
     const beforeB = await findOutboxRows(ds, { tenantIds: [b.tenantId] });
+    expect(beforeB).toHaveLength(1);
 
     await run(a.tenantId, a.jobId);
 
