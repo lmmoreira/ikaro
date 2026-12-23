@@ -307,6 +307,7 @@
     "consumers": [
       "audit-log",
       "purge-tenant-booking",
+      "purge-tenant-customer",
       "purge-tenant-storage"
     ]
   },

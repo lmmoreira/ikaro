@@ -19,26 +19,60 @@ import { CustomerModule } from '../../contexts/customer/customer.module';
 import { HotsiteConfigEntity } from '../../contexts/platform/infrastructure/entities/hotsite-config.entity';
 import { TenantEntity } from '../../contexts/platform/infrastructure/entities/tenant.entity';
 import { PlatformModule } from '../../contexts/platform/platform.module';
+import { OutboxEventEntity } from '../../shared/infrastructure/outbox/outbox-event.entity';
+import { TenantPurgeKitModule } from '../../shared/infrastructure/purge/tenant-purge-kit.module';
+import { TenantPurgeWorkEntity } from '../../shared/infrastructure/purge/tenant-purge-work.entity';
+import { CustomerPurgeModule } from '../../contexts/customer/customer-purge.module';
 import { InMemoryEventBus } from '../infrastructure/in-memory-event-bus';
+import { RoutingInMemoryEventBus } from '../infrastructure/routing-in-memory-event-bus';
 import { InMemoryStorageService } from '../infrastructure/in-memory-storage.service';
 import { InMemoryTenantSettingsPort } from '../infrastructure/in-memory-tenant-settings.port';
 import { TENANT_SETTINGS_PORT } from '../../shared/ports/tenant-settings.port';
+import { setOutboxEnv } from './outbox-env';
 import { testCacheModule } from './test-cache-module';
 import { testConfigModule } from './test-config-module';
 import { testTenantAccessModule } from './test-tenant-access-module';
+import { testTenantPurgeParticipantModule } from './test-tenant-purge-participant-module';
 
 export interface CustomerIntegrationAppOptions {
   extraProviders?: Provider[];
+  /**
+   * Boot Customer's tenant-purge step (M27-S07): the real purge kit (`shared.tenant_purge_work`),
+   * `CustomerPurgeModule`, in-memory stand-ins for the validator and failure recorder Billing
+   * provides in production, and a routing event bus, so a published `TenantPurgeRequested` reaches
+   * the handler's subscription. Default false: the other specs keep their plain bus.
+   */
+  withPurgeKit?: boolean;
+  /**
+   * Keep the real `OutboxPublisher` (and register its entity) instead of routing it to the
+   * in-memory bus, so a spec can read the persisted outbox rows. Default false.
+   */
+  useRealOutbox?: boolean;
+  /** Outbox settings the real publisher reads (see `setOutboxEnv`). */
+  outboxConfig?: Readonly<Record<string, string | number | boolean>>;
+}
+
+export interface CustomerIntegrationApp {
+  app: INestApplication;
+  ds: DataSource;
+  /** The bus every event goes through; a `RoutingInMemoryEventBus` when `withPurgeKit` is set. */
+  eventBus: InMemoryEventBus | RoutingInMemoryEventBus;
 }
 
 export async function createCustomerIntegrationApp(
   options: CustomerIntegrationAppOptions = {},
-): Promise<{ app: INestApplication; ds: DataSource }> {
-  const { extraProviders = [] } = options;
+): Promise<CustomerIntegrationApp> {
+  const {
+    extraProviders = [],
+    withPurgeKit = false,
+    useRealOutbox = false,
+    outboxConfig = {},
+  } = options;
+  setOutboxEnv(outboxConfig);
 
-  const eventBus = new InMemoryEventBus();
+  const eventBus = withPurgeKit ? new RoutingInMemoryEventBus() : new InMemoryEventBus();
 
-  const moduleRef = await Test.createTestingModule({
+  let builder = Test.createTestingModule({
     imports: [
       testConfigModule(),
       testCacheModule(),
@@ -46,7 +80,14 @@ export async function createCustomerIntegrationApp(
       TypeOrmModule.forRoot({
         type: 'postgres',
         url: process.env['TEST_DATABASE_URL'],
-        entities: [TenantEntity, HotsiteConfigEntity, CustomerEntity, InboxRecordEntity],
+        entities: [
+          TenantEntity,
+          HotsiteConfigEntity,
+          CustomerEntity,
+          InboxRecordEntity,
+          ...(useRealOutbox ? [OutboxEventEntity] : []),
+          ...(withPurgeKit ? [TenantPurgeWorkEntity] : []),
+        ],
         synchronize: false,
       }),
       TransactionManagerModule,
@@ -56,6 +97,9 @@ export async function createCustomerIntegrationApp(
       InboxModule,
       PlatformModule,
       CustomerModule,
+      ...(withPurgeKit
+        ? [testTenantPurgeParticipantModule(), TenantPurgeKitModule, CustomerPurgeModule]
+        : []),
     ],
     providers: [{ provide: APP_INTERCEPTOR, useClass: RequestInterceptor }, ...extraProviders],
   })
@@ -63,15 +107,16 @@ export async function createCustomerIntegrationApp(
     .useValue(eventBus)
     .overrideProvider(EVENT_BUS_TRANSPORT)
     .useValue(eventBus)
-    .overrideProvider(OUTBOX_PUBLISHER)
-    .useValue(eventBus)
     .overrideProvider(STORAGE_SERVICE)
     .useValue(new InMemoryStorageService())
     .overrideProvider(TENANT_SETTINGS_PORT)
-    .useValue(new InMemoryTenantSettingsPort())
-    .compile();
+    .useValue(new InMemoryTenantSettingsPort());
+
+  if (!useRealOutbox) builder = builder.overrideProvider(OUTBOX_PUBLISHER).useValue(eventBus);
+
+  const moduleRef = await builder.compile();
 
   const app = moduleRef.createNestApplication();
   await app.init();
-  return { app, ds: moduleRef.get(DataSource) };
+  return { app, ds: moduleRef.get(DataSource), eventBus };
 }

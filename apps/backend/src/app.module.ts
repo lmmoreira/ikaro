@@ -11,6 +11,7 @@ import { resolveAppEnv } from './shared/database/resolve-app-env';
 import { ClockModule } from './shared/infrastructure/clock/clock.module';
 import { BookingModule } from './contexts/booking/booking.module';
 import { CustomerModule } from './contexts/customer/customer.module';
+import { CustomerPurgeModule } from './contexts/customer/customer-purge.module';
 import { LoyaltyModule } from './contexts/loyalty/loyalty.module';
 import { NotificationModule } from './contexts/notification/notification.module';
 import { PlatformModule } from './contexts/platform/platform.module';
@@ -102,6 +103,7 @@ import {
     BookingModule,
     BookingPurgeModule,
     CustomerModule,
+    CustomerPurgeModule,
     LoyaltyModule,
     StaffModule,
     NotificationModule,
