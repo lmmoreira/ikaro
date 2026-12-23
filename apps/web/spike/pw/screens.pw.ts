@@ -9,6 +9,11 @@ const names = [
   'dashboard-shell',
   'customer-shell',
   'hotsite-modules',
+  'hotsite-shell-loading',
+  'hotsite-shell-signed-out',
+  'hotsite-shell-customer',
+  'hotsite-shell-staff',
+  'hotsite-shell-footer',
 ];
 for (const n of names) {
   test(`${n}`, async ({ page }, info) => {
