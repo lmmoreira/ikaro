@@ -1052,7 +1052,7 @@ BOOKING is by far the largest participant, and a primary user of the batch loop 
 
 ---
 
-### M27-S07 — CUSTOMER participant: erase the tenant's customers (UC-132)
+### M27-S07 — CUSTOMER participant: erase the tenant's customers (UC-132) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** S
