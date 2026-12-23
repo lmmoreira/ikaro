@@ -31,7 +31,7 @@ Decided with the user (2026-12-22):
 1. **Single source of truth.** `apps/web/app/globals.css` stays the token source and `apps/web/shared/components/ui/` the component source. Prototype CSS, tokens and shells are **generated from them**, never copied by hand. Hotsite `--ba-*` defaults are generated from `apps/web/features/platform/hotsite/default-branding.ts`.
 2. **Three homes by what a thing is.**
    - `journeys/` keeps the *what and why*: journey `.md`, `use-cases.md` and the new journey manifest. Existing prototypes stay in place (links and story citations keep working).
-   - `design-system/` (new, target path confirmed in Story 2/3) holds generated tokens, compiled component CSS, generated shell partials and the component/pattern catalog.
+   - `design-system/` (new, target path confirmed in Story 2/3) holds generated tokens, compiled component CSS, generated shell partials and the generated output of the component/pattern catalog. The catalog's own code (harness, stories, generators, baselines) lives in `apps/web`, where the real components, the `@/` alias, lint and type-check already apply (Story 2 record, D6).
    - `prototypes/` (new, target path confirmed in Story 2/3) holds **new** prototypes, built from the design system.
    - `DESIGN_SYSTEM.md` (new) is the entry point agents load. It lives in the repo's top-level docs folder, the only place the `doc-orientation` mechanism recognises (`ORIENTATION_DOC_REGEX` in `packages/architecture-check/src/doc-tags.ts` matches only that folder's top-level `.md` files and `journeys/README.md`): a file anywhere else would get no `When to load`/`Tags` contract and no `docs-for` routing. It is cited by file name until Story 3 creates it, because the `doc-link-integrity` check rejects a path that does not exist yet; Story 3 then rewrites these citations to the full path.
    - `doc-link-integrity` only checks paths that start with `docs`, `plan`, `td`, `journeys` or `infra` (`detectors/doc-link-integrity.ts`), so citations of `design-system/` and `prototypes/` are not verified today. Story 4 creates both roots (each with a short README) and extends the detector's prefix list in the same change, so later "link integrity clean" claims are not vacuous.
@@ -58,15 +58,17 @@ Decided with the user (2026-12-22):
 
 | Decision | Settled by |
 |---|---|
-| Catalog tool (Storybook / Ladle / Histoire / in-app route) and where its code lives (workspace vs `apps/web`) | Story 2 pilot and its decision record (`spike-decision-record.md` in the design-system folder under `docs`) |
-| Whether tier (b) TSX spec screens ship | Story 2 render-from-real-components spike |
-| Visual-comparison tool, baseline storage, tolerance and CI cost (no screenshot infrastructure exists today; Story 4 needs it) | Story 2 pilot; Story 6 records the per-entry tolerance |
-| Whether shell partials are rendered from the real components or authored once and guarded by a parity test | Story 2 question 4 |
-| Whether hotsite modules (server components that fetch their own data) can render from fixtures | Story 2 question 4 |
+| Catalog tool (Storybook / Ladle / Histoire / in-app route) and where its code lives (workspace vs `apps/web`) | Settled by the Story 2 record (`spike-decision-record.md` in the design-system folder under `docs`): Storybook 11 with `@storybook/nextjs-vite`, Ladle as fallback, code in `apps/web` (D5, D6) |
+| Whether tier (b) TSX spec screens ship | Settled by the Story 2 record: tier (b) ships (D1) |
+| Visual-comparison tool, baseline storage, tolerance and CI cost (no screenshot infrastructure exists today; Story 4 needs it) | Settled by the Story 2 record: Playwright `toHaveScreenshot` at threshold 0, projected cost bound 6 runner-minutes; cross-host determinism stays open for Story 4 (D4, D7, O1); Story 6 records the per-entry tolerance |
+| Whether shell partials are rendered from the real components or authored once and guarded by a parity test | Settled by the Story 2 record: rendered from the real components by a generator (D2) |
+| Whether hotsite modules (server components that fetch their own data) can render from fixtures | Settled by the Story 2 record: all ten `*Module.tsx` files render from typed fixtures, and so does the hotsite shell (`HotsiteAuthBar` in four session states, plus `Footer`). The modules are props-driven (no `'use client'`, no fetch). Open for Story 5 (O7): pinning the clock for date-bearing renders and composing the pieces into the `[slug]` layout |
 | Exact root names `design-system/` and `prototypes/` | Story 3 (must not collide with `.gitignore`, workspaces or lint globs) |
 | Boundary between design-system components and reusable feature components (`features/**/components`) and where the customer shell lives (`features/customer/components/`, not `shells/`) | Story 3 |
 | Where frozen journeys live (in place with banner vs an `archive/`-style path) | Story 17 discovery, with the user |
 | Cut of Story 19 into per-journey stories | Story 1 inventory output |
+
+Where the table says a story writes into `design-system/catalog/` (Stories 6 to 12), read it as the catalog folder inside `apps/web` that Story 3 names. The top-level `design-system/` and `prototypes/` roots hold **no TSX or TS source**: they take generated static output (HTML, CSS, the catalog tool's built JavaScript bundles and images, if Story 6 decides to commit the built catalog) and markdown (Story 2 record, D6).
 
 ## Dependencies
 
@@ -576,7 +578,7 @@ Register the doc in the `architecture-check` doc-tag/orientation mechanism so `d
 **Prototype references:** the pilot planned journey named in discovery.
 **New migration / i18n keys / env vars / feature flags:** none anticipated; copy lives in locale values in both locales.
 **Files to create/modify:**
-- `prototypes/<actor>/<journey>/` — pilot screens and fixtures; harness/provider wrapper and export script under `design-system/`; the pilot journey's manifest.
+- TSX screens, fixtures, the provider wrapper and the export script — in the catalog folder inside `apps/web` that Story 3 names (TSX stays in `apps/web`, where `@/`, lint and type-check apply; Story 2 record, D6); `prototypes/<actor>/<journey>/` — the exported static HTML and the pilot journey's manifest only.
 
 **Acceptance criteria — product:**
 - [ ] The pilot journey is clickable from its generated index, shows every state of its manifest, and a missing component is labelled `GAP` instead of imitated.
