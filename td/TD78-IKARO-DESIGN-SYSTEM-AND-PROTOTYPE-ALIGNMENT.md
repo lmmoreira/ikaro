@@ -142,7 +142,7 @@ Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-ba
   - [ ] Status: Status line, pages-table Status column and linked stories' done-state all agree → shipped / planned; any disagreement or no signal → `unknown` with reason; `GAP`/`EXISTS` markers are counted but never decide.
   - [ ] A shipped journey whose prototype still carries `GAP` stays shipped and is reported with a marker signal count.
   - [ ] Per-file metrics: inline `style=` count, total and distinct hex, `<style>` block, local CSS/JS, linked shared assets, size.
-  - [ ] Context: each actor folder, and a `customer-shell.css` / `tokens.css` link, maps to its context; ambiguous → `prototype-only`/`unknown` with reason.
+  - [ ] Context: each actor folder, and a `customer-shell.css` link, maps to its context; a file with no actor folder (`journeys/shared/`) is `prototype-only` with the reason recorded; a `tokens.css` link decides nothing (151 manager, 96 staff and 57 platform dashboard prototypes link it as the README instructs, as do the hotsite ones; decided with the user in the PR #961 review).
   - [ ] Components: `COMPONENT (GAP): X`, `COMPONENT: Y (EXISTS) — path` and `dev-notes.md` `## Screen N — … (`Component`)` headings parsed; none → empty.
   - [ ] Portuguese path segment flagged from the policy words; English path clean; `contact` not flagged.
   - [ ] Broken relative `href`/`src`/md link flagged; existing, anchor-only and absolute URLs not.
