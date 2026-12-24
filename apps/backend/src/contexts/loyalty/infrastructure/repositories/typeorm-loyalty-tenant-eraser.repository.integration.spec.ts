@@ -208,6 +208,14 @@ describe('TypeOrmLoyaltyTenantEraserRepository (integration — real Postgres)',
 
       expect(plan).toUseIndex('IDX_loyalty_entries_tenant_id');
       expect(plan).toHaveNoSeqScan({ relation: 'loyalty_entries' });
+      // The log side is a probe by its primary key (an index condition on `entry_id`), not a scan of the log.
+      const logProbe = plan.nodes.find(
+        (node) =>
+          node['Index Name'] === 'PK_balance_expiry_log' &&
+          /entry_id/.test(node['Index Cond'] ?? ''),
+      );
+      expect(logProbe).toBeDefined();
+      expect(plan).toHaveNoSeqScan({ relation: 'balance_expiry_log' });
       expect(indexNamesOf(plan)).not.toContain('IDX_loyalty_entries_expires_at');
     });
   });
