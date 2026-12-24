@@ -52,9 +52,9 @@ Tokens, primitives, composed patterns, feature components, shells and pages, wha
 |---|---|---|
 | `docs/DESIGN_SYSTEM.md` | this entry doc | yes |
 | `docs/design-system/` | reports and records about the system: the Story 1 inventory and the Story 2 decision record. Not the same folder as the top-level `design-system/` below. | yes |
-| `apps/web/design-system/` | the catalog's code: harness, stories, generators, baselines. Inside `apps/web` because the real components, the `@/` alias, lint and type-check live there (`docs/design-system/spike-decision-record.md` § Decisions, D6). It is not under `app/` (no route) and not under `shared/components/ui/` (no production import). | Story 6 |
-| `design-system/` (top level) | **generated output only**: tokens, compiled component CSS, shell partials, the catalog's generated entries; markdown. No TS or TSX source and no hand-written file other than a README. | Story 4 |
-| `prototypes/` (top level) | **new** prototypes only, built from the generated CSS and shell partials | Story 4 |
+| `apps/web/design-system/` | the generators (tokens, compiled CSS, shell partials, page expander) and, from Story 6, the catalog's code. Inside `apps/web` because the real components, the `@/` alias, lint and type-check live there (`docs/design-system/spike-decision-record.md` § Decisions, D6). It is not under `app/` (no route) and not under `shared/components/ui/` (no production import). | Stories 4, 5 |
+| `design-system/` (top level) | **generated output only**: tokens (`tokens/`), the compiled stylesheet (`css/prototype.css`), the self-hosted Inter (`fonts/`), the shell partials (`shells/`), the catalog's generated entries; markdown. No TS or TSX source and no hand-written file other than a README. | Stories 4, 5 |
+| `prototypes/` (top level) | **new** prototypes only, built from the generated CSS and shell partials | Story 4 (folder), Story 5 (what it reads) |
 | `journeys/` | the what and why: journey `.md`, `use-cases.md`, `dev-notes.md` and the journey manifest, plus every existing prototype, left in place so links and story citations keep working | yes |
 
 The journey manifest lives **beside its journey `.md`** in `journeys/<actor>/` (TD78 Story 13), never inside `prototypes/`; a prototype folder holds exported HTML only. `prototypes/` is also the name of the doc tag for `journeys/**` (`packages/architecture-check/architecture-policy.json`) and of each journey's own folder; the top-level `prototypes/` is the new-work root only.
@@ -88,14 +88,15 @@ There are no per-section owners: this is a single-developer repository and the r
 
 | When this changes | The same PR updates | Enforced by |
 |---|---|---|
-| a token in `app/globals.css` or a default in `default-branding.ts` | the generated token stylesheet; the hotsite-unchanged proof | Story 4 (`pnpm design-system:tokens`; `generated-files.spec.ts` fails on a stale output; `contrast.spec.ts` keeps every token pair at its WCAG threshold); `globals-css-tokens.spec.ts` and `hotsite-token-isolation.spec.ts` pin the hotsite-safe values. The visual-comparison harness is Story 5 |
-| a primitive in `shared/components/ui/` | its catalog entry and the compiled component CSS | Story 6b's `catalog-coverage` check; review until then |
-| a shell in `shells/` or `features/customer/components/` | the shell partials regenerated from it | Story 5 (generator) |
+| a token in `app/globals.css` or a default in `default-branding.ts` | the generated token stylesheet; the hotsite-unchanged proof | Story 4 (`pnpm design-system:tokens`; `generated-files.spec.ts` fails on a stale output; `contrast.spec.ts` keeps every token pair at its WCAG threshold); `globals-css-tokens.spec.ts` and `hotsite-token-isolation.spec.ts` pin the hotsite-safe values |
+| a component or class under `app/`, `features/`, `shared/`, `shells/` or `providers/` | the compiled stylesheet regenerated | Story 5 (`pnpm design-system:css`; `css.spec.ts` fails on a stale `design-system/css/prototype.css` or font, and on any class a shell partial uses that the stylesheet does not define) |
+| a primitive in `shared/components/ui/` | its catalog entry | Story 6b's `catalog-coverage` check; review until then |
+| a shell in `shells/` or `features/customer/components/`, or the tenant layout's root | the shell partials regenerated from it | Story 5 (`pnpm design-system:shells`; `generate-shell-files.spec.tsx` fails on a stale partial; `shells.spec.tsx` fails when `app/[slug]/layout.tsx` loses the root the partials wrap the hotsite and customer shells in). There is no CI visual-comparison job: the user dropped the harness on 2026-12-24 |
 | a journey's status, screens or stories | its manifest, and what the manifest generates (hub, README index row, pages table) | Stories 13 and 14 |
 | a screen ships | its journey becomes `Built (frozen)` | Story 17 |
 | a pattern or foundation | its catalog entry and this doc's links | Stories 6a, 11 |
 
-Today the checks that exist are the two token specs above and `doc-link-integrity`; everything else in the table is review until its story lands, and a PR that changes the left column without the right is incomplete.
+Today the checks that exist are the token specs, the compiled-CSS and shell-partial specs (Stories 4 and 5, above) and `doc-link-integrity`; every other row in the table is review until its story lands, and a PR that changes the left column without the right is incomplete.
 
 ## 8. Discrepancy policy
 
@@ -147,8 +148,6 @@ Dates, money, durations and numbers are formatted by the helpers in `apps/web/sh
 | Open | Story |
 |---|---|
 | Create `design-system/` and `prototypes/`, generate tokens, extend `doc-link-integrity` to `design-system/` | 4 |
-| Build the visual-comparison harness (pinned image and font, the CI job, baselines) | 5 |
-| Compiled component CSS and shell partials; pin the clock for date-bearing renders | 5 |
 | Catalog harness, entry format, accessibility checklist, `allowBuilds` decision for Storybook | 6 |
 | Foundations; `catalog-coverage` check | 6a, 6b |
 | Journey manifest, `journey-integrity`, freezing the shipped journeys, English paths | 13, 14, 17, 18 |

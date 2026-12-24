@@ -39,7 +39,12 @@ export function CustomerTabNav({
         const { href, labelKey, Icon, iconColorClass } = item;
         const active = isCustomerNavActive(pathname, item, homeHref);
         return (
-          <ShellNavLink key={href} href={href} className={linkClass(active)}>
+          <ShellNavLink
+            key={href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={linkClass(active)}
+          >
             <Icon
               className={getNavIconClass('h-4 w-4', iconColorClass, active)}
               aria-hidden="true"

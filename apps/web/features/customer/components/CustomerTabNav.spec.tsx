@@ -36,6 +36,11 @@ describe('CustomerTabNav', () => {
     expect(nav.querySelector('a[href="/lavacar-bh/my-account"]')?.className).toContain(
       'border-blue-600',
     );
+    expect(nav.querySelector('a[href="/lavacar-bh/my-account"]')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   });
 
   it('does not mark home as active on a nested route', () => {
@@ -48,6 +53,13 @@ describe('CustomerTabNav', () => {
     );
     expect(nav.querySelector('a[href="/lavacar-bh/my-account/bookings"]')?.className).toContain(
       'border-blue-600',
+    );
+    expect(nav.querySelector('a[href="/lavacar-bh/my-account"]')).not.toHaveAttribute(
+      'aria-current',
+    );
+    expect(nav.querySelector('a[href="/lavacar-bh/my-account/bookings"]')).toHaveAttribute(
+      'aria-current',
+      'page',
     );
   });
 

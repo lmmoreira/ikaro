@@ -42,6 +42,11 @@ function navItemClass(active: boolean, disabled: boolean): string {
   );
 }
 
+// The active item is also the current page for assistive technology; a disabled item is never it.
+function currentPage(active: boolean, disabled: boolean): 'page' | undefined {
+  return active && !disabled ? 'page' : undefined;
+}
+
 export function Sidebar({
   tenantName,
   tenantSlug,
@@ -78,6 +83,7 @@ export function Sidebar({
                 disabled={disabled}
                 data-testid={testId}
                 data-locked={locked ? 'true' : undefined}
+                aria-current={currentPage(pathname.startsWith(href), disabled)}
                 className={navItemClass(pathname.startsWith(href), disabled)}
               >
                 <Icon className={cn('h-4 w-4 shrink-0', locked && 'opacity-60')} />
@@ -111,6 +117,7 @@ export function Sidebar({
                   disabled={disabled}
                   data-testid={testId}
                   data-locked={locked ? 'true' : undefined}
+                  aria-current={currentPage(pathname.startsWith(href), disabled)}
                   className={navItemClass(pathname.startsWith(href), disabled)}
                 >
                   <Icon className={cn('h-4 w-4 shrink-0', locked && 'opacity-60')} />
@@ -139,6 +146,7 @@ export function Sidebar({
                 href={href}
                 disabled={disabled}
                 data-testid={testId}
+                aria-current={currentPage(pathname.startsWith(href), disabled)}
                 className={navItemClass(pathname.startsWith(href), disabled)}
               >
                 <Icon className="h-4 w-4 shrink-0" />

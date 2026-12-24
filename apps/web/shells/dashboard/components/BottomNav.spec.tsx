@@ -241,9 +241,12 @@ describe('BottomNav', () => {
 
     const agendaLink = screen.getByText('Agenda').closest('a');
     expect(agendaLink?.className).toContain('text-blue-600');
+    expect(agendaLink).toHaveAttribute('aria-current', 'page');
 
     const horarioLink = screen.getByText('Horários').closest('a');
     expect(horarioLink?.className).not.toContain('text-blue-600');
+    expect(horarioLink).not.toHaveAttribute('aria-current');
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   });
 });
 

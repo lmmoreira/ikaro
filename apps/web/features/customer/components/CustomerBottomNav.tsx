@@ -42,7 +42,12 @@ export function CustomerBottomNav({
         const { href, labelKey, Icon, iconColorClass } = item;
         const active = isCustomerNavActive(pathname, item, homeHref);
         return (
-          <ShellNavLink key={href} href={href} className={linkClass}>
+          <ShellNavLink
+            key={href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={linkClass}
+          >
             <Icon
               className={getNavIconClass('h-[1.375rem] w-[1.375rem]', iconColorClass, active)}
               aria-hidden="true"

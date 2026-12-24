@@ -57,10 +57,17 @@ describe('SchedulingExceptionsSidebarItem', () => {
   it('is active on the list and on the reschedule drill-down, not elsewhere', () => {
     const { rerender } = render(<SchedulingExceptionsSidebarItem />);
     expect(screen.getByTestId('sidebar-nav-scheduling-exceptions')).not.toHaveClass('bg-blue-600');
+    expect(screen.getByTestId('sidebar-nav-scheduling-exceptions')).not.toHaveAttribute(
+      'aria-current',
+    );
 
     vi.mocked(usePathname).mockReturnValue('/dashboard/scheduling-exceptions');
     rerender(<SchedulingExceptionsSidebarItem />);
     expect(screen.getByTestId('sidebar-nav-scheduling-exceptions')).toHaveClass('bg-blue-600');
+    expect(screen.getByTestId('sidebar-nav-scheduling-exceptions')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
 
     vi.mocked(usePathname).mockReturnValue('/dashboard/scheduling-exceptions/exc-1/reschedule');
     rerender(<SchedulingExceptionsSidebarItem />);

@@ -237,9 +237,12 @@ describe('Sidebar', () => {
 
     const servicesLink = screen.getByText('Serviços').closest('a');
     expect(servicesLink?.className).toContain('bg-blue-600');
+    expect(servicesLink).toHaveAttribute('aria-current', 'page');
 
     const agendaLink = screen.getByText('Agenda').closest('a');
     expect(agendaLink?.className).not.toContain('bg-blue-600');
+    expect(agendaLink).not.toHaveAttribute('aria-current');
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   });
 
   it('uses "?" as initials when userName is null', () => {
@@ -364,6 +367,10 @@ describe('Sidebar', () => {
       renderSidebar(MANAGER);
 
       expect(screen.getByTestId('sidebar-nav-scheduling-exceptions')).toHaveClass('bg-blue-600');
+      expect(screen.getByTestId('sidebar-nav-scheduling-exceptions')).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
     });
   });
 });
@@ -550,6 +557,7 @@ describe('Sidebar for a suspended tenant (UC-121)', () => {
     renderSuspended();
 
     expect(screen.getByText('Agenda')).not.toHaveClass('bg-blue-600');
+    expect(screen.getByText('Agenda')).not.toHaveAttribute('aria-current');
   });
 
   // The access answer of a suspended tenant lists no feature, so the dashboard reads every one as

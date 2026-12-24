@@ -132,13 +132,13 @@ None proven by the pilots. The `@ikaro/types` and `@ikaro/i18n` CommonJS builds 
 
 | # | Open | Owner |
 |---|---|---|
-| O1 | **Cross-host determinism, narrowed by measurement.** Host baselines passed in an Ubuntu 24.04 container at zero diff, twice (Cross-host check). Still open: the pages fall back to the system sans font (`next/font/google` is aliased to a mock), so a runner font change would move every baseline. Pin the image and a self-hosted Inter for the catalog, and repeat the three-run check on a real CI run. | Story 5 |
+| O1 | **Closed 2026-12-24 (TD78 Story 5): not built, user decision.** The committed visual-comparison harness, its pinned image and its CI job were dropped; Story 5 proved the shells against the real app once instead (see below). **Cross-host determinism, narrowed by measurement.** Host baselines passed in an Ubuntu 24.04 container at zero diff, twice (Cross-host check). Still open: the pages fall back to the system sans font (`next/font/google` is aliased to a mock), so a runner font change would move every baseline. Pin the image and a self-hosted Inter for the catalog, and repeat the three-run check on a real CI run. | Story 5 |
 | O2 | Full-page hotsite screenshots on the local E2E stack (the real app, with layout and fonts) for the "hotsite unchanged" claim. Story 4 proves it with a one-off before and after (not a committed harness). | Story 4 (one-off) |
 | O3 | Decide `allowBuilds` for `esbuild` and `msw` (supply-chain review) before adopting Storybook. | Story 6 |
 | O4 | Sonar and dependency-cruiser treatment of the catalog folder in `apps/web`; reserve nothing in `app/`. | Story 6 |
 | O5 | Mutation flows and hook-without-cache screens; `SubscriptionBanner` states. | Stories 6 and 11 |
-| O6 | Per-PR CI cost measured on a real CI run. | Story 5 and 6 |
-| O7 | Pin the clock for date-bearing renders (the footer year) in the generator; compose the shell pieces and modules into the `[slug]` page layout. | Story 5 |
+| O6 | **Closed 2026-12-24: not applicable.** There is no per-PR visual job to cost. | Story 5 and 6 |
+| O7 | **Partly closed 2026-12-24 (Story 5).** The clock is pinned for the shell renders (`PINNED_NOW`, only `Date` is faked), so the footer year is stable. The tenant layout (`app/[slug]/layout.tsx`) is a server component the generator cannot render, so the hotsite and customer partials wrap their shell in its root (`id="hotsite-root"`, body font) written in the generator, and `shells.spec.tsx` fails when the layout loses it. Hotsite modules are not composed into a page: the catalog (Story 6) owns them. | Story 5, Story 6 |
 
 ## Reproduce
 
@@ -163,3 +163,23 @@ On a clean checkout of the spike commit: `pnpm install --frozen-lockfile`, then 
 | `--primary` isolation experiment in this clone | 7 of 42 failed, all dashboard-side; 34 hotsite renders identical; restored 42 of 42 |
 
 The first clean-clone pass (commit `4e165f30`, install 53.9 s, 12 screens) and the in-between runs gave the same results for the commands they covered. The warm figures here are lower than the cold-cache ones in Q3 (14 s and 11 s); both are inside the CI bound. Per-command wall times for this pass were not captured (the timing helper failed), so only the tools' own timings are quoted.
+
+## Story 5 one-off proof: shells against the real app (2026-12-24)
+
+Method: the local E2E stack (`pnpm infra:e2e`, `pnpm dev`), Playwright Chromium 1.65, desktop 1280 and mobile 390. For each shell the real page was captured with its content masked, and the generated partial was loaded over `file://` with `design-system/css/prototype.css`, with the seeded tenant's name, user, date and (hotsite) branding put into the partial so only structure and styling could differ. The two PNGs were compared pixel by pixel in the browser (no tolerance: any channel difference counts). The script was a throw-away spec and is not committed.
+
+| Shell | Desktop 1280 | Mobile 390 |
+|---|---|---|
+| Dashboard, manager, Agenda | 0 differing pixels | 0 |
+| Dashboard, staff, Agenda | 0 | 0 |
+| Customer account, home | 0 | 0 |
+| Hotsite header, signed out | 0 | 96 (the nav menu button, drawn only when the tenant has navigation links; the seeded tenant has none) |
+| Hotsite footer | 0 | 0 |
+
+Findings:
+
+- **Inter file.** The first build used `@fontsource-variable/inter` 5.3.2, and hotsite and customer text came out about 4% wider than the app's (4,351 differing pixels on the customer header), because `next/font/google` serves Google's build of Inter (48,260 bytes against 48,368) and no fontsource release has it (nine releases from 5.0.0 to 5.3.0 compared by hash). Decided with the owner on 2026-12-24: the generator ships the app's own file, vendored in `apps/web/design-system/css/fonts/` with its licence and pinned by sha256 in `css.spec.ts` (refresh steps are in `generate-css-files.ts`). With that file every shell above is at 0 pixels. The cost is a binary in the repo that is refreshed by hand if Google changes the file the app downloads; the pin fails the spec when the file is altered, not when Google's build moves.
+- **Geist.** `globals.css` declares `--font-geist-sans` and nothing loads it, so the dashboard renders in the system sans stack today (computed `font-family` on `body`: `-apple-system, BlinkMacSystemFont, "Segoe UI", …`); the customer account and the hotsite sit under the tenant layout's root and render in Inter. The static pages match both and do not load Geist. This is a defect of the app, recorded here and reported, not fixed in Story 5.
+- **Footer.** No seeded tenant has a footer module, so it was enabled on `autospa-premium` through the hotsite editor (Layout, Footer, Publish) on the disposable E2E database, and the real footer was captured at 1280 and 390 with the tenant's brand name, initial and `--ba-*` values put into the partial and its tagline line removed (the seeded footer has none). Result: 0 differing pixels at both widths, with the dev-tools badge hidden.
+- **Not compared against the live app:** the owner role, the open "Mais" sheet and the customer Bookings and Loyalty tabs. They are rendered from the same components and stylesheet and are covered by the jsdom specs only.
+- **Active state.** The real dashboard and customer navigation marked the active item with a class only, so the partials had no `aria-current`. Decided with the owner on 2026-12-24 (PR review round 2): the Sidebar, BottomNav, the scheduling-exceptions sidebar item and the customer tab and bottom navs now set `aria-current="page"` on the active item (a disabled item never has it), with specs, and the partials carry it. No hotsite component changed.

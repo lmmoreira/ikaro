@@ -49,6 +49,11 @@ describe('CustomerBottomNav', () => {
     expect(nav.querySelector('a[href="/lavacar-bh/my-account"] span')?.className).toContain(
       'text-gray-900/40',
     );
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    expect(nav.querySelector('a[href="/lavacar-bh/my-account/bookings"]')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('renders nothing on a booking detail drill-down route (M13-S28)', () => {
