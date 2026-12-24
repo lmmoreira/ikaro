@@ -2,15 +2,21 @@ import { AdvanceableClock } from '../../../../test/infrastructure/advanceable-cl
 import { InMemoryBillingPlatformPort } from '../../../../test/infrastructure/in-memory-billing-platform.port';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
-import { ChargeBuilder, SubscriptionBuilder } from '../../../../test/builders/billing';
+import {
+  ChargeBuilder,
+  SubscriptionBuilder,
+  TenantPurgeJobBuilder,
+} from '../../../../test/builders/billing';
 import { InMemoryChargeRepository } from '../../../../test/repositories/billing/in-memory-charge.repository';
 import { InMemoryOperatorAuditRepository } from '../../../../test/repositories/billing/in-memory-operator-audit.repository';
 import type { ProviderChargeCancellationService } from '../services/provider-charge-cancellation.service';
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
+import { InMemoryTenantPurgeJobRepository } from '../../../../test/repositories/billing/in-memory-tenant-purge-job.repository';
 import {
   BillingTenantNotFoundError,
   ExemptProtectedError,
 } from '../../domain/errors/billing-domain.error';
+import { PurgeInProgressError } from '../../domain/errors/purge.errors';
 import { SetTenantExemptUseCase } from './set-tenant-exempt.use-case';
 
 const NOW = new Date('2026-11-12T12:00:00.000Z');
@@ -24,6 +30,7 @@ describe('SetTenantExemptUseCase', () => {
   let audits: InMemoryOperatorAuditRepository;
   let platform: InMemoryBillingPlatformPort;
   let charges: InMemoryChargeRepository;
+  let purgeJobs: InMemoryTenantPurgeJobRepository;
   let cancelAtProvider: jest.Mock;
   let useCase: SetTenantExemptUseCase;
 
@@ -34,6 +41,7 @@ describe('SetTenantExemptUseCase', () => {
     audits = new InMemoryOperatorAuditRepository();
     platform = new InMemoryBillingPlatformPort();
     charges = new InMemoryChargeRepository(outbox);
+    purgeJobs = new InMemoryTenantPurgeJobRepository();
     cancelAtProvider = jest.fn().mockResolvedValue({});
     useCase = new SetTenantExemptUseCase(
       subscriptions,
@@ -48,6 +56,7 @@ describe('SetTenantExemptUseCase', () => {
       // behaviour is covered by provider-charge-cancellation.service.spec.ts and the cancel and
       // reactivate integration spec), so the double carries just that one method.
       { execute: cancelAtProvider } as unknown as ProviderChargeCancellationService,
+      purgeJobs,
     );
   });
 
@@ -267,5 +276,68 @@ describe('SetTenantExemptUseCase', () => {
     await useCase.execute({ tenantId: subscription.tenantId, ...INPUT, exempt: true });
 
     expect(platform.lookups).toHaveLength(0);
+  });
+
+  describe('a tenant with a purge requested (UC-134 A1)', () => {
+    const purged = () =>
+      new SubscriptionBuilder()
+        .withSuspension('OPERATOR', SUSPENDED_AT)
+        .withPurgeRequestedAt(new Date(NOW.getTime() - 60_000))
+        .build();
+
+    it.each([
+      ['set', true],
+      ['clear', false],
+    ] as const)(
+      'refuses to %s exempt while the purge job is in flight, and writes nothing',
+      async (_name, exempt) => {
+        const subscription = purged();
+        await subscriptions.save(subscription);
+        // A clear first looks the tenant up (the owner check), so the platform knows it.
+        seedTenant('some-tenant', subscription.tenantId);
+        purgeJobs.saved.push(
+          new TenantPurgeJobBuilder()
+            .withTenantId(subscription.tenantId)
+            .withStatus('IN_PROGRESS')
+            .build(),
+        );
+        const before = subscriptions.saved.length;
+
+        await expect(
+          useCase.execute({ tenantId: subscription.tenantId, ...INPUT, exempt }),
+        ).rejects.toBeInstanceOf(PurgeInProgressError);
+
+        expect(audits.saved).toHaveLength(0);
+        expect(outbox.published).toHaveLength(0);
+        expect(cancelAtProvider).not.toHaveBeenCalled();
+        expect(subscriptions.saved).toHaveLength(before);
+      },
+    );
+
+    it('refuses with REACTIVATE_NOT_ALLOWED once the purge is COMPLETED', async () => {
+      const subscription = purged();
+      await subscriptions.save(subscription);
+      purgeJobs.saved.push(
+        new TenantPurgeJobBuilder()
+          .withTenantId(subscription.tenantId)
+          .withStatus('COMPLETED')
+          .build(),
+      );
+
+      await expect(
+        useCase.execute({ tenantId: subscription.tenantId, ...INPUT, exempt: true }),
+      ).rejects.toMatchObject({ reason: 'PURGED' });
+      expect(audits.saved).toHaveLength(0);
+    });
+
+    it('never reads the job for an unmarked subscription', async () => {
+      const subscription = new SubscriptionBuilder().withStatus('TRIALING').build();
+      await subscriptions.save(subscription);
+      const spy = jest.spyOn(purgeJobs, 'findLatestByTenant');
+
+      await useCase.execute({ tenantId: subscription.tenantId, ...INPUT, exempt: true });
+
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 });

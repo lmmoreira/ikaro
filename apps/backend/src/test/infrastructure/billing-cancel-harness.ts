@@ -51,6 +51,7 @@ export function createCancelHarness() {
     { appEnv: 'local', platformOwnerSlug: 'ikaro' },
     base.charges,
     base.cancellation,
+    purgeJobs,
   );
   return {
     ...base,

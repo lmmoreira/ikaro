@@ -8,6 +8,7 @@ import {
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import { OperatorAudit } from '../../domain/operator-audit';
 import { lockOpenCharges } from '../helpers/lock-open-charges.helper';
+import { assertNotPurging } from '../helpers/purge-refusal.helper';
 import { CHARGE_REPOSITORY, IChargeRepository } from '../ports/charge-repository.port';
 import { ProviderChargeCancellationService } from '../services/provider-charge-cancellation.service';
 import { BILLING_PLATFORM_PORT, type IBillingPlatformPort } from '../ports/billing-platform.port';
@@ -23,6 +24,10 @@ import {
   ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY,
 } from '../ports/subscription-repository.port';
+import {
+  ITenantPurgeJobRepository,
+  TENANT_PURGE_JOB_REPOSITORY,
+} from '../ports/tenant-purge-job-repository.port';
 import {
   loadSubscriptionForUpdate,
   type OperatorBillingStateResult,
@@ -49,6 +54,11 @@ export type SetTenantExemptUseCaseResult = OperatorBillingStateResult;
  * transaction (B-R1 → B-C1, one batched query), at the provider after commit through
  * `ProviderChargeCancellationService`, which never throws (a failure is left for reconcile). It
  * raises no email-triggering event: an exempt subscription resolves no recipient.
+ *
+ * A tenant with a purge requested is refused either way (`409 BILLING_PURGE_IN_PROGRESS`, or
+ * `BILLING_REACTIVATE_NOT_ALLOWED` once purged, UC-134 A1): the operator route is not gated by the
+ * manager guard, and a free-text `SET_EXEMPT` audit row must not land after the BILLING purge step
+ * has blanked the audit payloads.
  */
 @Injectable()
 export class SetTenantExemptUseCase {
@@ -63,6 +73,7 @@ export class SetTenantExemptUseCase {
     @Inject(BILLING_PROVISIONING_CONFIG) private readonly config: BillingProvisioningConfig,
     @Inject(CHARGE_REPOSITORY) private readonly charges: IChargeRepository,
     private readonly cancellation: ProviderChargeCancellationService,
+    @Inject(TENANT_PURGE_JOB_REPOSITORY) private readonly purgeJobs: ITenantPurgeJobRepository,
   ) {}
 
   async execute(input: SetTenantExemptUseCaseInput): Promise<SetTenantExemptUseCaseResult> {
@@ -95,6 +106,7 @@ export class SetTenantExemptUseCase {
   ): Promise<{ result: SetTenantExemptUseCaseResult; providerCancelIds: string[] }> {
     return this.txManager.run(async () => {
       const subscription = await loadSubscriptionForUpdate(this.subscriptions, input.tenantId);
+      await assertNotPurging(subscription, this.purgeJobs);
       const now = this.clock.now();
       const changed = input.exempt
         ? subscription.setExempt(now, input.operator, input.correlationId)

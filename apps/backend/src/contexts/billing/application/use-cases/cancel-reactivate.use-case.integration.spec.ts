@@ -128,6 +128,7 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
       { appEnv: 'local', platformOwnerSlug: null },
       world.charges,
       world.cancellation,
+      purgeJobs,
     );
   });
 
@@ -251,6 +252,32 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
       await expect(lift(completed)).rejects.toMatchObject({ reason: 'PURGED' });
 
       expect((await world.subscriptionRow(tenant.tenantId)).status).toBe('SUSPENDED');
+      expect(world.outbox.published).toHaveLength(0);
+    });
+
+    it('set and clear exempt are refused the same way, and write no audit row', async () => {
+      const tenant = await seedPurging('IN_PROGRESS', 'OPERATOR');
+      const completed = await seedPurging('COMPLETED', 'OPERATOR');
+      const run = (t: SweepTenant, exempt: boolean) =>
+        setExempt.execute({
+          tenantId: t.tenantId,
+          operator: 'Ana',
+          reason: 'partner account',
+          exempt,
+          correlationId: 'corr-s12-exempt',
+        });
+
+      await expect(run(tenant, true)).rejects.toBeInstanceOf(PurgeInProgressError);
+      await expect(run(tenant, false)).rejects.toBeInstanceOf(PurgeInProgressError);
+      await expect(run(completed, true)).rejects.toMatchObject({ reason: 'PURGED' });
+
+      expect((await world.subscriptionRow(tenant.tenantId)).status).toBe('SUSPENDED');
+      expect(
+        await world.ds.query(
+          `SELECT 1 FROM "billing"."operator_audit" WHERE "tenant_id" = ANY($1::uuid[])`,
+          [[tenant.tenantId, completed.tenantId]],
+        ),
+      ).toHaveLength(0);
       expect(world.outbox.published).toHaveLength(0);
     });
 
