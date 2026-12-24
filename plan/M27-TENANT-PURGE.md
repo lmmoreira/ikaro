@@ -1191,7 +1191,7 @@ STAFF erases the `staff.staff` rows of the tenant (names, e-mails, the tenant-sc
 
 ---
 
-### M27-S09 — LOYALTY participant: erase loyalty data, including the `balance_expiry_log` that has no `tenant_id` (UC-132)
+### M27-S09 — LOYALTY participant: erase loyalty data, including the `balance_expiry_log` that has no `tenant_id` (UC-132) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
