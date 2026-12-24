@@ -35,6 +35,8 @@
 ├── .copilot/context.md   # canonical agent context (symlinked as AGENTS.md, CLAUDE.md, gemini.md)
 ├── docs/                 # source of truth documentation (see CLAUDE.md §10)
 ├── journeys/             # canonical journeys + HTML prototypes per actor (guest/customer/staff/manager/shared); index: journeys/README.md
+├── design-system/        # generated token CSS for prototypes (`pnpm design-system:tokens`); never hand-edit; see docs/DESIGN_SYSTEM.md
+├── prototypes/           # reserved for the compiled prototype stylesheet and catalog (TD78 Stories 5-6); see prototypes/README.md
 ├── plan/                 # milestone plans (M*.md) and their IMPLEMENTATION_DETAILS files
 ├── td/                   # technical-debt files (TD*.md), stories in the same schema as milestones
 └── archive/              # superseded docs — never load

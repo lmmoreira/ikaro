@@ -39,7 +39,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 - Use the classes that already exist in `journeys/shared/tokens.css`, `feedback-pane.css` and the sibling (`filter-tabs`/`filter-tab`, `member-row`, `list-avatar`, `pagination`/`page-btn`, `fb-layout`, `fb-pane`, `fb-mobile-bar`, `role-badge`, `status-badge`). A new class needs a reason you can state.
 - Copy the dashboard shell (sidebar, bottom nav, "Mais" sheet) from a sibling; never retype it. Real nav links, never `href="#"` or a self-loop.
 - `--ba-*` is hotsite-only; a dashboard screen uses the fixed platform blue and the shared tokens.
-- Never invent a token value; read it from `tokens.css`.
+- Never invent a token value; read it from `tokens.css` or the generated `design-system/tokens/*.css` (`pnpm design-system:tokens`); never hand-copy it.
 
 ## Step 4 — Screen-pattern checklist (each line is a rule the product already follows)
 

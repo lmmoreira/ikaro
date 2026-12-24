@@ -19,7 +19,7 @@ A **prototype** is a folder of static HTML files that makes the journey clickabl
 journeys/
 ├── README.md                        ← this file
 ├── shared/                          ← assets shared across ALL actor prototypes
-│   ├── tokens.css                   ← single source of truth for --ba-* tokens
+│   ├── tokens.css                   ← imports the generated --ba-* defaults (design-system/tokens/); hand-written classes only
 │   ├── hotsite.html                 ← fake public hotsite (entry for both guest + customer)
 │   ├── hotsite-logged-in.html       ← fake public hotsite, authenticated state (customer flows)
 │   ├── login.html                   ← Google OAuth login screen (customer)
@@ -27,7 +27,7 @@ journeys/
 │   ├── customer-dashboard.html      ← "Início" tab of /{slug}/my-account
 │   ├── dashboard-shell.html         ← staff/manager dashboard master template (copy-me, not a page)
 │   ├── feedback-pane.css            ← TD57 inline feedback: message card under the action buttons (.fb*, .fb-pane*, .fb-ba*)
-│   ├── customer-shell.css           ← customer-account shell skin (SaaS tokens, never --ba-*); link instead of tokens.css from customer-account prototypes
+│   ├── customer-shell.css           ← customer-account shell skin (SaaS tokens via the generated ik-tokens.css, never --ba-*); link instead of tokens.css from customer-account prototypes
 │   ├── reschedule-picker.css        ← date strip + slot grid + alerts as the real picker renders them
 │   └── entry.html                   ← prototype-only actor picker
 ├── guest/
@@ -201,15 +201,15 @@ Currently shared:
 
 | File | Purpose |
 |---|---|
-| `shared/tokens.css` | Single source of truth for all `--ba-*` custom properties and reusable CSS classes |
+| `shared/tokens.css` | Imports the generated `--ba-*` defaults from `design-system/tokens/hotsite-defaults.css` (never hand-copy a value) and holds the reusable CSS classes |
 | `shared/hotsite.html` | Fake public hotsite, unauthenticated state — entry point for both guest and customer flows |
 | `shared/hotsite-logged-in.html` | Fake public hotsite, authenticated state — avatar dropdown (Minha conta / Sair) instead of "Entrar"; used by customer flows |
 | `shared/login.html` | Google OAuth login screen (customer) — referenced by both guest ("Entrar" bar) and customer (auth bar link) |
 | `shared/staff-login.html` | Google OAuth login screen (staff/manager) — referenced by all staff-side journeys; links out to the canonical error states in `staff/prototypes/login/` rather than duplicating their copy |
 | `shared/customer-dashboard.html` | "Início" tab of `/{slug}/my-account` (the prototype folder keeps the pt-BR name "minha-conta") — overview stats + upcoming/history preview; cross-links to the Agendamentos (`customer/prototypes/minha-conta/01-minha-conta.html`) and Fidelidade tabs |
 | `shared/dashboard-shell.html` | Generic staff/manager dashboard master template (sidebar + bottom-nav + bottom-sheet). NOT a finished page — copy the shell when building a new staff page; `staff/prototypes/agenda/00-agenda.html` is the validated reference implementation, not this file |
-| `shared/customer-shell.css` | The look of `CustomerShell` / `CustomerTopbar` / `CustomerBottomNav` and the cards, buttons and badges of the logged-in customer account (SaaS skin — never reads `--ba-*`); link it instead of `tokens.css` from a customer-account prototype |
-| `shared/reschedule-picker.css` *(reads `--ik-radius` / `--ik-text` with fallbacks — the `--ik-*` tokens come from `shared/customer-shell.css`, not `tokens.css`; never `--ba-*`)* | The date strip + slot grid + loading/empty/error alerts exactly as `AvailabilityCarousel`/`SlotPicker`/`PickerLoadError` render with `variant="dashboard"` — link it from any dashboard/account-shell prototype that picks a date and time (staff reschedule, customer reschedule) |
+| `shared/customer-shell.css` | The look of `CustomerShell` / `CustomerTopbar` / `CustomerBottomNav` and the cards, buttons and badges of the logged-in customer account (SaaS skin — never reads `--ba-*`; it imports the generated `design-system/tokens/ik-tokens.css` first); link it instead of `tokens.css` from a customer-account prototype |
+| `shared/reschedule-picker.css` *(reads `--ik-radius` / `--ik-text` with fallbacks — the `--ik-*` tokens come from the generated `design-system/tokens/ik-tokens.css`, imported by `shared/customer-shell.css`, not `tokens.css`; never `--ba-*`)* | The date strip + slot grid + loading/empty/error alerts exactly as `AvailabilityCarousel`/`SlotPicker`/`PickerLoadError` render with `variant="dashboard"` — link it from any dashboard/account-shell prototype that picks a date and time (staff reschedule, customer reschedule) |
 | `shared/feedback-pane.css` | The TD57 inline-feedback pattern as a prototype look-alike of the real components (the real `FeedbackMessage`/`ActionPane` use Tailwind utilities, so the `fb-*` class names exist only in prototypes): `.fb*` (`FeedbackMessage`, SaaS skin), `.fb-pane*` / `.fb-mobile-bar` (`ActionPane`), `.fb-ba*` (branded hotsite counterpart) — link it after `tokens.css` from any prototype that shows a form error or success |
 | `shared/entry.html` | Prototype-only actor picker (Sou cliente / Sou funcionário) — lets a reviewer start from one URL; has no production equivalent |
 
