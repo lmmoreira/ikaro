@@ -96,7 +96,7 @@ There are no per-section owners: this is a single-developer repository and the r
 | a screen ships | its journey becomes `Built (frozen)` | Story 17 |
 | a pattern or foundation | its catalog entry and this doc's links | Stories 6a, 11 |
 
-Today the checks that exist are the two token specs above and `doc-link-integrity`; everything else in the table is review until its story lands, and a PR that changes the left column without the right is incomplete.
+Today the checks that exist are the token specs, the compiled-CSS and shell-partial specs (Stories 4 and 5, above) and `doc-link-integrity`; every other row in the table is review until its story lands, and a PR that changes the left column without the right is incomplete.
 
 ## 8. Discrepancy policy
 

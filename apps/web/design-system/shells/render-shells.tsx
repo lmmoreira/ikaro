@@ -23,6 +23,8 @@ const SLOT_ELEMENT = '<div data-ds-slot=""></div>';
 // The footer prints the current year; the output must not change on 1 January. Only `Date` is
 // faked, so the timers the hotsite header waits on stay real.
 export const PINNED_NOW = '2026-01-15T12:00:00.000Z';
+// The topbar prints today's date in the host's timezone, so the render pins that too.
+export const PINNED_TIME_ZONE = 'UTC';
 export const PINNED_YEAR = 2026;
 
 const USER_NAME = 'Camila Duarte';
@@ -203,6 +205,8 @@ const MANIFEST_NOTE =
 
 // Renders every variant and returns the files under `design-system/shells/`, manifest included.
 export async function renderShellFiles(): Promise<ShellFile[]> {
+  const hostTimeZone = process.env.TZ;
+  process.env.TZ = PINNED_TIME_ZONE;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(PINNED_NOW));
   try {
@@ -224,5 +228,7 @@ export async function renderShellFiles(): Promise<ShellFile[]> {
     return files;
   } finally {
     vi.useRealTimers();
+    if (hostTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = hostTimeZone;
   }
 }

@@ -1,7 +1,7 @@
 // Expands the `<!-- ds:include … -->` directives of static prototype pages in place, from the
 // generated shells in `design-system/shells/`. With --check it changes nothing and fails when a page
 // holds stale chrome. Usage: pnpm design-system:pages [--check] <page.html>…
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { importTs, repoRoot } from '../run-ts.mjs';
 
@@ -38,7 +38,17 @@ for (const page of pages) {
     console.error(`${page}: stale shell chrome. Run: pnpm design-system:pages ${page}`);
     stale += 1;
   } else {
-    writeFileSync(page, after);
+    // Write a sibling file, then rename it over the page: a failed or interrupted write leaves the
+    // author's file as it was.
+    const temporary = `${page}.${process.pid}.tmp`;
+    try {
+      writeFileSync(temporary, after);
+      renameSync(temporary, page);
+    } catch (error) {
+      rmSync(temporary, { force: true });
+      console.error(`${page}: ${error.message}`);
+      process.exit(1);
+    }
     console.log(`Expanded ${page}`);
   }
 }

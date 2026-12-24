@@ -3,7 +3,6 @@
 // Run `pnpm design-system:tokens` first when a token changed: the stylesheet appends the hotsite
 // defaults that file holds.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { importTs, repoRoot, webRoot } from '../run-ts.mjs';
 
@@ -11,10 +10,7 @@ const outputDir = join(repoRoot, 'design-system');
 const check = process.argv.includes('--check');
 
 const module = await importTs('design-system/css/generate-css-files.ts');
-const fontPackageDirectory = dirname(
-  createRequire(import.meta.url).resolve('@fontsource-variable/inter/package.json'),
-);
-const files = await module.generateCssFiles({ webRoot, repoRoot, fontPackageDirectory });
+const files = await module.generateCssFiles({ webRoot, repoRoot });
 
 const stale = files.filter((file) => {
   const target = join(outputDir, file.path);

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -7,7 +8,6 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -17,9 +17,8 @@ import { generateCssFiles } from './generate-css-files';
 const webRoot = join(__dirname, '..', '..');
 const repoRoot = join(webRoot, '..', '..');
 const designSystem = join(repoRoot, 'design-system');
-const fontPackageDirectory = dirname(
-  createRequire(__filename).resolve('@fontsource-variable/inter/package.json'),
-);
+// The Inter file `next/font/google` serves the app (see generate-css-files.ts for how to refresh it).
+const APP_INTER_SHA256 = 'b7d69bafd0704aab5f420a560e89d7d1d9794670d298c0f9c643313cc15fbe38';
 const globalsPath = join(webRoot, 'app', 'globals.css');
 const hotsiteDefaultsCss = readFileSync(
   join(designSystem, 'tokens', 'hotsite-defaults.css'),
@@ -81,8 +80,13 @@ describe('the committed prototype stylesheet', () => {
     expect(existsSync(join(designSystem, 'css', face?.[1] ?? 'missing'))).toBe(true);
   });
 
+  it('ships the Inter file the app serves, by hash', () => {
+    const font = readFileSync(join(designSystem, 'fonts', 'inter-latin.woff2'));
+    expect(createHash('sha256').update(font).digest('hex')).toBe(APP_INTER_SHA256);
+  });
+
   it('equals what the generator produces now, with the font and its licence', async () => {
-    const files = await generateCssFiles({ webRoot, repoRoot, fontPackageDirectory });
+    const files = await generateCssFiles({ webRoot, repoRoot });
     expect(files.map((file) => file.path)).toEqual([
       'css/prototype.css',
       'fonts/inter-latin.woff2',

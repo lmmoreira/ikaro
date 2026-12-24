@@ -49,6 +49,14 @@ describe('expandPage', () => {
     expect(again).toContain(`<!-- ds:content -->\n${content}\n<!-- /ds:content -->`);
   });
 
+  it('keeps a content marker written inside the author content, on the first and every later expansion', () => {
+    const content =
+      "<script>const sample = '<!-- ds:content -->keep<!-- /ds:content -->';</script><p>text</p>";
+    const once = expandPage(page(content), catalog);
+    expect(once).toContain(content);
+    expect(expandPage(once, catalog)).toBe(once);
+  });
+
   it('replaces only the chrome when a shell changed', () => {
     const once = expandPage(page('<p>keep me</p>'), catalog);
     const changed: ShellCatalog = {
@@ -123,23 +131,14 @@ describe('expandPage', () => {
       expect(() => expandPage(page(page('x')), catalog)).toThrow(/cannot be nested/);
     });
 
-    it('unbalanced or repeated content markers, so a re-run cannot swallow author content', () => {
+    it('a generated frame with a missing or broken content marker, so a re-run cannot swallow author content', () => {
       const expanded = expandPage(page('x'), catalog);
       expect(() => expandPage(expanded.replace('<!-- /ds:content -->', ''), catalog)).toThrow(
-        /not closed/,
+        /malformed/,
       );
       expect(() => expandPage(expanded.replace('<!-- ds:content -->', ''), catalog)).toThrow(
-        /without ds:content/,
+        /malformed/,
       );
-      expect(() =>
-        expandPage(
-          expanded.replace(
-            '<!-- /ds:content -->',
-            '<!-- /ds:content -->\n<!-- ds:content -->\nextra\n<!-- /ds:content -->',
-          ),
-          catalog,
-        ),
-      ).toThrow(/more than one/);
     });
 
     it('a shell file that has no content slot', () => {

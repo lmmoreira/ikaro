@@ -79,24 +79,26 @@ function findVariant(
   throw new Error(`ds:include ${describe(directive)}: no such shell. Known:\n  ${known}`);
 }
 
-// The content between the content markers of an expanded region, or the bare region of a first
-// expansion with the one newline that separates it from the directive lines removed.
+// The author's content in a region. A region that starts with the generated frame (the opening chrome
+// marker) is an earlier expansion: its content is whatever sits between the end of the opening chrome and
+// the start of the closing chrome, markers included, so a marker written inside the content (in a script
+// string, in a code sample) stays content. Any other region is the bare content of a first expansion.
 function contentOf(region: string): string {
-  const open = region.indexOf(CONTENT_OPEN);
-  if (open === -1) {
-    if (region.includes(CONTENT_CLOSE))
-      throw new Error('ds:include: /ds:content without ds:content');
-    return region.replace(/^\n/, '').replace(/\n$/, '');
+  const trimmed = region.replace(/^\s+/, '');
+  if (!trimmed.startsWith(CHROME_OPEN)) return region.replace(/^\n/, '').replace(/\n$/, '');
+  const openingEnd = trimmed.indexOf(CHROME_CLOSE);
+  const closingStart = trimmed.lastIndexOf(CHROME_OPEN);
+  const framed =
+    openingEnd === -1 || closingStart <= openingEnd
+      ? ''
+      : trimmed.slice(openingEnd + CHROME_CLOSE.length, closingStart);
+  const body = framed.match(/^\n<!-- ds:content -->\n([\s\S]*)\n<!-- \/ds:content -->\n$/);
+  if (!body) {
+    throw new Error(
+      `ds:include: the generated frame is malformed (expected ${CONTENT_OPEN} … ${CONTENT_CLOSE} between the two chrome blocks)`,
+    );
   }
-  const close = region.indexOf(CONTENT_CLOSE, open);
-  if (close === -1) throw new Error('ds:include: ds:content is not closed');
-  if (region.indexOf(CONTENT_OPEN, open + 1) !== -1) {
-    throw new Error('ds:include: more than one ds:content in a region');
-  }
-  return region
-    .slice(open + CONTENT_OPEN.length, close)
-    .replace(/^\n/, '')
-    .replace(/\n$/, '');
+  return body[1];
 }
 
 function chrome(html: string): string {
@@ -133,7 +135,6 @@ export function expandPage(page: string, catalog: ShellCatalog): string {
     cursor = close + CLOSE.length;
     OPEN.lastIndex = cursor;
   }
-  if (page.indexOf(CLOSE, cursor) !== -1)
-    throw new Error(`${CLOSE} without a ds:include before it`);
+  if (page.includes(CLOSE, cursor)) throw new Error(`${CLOSE} without a ds:include before it`);
   return output + page.slice(cursor);
 }

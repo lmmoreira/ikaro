@@ -9,7 +9,7 @@ Generated design-system output that prototypes and tools read. **Nothing here is
 | `tokens/ik-tokens.css` | The `--ik-*` values the customer-account prototypes read | What the built customer shell renders (`globals.css`, plus Tailwind palette steps) |
 | `tokens/tokens.manifest.json` | Every generated variable with its file and origin | The three sources above |
 | `css/prototype.css` | The app's stylesheet, compiled: Tailwind v4 over every production component, `app/globals.css`, then the hotsite `--ba-*` defaults and the Inter `@font-face` | `apps/web/app/globals.css` and the production source under `app/`, `features/`, `shared/`, `shells/`, `providers/` |
-| `fonts/inter-latin.woff2`, `fonts/OFL.txt` | Inter (latin, variable), self-hosted for the hotsite only, with its licence | `@fontsource-variable/inter` |
+| `fonts/inter-latin.woff2`, `fonts/OFL.txt` | Inter (latin, variable), self-hosted for the hotsite only, with its licence | The Inter file the app serves (vendored in `apps/web/design-system/css/fonts/`, pinned by hash) |
 | `shells/**/*.html`, `shells/shells.manifest.json` | The real shells rendered to one-line HTML: dashboard per role and route (plus the open "Mais" sheet), the customer account per tab, the hotsite page frame per session state. Each has one `<!-- ds:slot -->` where a page's content goes | The shell components, rendered by `apps/web/design-system/shells/` |
 
 Regenerate after changing any source: `pnpm design-system:tokens`. Check without writing: `pnpm design-system:tokens:check`. The unit test `apps/web/design-system/tokens/generated-files.spec.ts` fails when a committed file differs from the generator's output, and `design-system/**` is in the `app` filter of `pr-tests.yml`, so a hand edit here runs that test.
@@ -19,7 +19,7 @@ Compiled CSS and fonts: `pnpm design-system:css` (check: `pnpm design-system:css
 **Using the partials in a page.** Link `design-system/css/prototype.css`, then write the page's own content between include markers and run `pnpm design-system:pages <page.html>` (`--check` to verify without writing):
 
 ```html
-<!-- ds:include dashboard role=manager route=bookings -->
+<!-- ds:include dashboard role=manager route=/dashboard/bookings -->
   <h1>Agenda</h1>
 <!-- /ds:include -->
 ```
