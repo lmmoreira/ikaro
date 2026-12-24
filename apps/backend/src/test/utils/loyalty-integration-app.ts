@@ -22,6 +22,9 @@ import { LoyaltyEntryEntity } from '../../contexts/loyalty/infrastructure/entiti
 import { LoyaltyRedemptionEntity } from '../../contexts/loyalty/infrastructure/entities/loyalty-redemption.entity';
 import { LOYALTY_BOOKING_PORT } from '../../contexts/loyalty/application/ports/loyalty-booking.port';
 import { LoyaltyModule } from '../../contexts/loyalty/loyalty.module';
+import { LoyaltyPurgeModule } from '../../contexts/loyalty/loyalty-purge.module';
+import { TenantPurgeKitModule } from '../../shared/infrastructure/purge/tenant-purge-kit.module';
+import { TenantPurgeWorkEntity } from '../../shared/infrastructure/purge/tenant-purge-work.entity';
 import { CustomerEntity } from '../../contexts/customer/infrastructure/entities/customer.entity';
 import { HotsiteConfigEntity } from '../../contexts/platform/infrastructure/entities/hotsite-config.entity';
 import { TenantEntity } from '../../contexts/platform/infrastructure/entities/tenant.entity';
@@ -34,6 +37,7 @@ import { TENANT_SETTINGS_PORT } from '../../shared/ports/tenant-settings.port';
 import { setOutboxEnv } from './outbox-env';
 import { testCacheModule } from './test-cache-module';
 import { testTenantAccessModule } from './test-tenant-access-module';
+import { testTenantPurgeParticipantModule } from './test-tenant-purge-participant-module';
 import { testConfigModule } from './test-config-module';
 
 export interface LoyaltyIntegrationAppResult {
@@ -45,6 +49,14 @@ export interface LoyaltyIntegrationAppResult {
 
 export interface LoyaltyIntegrationAppOptions {
   extraProviders?: Provider[];
+  /**
+   * Boot Loyalty's tenant-purge step (M27-S09): the real purge kit (`shared.tenant_purge_work`),
+   * `LoyaltyPurgeModule` and in-memory stand-ins for the validator and failure recorder Billing
+   * provides in production. A published `TenantPurgeRequested` reaches the handler's subscription
+   * through the same gated bus as every other loyalty handler. Default false: the other specs keep
+   * their wiring.
+   */
+  withPurgeKit?: boolean;
   /**
    * Keep the app's real `OutboxPublisher` (rows land in `shared.outbox` in the caller's
    * transaction; the relay delivers them to the routing bus) instead of publishing straight to the
@@ -58,7 +70,12 @@ export interface LoyaltyIntegrationAppOptions {
 export async function createLoyaltyIntegrationApp(
   options: LoyaltyIntegrationAppOptions = {},
 ): Promise<LoyaltyIntegrationAppResult> {
-  const { extraProviders = [], useRealOutbox = false, outboxConfig = {} } = options;
+  const {
+    extraProviders = [],
+    withPurgeKit = false,
+    useRealOutbox = false,
+    outboxConfig = {},
+  } = options;
   setOutboxEnv(outboxConfig);
   const serviceCatalog = new InMemoryLoyaltyBookingPort();
   const routingBus = new RoutingInMemoryEventBus();
@@ -82,6 +99,7 @@ export async function createLoyaltyIntegrationApp(
           ExpirySweepStateEntity,
           InboxRecordEntity,
           ...(useRealOutbox ? [OutboxEventEntity] : []),
+          ...(withPurgeKit ? [TenantPurgeWorkEntity] : []),
         ],
         synchronize: false,
       }),
@@ -92,6 +110,9 @@ export async function createLoyaltyIntegrationApp(
       InboxModule,
       PlatformModule,
       LoyaltyModule,
+      ...(withPurgeKit
+        ? [testTenantPurgeParticipantModule(), TenantPurgeKitModule, LoyaltyPurgeModule]
+        : []),
     ],
     providers: [{ provide: APP_INTERCEPTOR, useClass: RequestInterceptor }, ...extraProviders],
   });

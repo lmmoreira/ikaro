@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { runWithEntityManager } from '../transaction-context';
-import { deleteTenantRowsBatch } from './delete-tenant-rows-batch';
+import { deleteReturningBatch, deleteTenantRowsBatch } from './delete-tenant-rows-batch';
 
 // deleteTenantRowsBatch only calls `manager.query(sql, params)`; a typed fake of EntityManager
 // would re-declare its whole surface for nothing.
@@ -59,4 +59,37 @@ describe('deleteTenantRowsBatch (shared)', () => {
       expect(query).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('deleteReturningBatch (shared)', () => {
+  it('throws outside a transaction, naming the target', async () => {
+    await expect(
+      deleteReturningBatch('"loyalty"."balance_expiry_log"', 'DELETE …', []),
+    ).rejects.toThrow(
+      'Purging "loyalty"."balance_expiry_log" must run inside ITransactionManager.run()',
+    );
+  });
+
+  it('runs the statement with its parameters on the active transaction and counts the flat rows', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValue([{ '?column?': 1 }, { '?column?': 1 }, { '?column?': 1 }]);
+
+    const deleted = await runWithEntityManager(managerWith(query), () =>
+      deleteReturningBatch('"s"."t"', 'DELETE x', ['a', 3]),
+    );
+
+    expect(deleted).toBe(3);
+    expect(query).toHaveBeenCalledWith('DELETE x', ['a', 3]);
+  });
+
+  it('counts the rows of the [rows, rowCount] shape a transactional manager can return', async () => {
+    const query = jest.fn().mockResolvedValue([[{ '?column?': 1 }, { '?column?': 1 }], 2]);
+
+    const deleted = await runWithEntityManager(managerWith(query), () =>
+      deleteReturningBatch('"s"."t"', 'DELETE x', []),
+    );
+
+    expect(deleted).toBe(2);
+  });
 });

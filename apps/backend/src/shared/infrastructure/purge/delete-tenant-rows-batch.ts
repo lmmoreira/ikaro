@@ -27,18 +27,35 @@ export async function deleteTenantRowsBatch(
 ): Promise<number> {
   assertIdentifier('schema', schema);
   assertIdentifier('table', table);
-  const manager = getActiveEntityManager();
-  if (!manager) {
-    throw new Error(`Purging "${schema}"."${table}" must run inside ITransactionManager.run()`);
-  }
-  const result = (await manager.query(
+  return deleteReturningBatch(
+    `"${schema}"."${table}"`,
     `DELETE FROM "${schema}"."${table}"
      WHERE ctid IN (
        SELECT ctid FROM "${schema}"."${table}" WHERE "tenant_id" = $1 LIMIT $2
      )
      RETURNING 1`,
     [tenantId, limit],
-  )) as unknown[] | [unknown[], number];
+  );
+}
+
+/**
+ * Runs one `DELETE … RETURNING` batch on the purge kit's active transaction and returns how many
+ * rows it deleted. The one place that holds the rule "a purge batch commits together with the
+ * progress" and the driver's result shape, so a participant whose rows cannot be selected by
+ * `tenant_id` alone (Loyalty's `balance_expiry_log`, reached through a join) shares it instead of
+ * copying it. The caller passes a fixed statement it built from its own closed list, never text a
+ * request supplied; `description` only names the target in the error.
+ */
+export async function deleteReturningBatch(
+  description: string,
+  sql: string,
+  params: readonly unknown[],
+): Promise<number> {
+  const manager = getActiveEntityManager();
+  if (!manager) {
+    throw new Error(`Purging ${description} must run inside ITransactionManager.run()`);
+  }
+  const result = (await manager.query(sql, [...params])) as unknown[] | [unknown[], number];
   // A transactional EntityManager can return DELETE … RETURNING as [rows, rowCount] rather than the
   // flat rows array (same driver shape TypeOrmChatbotSessionRepository.deleteOrphanedStartedBefore
   // normalizes).

@@ -308,6 +308,7 @@
       "audit-log",
       "purge-tenant-booking",
       "purge-tenant-customer",
+      "purge-tenant-loyalty",
       "purge-tenant-staff",
       "purge-tenant-storage"
     ]
