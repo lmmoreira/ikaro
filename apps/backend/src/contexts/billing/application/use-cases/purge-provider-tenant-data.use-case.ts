@@ -230,18 +230,18 @@ export class PurgeProviderTenantDataUseCase {
     state: PurgeProviderCheckpoint,
     chargeId: string,
   ): PurgeProviderCheckpoint {
-    // One line per charge, not one per pass: a charge already counted is not logged again.
+    // One line per charge, not one per pass: only a charge that raises the total is new.
     const next = withUnverifiedPayment(state, chargeId);
-    // Only a charge that raises the total is new: the same one met on a later pass is not logged again.
-    if (next.paymentUnverifiedTotal === state.paymentUnverifiedTotal) return next;
-    this.logger.warn(
-      'billing_purge_payment_unverified: reconcile by hand before any cancel or refund',
-      {
-        tenantId: input.tenantId,
-        purgeJobId: input.purgeJobId,
-        chargeId,
-      },
-    );
+    if (next.paymentUnverifiedTotal > state.paymentUnverifiedTotal) {
+      this.logger.warn(
+        'billing_purge_payment_unverified: reconcile by hand before any cancel or refund',
+        {
+          tenantId: input.tenantId,
+          purgeJobId: input.purgeJobId,
+          chargeId,
+        },
+      );
+    }
     return next;
   }
 
