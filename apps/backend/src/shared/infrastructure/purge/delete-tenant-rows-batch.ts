@@ -16,6 +16,12 @@ function assertIdentifier(kind: 'schema' | 'table', value: string): void {
  * `tenant_id` (the leading column of every index). It must run inside the purge kit's per-batch
  * transaction, so the rows and the progress commit together; called outside one it throws.
  *
+ * A `ctid` pick is a snapshot of the rows' physical positions: a row that a concurrent writer updates
+ * while the batch waits for it has a new `ctid`, so it is skipped and the batch returns fewer rows
+ * (or 0) while rows remain (seen on the M27-S12 `UPDATE` batches, which pick by primary key for
+ * that reason). The participant's pending-work verify pass is what catches it, so a caller must run
+ * one and never treat a 0-row batch as proof that the table is empty.
+ *
  * The schema and table are interpolated: each caller passes a name from its own closed list (a
  * union of literals), never caller text, and the identifier check here fails loudly on anything else.
  */
