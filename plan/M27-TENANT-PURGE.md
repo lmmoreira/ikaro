@@ -1269,7 +1269,7 @@ LOYALTY erases `loyalty_entries`, `loyalty_redemptions`, `loyalty_balances` and 
 
 ---
 
-### M27-S10 — NOTIFICATION participant: erase notification logs and tenant templates (UC-132)
+### M27-S10 — NOTIFICATION participant: erase notification logs and tenant templates (UC-132) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** S
