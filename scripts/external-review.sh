@@ -260,7 +260,7 @@ cmd_dispatch() {
   case "$kind" in
     pr-review) [[ "$id" =~ ^[0-9]+$ ]] || die_usage "dispatch: --id must be a PR number for pr-review" ;;
     story-discovery-review)
-      [[ "$id" =~ ^(M[0-9]+-S[0-9]+[a-z]?|TD[0-9]+(-S[0-9]+)?)$ ]] || die_usage "dispatch: --id must be a story or TD id (M26-S05, TD13, TD51-S06) for story-discovery-review"
+      [[ "$id" =~ ^(M[0-9]+-S[0-9]+[a-z]?|TD[0-9]+(-S[0-9]+[a-z]?)?)$ ]] || die_usage "dispatch: --id must be a story or TD id (M26-S05, M26-S19b, TD13, TD51-S06, TD78-S06b) for story-discovery-review"
       [ -n "$draft" ] && [ -n "$out" ] || die_usage "dispatch: story-discovery-review needs --draft and --out"
       ;;
     *) die_usage "dispatch: --kind must be pr-review or story-discovery-review" ;;

@@ -173,6 +173,16 @@ test('dry run: story-discovery-review prompt names the story, the draft and the 
   assert.match(command, /review\.md/);
 });
 
+test('dry run: a story id with a letter suffix is accepted for a milestone and for a TD story', () => {
+  const sb = sandbox();
+  for (const id of ['M26-S19b', 'TD78-S06b']) {
+    const args = discovery(sb, '--dry-run');
+    args[args.indexOf('M26-S05')] = id;
+    const r = run(args, base(sb));
+    assert.equal(r.fields.log, path.join(sb.logs, `story-${id}-codex-review-r1.log`));
+  }
+});
+
 test('a PR prompt takes the story-less sentence from --extra-file', () => {
   const sb = sandbox();
   const extra = path.join(sb.dir, 'extra.txt');
@@ -190,6 +200,17 @@ test('bad arguments exit 2 without launching anything', () => {
     ['dispatch', '--kind', 'pr-review', '--id', '1; rm -rf /'],
     ['dispatch', '--kind', 'story-discovery-review', '--id', 'M26', '--draft', 'a', '--out', 'b'],
     ['dispatch', '--kind', 'story-discovery-review', '--id', 'M26-S05'],
+    [
+      'dispatch',
+      '--kind',
+      'story-discovery-review',
+      '--id',
+      'TD78-S06bb',
+      '--draft',
+      'a',
+      '--out',
+      'b',
+    ],
     ['dispatch', '--kind', 'pr-review', '--id', '1', '--round', '../x'],
     ['dispatch', '--kind', 'pr-review', '--id', '1', '--author', 'gemini'],
     ['cleanup', '--id', '12*'],
