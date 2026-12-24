@@ -1120,7 +1120,7 @@ CUSTOMER erases the `customer.customers` rows of the tenant: names, phones, e-ma
 
 ---
 
-### M27-S08 — STAFF participant: erase the tenant's staff (UC-132)
+### M27-S08 — STAFF participant: erase the tenant's staff (UC-132) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** S
