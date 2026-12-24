@@ -21,6 +21,7 @@ import {
   parseCheckpoint,
   type PurgeProviderCheckpoint,
   retryDelayMs,
+  endUnverifiedPass,
   withUnverifiedPayment,
 } from '../../domain/purge-provider-checkpoint';
 import type { Charge } from '../../domain/charge.aggregate';
@@ -206,16 +207,22 @@ export class PurgeProviderTenantDataUseCase {
     state: PurgeProviderCheckpoint,
     empty: boolean,
   ): Promise<{ state: PurgeProviderCheckpoint; empty: boolean }> {
-    if (empty) return { state, empty };
+    if (empty) return { state: endUnverifiedPass(state), empty };
     // Nothing unresolved is left (every charge settled): no attempt is spent and nothing is waited for.
     if ((await this.charges.listPurgeUnresolvedByTenant(tenantId, null, 1)).length === 0) {
-      return { state: { ...state, afterId: null, notBefore: null }, empty: true };
+      return {
+        state: { ...endUnverifiedPass(state), afterId: null, notBefore: null },
+        empty: true,
+      };
     }
     const completedPasses = state.completedPasses + 1;
     const notBefore = attemptsLeft({ ...state, completedPasses })
       ? new Date(this.clock.now().getTime() + retryDelayMs(completedPasses)).toISOString()
       : null;
-    return { state: { ...state, completedPasses, afterId: null, notBefore }, empty };
+    return {
+      state: { ...endUnverifiedPass(state), completedPasses, afterId: null, notBefore },
+      empty,
+    };
   }
 
   private recordUnverified(
@@ -225,7 +232,8 @@ export class PurgeProviderTenantDataUseCase {
   ): PurgeProviderCheckpoint {
     // One line per charge, not one per pass: a charge already counted is not logged again.
     const next = withUnverifiedPayment(state, chargeId);
-    if (next === state) return state;
+    // Only a charge that raises the total is new: the same one met on a later pass is not logged again.
+    if (next.paymentUnverifiedTotal === state.paymentUnverifiedTotal) return next;
     this.logger.warn(
       'billing_purge_payment_unverified: reconcile by hand before any cancel or refund',
       {
