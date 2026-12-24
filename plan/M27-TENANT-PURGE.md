@@ -1204,7 +1204,7 @@ LOYALTY erases `loyalty_entries`, `loyalty_redemptions`, `loyalty_balances` and 
 
 **The tables and the order (verified against the migrations, 2026-12-14):** (1) `balance_expiry_log` — **it has no `tenant_id`** (PK `entry_id`, FK → `loyalty_entries(id)`), an existing breach of multi-tenancy invariant 1 that this story does **not** fix (a separate TD candidate, recorded in the data map): rows are deleted through a join, `DELETE … WHERE ctid IN (SELECT l.ctid FROM loyalty.balance_expiry_log l JOIN loyalty.loyalty_entries e ON e.id = l.entry_id WHERE e.tenant_id = $1 LIMIT $2)`; (2) `loyalty_redemptions` (`tenant_id`, no FK); (3) `loyalty_entries` (`tenant_id`; the FK target of the log, so the log goes first); (4) `loyalty_balances` (PK `(tenant_id, customer_id)`, no FK). `expiry_sweep_state` is global with no tenant and is kept.
 
-**Expiry race.** `ExpirePointsJob` and the expiring-points notifier bypass the tenant runner. S21 covers them: a tenant with a purge requested is skipped. A run that started before the request finishes within its page, long before this step starts. Retry FK conflicts from the log deletion phase and verify all four tables at the end.
+**Expiry race.** `ExpirePointsJob` and the expiring-points notifier bypass the tenant runner. S21 covers them: a tenant with a purge requested is skipped. A run that started before the request finishes within its page, long before this step starts. A late log row that makes the entries delete fail with `FK_balance_expiry_log_entry` starts another pass (decision 3 below); verify all four tables at the end.
 
 **Backend use case steps:**
 1. Apply S04 admission and durable replay. Resume unfinished work, replay only a verified final result.
@@ -1215,35 +1215,57 @@ LOYALTY erases `loyalty_entries`, `loyalty_redemptions`, `loyalty_balances` and 
 **Backend HTTP surface:** none.
 **New migration / i18n keys / env vars / feature flags:** none. (The standalone index question for the log join is answered by the existing `loyalty_entries` indexes: the join seeks by `entries.tenant_id`; the story's integration test asserts the plan uses an index scan on a seeded tenant, per `docs/ENGINEERING_RULES_TESTING.md`'s cross-tenant-job guidance, and adds no index unless it does not.)
 
-**Files to create/modify:**
-- `apps/backend/src/contexts/loyalty/application/ports/loyalty-tenant-eraser.port.ts` (new — `ILoyaltyTenantEraser`, `LOYALTY_TENANT_ERASER`)
-- `apps/backend/src/contexts/loyalty/application/use-cases/purge-loyalty-tenant-data.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new)
-- `apps/backend/src/contexts/loyalty/infrastructure/repositories/typeorm-loyalty-tenant-eraser.repository.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new)
-- `apps/backend/src/contexts/loyalty/infrastructure/events/tenant-purge-loyalty.handler.ts` (+ `.spec.ts`) (new — `TenantPurgeLoyaltyHandler`)
-- `apps/backend/src/contexts/loyalty/loyalty.module.ts` (modify)
-- `apps/backend/src/test/repositories/loyalty/in-memory-loyalty-tenant-eraser.repository.ts` (new); `apps/backend/src/test/builders/loyalty/` (reuse entry, redemption and balance builders; an expiry-log seeding helper if none)
+**Files to create/modify** (locked at story-discovery; paths under `apps/backend/src/` unless stated):
+- `contexts/loyalty/domain/loyalty-purge-tables.ts` (new — `LOYALTY_PURGE_TABLES = ['balance_expiry_log', 'loyalty_redemptions', 'loyalty_entries', 'loyalty_balances']` in erase order, `LoyaltyPurgeTable`, and `LOYALTY_PURGE_KEPT_TABLES = ['expiry_sweep_state']`)
+- `contexts/loyalty/application/ports/loyalty-tenant-eraser.port.ts` (new — `ILoyaltyTenantEraser`, `LOYALTY_TENANT_ERASER`: `deleteBatch(tenantId, table, limit)` and `hasRows(tenantId, table)`, as S08)
+- `contexts/loyalty/application/use-cases/purge-loyalty-tenant-data.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — `CONSUMER_NAME = 'purge-tenant-loyalty'`, `LOYALTY_VERIFY_MAX_PASSES = 3`; walks the list through `session.eraseTable`, then verifies with `hasRows`; a pass that fails with the `FK_balance_expiry_log_entry` violation on `loyalty_entries` starts another pass, see decision 3)
+- `contexts/loyalty/infrastructure/repositories/typeorm-loyalty-tenant-eraser.repository.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — the three tenant tables delegate to `deleteTenantRowsBatch`; `balance_expiry_log` runs `DELETE … WHERE ctid IN (SELECT l.ctid FROM loyalty.balance_expiry_log l JOIN loyalty.loyalty_entries e ON e.id = l.entry_id WHERE e.tenant_id = $1 LIMIT $2)` and a join `hasRows`, through the new shared executor)
+- `contexts/loyalty/infrastructure/events/tenant-purge-loyalty.handler.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — `TenantPurgeLoyaltyHandler`, explicit `@Inject` on its use case, literal `{ skipWhenSuspended: false }`)
+- `contexts/loyalty/loyalty-purge.module.ts` (new — `LoyaltyPurgeModule`, imported by `AppModule` only, as `StaffPurgeModule`; `useClass` for the eraser token)
+- `app.module.ts` (modify: import `LoyaltyPurgeModule`) · `eslint.config.js` (modify: `PERSISTENCE_BYPASS_IGNORES` entry for the raw-SQL adapter, `apps/backend/eslint.config.js`)
+- `shared/infrastructure/purge/delete-tenant-rows-batch.ts` (+ `.spec.ts`) (modify: extract one narrow exported executor that runs a `DELETE … RETURNING` inside the active transaction and returns the count; `deleteTenantRowsBatch` calls it, behaviour unchanged)
+- `test/repositories/loyalty/in-memory-loyalty-tenant-eraser.repository.ts` (new)
+- `test/utils/loyalty-integration-app.ts` (modify: opt-in `withPurgeKit` — `TenantPurgeWorkEntity`, `testTenantPurgeParticipantModule()`, `TenantPurgeKitModule`, `LoyaltyPurgeModule`; default off so the existing loyalty integration specs keep their wiring; `useRealOutbox` already exists)
+- `test/utils/seed-loyalty-tenant.ts` (new — seed entries, expiry-log rows, redemptions and balances with `generate_series`/`unnest`, count helpers per table, a recognizable `expiry_sweep_state` row helper)
+- `infra/terraform/pubsub-catalog.json` (modify, generated with `pnpm --filter @ikaro/infra-scripts run pubsub-catalog` — consumer `purge-tenant-loyalty` on `TenantPurgeRequested`)
+- `docs/DATABASE_SCHEMA.md` (modify: a "Tenant purge" line under the `loyalty` schema, as S06–S08; mention the log join and the kept `expiry_sweep_state`) · `docs/BOUNDED_CONTEXTS.md` (modify: LOYALTY among the built steps)
+- Verify-only: `contexts/loyalty/loyalty.module.ts` (not touched), `test/integration-global-setup.ts` (loyalty entities and migrations registered), `test/builders/loyalty/*` (reused), `docs/LOCK_CATALOG.md` (no lock), `packages/architecture-check/architecture-policy.json` (an entry only if a detector asks)
 
 **Acceptance criteria — product:**
 - [ ] After a purge, no loyalty entry, redemption, balance or expiry-log row of the tenant remains; other tenants' loyalty data, including their expiry logs, is untouched.
 - [ ] `expiry_sweep_state` (global) is untouched.
+- [ ] Erasing loyalty data publishes no `PointsExpired`, `LoyaltyRedeemed` or notification.
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] Use case with the in-memory eraser: order log → redemptions → entries → balances, loops to zero, completion with the four counts and `correlationId`; redelivery replays the original result without deleting again
-  - [ ] An FK-violation style failure on entries is propagated with `[LOYALTY]` and the rerun succeeds
-  - [ ] **Negative guarantee, pinned:** no event other than the completion is published
-  - [ ] Handler spec (literal `{ skipWhenSuspended: false }`, one use case, rethrow)
-- Integration:
-  - [ ] Seed entries (more than one batch), some already expired with log rows, redemptions and balances; run; assert all four tables hold nothing for the tenant; second run no-op
-  - [ ] Optional (accepted residual risk, § Re-plan 2026-12-15): insert a `balance_expiry_log` row for a tenant entry after step 1 (a hook between passes), assert the use case still finishes with zero rows after its retry
-  - [ ] No DB trigger blocks the delete (the test would fail on a future append-only trigger, making the dependency visible)
-  - [ ] The log join uses an index scan on a seeded tenant (EXPLAIN assertion)
-  - [ ] Schema-completeness guard: every `loyalty` table with a `tenant_id` column is erased, and the one without (`balance_expiry_log`) is handled explicitly, `expiry_sweep_state` is on the explicit exclusion list
+  - [ ] `purge-loyalty-tenant-data.use-case.spec.ts` (in-memory kit and eraser, as the staff spec): `walks_the_four_tables_in_order_log_redemptions_entries_balances_and_loops_each_to_zero` (counts per table, the event's `correlationId`); `a_row_appearing_after_the_tables_were_emptied_triggers_a_second_verify_pass`; `still_non_empty_after_the_verify_cap_throws_eraser_exhausted`; `a_completed_replay_returns_replayed_with_the_original_counts`; `a_failure_propagates_and_a_rerun_resumes`
+  - [ ] same spec, FK race: `an_fk_balance_expiry_log_entry_violation_on_entries_starts_another_pass_from_the_log`; `the_fk_retry_is_capped_and_ends_as_eraser_exhausted_not_a_permanent_failure`; **negative guarantee, pinned:** `an_fk_violation_of_another_constraint_is_rethrown_unchanged` and `the_expected_fk_on_another_table_is_rethrown_unchanged`
+  - [ ] **Negative guarantee, pinned:** `publishes_nothing_but_the_kits_continuation_and_completion_envelopes` (no `PointsExpired`, no `LoyaltyRedeemed`, no other event)
+  - [ ] `tenant-purge-loyalty.handler.spec.ts`: `subscribes_only_to_TenantPurgeRequested_with_consumer_purge_tenant_loyalty_and_skipWhenSuspended_false` (literal); `calls_exactly_one_use_case_and_passes_event_correlationId_and_reason`; `accepts_the_parsed_json_envelope_and_refuses_the_root_event`; `rethrows_a_transient_error_with_the_LOYALTY_prefix`
+  - [ ] `typeorm-loyalty-tenant-eraser.repository.spec.ts`: `delegates_the_three_tenant_tables_to_deleteTenantRowsBatch_for_schema_loyalty`; `the_expiry_log_batch_joins_through_loyalty_entries_by_tenant_with_ctid_and_limit`; `rejects_a_table_outside_the_list`; `hasRows_reports_true_and_false_for_tenant_tables_and_through_the_join_for_the_log`; `the_log_batch_outside_a_transaction_throws`
+  - [ ] `delete-tenant-rows-batch.spec.ts`: the extracted executor throws outside a transaction and normalizes both result shapes; the existing cases still pass
+- Integration (real Postgres):
+  - [ ] `purge-loyalty-tenant-data.use-case.integration.spec.ts`: seed 1,100 entries (three batches at the kit's 500) with at least 600 expiry-log rows, redemptions and balances; run; assert all four tables hold nothing for the tenant and the stored counts equal what was seeded; `a_second_run_preserves_the_original_result_and_deletes_nothing`
+  - [ ] same spec: `expiry_sweep_state_row_is_unchanged_after_the_purge` (seed a recognizable row, compare it before and after)
+  - [ ] same spec, negative guarantee (`useRealOutbox`, `findOutboxRows`): `purging_creates_no_business_event_and_never_touches_another_tenants_outbox_rows`
+  - [ ] same spec, real FK race: `a_log_row_inserted_for_a_tenant_entry_after_the_log_was_emptied_still_ends_with_zero_rows` (a deterministic hook between passes inserts the row; the failed batch rolls back and the stored counts stay consistent with the rows deleted); `an_unrelated_fk_violation_is_not_retried` (a different constraint failing on the real database ends as the permanent failure the handler records)
+  - [ ] same spec, resume: `a_failure_after_committed_batches_resumes_and_completes_with_consistent_counts`
+  - [ ] `typeorm-loyalty-tenant-eraser.repository.integration.spec.ts`: `schema_completeness_every_loyalty_table_is_in_the_list_or_the_explicit_kept_list` and `every_loyalty_table_with_a_tenant_id_column_is_in_the_list` (so `balance_expiry_log` is the one listed table without it); `every_foreign_key_has_its_child_before_its_parent` (derived from `pg_constraint`; the log before entries); `no_trigger_or_rule_on_a_loyalty_table_blocks_the_delete` (from `pg_trigger` / `pg_rewrite` on the real schema); `the_expiry_log_batch_uses_the_entries_tenant_index_and_probes_the_log_by_primary_key` (through `explainPlan`, `apps/backend/src/test/utils/explain-plan.ts`, a floor, not proof at scale: `docs/ENGINEERING_RULES_TESTING.md` § An `EXPLAIN` assertion that passes locally proves little about a small test table)
+  - [ ] `tenant-purge-loyalty.handler.integration.spec.ts`: `delivering_through_the_registered_subscription_runs_the_real_use_case_and_publishes_the_LOYALTY_completion` (mutation-checked: removing the explicit `@Inject` fails it)
 - Tenant isolation:
-  - [ ] Two tenants with entries, expiry logs, redemptions and balances; purging A leaves B's four tables (and B's log rows reached through the join) intact
+  - [ ] `purge-loyalty-tenant-data.use-case.integration.spec.ts`: `purging_tenant_A_leaves_tenant_Bs_entries_redemptions_balances_and_expiry_log_rows_intact` (B's log rows are reached through the join)
 - E2E: none — covered by the S24 spanning test
 - [ ] Coverage ≥80% on changed code
-- [ ] `tsc --noEmit` clean, lint clean
+- [ ] `tsc --noEmit` clean, lint clean, `pnpm architecture-check` clean (handler-name uniqueness, literal `{ skipWhenSuspended }`, `global-module-export-pairing`)
+- [ ] Post-merge live check (cannot run before the merge: it adds a consumer): the PR is opened with `--label infra-app-mix-ok`; after merge dispatch `foundation-deploy.yml` with `apply=true` from `main`, approve both Environments, then confirm `gcloud pubsub subscriptions get-iam-policy` on the new `purge-tenant-loyalty` subscription and its `-dlq` in staging and production
+
+**Resolved during story-discovery (2026-12-24):**
+- **Pattern:** Port + Adapter (`ILoyaltyTenantEraser` + `TypeOrmLoyaltyTenantEraserRepository`) around the S04 kit, ordered table list as data in `domain/`. Force: S06–S08's shape, so every participant is added the same way and a new `loyalty` table is one array entry; the use case never touches SQL, and the tenant-less log is an adapter detail.
+- **Decisions:** 1. Own `LoyaltyPurgeModule` imported by `AppModule` only, not `loyalty.module.ts` (decided by: evidence, `staff-purge.module.ts`, `customer-purge.module.ts`, S07 decision 2). 2. One port with a table-shaped `deleteBatch`/`hasRows`; the adapter branches on `balance_expiry_log` (reviewer-accepted over a second port method). 3. **FK race (decided by: user, "Scoped auto-retry"):** an expiry run that started before the purge request can insert a `balance_expiry_log` row after the log was emptied; the entries delete then fails with `FK_balance_expiry_log_entry` (no `ON DELETE`), which the kit classes as a permanent failure (`tenant-purge-error-classifier.ts`) and the handler records without redelivery. The use case therefore treats **only** an `FK_VIOLATION` whose `constraint` is `FK_balance_expiry_log_entry` on the `loyalty_entries` table as "another pass", capped by `LOYALTY_VERIFY_MAX_PASSES`, ending as the kit's transient `TenantPurgeEraserExhaustedError`; every other integrity error stays permanent (reviewer-accepted; the 24 hours in the re-plan is suspension age, not a request-to-run delay, so the overlap is rare but real). The story's earlier line "propagated with `[LOYALTY]`" was wrong for an FK error and is replaced by this. 4. One narrow shared executor extracted from `deleteTenantRowsBatch` for the join delete (decided by: user, "Narrow shared executor"); not a general raw-SQL helper. 5. `expiry_sweep_state` is kept, pinned by a seeded-row test, not only by list membership. 6. No lock (`docs/LOCK_CATALOG.md` unchanged); no migration, no index (the log join seeks `IDX_loyalty_entries_tenant_id`, asserted by `explainPlan`). 7. `balance_expiry_log` lacking `tenant_id` is not fixed here (a separate TD).
+- **Design review:** `ILoyaltyTenantEraser` → `TypeOrmLoyaltyTenantEraserRepository` · second adapter `InMemoryLoyaltyTenantEraserRepository` · provided by `LoyaltyPurgeModule` (`useClass`) · likely next changes: a new loyalty table → one list entry (the completeness guard fails until then); another tenant-less table → one more branch in the adapter. Load: n/a, 500-row batches.
+- **Out of scope / Non-goals:** HTTP surface, web, any loyalty domain event, adding `tenant_id` to `balance_expiry_log`, kit tuning (S25), the `ExpirePointsJob` skip (S21, done).
+- **Independent review:** Codex, 1 round · VERDICT: BLOCKED_NEEDS_DECISION (critical=0, important=4, minor=1) · all accepted and reflected (the 24-hour premise, the constraint-scoped retry, the missing contract, the `expiry_sweep_state` test, the `apps/backend/eslint.config.js` path); the two design points were decided by the user.
+- **Not verified:** the Postgres plan of the join delete at scale (the `explainPlan` test is a floor); that `pnpm architecture-check` accepts `LoyaltyPurgeModule` and the harness change without an `architecture-policy.json` entry; that the `constraint` name reaches `classifyPurgeError` through the TypeORM driver error for this statement (the real-database FK test proves it); the notify-expiring-points job's skip beyond reading it.
 
 ---
 
