@@ -14,6 +14,7 @@ import { CustomerModule } from './contexts/customer/customer.module';
 import { CustomerPurgeModule } from './contexts/customer/customer-purge.module';
 import { StaffPurgeModule } from './contexts/staff/staff-purge.module';
 import { LoyaltyPurgeModule } from './contexts/loyalty/loyalty-purge.module';
+import { NotificationPurgeModule } from './contexts/notification/notification-purge.module';
 import { LoyaltyModule } from './contexts/loyalty/loyalty.module';
 import { NotificationModule } from './contexts/notification/notification.module';
 import { PlatformModule } from './contexts/platform/platform.module';
@@ -108,6 +109,7 @@ import {
     CustomerPurgeModule,
     StaffPurgeModule,
     LoyaltyPurgeModule,
+    NotificationPurgeModule,
     LoyaltyModule,
     StaffModule,
     NotificationModule,

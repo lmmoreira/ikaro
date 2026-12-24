@@ -20,6 +20,9 @@ import { NOTIFICATION_DISPATCHER } from '../../contexts/notification/application
 import { NotificationLogEntity } from '../../contexts/notification/infrastructure/entities/notification-log.entity';
 import { NotificationTemplateEntity } from '../../contexts/notification/infrastructure/entities/notification-template.entity';
 import { NotificationModule } from '../../contexts/notification/notification.module';
+import { NotificationPurgeModule } from '../../contexts/notification/notification-purge.module';
+import { TenantPurgeKitModule } from '../../shared/infrastructure/purge/tenant-purge-kit.module';
+import { TenantPurgeWorkEntity } from '../../shared/infrastructure/purge/tenant-purge-work.entity';
 import { InMemoryNotificationDispatcher } from '../infrastructure/in-memory-notification-dispatcher';
 import { OutboxEventEntity } from '../../shared/infrastructure/outbox/outbox-event.entity';
 import { EVENT_BUS_TRANSPORT, IEventBus } from '../../shared/ports/event-bus.port';
@@ -32,6 +35,7 @@ import { TENANT_SETTINGS_PORT } from '../../shared/ports/tenant-settings.port';
 import { testCacheModule } from './test-cache-module';
 import { testTenantAccessModule } from './test-tenant-access-module';
 import { testConfigModule } from './test-config-module';
+import { testTenantPurgeParticipantModule } from './test-tenant-purge-participant-module';
 
 type EntityClass = abstract new (...args: unknown[]) => unknown;
 
@@ -48,6 +52,14 @@ export interface NotificationIntegrationAppOptions {
    * flow test keeps OUTBOX_PUBLISHER bypassing real Postgres persistence (default false).
    */
   useRealOutbox?: boolean;
+  /**
+   * Boot Notification's tenant-purge step (M27-S10): the real purge kit (`shared.tenant_purge_work`),
+   * `NotificationPurgeModule` and in-memory stand-ins for the validator and failure recorder Billing
+   * provides in production. A published `TenantPurgeRequested` reaches the handler's subscription
+   * through the same gated bus as every other notification handler. Default false: the other specs
+   * keep their wiring.
+   */
+  withPurgeKit?: boolean;
 }
 
 export async function createNotificationIntegrationApp(
@@ -60,6 +72,7 @@ export async function createNotificationIntegrationApp(
     extraEntities = [],
     withRequestInterceptor = false,
     useRealOutbox = false,
+    withPurgeKit = false,
   } = options;
 
   const routingBus = new RoutingInMemoryEventBus();
@@ -80,6 +93,7 @@ export async function createNotificationIntegrationApp(
           NotificationTemplateEntity,
           InboxRecordEntity,
           OutboxEventEntity,
+          ...(withPurgeKit ? [TenantPurgeWorkEntity] : []),
           ...extraEntities,
         ],
         synchronize: false,
@@ -91,6 +105,9 @@ export async function createNotificationIntegrationApp(
       PlatformModule,
       StaffModule,
       NotificationModule,
+      ...(withPurgeKit
+        ? [testTenantPurgeParticipantModule(), TenantPurgeKitModule, NotificationPurgeModule]
+        : []),
       ...(withRequestInterceptor ? [RequestModule] : []),
       ...extraModules,
     ],

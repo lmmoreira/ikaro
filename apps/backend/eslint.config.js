@@ -147,6 +147,7 @@ const PERSISTENCE_BYPASS_IGNORES = [
   'src/contexts/customer/infrastructure/repositories/typeorm-customer-tenant-eraser.repository.ts',
   'src/contexts/staff/infrastructure/repositories/typeorm-staff-tenant-eraser.repository.ts',
   'src/contexts/loyalty/infrastructure/repositories/typeorm-loyalty-tenant-eraser.repository.ts',
+  'src/contexts/notification/infrastructure/repositories/typeorm-notification-tenant-eraser.repository.ts',
   'src/contexts/booking/infrastructure/repositories/typeorm-resource-occupancy.write-queries.ts',
   'src/contexts/booking/infrastructure/repositories/typeorm-resource-occupancy.read-queries.ts',
   'src/contexts/booking/infrastructure/repositories/typeorm-schedule-closure.repository.ts',
