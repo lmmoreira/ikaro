@@ -203,7 +203,7 @@ Direct-read pass per in-scope journey. Only promote to a real subagent — bound
 - `dev-notes.md` has the mandatory sections per `journeys/README.md`'s template (file map, props, BFF call, validation table, state machine) for every screen that needs them
 - `index.html`'s screen list matches the files actually on disk; every lettered variant follows the `01b`/`01c` naming convention with no collisions
 - Every "Known limitations" bullet in `dev-notes.md` is either still accurate or stale
-- `journeys/shared/` consistency: every `var(--...)` custom property or shared class this journey's prototype references actually exists in `shared/tokens.css`; every shared HTML fragment (`dashboard-shell.html`, `hotsite.html`, `login.html`, etc.) this journey's screens include/reference still exists and hasn't drifted in a way that breaks the reference
+- `journeys/shared/` consistency: every `var(--...)` custom property or shared class this journey's prototype references actually exists in `shared/tokens.css` or the generated `design-system/tokens/*.css` it imports (the `--ba-*` and `--ik-*` values live only there); every shared HTML fragment (`dashboard-shell.html`, `hotsite.html`, `login.html`, etc.) this journey's screens include/reference still exists and hasn't drifted in a way that breaks the reference
 
 ### 3e. `CLAUDE.md`/`.copilot/context.md` self-consistency — always runs (cheap, one file, no agent spawn)
 - No duplicated subsections (read top to bottom once; flag any heading/content block that repeats)
