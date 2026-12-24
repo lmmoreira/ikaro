@@ -57,8 +57,9 @@ interface UnresolvedSet {
  * provider call and every wait runs outside a transaction. The counts are assigned once, at the end:
  * `found` and `paid` come from the checkpoint (`paid` is the payments this step recorded; a payment a
  * webhook recorded meanwhile logs `billing_payment_during_purge` and counts as resolved), `unresolved`
- * is re-read from the database and `cancelled` is what remains. A crash between a payment's save and
- * the checkpoint's save under-counts `paid` by one, never over-counts.
+ * is re-read from the database and `cancelled` is what remains. The charge being settled is
+ * marked in the checkpoint before its attempt, so a resume that finds it `PAID` counts the payment
+ * a crash would otherwise have lost.
  */
 @Injectable()
 export class PurgeProviderTenantDataUseCase {
