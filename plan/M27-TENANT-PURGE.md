@@ -1285,18 +1285,25 @@ NOTIFICATION erases `notification_logs` (recipient e-mail addresses, subjects, d
 2. Delete the tenant's `notification_logs` rows, then its `notification_templates` rows, in bounded batches until both final counts are 0.
 3. Publish `TenantPurgeContextCompleted { participant: 'NOTIFICATION', counts: { notification_logs: n, notification_templates: n } }` with `event.correlationId`; failures propagate with `[NOTIFICATION]`.
 
-**A late-event note (owned by S21, recorded here).** The nine Billing e-mail handlers, `StaffInvited` and `TenantUnavailableNotice` (all `skipWhenSuspended: false`) write a `notification_logs` row for the tenant: after this step has run, a late event (for instance a `ChargePaid` for a payment that lands during the purge, decision 8) could recreate one. S21 adds the tenant-exists / not-purging check to those handlers; this participant does nothing special for it, and its own final-count loop only guarantees zero at the moment it completes.
+**A late-event note (owned by S21, recorded here).** The nine Billing e-mail handlers, `StaffInvited` and `TenantUnavailableNotice` (all `skipWhenSuspended: false`) write a `notification_logs` row for the tenant: after this step has run, a late event (for instance a `ChargePaid` for a payment that lands during the purge, decision 8) could recreate one. S21 (✅ Done) added the not-purging check (`skipWhenPurging`) to those handlers; this participant does nothing special for it, and its own final-count loop only guarantees zero at the moment it completes.
 
 **Backend HTTP surface:** none.
 **New migration / i18n keys / env vars / feature flags:** none.
 
-**Files to create/modify:**
-- `apps/backend/src/contexts/notification/application/ports/notification-tenant-eraser.port.ts` (new — `INotificationTenantEraser`, `NOTIFICATION_TENANT_ERASER`)
-- `apps/backend/src/contexts/notification/application/use-cases/purge-notification-tenant-data.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new)
-- `apps/backend/src/contexts/notification/infrastructure/repositories/typeorm-notification-tenant-eraser.repository.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new)
-- `apps/backend/src/contexts/notification/infrastructure/events/tenant-purge-notification.handler.ts` (+ `.spec.ts`) (new — `TenantPurgeNotificationHandler`)
-- `apps/backend/src/contexts/notification/notification.module.ts` (modify)
-- `apps/backend/src/test/repositories/notification/in-memory-notification-tenant-eraser.repository.ts` (new); `apps/backend/src/test/builders/notification/` (reuse the log and template builders, incl. `withPlatformScope()`)
+**Files to create/modify** (locked at story-discovery; paths under `apps/backend/src/` unless stated):
+- `contexts/notification/domain/notification-purge-tables.ts` (new — `NOTIFICATION_PURGE_TABLES = ['notification_logs', 'notification_templates']` in erase order, `NotificationPurgeTable`; no kept tables)
+- `contexts/notification/application/ports/notification-tenant-eraser.port.ts` (new — `INotificationTenantEraser`, `NOTIFICATION_TENANT_ERASER`: `deleteBatch(tenantId, table, limit)` and `hasRows(tenantId, table)`, as S08/S09)
+- `contexts/notification/application/use-cases/purge-notification-tenant-data.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — `CONSUMER_NAME = 'purge-tenant-notification'`, `NOTIFICATION_VERIFY_MAX_PASSES = 3`; walks the list through `session.eraseTable`, then verifies with `hasRows`, as `PurgeStaffTenantDataUseCase`)
+- `contexts/notification/infrastructure/repositories/typeorm-notification-tenant-eraser.repository.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — both tables delegate to `deleteTenantRowsBatch('notification', …)`; `hasRows` on `"tenant_id" = $1`; closed-list check)
+- `contexts/notification/infrastructure/events/tenant-purge-notification.handler.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new — `TenantPurgeNotificationHandler`, explicit `@Inject` on its use case, literal `{ skipWhenSuspended: false }`)
+- `contexts/notification/notification-purge.module.ts` (new — `NotificationPurgeModule`, imported by `AppModule` only, as `StaffPurgeModule`/`LoyaltyPurgeModule`; `useClass` for the eraser token) — **not** `notification.module.ts`
+- `app.module.ts` (modify: import `NotificationPurgeModule`) · `eslint.config.js` (modify: `PERSISTENCE_BYPASS_IGNORES` entry for the raw-SQL adapter, `apps/backend/eslint.config.js`)
+- `test/repositories/notification/in-memory-notification-tenant-eraser.repository.ts` (new)
+- `test/utils/notification-integration-app.ts` (modify: opt-in `withPurgeKit` — `TenantPurgeWorkEntity`, `testTenantPurgeParticipantModule()`, `TenantPurgeKitModule`, `NotificationPurgeModule`; default off; `useRealOutbox` already exists)
+- `test/utils/seed-notification-tenant.ts` (new — seed logs and a tenant template copy with `INSERT … SELECT`/`unnest`, per-table count helpers, a snapshot reader for the `tenant_id IS NULL` template rows, cleanup)
+- `infra/terraform/pubsub-catalog.json` (modify, generated with `pnpm --filter @ikaro/infra-scripts run pubsub-catalog` — consumer `purge-tenant-notification` on `TenantPurgeRequested`)
+- `docs/DATABASE_SCHEMA.md` (modify: a "Tenant purge" line under the `notification` schema, as S06–S09, naming the `NULL`-tenant rows kept) · `docs/BOUNDED_CONTEXTS.md` (modify: line 532, NOTIFICATION among the built steps)
+- Verify-only: `contexts/notification/notification.module.ts` (not touched), `test/integration-global-setup.ts` (notification entities and migrations registered), `test/builders/notification/*` (reused, incl. `withPlatformScope()`), `docs/LOCK_CATALOG.md` (no lock), `shared/infrastructure/event-bus/event-handler-suspension-declarations.spec.ts` (its `PURGE_PARTICIPANT_HANDLER` regex already exempts `tenant-purge-notification.handler.ts`), `packages/architecture-check/architecture-policy.json` (an entry only if a detector asks)
 
 **Acceptance criteria — product:**
 - [ ] After a purge, no notification log and no template row of the tenant remains, so no recipient e-mail of the tenant's customers or staff is kept.
@@ -1304,18 +1311,30 @@ NOTIFICATION erases `notification_logs` (recipient e-mail addresses, subjects, d
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] Use case with the in-memory eraser: erases both tables, completion with both counts and `correlationId`; redelivery replays the original result without deleting again
-  - [ ] **Negative guarantee, pinned:** a `tenant_id IS NULL` template is never deleted (in-memory and integration)
-  - [ ] **Negative guarantee, pinned:** no event other than the completion is published
-  - [ ] Failure propagates with `[NOTIFICATION]`; handler spec (literal `{ skipWhenSuspended: false }`, one use case, rethrow)
-- Integration:
-  - [ ] Seed 1,000 logs and a full per-locale template copy for a tenant plus the 17 platform rows and the global defaults; run; assert only the tenant's rows are gone, the NULL-tenant rows are all present; second run no-op
-  - [ ] Schema-completeness guard for schema `notification` (the `tenant_id` columns; `notification_templates` handled with the NULL-preserving filter)
+  - [ ] `purge-notification-tenant-data.use-case.spec.ts` (in-memory kit and eraser, as the staff spec): `walks_logs_then_templates_and_loops_each_to_zero` (counts per table, the event's `correlationId`); `a_row_appearing_after_the_tables_were_emptied_triggers_a_second_verify_pass`; `still_non_empty_after_the_verify_cap_throws_eraser_exhausted`; `a_completed_replay_returns_replayed_with_the_original_counts`; `a_failure_propagates_and_a_rerun_resumes`
+  - [ ] same spec, **negative guarantee, pinned:** `publishes_nothing_but_the_kits_continuation_and_completion_envelopes`
+  - [ ] **Negative guarantee, pinned:** `typeorm-notification-tenant-eraser.repository.spec.ts`: `delegates_both_tables_to_deleteTenantRowsBatch_for_schema_notification` (the shared statement filters `"tenant_id" = $1`, which never matches a `NULL`); `rejects_a_table_outside_the_list`; `hasRows_reports_true_and_false`
+  - [ ] `tenant-purge-notification.handler.spec.ts`: `subscribes_only_to_TenantPurgeRequested_with_consumer_purge_tenant_notification_and_skipWhenSuspended_false` (literal); `calls_exactly_one_use_case_and_passes_event_correlationId_and_reason`; `accepts_the_parsed_json_envelope_and_refuses_the_root_event`; `rethrows_a_transient_error_with_the_NOTIFICATION_prefix`
+- Integration (real Postgres):
+  - [ ] `purge-notification-tenant-data.use-case.integration.spec.ts`: seed at least 1,100 logs (three batches at the kit's 500) and a full per-locale tenant template copy; **before the run assert both a global default and a platform-scoped (`tenant_id IS NULL`, `PLATFORM_SCOPED_TEMPLATE_KEYS`) template exist and take a snapshot of every `tenant_id IS NULL` row (id, key, channel, locale, subject, a hash of the body)**; run; the tenant's tables hold nothing, the stored counts equal what was seeded, **the snapshot is identical after the run and the real lookups `findAllDefaults()` and `findPlatformTemplate()` still return those templates** (reviewer-accepted: a count alone can pass when one row is removed and another added); `a_second_run_preserves_the_original_result_and_deletes_nothing`
+  - [ ] same spec, negative guarantee (`useRealOutbox`, `findOutboxRows`): `purging_creates_no_business_event_and_never_touches_another_tenants_outbox_rows`
+  - [ ] same spec, resume: `a_failure_after_committed_batches_resumes_and_completes_with_consistent_counts`
+  - [ ] `typeorm-notification-tenant-eraser.repository.integration.spec.ts`: `schema_completeness_every_notification_table_is_in_the_list_or_the_explicit_kept_list`; `every_notification_table_with_a_tenant_id_column_is_in_the_list` (`notification_templates.tenant_id` is nullable, so the guard also asserts the `NULL`-preserving filter); `no_foreign_key_into_or_out_of_the_notification_schema` (from `pg_constraint`); `no_trigger_or_rule_on_a_notification_table_blocks_the_delete` (from `pg_trigger` / `pg_rewrite`)
+  - [ ] `tenant-purge-notification.handler.integration.spec.ts`: `delivering_through_the_registered_subscription_runs_the_real_use_case_and_publishes_the_NOTIFICATION_completion` (mutation-checked: removing the explicit `@Inject` fails it)
 - Tenant isolation:
-  - [ ] Two tenants with logs and templates; purging A leaves B's logs and templates intact
+  - [ ] `purge-notification-tenant-data.use-case.integration.spec.ts`: `purging_tenant_A_leaves_tenant_Bs_logs_and_templates_intact`
 - E2E: none — covered by the S24 spanning test
 - [ ] Coverage ≥80% on changed code
-- [ ] `tsc --noEmit` clean, lint clean
+- [ ] `tsc --noEmit` clean, lint clean, `pnpm architecture-check` clean (handler-name uniqueness, literal `{ skipWhenSuspended }`, `global-module-export-pairing`)
+- [ ] Post-merge live check (cannot run before the merge: it adds a consumer): the PR is opened with `--label infra-app-mix-ok`; after merge dispatch `foundation-deploy.yml` with `apply=true` from `main`, approve both Environments, then confirm `gcloud pubsub subscriptions get-iam-policy` on the new `purge-tenant-notification` subscription and its `-dlq` in staging and production
+
+**Resolved during story-discovery (2026-12-24):**
+- **Pattern:** Port + Adapter (`INotificationTenantEraser` + `TypeOrmNotificationTenantEraserRepository`) around the S04 kit, ordered table list as data in `domain/`. Force: S06–S09's shape, so every participant is added the same way and a new `notification` table is one array entry (the completeness guard fails until then); the use case never touches SQL.
+- **Decisions:** 1. Own `NotificationPurgeModule` imported by `AppModule` only, not `notification.module.ts` (decided by: evidence, `staff-purge.module.ts`, `loyalty-purge.module.ts`). 2. One port with a table-shaped `deleteBatch`/`hasRows`, reusing `deleteTenantRowsBatch` unchanged (decided by: evidence, S08 adapter; reviewer agreed). 3. `NULL`-tenant templates (global defaults and the 17 platform rows) are protected by the `tenant_id = $1` filter, not by extra code, and pinned by a row snapshot plus the real lookups (reviewer-accepted). 4. No lock (`docs/LOCK_CATALOG.md` unchanged), no migration, no index (both tables already have a `tenant_id` index). 5. The late-event note's "S21 adds" is corrected: S21 is done, and `tenant-purge-notification.handler.ts` is exempt from the suspension-declarations spec by its filename pattern. 6. The Foundation apply is post-merge (new consumer), as S09.
+- **Design review:** `INotificationTenantEraser` → `TypeOrmNotificationTenantEraserRepository` · second adapter `InMemoryNotificationTenantEraserRepository` · provided by `NotificationPurgeModule` (`useClass`) · likely next changes: a new notification table → one list entry; another tenant-less table → one more adapter branch (as loyalty's log). Load: n/a, 500-row batches through the kit.
+- **Out of scope / Non-goals:** HTTP surface, web, any notification domain event, S21's handler guards (done), kit tuning (S25).
+- **Independent review:** Codex, 1 round · VERDICT: BLOCKED_NEEDS_DECISION (critical=0, important=1, minor=0; no decision was actually needed) · the one Important finding accepted and reflected (snapshot and real lookups instead of a count); the reviewer reported its own review incomplete (no FK/trigger live check, exhaustive caller and history review not done), so those stay under Not verified.
+- **Not verified:** that `pnpm architecture-check` accepts `NotificationPurgeModule` and the harness change without an `architecture-policy.json` entry; that the notification harness resolves the purge kit's providers next to `PlatformModule`/`StaffModule`; that the integration database holds migration-seeded `NULL`-tenant rows (the test asserts it before the run, seeding with `withPlatformScope()` if not); that no FK or trigger enters or leaves the schema (grep of the migrations found none; the integration guard checks the live catalog).
 
 ---
 
