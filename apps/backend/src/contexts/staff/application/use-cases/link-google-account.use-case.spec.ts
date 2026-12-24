@@ -162,7 +162,7 @@ describe('LinkGoogleAccountUseCase', () => {
     // The purge's delete lands between the use case's read and its write.
     jest.spyOn(repo, 'findById').mockImplementation(async (id, tenantId) => {
       const found = await realFindById(id, tenantId);
-      await repo.deleteForTest(id);
+      repo.deleteForTest(id);
       return found;
     });
 
@@ -177,5 +177,16 @@ describe('LinkGoogleAccountUseCase', () => {
 
     expect(repo.saveCallCount).toBe(saveCallsBefore);
     expect(await realFindById(staff.id, '10000000-0000-4000-8000-000000000001')).toBeNull();
+  });
+  it('the in-memory update-only link refuses a row of another tenant, like the SQL tenant filter', async () => {
+    const staff = new StaffBuilder().withTenantId('10000000-0000-4000-8000-000000000001').build();
+    await repo.save(staff);
+    const sameIdOtherTenant = new StaffBuilder()
+      .withId(staff.id)
+      .withTenantId('10000000-0000-4000-8000-000000000002')
+      .build();
+
+    expect(await repo.linkGoogleAccount(sameIdOtherTenant)).toBe(false);
+    expect(await repo.linkGoogleAccount(staff)).toBe(true);
   });
 });

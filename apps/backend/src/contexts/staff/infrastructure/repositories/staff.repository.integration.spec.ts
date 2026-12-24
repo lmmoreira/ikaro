@@ -2,7 +2,6 @@ import { DataSource } from 'typeorm';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { StaffBuilder } from '../../../../test/builders/staff/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { Staff } from '../../domain/staff.aggregate';
 import { StaffEntity } from '../entities/staff.entity';
 import { TypeOrmStaffRepository } from './typeorm-staff.repository';
 
@@ -253,19 +252,11 @@ describe('TypeOrmStaffRepository (integration)', () => {
         .build();
       await repo.save(staff);
       // The same id read as another tenant's row: the tenant filter must keep the UPDATE away.
-      const sameIdOtherTenant = Staff.reconstitute({
-        id: staff.id,
-        tenantId: '00000000-0000-0000-0000-000000000033',
-        googleOAuthId: null,
-        name: staff.name,
-        email: staff.email,
-        role: staff.role,
-        isActive: staff.isActive,
-        invitedBy: null,
-        deactivatedBy: null,
-        createdAt: staff.createdAt,
-        updatedAt: staff.updatedAt,
-      });
+      const sameIdOtherTenant = new StaffBuilder()
+        .withId(staff.id)
+        .withTenantId('00000000-0000-0000-0000-000000000033')
+        .withEmail('iso@x.com.br')
+        .build();
       sameIdOtherTenant.linkGoogleAccount('google-sub-m27s08-iso', 'Outro Tenant');
 
       expect(await repo.linkGoogleAccount(sameIdOtherTenant)).toBe(false);

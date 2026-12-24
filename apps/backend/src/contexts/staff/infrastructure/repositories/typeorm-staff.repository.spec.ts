@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { EntityManager, QueryFailedError, Repository } from 'typeorm';
-import { StaffEntityBuilder } from '../../../../test/builders/staff/index';
+import { StaffBuilder, StaffEntityBuilder } from '../../../../test/builders/staff/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { runWithEntityManager } from '../../../../shared/infrastructure/transaction-context';
 import { OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
@@ -182,7 +182,7 @@ describe('TypeOrmStaffRepository', () => {
       return { builder, manager: manager as unknown as EntityManager };
     }
     const linked = () =>
-      Staff.invite('tenant-1', 'ana@lavacar.com.br', 'STAFF', 'Ana', null, 'corr');
+      new StaffBuilder().withTenantId('tenant-1').withEmail('ana@lavacar.com.br').build();
 
     it('updates only the Google link of the row of that tenant and never saves', async () => {
       const { builder, manager } = updateBuilder(1);

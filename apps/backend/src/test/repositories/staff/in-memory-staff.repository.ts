@@ -71,13 +71,13 @@ export class InMemoryStaffRepository implements IStaffRepository {
 
   /** Mirrors the update-only write: a row that is no longer in the store is not re-created. */
   async linkGoogleAccount(staff: Staff): Promise<boolean> {
-    if (!this.store.has(staff.id)) return false;
+    if (this.store.get(staff.id)?.tenantId !== staff.tenantId) return false;
     this.store.set(staff.id, staff);
     return true;
   }
 
   /** Test hook: deletes a row the way a tenant purge does, outside any use case. */
-  async deleteForTest(id: string): Promise<void> {
+  deleteForTest(id: string): void {
     this.store.delete(id);
   }
 
