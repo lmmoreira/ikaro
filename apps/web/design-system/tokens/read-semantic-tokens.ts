@@ -12,7 +12,7 @@ export interface SemanticTokens {
 }
 
 const COMMENT = /\/\*[\s\S]*?\*\//g;
-const DECLARATION = /(--[a-z0-9-]+)\s*:([^;]+);/g;
+const DECLARATION = /^\s*(--[a-z0-9-]+)\s*:([\s\S]+)$/;
 
 // The text between the braces of the first block that starts with `opener`, nesting respected.
 function blockBody(css: string, opener: RegExp): string {
@@ -29,8 +29,13 @@ function blockBody(css: string, opener: RegExp): string {
   return css.slice(start, index - 1);
 }
 
+// A block body is a list of `;`-terminated declarations. Splitting on the terminator and matching
+// each piece once keeps the work linear; one regex over the whole body backtracks on a missing `;`.
 function declarations(body: string): TokenDeclaration[] {
-  return [...body.matchAll(DECLARATION)].map(([, name, value]) => ({ name, value: value.trim() }));
+  return body.split(';').flatMap((piece) => {
+    const match = DECLARATION.exec(piece);
+    return match ? [{ name: match[1], value: match[2].trim() }] : [];
+  });
 }
 
 export function readSemanticTokens(globalsCss: string): SemanticTokens {
