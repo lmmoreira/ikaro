@@ -104,6 +104,7 @@ export function BottomNav({
             href={href}
             disabled={disabled}
             data-locked={locked ? 'true' : undefined}
+            aria-current={isActive ? 'page' : undefined}
             className={itemClass(isActive, disabled)}
           >
             <Icon className={cn('h-[1.375rem] w-[1.375rem] shrink-0', locked && 'opacity-60')} />

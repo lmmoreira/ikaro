@@ -127,6 +127,14 @@ describe('expandPage', () => {
       expect(() => expandPage('x\n<!-- /ds:include -->', catalog)).toThrow(/without a ds:include/);
     });
 
+    it('a directive or a closing marker written slightly wrong, so a shell is never silently absent', () => {
+      expect(() =>
+        expandPage('<!-- ds:include dashboard-->\nx\n<!-- /ds:include -->', catalog),
+      ).toThrow(/malformed/);
+      expect(() => expandPage('<!-- ds:include dashboard', catalog)).toThrow(/malformed/);
+      expect(() => expandPage(`${page('x')}\n<!--/ds:include-->`, catalog)).toThrow(/malformed/);
+    });
+
     it('nested includes', () => {
       expect(() => expandPage(page(page('x')), catalog)).toThrow(/cannot be nested/);
     });

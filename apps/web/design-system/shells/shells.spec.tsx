@@ -91,6 +91,9 @@ describe('dashboard variants', () => {
         a.className.includes('bg-blue-600'),
       );
       expect(active.map((a) => a.getAttribute('href'))).toEqual([route]);
+      // The current page is announced as well: exactly one sidebar item, the variant's route.
+      const current = Array.from(sidebar.querySelectorAll('a[aria-current="page"]'));
+      expect(current.map((a) => a.getAttribute('href'))).toEqual([route]);
       expect(doc.querySelector('header h1')?.textContent?.trim()).toBeTruthy();
     },
   );
@@ -174,6 +177,8 @@ describe('customer variants', () => {
         ? `/${FIXTURE_TENANT_SLUG}/my-account`
         : `/${FIXTURE_TENANT_SLUG}/my-account/${tab}`;
     expect(active.map((a) => a.getAttribute('href'))).toEqual([expectedHref]);
+    const current = Array.from(doc.querySelectorAll('nav a[aria-current="page"]'));
+    expect(current.map((a) => a.getAttribute('href'))).toEqual([expectedHref, expectedHref]);
     expect(doc.querySelector('header')).not.toBeNull();
     expect(doc.querySelector('main')).not.toBeNull();
   });

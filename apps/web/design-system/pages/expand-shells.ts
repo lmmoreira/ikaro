@@ -92,7 +92,7 @@ function contentOf(region: string): string {
     openingEnd === -1 || closingStart <= openingEnd
       ? ''
       : trimmed.slice(openingEnd + CHROME_CLOSE.length, closingStart);
-  const body = framed.match(/^\n<!-- ds:content -->\n([\s\S]*)\n<!-- \/ds:content -->\n$/);
+  const body = /^\n<!-- ds:content -->\n([\s\S]*)\n<!-- \/ds:content -->\n$/.exec(framed);
   if (!body) {
     throw new Error(
       `ds:include: the generated frame is malformed (expected ${CONTENT_OPEN} … ${CONTENT_CLOSE} between the two chrome blocks)`,
@@ -118,7 +118,30 @@ function expandRegion(
   return `\n${chrome(parts[0])}\n${CONTENT_OPEN}\n${content}\n${CONTENT_CLOSE}\n${chrome(parts[1])}\n`;
 }
 
+// Any `<!-- ds:include` that `OPEN` does not read as a whole directive (a missing space before `-->`,
+// no `-->` at all) would be left in the page as plain text and the shell silently absent.
+const LOOSE_OPEN = /<!--\s*ds:include\b/g;
+const LOOSE_CLOSE = /<!--\s*\/ds:include\b/g;
+
+function assertWellFormedMarkers(page: string): void {
+  const opens = page.match(LOOSE_OPEN)?.length ?? 0;
+  const strictOpens = page.match(OPEN)?.length ?? 0;
+  if (opens !== strictOpens) {
+    throw new Error(
+      `ds:include: ${opens - strictOpens} directive(s) are malformed; write <!-- ds:include <name> key=value … -->`,
+    );
+  }
+  const closes = page.match(LOOSE_CLOSE)?.length ?? 0;
+  const strictCloses = page.split(CLOSE).length - 1;
+  if (closes !== strictCloses) {
+    throw new Error(
+      `ds:include: ${closes - strictCloses} closing marker(s) are malformed; write ${CLOSE}`,
+    );
+  }
+}
+
 export function expandPage(page: string, catalog: ShellCatalog): string {
+  assertWellFormedMarkers(page);
   let output = '';
   let cursor = 0;
   OPEN.lastIndex = 0;
