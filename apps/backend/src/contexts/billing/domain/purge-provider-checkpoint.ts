@@ -1,7 +1,7 @@
 import {
   PURGE_PROVIDER_MAX_ATTEMPTS,
   PURGE_PROVIDER_RETRY_DELAY_MS,
-  PURGE_PROVIDER_UNVERIFIED_ID_CAP,
+  PURGE_PROVIDER_UNVERIFIED_TRACK_CAP,
 } from './billing-constants';
 
 /**
@@ -28,17 +28,13 @@ export interface PurgeProviderCheckpoint {
   found: number;
   /** Payments this step recorded (the provider said paid and the fact was applied). */
   paid: number;
-  /** Charges the provider says are paid but the local state refused: the first ones met, capped for the warning. */
-  paymentUnverifiedIds: string[];
   /**
-   * How many such charges the step found: the largest count any one pass saw, so a charge met again
-   * on the next pass is never counted twice, and no id has to be kept beyond the cap.
+   * Charges the provider says are paid but the local state refused, each once: a charge met again on
+   * a later pass is the same entry, so the total is exact however the set changes between passes.
    */
-  paymentUnverifiedTotal: number;
-  /** Such charges counted in the pass in progress; reset when a pass ends. */
-  passUnverified: number;
-  /** The highest charge id counted in the pass in progress: a pass walks ids in ascending order. */
-  passUnverifiedLastId: string | null;
+  paymentUnverifiedIds: string[];
+  /** More than the tracking cap were found: the total is then a lower bound. */
+  paymentUnverifiedOverflow: boolean;
 }
 
 export function newCheckpoint(startedAt: Date, found: number): PurgeProviderCheckpoint {
@@ -50,10 +46,8 @@ export function newCheckpoint(startedAt: Date, found: number): PurgeProviderChec
     startedAt: startedAt.toISOString(),
     found,
     paid: 0,
-    passUnverified: 0,
-    passUnverifiedLastId: null,
     paymentUnverifiedIds: [],
-    paymentUnverifiedTotal: 0,
+    paymentUnverifiedOverflow: false,
   };
 }
 
@@ -74,11 +68,7 @@ export function parseCheckpoint(
     found: raw.found,
     paid: typeof raw.paid === 'number' ? raw.paid : 0,
     paymentUnverifiedIds: ids,
-    paymentUnverifiedTotal:
-      typeof raw.paymentUnverifiedTotal === 'number' ? raw.paymentUnverifiedTotal : ids.length,
-    passUnverified: typeof raw.passUnverified === 'number' ? raw.passUnverified : 0,
-    passUnverifiedLastId:
-      typeof raw.passUnverifiedLastId === 'string' ? raw.passUnverifiedLastId : null,
+    paymentUnverifiedOverflow: raw.paymentUnverifiedOverflow === true,
   };
 }
 
@@ -86,28 +76,16 @@ export function withUnverifiedPayment(
   checkpoint: PurgeProviderCheckpoint,
   chargeId: string,
 ): PurgeProviderCheckpoint {
-  // A pass meets each charge once, in ascending id order: one already counted in this pass is a replay.
-  if (checkpoint.passUnverifiedLastId !== null && chargeId <= checkpoint.passUnverifiedLastId) {
-    return checkpoint;
+  if (checkpoint.paymentUnverifiedIds.includes(chargeId)) return checkpoint;
+  if (checkpoint.paymentUnverifiedIds.length >= PURGE_PROVIDER_UNVERIFIED_TRACK_CAP) {
+    return checkpoint.paymentUnverifiedOverflow
+      ? checkpoint
+      : { ...checkpoint, paymentUnverifiedOverflow: true };
   }
-  const passUnverified = checkpoint.passUnverified + 1;
-  const keep =
-    checkpoint.paymentUnverifiedIds.length < PURGE_PROVIDER_UNVERIFIED_ID_CAP &&
-    !checkpoint.paymentUnverifiedIds.includes(chargeId);
   return {
     ...checkpoint,
-    paymentUnverifiedIds: keep
-      ? [...checkpoint.paymentUnverifiedIds, chargeId]
-      : checkpoint.paymentUnverifiedIds,
-    paymentUnverifiedTotal: Math.max(checkpoint.paymentUnverifiedTotal, passUnverified),
-    passUnverified,
-    passUnverifiedLastId: chargeId,
+    paymentUnverifiedIds: [...checkpoint.paymentUnverifiedIds, chargeId],
   };
-}
-
-/** A pass ended: the next one counts again from zero. */
-export function endUnverifiedPass(checkpoint: PurgeProviderCheckpoint): PurgeProviderCheckpoint {
-  return { ...checkpoint, passUnverified: 0, passUnverifiedLastId: null };
 }
 
 /** The wait after `completedPasses` complete passes: 2, 4, 8, 16 s for the defaults. */

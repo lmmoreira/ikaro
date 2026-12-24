@@ -10,6 +10,7 @@ import type {
   TenantPurgeWorkSession,
 } from '../../../../shared/purge/tenant-purge-work.types';
 import {
+  PURGE_PROVIDER_UNVERIFIED_ID_CAP,
   PURGE_PROVIDER_CHARGE_RESERVE_MS,
   PURGE_PROVIDER_OUTAGE_STREAK,
   PURGE_PROVIDER_PAGE_SIZE,
@@ -21,7 +22,6 @@ import {
   parseCheckpoint,
   type PurgeProviderCheckpoint,
   retryDelayMs,
-  endUnverifiedPass,
   withUnverifiedPayment,
 } from '../../domain/purge-provider-checkpoint';
 import type { Charge } from '../../domain/charge.aggregate';
@@ -207,11 +207,11 @@ export class PurgeProviderTenantDataUseCase {
     state: PurgeProviderCheckpoint,
     empty: boolean,
   ): Promise<{ state: PurgeProviderCheckpoint; empty: boolean }> {
-    if (empty) return { state: endUnverifiedPass(state), empty };
+    if (empty) return { state: state, empty };
     // Nothing unresolved is left (every charge settled): no attempt is spent and nothing is waited for.
     if ((await this.charges.listPurgeUnresolvedByTenant(tenantId, null, 1)).length === 0) {
       return {
-        state: { ...endUnverifiedPass(state), afterId: null, notBefore: null },
+        state: { ...state, afterId: null, notBefore: null },
         empty: true,
       };
     }
@@ -220,7 +220,7 @@ export class PurgeProviderTenantDataUseCase {
       ? new Date(this.clock.now().getTime() + retryDelayMs(completedPasses)).toISOString()
       : null;
     return {
-      state: { ...endUnverifiedPass(state), completedPasses, afterId: null, notBefore },
+      state: { ...state, completedPasses, afterId: null, notBefore },
       empty,
     };
   }
@@ -230,9 +230,9 @@ export class PurgeProviderTenantDataUseCase {
     state: PurgeProviderCheckpoint,
     chargeId: string,
   ): PurgeProviderCheckpoint {
-    // One line per charge, not one per pass: only a charge that raises the total is new.
+    // One line per charge, not one per pass: only a charge not yet tracked is new.
     const next = withUnverifiedPayment(state, chargeId);
-    if (next.paymentUnverifiedTotal > state.paymentUnverifiedTotal) {
+    if (next.paymentUnverifiedIds.length > state.paymentUnverifiedIds.length) {
       this.logger.warn(
         'billing_purge_payment_unverified: reconcile by hand before any cancel or refund',
         {
@@ -272,8 +272,9 @@ export class PurgeProviderTenantDataUseCase {
         warning: 'OPEN_CHARGES_NOT_CANCELLED',
         chargeIds: unresolved.ids,
         totalUnresolved: unresolved.total,
-        paymentUnverifiedIds: state.paymentUnverifiedIds,
-        totalPaymentUnverified: state.paymentUnverifiedTotal,
+        paymentUnverifiedIds: state.paymentUnverifiedIds.slice(0, PURGE_PROVIDER_UNVERIFIED_ID_CAP),
+        totalPaymentUnverified: state.paymentUnverifiedIds.length,
+        ...(state.paymentUnverifiedOverflow ? { totalPaymentUnverifiedIsLowerBound: true } : {}),
       },
     };
   }

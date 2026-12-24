@@ -1,65 +1,61 @@
-import { PURGE_PROVIDER_UNVERIFIED_ID_CAP } from './billing-constants';
+import { PURGE_CHECKPOINT_MAX_BYTES } from '../../../shared/purge/tenant-purge-kit.constants';
+import { PURGE_PROVIDER_UNVERIFIED_TRACK_CAP } from './billing-constants';
 import {
-  endUnverifiedPass,
   newCheckpoint,
   parseCheckpoint,
   withUnverifiedPayment,
   type PurgeProviderCheckpoint,
 } from './purge-provider-checkpoint';
 
-const idAt = (n: number): string => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+const idAt = (n: number): string => `01a2a981-c876-7a43-a939-${String(n).padStart(12, '0')}`;
 
-/** One pass that meets the given charges in ascending id order, then ends. */
-const pass = (start: PurgeProviderCheckpoint, ids: number[]): PurgeProviderCheckpoint => {
-  let state = start;
-  for (const n of [...ids].sort((a, b) => a - b)) state = withUnverifiedPayment(state, idAt(n));
-  return endUnverifiedPass(state);
-};
+const meet = (start: PurgeProviderCheckpoint, ids: number[]): PurgeProviderCheckpoint =>
+  ids.reduce((state, n) => withUnverifiedPayment(state, idAt(n)), start);
+
 const range = (from: number, to: number): number[] =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 describe('withUnverifiedPayment', () => {
-  const cap = PURGE_PROVIDER_UNVERIFIED_ID_CAP;
+  const cap = PURGE_PROVIDER_UNVERIFIED_TRACK_CAP;
   const fresh = (): PurgeProviderCheckpoint => newCheckpoint(new Date('2026-01-01T00:00:00Z'), 0);
 
-  it('keeps the ids up to the cap and counts every charge beyond it', () => {
-    const state = pass(fresh(), range(1, cap + 3));
+  it('tracks each charge once however many passes meet it', () => {
+    let state = fresh();
+    for (let pass = 0; pass < 5; pass += 1) state = meet(state, range(1, 60));
+
+    expect(state.paymentUnverifiedIds).toHaveLength(60);
+    expect(state.paymentUnverifiedOverflow).toBe(false);
+  });
+
+  it('counts every charge when the unverified set changes between passes', () => {
+    // pass 1 sees A (unverified) while B is unavailable; pass 2 sees B while A is unavailable
+    const state = meet(meet(fresh(), [2]), [1]);
+
+    expect(state.paymentUnverifiedIds).toEqual([idAt(2), idAt(1)]);
+  });
+
+  it('returns the same checkpoint for a charge already tracked, so nothing is logged again', () => {
+    const state = meet(fresh(), [1, 2]);
+
+    expect(withUnverifiedPayment(state, idAt(1))).toBe(state);
+  });
+
+  it('flags a lower bound beyond the tracking cap and stops growing', () => {
+    const state = meet(fresh(), range(1, cap + 5));
 
     expect(state.paymentUnverifiedIds).toHaveLength(cap);
-    expect(state.paymentUnverifiedTotal).toBe(cap + 3);
+    expect(state.paymentUnverifiedOverflow).toBe(true);
+    expect(withUnverifiedPayment(state, idAt(cap + 9))).toBe(state);
   });
 
-  it('counts a charge once however many passes meet it, over the cap included', () => {
-    let state = fresh();
-    for (let n = 0; n < 5; n += 1) state = pass(state, range(1, cap + 3));
+  it('keeps a full checkpoint inside the kit budget', () => {
+    const state = meet(fresh(), range(1, cap + 5));
 
-    expect(state.paymentUnverifiedTotal).toBe(cap + 3);
-  });
-
-  it('counts a lower-id charge that first becomes unverified on a later pass', () => {
-    let state = pass(fresh(), range(10, 10 + cap + 1));
-    state = pass(state, [1, ...range(10, 10 + cap + 1)]);
-
-    expect(state.paymentUnverifiedTotal).toBe(cap + 3);
-  });
-
-  it('raises the total only when a charge is new, which is when the step logs it', () => {
-    const first = pass(fresh(), [1, 2]);
-    const met = withUnverifiedPayment(withUnverifiedPayment(first, idAt(1)), idAt(2));
-    const grown = withUnverifiedPayment(met, idAt(3));
-
-    expect(met.paymentUnverifiedTotal).toBe(first.paymentUnverifiedTotal);
-    expect(grown.paymentUnverifiedTotal).toBe(3);
-  });
-
-  it('ignores a charge replayed inside the same pass', () => {
-    const once = withUnverifiedPayment(fresh(), idAt(5));
-
-    expect(withUnverifiedPayment(once, idAt(5))).toBe(once);
+    expect(Buffer.byteLength(JSON.stringify(state))).toBeLessThan(PURGE_CHECKPOINT_MAX_BYTES);
   });
 
   it('survives the checkpoint round trip', () => {
-    const state = withUnverifiedPayment(pass(fresh(), range(1, cap + 2)), idAt(1));
+    const state = meet(fresh(), range(1, cap + 2));
 
     expect(parseCheckpoint(JSON.parse(JSON.stringify(state)))).toEqual(state);
   });

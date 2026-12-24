@@ -152,6 +152,12 @@ export const PURGE_PROVIDER_WARNING_ID_CAP = 100;
 
 /** Unverified payments remembered in the checkpoint (and so listed in the warning); each also has its own log line. */
 export const PURGE_PROVIDER_UNVERIFIED_ID_CAP = 50;
+/**
+ * Distinct unverified charges the checkpoint tracks, so the total is exact across passes and a
+ * changing set. At 150 ids the checkpoint is about 6 KB of its 8 KB budget; a tenant has one charge
+ * per period, so more is not a realistic case, and the warning then says the total is a lower bound.
+ */
+export const PURGE_PROVIDER_UNVERIFIED_TRACK_CAP = 150;
 
 /**
  * A delivery starts another charge only with this much budget left: one charge can take up to three
