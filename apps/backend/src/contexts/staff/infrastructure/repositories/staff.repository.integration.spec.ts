@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { StaffBuilder } from '../../../../test/builders/staff/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import { Staff } from '../../domain/staff.aggregate';
 import { StaffEntity } from '../entities/staff.entity';
 import { TypeOrmStaffRepository } from './typeorm-staff.repository';
 
@@ -217,5 +218,58 @@ describe('TypeOrmStaffRepository (integration)', () => {
 
     const count = await repo.countActiveManagersByTenant(tenantId);
     expect(count).toBe(1);
+  });
+  describe('linkGoogleAccount (update-only)', () => {
+    it('writes the Google link of an existing row and reports true', async () => {
+      const tenantId = '00000000-0000-0000-0000-000000000030';
+      const staff = new StaffBuilder().withTenantId(tenantId).withEmail('link@x.com.br').build();
+      await repo.save(staff);
+
+      staff.linkGoogleAccount('google-sub-m27s08-link', 'Pessoa Ligada');
+      const updated = await repo.linkGoogleAccount(staff);
+
+      expect(updated).toBe(true);
+      const found = await repo.findByTenantAndOAuthId(tenantId, 'google-sub-m27s08-link');
+      expect(found?.name).toBe('Pessoa Ligada');
+    });
+
+    it('returns false and inserts nothing when the row was deleted after it was read', async () => {
+      const tenantId = '00000000-0000-0000-0000-000000000031';
+      const staff = new StaffBuilder().withTenantId(tenantId).withEmail('gone@x.com.br').build();
+      await repo.save(staff);
+      await dataSource.query(`DELETE FROM "staff"."staff" WHERE "id" = $1`, [staff.id]);
+
+      staff.linkGoogleAccount('google-sub-m27s08-gone', 'Pessoa Apagada');
+      const updated = await repo.linkGoogleAccount(staff);
+
+      expect(updated).toBe(false);
+      expect(await repo.findById(staff.id, tenantId)).toBeNull();
+    });
+
+    it('updates only the row of the given tenant', async () => {
+      const staff = new StaffBuilder()
+        .withTenantId('00000000-0000-0000-0000-000000000032')
+        .withEmail('iso@x.com.br')
+        .build();
+      await repo.save(staff);
+      // The same id read as another tenant's row: the tenant filter must keep the UPDATE away.
+      const sameIdOtherTenant = Staff.reconstitute({
+        id: staff.id,
+        tenantId: '00000000-0000-0000-0000-000000000033',
+        googleOAuthId: null,
+        name: staff.name,
+        email: staff.email,
+        role: staff.role,
+        isActive: staff.isActive,
+        invitedBy: null,
+        deactivatedBy: null,
+        createdAt: staff.createdAt,
+        updatedAt: staff.updatedAt,
+      });
+      sameIdOtherTenant.linkGoogleAccount('google-sub-m27s08-iso', 'Outro Tenant');
+
+      expect(await repo.linkGoogleAccount(sameIdOtherTenant)).toBe(false);
+      expect((await repo.findById(staff.id, staff.tenantId))?.googleOAuthId).toBeNull();
+    });
   });
 });

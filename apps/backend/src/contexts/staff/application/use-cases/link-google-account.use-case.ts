@@ -47,9 +47,9 @@ export class LinkGoogleAccountUseCase {
     }
 
     staff.linkGoogleAccount(dto.googleOAuthId, dto.name);
-    await this.txManager.run(async () => {
-      await this.staffRepo.save(staff);
-    });
+    // Update-only, never `save()`: a row a tenant purge erased after the read above stays erased.
+    const linked = await this.txManager.run(() => this.staffRepo.linkGoogleAccount(staff));
+    if (!linked) throw new StaffNotFoundError(staffId);
 
     return { staffId: staff.id, tenantId: staff.tenantId, role: staff.role };
   }

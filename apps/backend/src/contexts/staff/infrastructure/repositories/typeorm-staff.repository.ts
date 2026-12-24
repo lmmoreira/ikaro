@@ -116,6 +116,31 @@ export class TypeOrmStaffRepository implements IStaffRepository {
     await drainDomainEvents(staff, this.outboxPublisher);
   }
 
+  async linkGoogleAccount(staff: Staff): Promise<boolean> {
+    const manager = getActiveEntityManager() ?? this.repo.manager;
+    try {
+      const result = await manager
+        .createQueryBuilder()
+        .update(StaffEntity)
+        .set({
+          googleOAuthId: staff.googleOAuthId,
+          name: staff.name,
+          updatedAt: staff.updatedAt,
+        })
+        .where('id = :id AND tenant_id = :tenantId', { id: staff.id, tenantId: staff.tenantId })
+        .execute();
+      return (result.affected ?? 0) > 0;
+    } catch (err) {
+      if (
+        err instanceof QueryFailedError &&
+        (err as QueryFailedError & { code: string }).code === '23505'
+      ) {
+        throw new StaffAlreadyExistsError(staff.email.address);
+      }
+      throw err;
+    }
+  }
+
   private toDomain(entity: StaffEntity): Staff {
     return Staff.reconstitute({
       id: entity.id,

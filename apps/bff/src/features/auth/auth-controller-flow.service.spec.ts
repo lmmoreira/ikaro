@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   NotFoundException,
@@ -464,6 +465,82 @@ describe('AuthControllerFlowService', () => {
 
       expect(res.redirect).toHaveBeenCalledWith(
         'http://localhost:3000/auth/error?reason=account-linked-elsewhere&tenantSlug=lavacar-bh',
+      );
+    });
+
+    it('redirects staff logins to invite-not-found when the record was erased before it could be linked (404, a tenant purge)', async () => {
+      const backendHttp = makeBackendHttp({
+        get: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: TENANT_ID_A,
+            slug: 'lavacar-bh',
+            name: 'Lavacar BH',
+            locale: 'pt-BR',
+          })
+          .mockResolvedValueOnce({
+            staffId: STAFF_ID_A,
+            email: 'gerente@lavacar.com.br',
+            role: 'MANAGER',
+            isActive: true,
+            googleOAuthId: 'different-google-sub',
+          }),
+        post: jest.fn().mockRejectedValueOnce(new NotFoundException()),
+      });
+      const service = makeService(backendHttp);
+      const res = makeRes();
+
+      await service.handleGoogleCallback(
+        {
+          googleOAuthId: 'google-sub-staff-123',
+          email: 'gerente@lavacar.com.br',
+          name: 'Carlos Gerente',
+          tenantSlug: 'lavacar-bh',
+          loginType: 'staff',
+        } as GoogleProfile,
+        res,
+      );
+
+      expect(res.redirect).toHaveBeenCalledWith(
+        'http://localhost:3000/auth/error?reason=invite-not-found&tenantSlug=lavacar-bh',
+      );
+    });
+
+    it('keeps redirecting staff logins to staff-deactivated when Google linking fails with 403', async () => {
+      const backendHttp = makeBackendHttp({
+        get: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: TENANT_ID_A,
+            slug: 'lavacar-bh',
+            name: 'Lavacar BH',
+            locale: 'pt-BR',
+          })
+          .mockResolvedValueOnce({
+            staffId: STAFF_ID_A,
+            email: 'gerente@lavacar.com.br',
+            role: 'MANAGER',
+            isActive: true,
+            googleOAuthId: 'different-google-sub',
+          }),
+        post: jest.fn().mockRejectedValueOnce(new ForbiddenException()),
+      });
+      const service = makeService(backendHttp);
+      const res = makeRes();
+
+      await service.handleGoogleCallback(
+        {
+          googleOAuthId: 'google-sub-staff-123',
+          email: 'gerente@lavacar.com.br',
+          name: 'Carlos Gerente',
+          tenantSlug: 'lavacar-bh',
+          loginType: 'staff',
+        } as GoogleProfile,
+        res,
+      );
+
+      expect(res.redirect).toHaveBeenCalledWith(
+        'http://localhost:3000/auth/error?reason=staff-deactivated&tenantSlug=lavacar-bh',
       );
     });
 

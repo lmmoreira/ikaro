@@ -282,6 +282,8 @@ Owned by: **Staff Context** (`src/contexts/staff/`)
 | **INDEX** | (tenant_id, email) — `IDX_staff_staff_tenant_email` | Plain index beside the `UQ_staff_tenant_email` unique (created by the first migration) |
 | **INDEX** | (tenant_id, google_oauth_id) — `IDX_staff_staff_tenant_oauth` | Plain (non-partial) OAuth lookup beside the partial unique above |
 
+Tenant purge (UC-132, M27-S08): the schema's tables are erased in the order of `STAFF_PURGE_TABLES` (`src/contexts/staff/domain/staff-purge-tables.ts`). It lists every table of this schema (no foreign key leaves or enters the schema; Booking's `created_by_staff_id`, `ref_id` and `owner_staff_id` are plain UUID columns erased by the BOOKING step), and `typeorm-staff-tenant-eraser.repository.integration.spec.ts` fails if a table or a foreign-key order is missing from it. A new `staff` table is added to the list in the same change. Deleting `WHERE tenant_id = $1` leaves the same Google account's rows at other tenants untouched. No `StaffDeactivated` event is published, so Booking's staff-deactivation cascade never runs against a tenant being erased. The Google link (`google_oauth_id`, `name`) is written by an update-only statement, so a row erased meanwhile is never re-created.
+
 ---
 
 ## Schema: `booking`

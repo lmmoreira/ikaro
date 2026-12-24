@@ -15,6 +15,7 @@ import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing
 import { StaffEntityBuilder } from '../../../../test/builders/staff';
 import { StaffEntity } from '../entities/staff.entity';
 import { StaffModule } from '../../staff.module';
+import { IStaffRepository, STAFF_REPOSITORY } from '../../application/ports/staff-repository.port';
 import { InternalApiGuard } from '../../../../shared/guards/internal-api.guard';
 import { testConfigModule } from '../../../../test/utils/test-config-module';
 
@@ -333,6 +334,42 @@ describe('InternalStaffController (integration) — auth-flow endpoints', () => 
         .expect(403);
 
       expect(body.status).toBe(403);
+    });
+
+    it('answers 404 and re-creates no row when the staff row is erased between the read and the write (a tenant purge)', async () => {
+      const tenantId = '10000000-0000-4000-8000-000000000074';
+      const entity = new StaffEntityBuilder()
+        .withTenantId(tenantId)
+        .withEmail('erased-link@lavacar.com.br')
+        .withRole('MANAGER')
+        .withIsActive(true)
+        .build();
+      await ds.getRepository(StaffEntity).save(entity);
+      const repo = app.get<IStaffRepository>(STAFF_REPOSITORY);
+      const realFindById = repo.findById.bind(repo);
+      // The purge's delete lands after the use case read the row and before it writes it.
+      const spy = jest.spyOn(repo, 'findById').mockImplementation(async (id, tenant) => {
+        const found = await realFindById(id, tenant);
+        await ds.query(`DELETE FROM "staff"."staff" WHERE "tenant_id" = $1`, [tenantId]);
+        return found;
+      });
+
+      try {
+        await request(app.getHttpServer())
+          .post(`/internal/staff/${entity.id}/link-google`)
+          .set('X-Internal-Key', INTERNAL_KEY)
+          .send({
+            tenantId,
+            googleOAuthId: 'google-sub-erased-link',
+            email: 'erased-link@lavacar.com.br',
+            name: 'Gerente Apagado',
+          })
+          .expect(404);
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(await ds.getRepository(StaffEntity).countBy({ tenantId })).toBe(0);
     });
 
     it('tenant isolation: cannot link google account for staff from a different tenant (404)', async () => {
