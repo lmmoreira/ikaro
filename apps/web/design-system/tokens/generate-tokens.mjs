@@ -1,31 +1,15 @@
 // Writes (or, with --check, verifies) the generated token stylesheets in `design-system/tokens/`.
-// The generator is TypeScript that imports app code, so Vite's module runner loads it with the
-// plugins and aliases the unit tests use (the `@/` alias and the `next/font/google` stub).
-// `runnerImport` ignores a config file, so those two parts are read from the vitest config and
-// passed in directly.
+// The generator is TypeScript that imports app code, so `../run-ts.mjs` loads it with the plugins
+// and aliases the unit tests use.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { loadConfigFromFile, runnerImport } from 'vite';
+import { join } from 'node:path';
+import { importTs, repoRoot, webRoot } from '../run-ts.mjs';
 
-const webRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const outputDir = join(webRoot, '..', '..', 'design-system', 'tokens');
+const outputDir = join(repoRoot, 'design-system', 'tokens');
 const check = process.argv.includes('--check');
 
-const loaded = await loadConfigFromFile(
-  { command: 'serve', mode: 'test' },
-  join(webRoot, 'vitest.config.ts'),
-);
-if (!loaded) throw new Error('apps/web/vitest.config.ts not found');
-const { module } = await runnerImport(
-  join(webRoot, 'design-system/tokens/generate-token-files.ts'),
-  {
-    root: webRoot,
-    plugins: loaded.config.plugins,
-    resolve: { alias: loaded.config.resolve?.alias },
-  },
-);
+const module = await importTs('design-system/tokens/generate-token-files.ts');
 const inputs = {
   globalsCss: readFileSync(join(webRoot, 'app/globals.css'), 'utf8'),
   tailwindThemeCss: readFileSync(
