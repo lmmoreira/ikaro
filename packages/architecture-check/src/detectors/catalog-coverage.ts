@@ -47,10 +47,14 @@ function isComponent(path: string): boolean {
   return COMPONENT_FILE.test(path) && !SPEC_FILE.test(path);
 }
 
-// The repository-relative path of a project source file (a fixture project roots paths elsewhere).
+// The repository-relative path of an entry file directly inside the entries folder (a fixture
+// project roots paths elsewhere). Storybook, the entry spec and the HTML generator read only the
+// immediate children of that folder, so a nested file never counts as coverage here either.
 function relativeEntryPath(absolute: string): string | undefined {
   const index = absolute.indexOf(ENTRY_FOLDER);
-  return index < 0 ? undefined : absolute.slice(index);
+  if (index < 0) return undefined;
+  const path = absolute.slice(index);
+  return path.slice(ENTRY_FOLDER.length).includes('/') ? undefined : path;
 }
 
 // `entry.stories.tsx` is the entry's sibling: a change to either one counts as reviewing it.

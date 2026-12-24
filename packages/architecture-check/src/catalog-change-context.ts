@@ -9,6 +9,12 @@ function lines(output: string): string[] {
   return output.split('\n').filter((line) => line.length > 0);
 }
 
+// `-z` prints paths verbatim, NUL separated: without it git quotes and escapes a path with an
+// unusual character, which would then match no file.
+function paths(output: string): string[] {
+  return output.split('\0').filter((path) => path.length > 0);
+}
+
 function baselineAt(git: GitRunner, base: string): string[] | null {
   if (lines(git(['ls-tree', '--name-only', base, '--', CATALOG_BASELINE_FILE])).length === 0) {
     return null;
@@ -34,8 +40,8 @@ export function resolveCatalogChangeContext(git: GitRunner, ci: boolean): Catalo
     return { status: 'unresolved', ci };
   }
   const changedFiles = [
-    ...lines(git(['diff', '--name-only', base])),
-    ...lines(git(['ls-files', '--others', '--exclude-standard'])),
+    ...paths(git(['diff', '--name-only', '-z', base])),
+    ...paths(git(['ls-files', '--others', '--exclude-standard', '-z'])),
   ];
   return { status: 'resolved', changedFiles, baseBaseline: baselineAt(git, base) };
 }

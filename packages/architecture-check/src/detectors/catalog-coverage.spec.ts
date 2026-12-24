@@ -98,6 +98,16 @@ describe('checkCatalogCoverage', () => {
       );
     });
 
+    it('does not count an entry nested in a subfolder, which the catalog never reads', () => {
+      const project = fixtureProject({
+        [`/repo/${ENTRIES}/nested/button.entry.ts`]: entrySource([BUTTON]),
+      });
+
+      const result = checkCatalogCoverage(project, policy());
+
+      expect(messages(result.findings)).toEqual([expect.stringContaining('no catalog entry')]);
+    });
+
     it.each([
       ['no codePaths', `export const entry = { name: 'X' };`],
       ['a computed codePath', `const p = 'a'; export const entry = { codePaths: [p] };`],
