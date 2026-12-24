@@ -28,7 +28,9 @@ describe('PickerLoadError', () => {
     const { container, rerender } = render(
       <PickerLoadError message="x" onRetry={vi.fn()} retryLabel="r" variant="dashboard" />,
     );
-    expect(container.querySelector('.border-red-300.bg-red-50.rounded-lg')).not.toBeNull();
+    expect(
+      container.querySelector('.border-destructive-border.bg-destructive-tint.rounded-lg'),
+    ).not.toBeNull();
     expect(container.querySelector('[style*="--ba-radius"]')).toBeNull();
 
     rerender(<PickerLoadError message="x" onRetry={vi.fn()} retryLabel="r" variant="hotsite" />);

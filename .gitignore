@@ -72,3 +72,6 @@ __pycache__/
 *.pyc
 
 apps/web/next-env.d.ts
+
+# TD78 Story 6: the built component catalog (pnpm design-system:catalog:build); built on demand, never committed
+apps/web/storybook-static/

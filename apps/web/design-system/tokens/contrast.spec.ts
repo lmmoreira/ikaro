@@ -87,32 +87,48 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
   // A change detector, not a proof: it reads the string literals of the shared UI primitives and
   // fails on a text token that meets a surface token in one class list and is in neither the
   // inventory nor the reviewed-exempt list. A new combination has to be classified here.
-  it('every text and surface token combination in the shared ui primitives is inventoried', () => {
-    const tokens =
-      'foreground|muted-foreground|subtle-foreground|primary-foreground|secondary-foreground|accent-foreground|destructive-foreground|popover-foreground|card-foreground|primary|destructive|secondary|muted|accent|popover|card|background|destructive-tint|surface-app';
-    const textClass = new RegExp(`(?<![-\\w])(?:[\\w\\[\\]=:-]+:)?text-(${tokens})(?![-\\w])`, 'g');
+  const TOKENS =
+    'foreground|muted-foreground|subtle-foreground|primary-foreground|secondary-foreground|accent-foreground|destructive-foreground|popover-foreground|card-foreground|primary|destructive|secondary|muted|accent|popover|card|background|destructive-tint|destructive-border|destructive-text|success-tint|success-border|success-text|surface-app';
+  const known = new Set([
+    ...TOKEN_PAIRS.map((p) => `${p.foreground.token.slice(2)}|${p.background.token.slice(2)}`),
+    ...Object.keys(REVIEWED_NOT_PAIRS),
+  ]);
+
+  function unclassifiedCombinations(file: string, source: string): string[] {
+    const textClass = new RegExp(`(?<![-\\w])(?:[\\w\\[\\]=:-]+:)?text-(${TOKENS})(?![-\\w])`, 'g');
     const surfaceClass = new RegExp(
-      `(?<![-\\w])(?:[\\w\\[\\]=:-]+:)?bg-(${tokens})(?:/\\d+)?(?![-\\w])`,
+      `(?<![-\\w])(?:[\\w\\[\\]=:-]+:)?bg-(${TOKENS})(?:/\\d+)?(?![-\\w])`,
       'g',
     );
-    const known = new Set([
-      ...TOKEN_PAIRS.map((p) => `${p.foreground.token.slice(2)}|${p.background.token.slice(2)}`),
-      ...Object.keys(REVIEWED_NOT_PAIRS),
-    ]);
+    const found: string[] = [];
+    for (const classList of classLists(source)) {
+      for (const [, text] of classList.matchAll(textClass)) {
+        for (const [, surface] of classList.matchAll(surfaceClass)) {
+          if (!known.has(`${text}|${surface}`))
+            found.push(`${file}: text-${text} on bg-${surface}`);
+        }
+      }
+    }
+    return found;
+  }
+
+  it('every text and surface token combination in the shared ui primitives is inventoried', () => {
     const uiDir = join(webRoot, 'shared/components/ui');
     const unclassified: string[] = [];
     for (const file of readdirSync(uiDir).filter(
       (f) => f.endsWith('.tsx') && !f.endsWith('.spec.tsx'),
     )) {
-      for (const classList of classLists(readFileSync(join(uiDir, file), 'utf8'))) {
-        for (const [, text] of classList.matchAll(textClass)) {
-          for (const [, surface] of classList.matchAll(surfaceClass)) {
-            if (!known.has(`${text}|${surface}`))
-              unclassified.push(`${file}: text-${text} on bg-${surface}`);
-          }
-        }
-      }
+      unclassified.push(...unclassifiedCombinations(file, readFileSync(join(uiDir, file), 'utf8')));
     }
     expect(unclassified).toEqual([]);
+  });
+
+  it('fails on an unlisted combination of a new token (negative control)', () => {
+    expect(
+      unclassifiedCombinations('probe.tsx', "const a = 'text-success-text bg-destructive-tint';"),
+    ).toEqual(['probe.tsx: text-success-text on bg-destructive-tint']);
+    expect(
+      unclassifiedCombinations('probe.tsx', "const a = 'text-success-text bg-success-tint';"),
+    ).toEqual([]);
   });
 });

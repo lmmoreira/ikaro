@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { classesInStylesheet, unresolvedClasses } from '../../css/stylesheet-classes';
+import { normaliseIds, renderCatalogFiles } from './render-catalog';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../shells/navigation-mock')).navigationMock,
+);
+
+const OUTPUT_DIRECTORY = join(__dirname, '..', '..', '..', '..', '..', 'design-system', 'catalog');
+const STYLESHEET = join(
+  __dirname,
+  '..',
+  '..',
+  '..',
+  '..',
+  '..',
+  'design-system',
+  'css',
+  'prototype.css',
+);
+// `pnpm design-system:catalog-html` sets this and the spec writes the files; every other run compares.
+const WRITE = process.env.DESIGN_SYSTEM_WRITE === '1';
+
+function committedFiles(directory: string): string[] {
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? committedFiles(join(directory, entry.name)).map((path) => join(entry.name, path))
+      : [entry.name],
+  );
+}
+
+// The drift guard for the catalog's HTML equivalents: the committed files are what the real
+// components render now. A component, a token or a story changed without
+// `pnpm design-system:catalog-html` fails here.
+describe('generated catalog HTML', () => {
+  it('equals the committed files (or writes them when DESIGN_SYSTEM_WRITE=1)', () => {
+    const files = renderCatalogFiles();
+    if (WRITE) {
+      for (const file of files) {
+        const target = join(OUTPUT_DIRECTORY, file.path);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, file.content);
+      }
+      return;
+    }
+    for (const file of files) {
+      const target = join(OUTPUT_DIRECTORY, file.path);
+      expect(
+        existsSync(target),
+        `${file.path} is missing: run pnpm design-system:catalog-html`,
+      ).toBe(true);
+      expect(readFileSync(target, 'utf8') === file.content, `${file.path} is stale`).toBe(true);
+    }
+    expect(committedFiles(OUTPUT_DIRECTORY).sort()).toEqual(files.map((file) => file.path).sort());
+  });
+
+  it('is byte-identical on three consecutive runs', () => {
+    const runs = [renderCatalogFiles(), renderCatalogFiles(), renderCatalogFiles()];
+    expect(runs[1]).toEqual(runs[0]);
+    expect(runs[2]).toEqual(runs[0]);
+  });
+
+  it('has one file per story, none empty, and no inline colour or style attribute', () => {
+    const files = renderCatalogFiles().filter((file) => file.path.endsWith('.html'));
+    expect(files.length).toBeGreaterThanOrEqual(25);
+    for (const file of files) {
+      expect(file.content.trim().length, `${file.path} is empty`).toBeGreaterThan(0);
+      expect(file.content, `${file.path} has a style attribute`).not.toMatch(/\sstyle="/);
+      expect(file.content, `${file.path} has a hex colour`).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    }
+  });
+
+  it('keeps an open dialog with its real title and action buttons', () => {
+    const byPath = new Map(renderCatalogFiles().map((file) => [file.path, file.content]));
+    const discard = byPath.get('dialog-family/discard-changes.html') ?? '';
+    expect(discard).toContain('role="alertdialog"');
+    expect(discard).toContain('Descartar alterações?');
+    expect(discard).toContain('Continuar editando');
+    expect(discard).toContain('>Descartar<');
+    const unsaved = byPath.get('dialog-family/unsaved-changes.html') ?? '';
+    expect(unsaved).toContain('role="alertdialog"');
+    expect(unsaved).toContain('Você tem alterações não salvas neste recurso.');
+    const dialog = byPath.get('dialog-family/dialog-open.html') ?? '';
+    expect(dialog).toContain('role="dialog"');
+    expect(dialog).toContain('Detalhes da reserva');
+  });
+
+  it('defines every class it uses in the compiled prototype stylesheet', () => {
+    const known = classesInStylesheet(readFileSync(STYLESHEET, 'utf8'));
+    const missing: Record<string, string[]> = {};
+    for (const file of renderCatalogFiles().filter((f) => f.path.endsWith('.html'))) {
+      const unresolved = unresolvedClasses(file.content, known);
+      if (unresolved.length > 0) missing[file.path] = unresolved;
+    }
+    expect(missing).toEqual({});
+  });
+
+  describe('normaliseIds', () => {
+    it('renames generated ids in order and keeps references to them in step', () => {
+      const html = '<div id="radix-a" aria-labelledby="radix-b"></div><h2 id="radix-b"></h2>';
+      expect(normaliseIds(html)).toBe(
+        '<div id="ds-id-1" aria-labelledby="ds-id-2"></div><h2 id="ds-id-2"></h2>',
+      );
+    });
+  });
+});

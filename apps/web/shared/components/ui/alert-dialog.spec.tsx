@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
 import {
@@ -62,5 +63,35 @@ describe('AlertDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('returns focus to the opener when it is opened from state and has no AlertDialogTrigger', async () => {
+    const user = userEvent.setup();
+    function Parent(): React.JSX.Element {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Abrir
+          </button>
+          <AlertDialog open={open} onOpenChange={setOpen}>
+            <AlertDialogContent>
+              <AlertDialogTitle>Título</AlertDialogTitle>
+              <AlertDialogDescription>Descrição</AlertDialogDescription>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      );
+    }
+    renderWithIntl(<Parent />);
+    const opener = screen.getByRole('button', { name: 'Abrir' });
+
+    await user.click(opener);
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });

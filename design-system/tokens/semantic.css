@@ -25,6 +25,11 @@
   --subtle-foreground: oklch(54% 0.022 261.325);
   --border-strong: oklch(87.2% 0.01 258.338);
   --destructive-tint: oklch(97.1% 0.013 17.38);
+  --destructive-border: oklch(80.8% 0.114 19.571);
+  --destructive-text: oklch(44.4% 0.177 26.899);
+  --success-tint: oklch(98.2% 0.018 155.826);
+  --success-border: oklch(87.1% 0.15 154.449);
+  --success-text: oklch(44.8% 0.119 151.328);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -49,4 +54,9 @@
   --color-subtle-foreground: var(--subtle-foreground);
   --color-border-strong: var(--border-strong);
   --color-destructive-tint: var(--destructive-tint);
+  --color-destructive-border: var(--destructive-border);
+  --color-destructive-text: var(--destructive-text);
+  --color-success-tint: var(--success-tint);
+  --color-success-border: var(--success-border);
+  --color-success-text: var(--success-text);
 }

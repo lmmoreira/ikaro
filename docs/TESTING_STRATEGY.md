@@ -1272,6 +1272,11 @@ The file does more than that import (read it before adding a mock a spec might a
 - Import Node.js built-ins with `node:` prefix (`node:path`, `node:fs`) — bare names are flagged
 - Functions returning CSS custom properties: declare return type as `React.CSSProperties & Record<\`--ba-${string}\`, string>` — never `as React.CSSProperties`
 
+### Component catalog checks (`apps/web/design-system/catalog/`)
+
+- **In CI (the web unit job):** `catalog-entry.spec.ts` (every entry complete, its paths exist), `catalog.spec.tsx` (every story renders and passes axe without contrast; the Button variant and size lists equal `button.tsx`; no raw palette class in the five pilot primitives) and `html/generate-catalog-html.spec.tsx` (the committed HTML equivalents equal what the components render now, byte for byte over three runs, every class resolves in `design-system/css/prototype.css`).
+- **Local only:** `pnpm design-system:catalog:check` builds the Storybook and runs the real-browser checks of `docs/DESIGN_SYSTEM.md` § 11, at 390 and 1280 (axe with colour contrast, Tab order, focus indicator including forced colors, 24 px targets, reduced motion, reflow, dialog focus return). **CI does not run it**: run it before a PR that changes a catalogued component. Run it on the story worktree; it needs no compose stack (it serves the built catalog on port 6007).
+
 ### Axe accessibility testing (hotsite module components)
 
 Every hotsite module component spec must include:

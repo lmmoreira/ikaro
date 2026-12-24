@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/shared/utils/cn';
 
 const buttonVariants = cva(
-  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -17,7 +17,7 @@ const buttonVariants = cva(
         surface: 'border-0 bg-background text-foreground shadow-sm hover:bg-muted',
         // A destructive action that is not the primary one (reject beside approve).
         'destructive-outline':
-          'border border-red-200 bg-background text-red-700 shadow-sm hover:bg-red-50 hover:text-red-700',
+          'border border-destructive-border bg-background text-destructive shadow-sm hover:bg-destructive-tint hover:text-destructive',
         ghost: 'text-primary hover:bg-accent hover:text-accent-foreground',
         // The neutral ghost: an icon or toolbar action that is not the page's accent colour.
         'ghost-muted': 'text-muted-foreground hover:bg-muted hover:text-foreground',

@@ -68,6 +68,8 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
     'select.tsx',
     'filter-chip.tsx',
     'calendar.tsx',
+    'dialog.tsx',
+    'alert-dialog.tsx',
   ]),
   text('--card-foreground', '--card', 'rest', ['card.tsx']),
   text('--popover-foreground', '--popover', 'rest', ['select.tsx']),
@@ -99,6 +101,8 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
   text('--primary', '--accent', 'hover', ['button.tsx']),
   text('--muted-foreground', '--background', 'rest', [
     'button.tsx',
+    'dialog.tsx',
+    'alert-dialog.tsx',
     'calendar.tsx',
     'color-picker.tsx',
     'number-input.tsx',
@@ -116,6 +120,9 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
     usedBy: ['input.tsx', 'color-picker.tsx'],
   },
   text('--destructive', '--background', 'error text and link', ['button.tsx', 'color-picker.tsx']),
+  text('--destructive', '--destructive-tint', 'destructive-outline hover', ['button.tsx']),
+  text('--destructive-text', '--destructive-tint', 'error message', ['feedback-message.tsx']),
+  text('--success-text', '--success-tint', 'success message', ['feedback-message.tsx']),
   text('--primary', '--background', 'link and selected text', ['button.tsx', 'calendar.tsx']),
   nonText('--subtle-foreground', '--background', 'drag handle icon', ['drag-handle.tsx']),
   nonText('--ring', '--background', 'focus ring', [

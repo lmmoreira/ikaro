@@ -62,6 +62,11 @@ const ADDED: Record<string, string> = {
   '--subtle-foreground': 'oklch(54% 0.022 261.325)', // between gray-500 and gray-600, for contrast
   '--border-strong': 'oklch(87.2% 0.01 258.338)', // gray-300
   '--destructive-tint': 'oklch(97.1% 0.013 17.38)', // red-50
+  '--destructive-border': 'oklch(80.8% 0.114 19.571)', // red-300
+  '--destructive-text': 'oklch(44.4% 0.177 26.899)', // red-800
+  '--success-tint': 'oklch(98.2% 0.018 155.826)', // green-50
+  '--success-border': 'oklch(87.1% 0.15 154.449)', // green-300
+  '--success-text': 'oklch(44.8% 0.119 151.328)', // green-800
 };
 
 describe('app/globals.css design tokens', () => {

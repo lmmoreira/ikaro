@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildPrototypeCss } from './build-prototype-css';
 import { generateCssFiles } from './generate-css-files';
+import { classesInStylesheet, unresolvedClasses } from './stylesheet-classes';
 
 const webRoot = join(__dirname, '..', '..');
 const repoRoot = join(webRoot, '..', '..');
@@ -27,18 +28,6 @@ const hotsiteDefaultsCss = readFileSync(
 
 const committedCss = readFileSync(join(designSystem, 'css', 'prototype.css'), 'utf8');
 
-// Every `.class` a selector of the stylesheet names, with the CSS escapes (`\:`, `\/`, `\[`) undone.
-function classesInStylesheet(css: string): Set<string> {
-  const names = new Set<string>();
-  for (const match of css.matchAll(/\.((?:\\.|[A-Za-z0-9_-])+)/g)) {
-    names.add(match[1].replace(/\\(.)/g, '$1'));
-  }
-  return names;
-}
-
-// Classes that carry no rule on purpose: Tailwind marker classes and the icon library's own names.
-const UNSTYLED_BY_DESIGN = /^(group|peer|lucide(-[a-z0-9-]+)?)$/;
-
 function shellFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
@@ -52,24 +41,19 @@ function shellFiles(directory: string): string[] {
 describe('the committed prototype stylesheet', () => {
   it('resolves every class of every generated shell partial', () => {
     const known = classesInStylesheet(committedCss);
-    const missing = new Map<string, string>();
+    const missing: Record<string, string[]> = {};
     for (const file of shellFiles(join(designSystem, 'shells'))) {
-      const html = readFileSync(file, 'utf8');
-      for (const match of html.matchAll(/class="([^"]*)"/g)) {
-        // The serialiser escapes `&`, `<` and `>` in an attribute (`[&>svg]:size-4`).
-        const attribute = match[1]
-          .replace(/&gt;/g, '>')
-          .replace(/&lt;/g, '<')
-          .replace(/&amp;/g, '&');
-        for (const name of attribute.split(/\s+/).filter(Boolean)) {
-          // `group/name` and `group-hover/name` style names are modifiers of a marker class.
-          if (!known.has(name) && !UNSTYLED_BY_DESIGN.test(name) && !name.startsWith('group/')) {
-            missing.set(name, file);
-          }
-        }
-      }
+      const unresolved = unresolvedClasses(readFileSync(file, 'utf8'), known);
+      if (unresolved.length > 0) missing[file] = unresolved;
     }
-    expect(Object.fromEntries(missing)).toEqual({});
+    expect(missing).toEqual({});
+  });
+
+  it('flags a class the stylesheet does not define (negative control)', () => {
+    const known = classesInStylesheet('.flex{display:flex}.gap-2{gap:.5rem}');
+    expect(unresolvedClasses('<p class="flex gap-2 not-a-class group">x</p>', known)).toEqual([
+      'not-a-class',
+    ]);
   });
 
   it('carries the hotsite --ba-* defaults and an Inter face whose file exists', () => {

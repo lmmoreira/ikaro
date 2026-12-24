@@ -107,7 +107,9 @@ describe('ResourceField', () => {
     );
 
     expect(screen.getByTestId('new-schedule-resource-empty')).toHaveAttribute('role', 'alert');
-    expect(screen.getByTestId('new-schedule-resource-empty').className).toContain('bg-red-50');
+    expect(screen.getByTestId('new-schedule-resource-empty').className).toContain(
+      'bg-destructive-tint',
+    );
   });
 
   it('says so when the requirement has no options', () => {
