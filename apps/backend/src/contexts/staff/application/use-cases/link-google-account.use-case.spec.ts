@@ -150,4 +150,43 @@ describe('LinkGoogleAccountUseCase', () => {
     expect(saved!.name).toBe('Gerente Silva');
     expect(saved!.isActive).toBe(true);
   });
+  it('throws StaffNotFoundError when the row was erased after it was read (a tenant purge) and re-creates nothing', async () => {
+    const staff = new StaffBuilder()
+      .withTenantId('10000000-0000-4000-8000-000000000001')
+      .withEmail('gerente@lavacar.com.br')
+      .withRole('MANAGER')
+      .build();
+    await repo.save(staff);
+    const saveCallsBefore = repo.saveCallCount;
+    const realFindById = repo.findById.bind(repo);
+    // The purge's delete lands between the use case's read and its write.
+    jest.spyOn(repo, 'findById').mockImplementation(async (id, tenantId) => {
+      const found = await realFindById(id, tenantId);
+      repo.deleteForTest(id);
+      return found;
+    });
+
+    await expect(
+      useCase.execute(staff.id, {
+        tenantId: '10000000-0000-4000-8000-000000000001',
+        googleOAuthId: 'google-sub-new',
+        email: 'gerente@lavacar.com.br',
+        name: 'Gerente',
+      }),
+    ).rejects.toThrow(StaffNotFoundError);
+
+    expect(repo.saveCallCount).toBe(saveCallsBefore);
+    expect(await realFindById(staff.id, '10000000-0000-4000-8000-000000000001')).toBeNull();
+  });
+  it('the in-memory update-only link refuses a row of another tenant, like the SQL tenant filter', async () => {
+    const staff = new StaffBuilder().withTenantId('10000000-0000-4000-8000-000000000001').build();
+    await repo.save(staff);
+    const sameIdOtherTenant = new StaffBuilder()
+      .withId(staff.id)
+      .withTenantId('10000000-0000-4000-8000-000000000002')
+      .build();
+
+    expect(await repo.linkGoogleAccount(sameIdOtherTenant)).toBe(false);
+    expect(await repo.linkGoogleAccount(staff)).toBe(true);
+  });
 });

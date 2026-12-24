@@ -1,11 +1,12 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
-import { StaffEntityBuilder } from '../../../../test/builders/staff/index';
+import { EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { StaffBuilder, StaffEntityBuilder } from '../../../../test/builders/staff/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { runWithEntityManager } from '../../../../shared/infrastructure/transaction-context';
 import { OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
 import { Staff } from '../../domain/staff.aggregate';
+import { StaffAlreadyExistsError } from '../../domain/errors/staff-domain.error';
 import { StaffEntity } from '../entities/staff.entity';
 import { TypeOrmStaffRepository } from './typeorm-staff.repository';
 
@@ -168,5 +169,64 @@ describe('TypeOrmStaffRepository', () => {
     expect(ormRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'ana@lavacar.com.br', tenantId: 'tenant-1' }),
     );
+  });
+  describe('linkGoogleAccount (update-only)', () => {
+    function updateBuilder(affected: number | undefined) {
+      const builder = {
+        update: jest.fn().mockReturnThis(),
+        set: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ affected }),
+      };
+      const manager = { createQueryBuilder: jest.fn().mockReturnValue(builder) };
+      return { builder, manager: manager as unknown as EntityManager };
+    }
+    const linked = () =>
+      new StaffBuilder().withTenantId('tenant-1').withEmail('ana@lavacar.com.br').build();
+
+    it('updates only the Google link of the row of that tenant and never saves', async () => {
+      const { builder, manager } = updateBuilder(1);
+      const staff = linked();
+      staff.linkGoogleAccount('google-sub-1', 'Ana Silva');
+
+      const result = await runWithEntityManager(manager, () => repo.linkGoogleAccount(staff));
+
+      expect(result).toBe(true);
+      expect(builder.set).toHaveBeenCalledWith({
+        googleOAuthId: 'google-sub-1',
+        name: 'Ana Silva',
+        updatedAt: staff.updatedAt,
+      });
+      expect(builder.where).toHaveBeenCalledWith('id = :id AND tenant_id = :tenantId', {
+        id: staff.id,
+        tenantId: 'tenant-1',
+      });
+      expect(ormRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('maps a unique-key violation (23505) to StaffAlreadyExistsError and rethrows anything else', async () => {
+      const { builder, manager } = updateBuilder(1);
+      const staff = linked();
+      const unique = Object.assign(new QueryFailedError('UPDATE', [], new Error('dup')), {
+        code: '23505',
+      });
+      builder.execute.mockRejectedValueOnce(unique);
+      await expect(
+        runWithEntityManager(manager, () => repo.linkGoogleAccount(staff)),
+      ).rejects.toThrow(StaffAlreadyExistsError);
+
+      const boom = new Error('connection lost');
+      builder.execute.mockRejectedValueOnce(boom);
+      await expect(runWithEntityManager(manager, () => repo.linkGoogleAccount(staff))).rejects.toBe(
+        boom,
+      );
+    });
+
+    it('returns false when the row no longer exists', async () => {
+      const { manager } = updateBuilder(0);
+      const staff = linked();
+
+      expect(await runWithEntityManager(manager, () => repo.linkGoogleAccount(staff))).toBe(false);
+    });
   });
 });

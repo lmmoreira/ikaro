@@ -27,4 +27,11 @@ export interface IStaffRepository {
   findAllByTenant(tenantId: string, filters: StaffFilters): Promise<FindAllByTenantResult>;
   countActiveManagersByTenant(tenantId: string): Promise<number>;
   save(staff: Staff): Promise<void>;
+  /**
+   * Writes the Google link (`google_oauth_id`, `name`, `updated_at`) of an existing row and nothing
+   * else, as one `UPDATE … WHERE id AND tenant_id`. It never inserts: `save()` re-creates a row that
+   * was deleted after the caller read it, which a tenant purge's STAFF step must never see happen
+   * (UC-132, M27-S08). Returns `false` when no row matched.
+   */
+  linkGoogleAccount(staff: Staff): Promise<boolean>;
 }

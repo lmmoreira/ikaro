@@ -67,7 +67,7 @@ UC-022 / UC-025 — one path (handleStaffLogin):
      → finds the staff by email in that tenant (GET /internal/staff/by-email); none → reason=invite-not-found
      → is_active=false → reason=staff-deactivated&tenantSlug=...
      → googleOAuthId not yet linked → POST /internal/staff/:staffId/link-google
-         (422 email-mismatch, 403 staff-deactivated, 409 account-linked-elsewhere → /auth/error)
+         (422 email-mismatch, 403 staff-deactivated, 404 invite-not-found (the record was erased meanwhile), 409 account-linked-elsewhere → /auth/error)
        already linked to this Google account → no link call (normal login)
      → issue JWT cookie → redirect /dashboard → /dashboard/bookings
   Callback without tenantSlug → reason=no-tenant

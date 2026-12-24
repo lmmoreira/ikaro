@@ -12,7 +12,8 @@ import { authLoginLogger, findTenantBySlug } from './auth-login-shared';
 // Split out of auth-controller-flow.service.ts to keep it under the file-length cap — the
 // staff half of handleGoogleCallback's Google OAuth flow.
 
-type StaffLoginFailureReason = 'email-mismatch' | 'staff-deactivated' | 'account-linked-elsewhere';
+type StaffLoginFailureReason =
+  'email-mismatch' | 'staff-deactivated' | 'account-linked-elsewhere' | 'invite-not-found';
 
 export async function handleStaffLogin(
   backendHttp: BackendHttpService,
@@ -96,6 +97,11 @@ async function linkStaffAccountIfNeeded(
 function mapStaffLinkError(err: unknown): StaffLoginFailureReason {
   if (err instanceof HttpException && err.getStatus() === HttpStatus.UNPROCESSABLE_ENTITY) {
     return 'email-mismatch';
+  }
+  // The record vanished between the lookup and the link (a tenant purge erased it): to the person
+  // signing in the invitation no longer exists, the same page a missing record gets.
+  if (err instanceof HttpException && err.getStatus() === HttpStatus.NOT_FOUND) {
+    return 'invite-not-found';
   }
   if (err instanceof HttpException && err.getStatus() === HttpStatus.FORBIDDEN) {
     return 'staff-deactivated';

@@ -10,6 +10,13 @@ export class StaffBuilder {
   private invitedBy: string | null = null;
   private googleOAuthId: string | null = null;
   private provisionedFirstManager = false;
+  private id: string | null = null;
+
+  // Rebuilds the aggregate under a given id: the same id read as another tenant's row.
+  withId(id: string): this {
+    this.id = id;
+    return this;
+  }
 
   withTenantId(tenantId: string): this {
     this.tenantId = tenantId;
@@ -62,6 +69,19 @@ export class StaffBuilder {
     if (this.googleOAuthId) {
       staff.linkGoogleAccount(this.googleOAuthId, this.name);
     }
-    return staff;
+    if (this.id === null) return staff;
+    return Staff.reconstitute({
+      id: this.id,
+      tenantId: staff.tenantId,
+      googleOAuthId: staff.googleOAuthId,
+      name: staff.name,
+      email: staff.email,
+      role: staff.role,
+      isActive: staff.isActive,
+      invitedBy: staff.invitedBy,
+      deactivatedBy: staff.deactivatedBy,
+      createdAt: staff.createdAt,
+      updatedAt: staff.updatedAt,
+    });
   }
 }
