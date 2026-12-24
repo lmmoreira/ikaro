@@ -53,7 +53,7 @@ function build() {
   );
   const sleeper = new AdvancingSleeper(h.clock);
   const useCase = new PurgeProviderTenantDataUseCase(work, settler, h.charges, h.clock, sleeper);
-  return { h, useCase, sleeper, workRepo };
+  return { h, useCase, sleeper, workRepo, settler };
 }
 
 type World = ReturnType<typeof build>;
@@ -153,7 +153,7 @@ describe('PurgeProviderTenantDataUseCase', () => {
     const charge = await openCharge();
     world.h.provider.failCalls('UNAVAILABLE');
 
-    await expect(run()).resolves.toEqual({ status: 'COMPLETED' });
+    await expect(runToCompletion()).resolves.toEqual({ status: 'COMPLETED' });
 
     expect(world.h.provider.cancelCalls).toBe(PURGE_PROVIDER_MAX_ATTEMPTS);
     expect(world.sleeper.waits).toEqual([2_000, 4_000, 8_000, 16_000]);
@@ -180,7 +180,7 @@ describe('PurgeProviderTenantDataUseCase', () => {
   it('a replay of the completed step keeps the warning and calls the provider no more', async () => {
     await openCharge();
     world.h.provider.failCalls('UNAVAILABLE');
-    await run();
+    await runToCompletion();
     const calls = world.h.provider.cancelCalls;
 
     await expect(run()).resolves.toEqual({ status: 'REPLAYED' });
@@ -236,7 +236,7 @@ describe('PurgeProviderTenantDataUseCase', () => {
     world.h.provider.simulatePayment(charge.providerChargeId!, 'PIX');
     jest.spyOn(world.h.applyFact, 'execute').mockResolvedValue('ILLEGAL');
 
-    await run();
+    await runToCompletion();
 
     expect(charge.status).not.toBe('PAID');
     expect(completionData()).toMatchObject({
@@ -394,6 +394,25 @@ describe('PurgeProviderTenantDataUseCase', () => {
       expect(attempted.slice(0, 3)).toEqual(ids);
     });
 
+    it('a crash after the payment was saved and before the count was recovers it as paid on resume', async () => {
+      const charge = await openCharge();
+      world.h.provider.simulatePayment(charge.providerChargeId!, 'PIX');
+      // The real settle runs once, then the process dies before the checkpoint records the payment.
+      const real = world.settler.settle.bind(world.settler);
+      jest.spyOn(world.settler, 'settle').mockImplementationOnce(async (c, correlationId) => {
+        await real(c, correlationId);
+        throw new Error('process died after the payment was saved');
+      });
+
+      await expect(run()).rejects.toThrow('process died');
+      await expect(run()).resolves.toEqual({ status: 'COMPLETED' });
+
+      expect(charge.status).toBe('PAID');
+      expect(completionData()).toMatchObject({
+        counts: { found: 1, cancelled: 0, paid: 1, unresolved: 0 },
+      });
+    });
+
     it('a crash after a pass boundary and before any call does not spend an attempt', async () => {
       await openCharge();
       world.h.provider.failCalls('UNAVAILABLE');
@@ -404,7 +423,7 @@ describe('PurgeProviderTenantDataUseCase', () => {
       await expect(run()).rejects.toThrow('process died');
       expect(world.h.provider.cancelCalls).toBe(1);
       wait.mockRestore();
-      await run();
+      await runToCompletion();
 
       expect(world.h.provider.cancelCalls).toBe(PURGE_PROVIDER_MAX_ATTEMPTS);
     });
@@ -423,7 +442,7 @@ describe('PurgeProviderTenantDataUseCase', () => {
     await expect(runToCompletion()).resolves.toEqual({ status: 'COMPLETED' });
 
     const data = completionData();
-    expect((data?.metadata?.chargeIds as string[]).length).toBe(PURGE_PROVIDER_WARNING_ID_CAP);
+    expect(data?.metadata?.chargeIds as string[]).toHaveLength(PURGE_PROVIDER_WARNING_ID_CAP);
     expect(data?.metadata?.totalUnresolved).toBe(total);
     expect(data?.counts).toMatchObject({ found: total, unresolved: total });
     expect(JSON.stringify(data).length).toBeLessThan(16_384);

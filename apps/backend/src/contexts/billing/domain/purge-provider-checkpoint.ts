@@ -14,6 +14,12 @@ export interface PurgeProviderCheckpoint {
   completedPasses: number;
   /** The last charge id attempted in the pass in progress; `null` before the pass starts. */
   afterId: string | null;
+  /**
+   * The charge being settled right now: saved before its attempt and cleared after, so a crash
+   * between the payment's save and the checkpoint's save is recovered on resume (the charge is
+   * `PAID`: it counts as a payment this step recorded).
+   */
+  inFlightId: string | null;
   /** ISO-8601: no provider call before this instant (the backoff after a complete pass). */
   notBefore: string | null;
   /** ISO-8601: when the first delivery started; the payments at or after it landed while the purge ran. */
@@ -31,6 +37,7 @@ export function newCheckpoint(startedAt: Date, found: number): PurgeProviderChec
   return {
     completedPasses: 0,
     afterId: null,
+    inFlightId: null,
     notBefore: null,
     startedAt: startedAt.toISOString(),
     found,
@@ -51,6 +58,7 @@ export function parseCheckpoint(
   return {
     completedPasses: typeof raw.completedPasses === 'number' ? raw.completedPasses : 0,
     afterId: typeof raw.afterId === 'string' ? raw.afterId : null,
+    inFlightId: typeof raw.inFlightId === 'string' ? raw.inFlightId : null,
     notBefore: typeof raw.notBefore === 'string' ? raw.notBefore : null,
     startedAt: raw.startedAt,
     found: raw.found,

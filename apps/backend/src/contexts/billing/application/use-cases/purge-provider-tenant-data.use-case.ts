@@ -23,6 +23,7 @@ import {
   retryDelayMs,
   withUnverifiedPayment,
 } from '../../domain/purge-provider-checkpoint';
+import type { Charge } from '../../domain/charge.aggregate';
 import { CHARGE_REPOSITORY, IChargeRepository } from '../ports/charge-repository.port';
 import { PurgeProviderChargeSettler } from '../services/purge-provider-charge-settler.service';
 
@@ -90,23 +91,44 @@ export class PurgeProviderTenantDataUseCase {
     input: PurgeProviderTenantDataUseCaseInput,
     session: TenantPurgeWorkSession,
   ): Promise<TenantPurgeWorkFinal> {
-    let state = parseCheckpoint(session.checkpoint);
-    if (state === null) {
-      const found = (await this.readUnresolved(input.tenantId)).total;
-      state = newCheckpoint(this.clock.now(), found);
-      await session.saveCheckpoint({ ...state });
-    }
+    let state = await this.start(input, session);
     // No adapter serves the profile: no provider call can succeed, so no retry is made. The open
     // charges are still cancelled locally, so nobody can pay them meanwhile.
     const hasAdapter = await this.settler.hasAdapter(input.tenantId);
     if (!hasAdapter) await this.settler.cancelOpenLocally(input.tenantId);
+    const delivery = { attempted: 0 };
     while (hasAdapter && attemptsLeft(state)) {
       await this.waitUntilEligible(state, session);
-      const pass = await this.runPass(input, session, state);
+      const pass = await this.runPass(input, session, state, delivery);
       state = pass.state;
+      // The pass counter and its backoff are durable before the wait, so a replacement keeps the pacing.
+      await session.saveCheckpoint({ ...state });
       if (pass.empty) break;
     }
     return this.complete(input, session, state);
+  }
+
+  // The first delivery stores the start; a later one resolves the charge a crash left in flight.
+  private async start(
+    input: PurgeProviderTenantDataUseCaseInput,
+    session: TenantPurgeWorkSession,
+  ): Promise<PurgeProviderCheckpoint> {
+    const stored = parseCheckpoint(session.checkpoint);
+    if (stored === null) {
+      const found = (await this.readUnresolved(input.tenantId)).total;
+      const created = newCheckpoint(this.clock.now(), found);
+      await session.saveCheckpoint({ ...created });
+      return created;
+    }
+    if (stored.inFlightId === null) return stored;
+    const charge = await this.charges.findById(input.tenantId, stored.inFlightId);
+    const resolved = {
+      ...stored,
+      inFlightId: null,
+      paid: stored.paid + (charge?.status === 'PAID' ? 1 : 0),
+    };
+    await session.saveCheckpoint({ ...resolved });
+    return resolved;
   }
 
   // The backoff after a complete pass. A wait longer than the delivery has left ends it with a
@@ -127,11 +149,11 @@ export class PurgeProviderTenantDataUseCase {
     input: PurgeProviderTenantDataUseCaseInput,
     session: TenantPurgeWorkSession,
     start: PurgeProviderCheckpoint,
+    delivery: { attempted: number },
   ): Promise<{ state: PurgeProviderCheckpoint; empty: boolean }> {
     let state = start;
     await this.settler.cancelOpenLocally(input.tenantId);
     let outageStreak = 0;
-    let attempted = 0;
     for (;;) {
       const page = await this.charges.listPurgeUnresolvedByTenant(
         input.tenantId,
@@ -141,20 +163,40 @@ export class PurgeProviderTenantDataUseCase {
       if (page.length === 0) break;
       for (const charge of page) {
         // At least one charge per delivery, so a continuation always makes progress.
-        if (attempted > 0 && session.remainingMs() < PURGE_PROVIDER_CHARGE_RESERVE_MS) {
+        if (delivery.attempted > 0 && session.remainingMs() < PURGE_PROVIDER_CHARGE_RESERVE_MS) {
           session.continueWith({ ...state });
         }
-        const result = await this.settler.settle(charge, input.correlationId);
-        attempted += 1;
-        outageStreak = result.providerDown ? outageStreak + 1 : 0;
-        state = { ...state, afterId: charge.id, paid: state.paid + (result.paid ? 1 : 0) };
-        if (result.paymentUnverified) state = this.recordUnverified(input, state, charge.id);
-        await session.saveCheckpoint({ ...state });
-        if (outageStreak >= PURGE_PROVIDER_OUTAGE_STREAK)
+        const step = await this.attempt(input, session, state, charge);
+        delivery.attempted += 1;
+        state = step.state;
+        outageStreak = step.providerDown ? outageStreak + 1 : 0;
+        if (outageStreak >= PURGE_PROVIDER_OUTAGE_STREAK) {
           return this.endPass(input.tenantId, state, false);
+        }
       }
     }
     return this.endPass(input.tenantId, state, state.afterId === null);
+  }
+
+  // One charge: marked in flight before the call and cleared with the cursor and the payment count
+  // after it, each in its own checkpoint save.
+  private async attempt(
+    input: PurgeProviderTenantDataUseCaseInput,
+    session: TenantPurgeWorkSession,
+    state: PurgeProviderCheckpoint,
+    charge: Charge,
+  ): Promise<{ state: PurgeProviderCheckpoint; providerDown: boolean }> {
+    await session.saveCheckpoint({ ...state, inFlightId: charge.id });
+    const result = await this.settler.settle(charge, input.correlationId);
+    let next: PurgeProviderCheckpoint = {
+      ...state,
+      afterId: charge.id,
+      inFlightId: null,
+      paid: state.paid + (result.paid ? 1 : 0),
+    };
+    if (result.paymentUnverified) next = this.recordUnverified(input, next, charge.id);
+    await session.saveCheckpoint({ ...next });
+    return { state: next, providerDown: result.providerDown };
   }
 
   // A complete pass: the counter rises only here. An empty first page means nothing is left.
@@ -241,7 +283,7 @@ export class PurgeProviderTenantDataUseCase {
       for (const charge of page) {
         if (set.ids.length < PURGE_PROVIDER_WARNING_ID_CAP) set.ids.push(charge.id);
       }
-      afterId = page[page.length - 1].id;
+      afterId = page.at(-1)!.id;
     }
   }
 }

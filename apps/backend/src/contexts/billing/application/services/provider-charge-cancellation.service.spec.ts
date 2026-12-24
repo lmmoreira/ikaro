@@ -114,6 +114,17 @@ describe('ProviderChargeCancellationService', () => {
     expect(charge.providerCancelPending).toBe(true);
   });
 
+  it('a paid response that fails verification (a different amount) is PAID_UNAPPLIED, not a failed call', async () => {
+    const charge = await cancelledLocally();
+    h.provider.simulatePayment(charge.providerChargeId!, 'PIX');
+    Object.assign(h.provider.charges.get(charge.providerChargeId!)!, { amountMinor: 1 });
+
+    const result = await execute([charge.id]);
+
+    expect(result.outcomes).toEqual([{ chargeId: charge.id, outcome: 'PAID_UNAPPLIED' }]);
+    expect(charge.providerCancelPending).toBe(true);
+  });
+
   it('a charge that is not flagged, or that the provider never knew, is skipped', async () => {
     const unflagged = await h.seedCharge(subscription, { dueDate: '2026-03-01' });
     const unknown = await cancelledLocally({ ready: false, period: ['2026-01-10', '2026-02-09'] });

@@ -14,7 +14,7 @@ import {
 } from '../../domain/errors/billing-provider.errors';
 import type { Subscription } from '../../domain/subscription.aggregate';
 import { resolveBillingRecipientEmail } from '../helpers/billing-recipient-email.helper';
-import { paidFactFromStatus } from '../helpers/charge-status-verification';
+import { isPaidAtProvider, paidFactFromStatus } from '../helpers/charge-status-verification';
 import {
   BILLING_ACCOUNT_REPOSITORY,
   IBillingAccountRepository,
@@ -168,7 +168,10 @@ export class ProviderChargeCancellationService {
   ): Promise<CancelDetail> {
     const status = await adapter.fetchChargeStatus(charge.providerChargeId!);
     const fact = paidFactFromStatus(status, charge, this.clock.now());
-    if (fact === null) return { outcome: 'LEFT_FLAGGED' };
+    // A response that says paid but fails verification (a different amount) is an unverified
+    // payment, not a failed call; any other response leaves the flag for reconcile.
+    if (fact === null)
+      return { outcome: isPaidAtProvider(status) ? 'PAID_UNAPPLIED' : 'LEFT_FLAGGED' };
     const account = await this.accounts.findByTenantId(input.tenantId);
     const applied = await this.applyFact.execute({
       tenantId: input.tenantId,

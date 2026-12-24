@@ -136,7 +136,13 @@ describe('PurgeProviderTenantDataUseCase (integration — real Postgres, purge k
     fake.failCalls('UNAVAILABLE');
     const callsBefore = fake.cancelCalls;
 
-    expect(await run(seeded)).toEqual({ status: 'COMPLETED' });
+    // The 30 s of backoff leave too little of the delivery's budget for the last pass, so the kit
+    // continues it: the bus redelivers at once and finishes the step, so this call may be the replay.
+    let outcome = await run(seeded);
+    for (let delivery = 0; outcome.status === 'CONTINUED' && delivery < 5; delivery += 1) {
+      outcome = await run(seeded);
+    }
+    expect(['COMPLETED', 'REPLAYED']).toContain(outcome.status);
 
     expect(fake.cancelCalls - callsBefore).toBe(PURGE_PROVIDER_MAX_ATTEMPTS);
     expect(await chargeRow(seeded.chargeIds[1])).toEqual({ status: 'CANCELED', pending: true });
