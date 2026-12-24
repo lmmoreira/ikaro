@@ -62,6 +62,7 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
     'billing-reminder-notification.handler.ts',
     'price-change-announced-notification.handler.ts',
     'tenant-purge-warning.handler.ts', // warns a tenant that is suspended by definition (M27-S22)
+    'tenant-purge-notification.handler.ts', // the NOTIFICATION purge participant: the tenant is denied for the whole purge (M27-S10)
   ]);
 
   describe('Notification', () => {
@@ -87,10 +88,10 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
       },
     );
 
-    it('has 21 send subscriptions declared true and 14 declared false (35 sites)', () => {
+    it('has 21 send subscriptions declared true and 15 declared false (36 sites)', () => {
       const all = files.flatMap((file) => declarations('notification', file));
       expect(all.filter((value) => value === 'skipWhenSuspended true')).toHaveLength(21);
-      expect(all.filter((value) => value === 'skipWhenSuspended false')).toHaveLength(14);
+      expect(all.filter((value) => value === 'skipWhenSuspended false')).toHaveLength(15);
     });
   });
 
