@@ -117,6 +117,15 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
     this.resolved.add(key);
   }
 
+  async setCount(key: string, value: number): Promise<void> {
+    if (!Number.isInteger(value) || value < 0) {
+      throw new TenantPurgeInvalidWorkValueError(`counts.${key} must be a non-negative integer`);
+    }
+    await this.mutate((row) => {
+      row.counts = { ...row.counts, [key]: value };
+    });
+  }
+
   async renewLease(): Promise<void> {
     await this.mutate(() => undefined);
   }

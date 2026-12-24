@@ -79,6 +79,19 @@ export class InMemoryChargeRepository implements IChargeRepository {
       .sort((a, b) => a.dueDate.value.localeCompare(b.dueDate.value) || a.id.localeCompare(b.id));
   }
 
+  // The same three branches as `typeorm-charge.purge-queries.ts`, by id after the cursor.
+  async listPurgeUnresolvedByTenant(
+    tenantId: string,
+    afterId: string | null,
+    limit: number,
+  ): Promise<Charge[]> {
+    return this.saved
+      .filter((c) => c.tenantId === tenantId && (afterId === null || c.id > afterId))
+      .filter((c) => c.open || c.providerCancelPending || isAttemptedAmbiguous(c))
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .slice(0, limit);
+  }
+
   async hasUnresolvedProviderCancel(
     tenantId: string,
     subscriptionId: string,
@@ -457,4 +470,14 @@ export class InMemoryChargeRepository implements IChargeRepository {
       throw new RecoveryChargeAlreadyOpenError();
     }
   }
+}
+
+// A cancelled charge whose provider creation was in flight and never answered, with an attempt recorded.
+function isAttemptedAmbiguous(charge: Charge): boolean {
+  return (
+    charge.status === 'CANCELED' &&
+    charge.providerCreationStatus === 'PENDING' &&
+    charge.providerChargeId === null &&
+    charge.providerCreationLastAttemptAt !== null
+  );
 }

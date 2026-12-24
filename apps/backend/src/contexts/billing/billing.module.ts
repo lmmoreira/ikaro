@@ -18,23 +18,15 @@ import { BILLING_ACCOUNT_REPOSITORY } from './application/ports/billing-account-
 import { BILLING_KPI_REPOSITORY } from './application/ports/billing-kpi-repository.port';
 import { EmitBillingKpisUseCase } from './application/use-cases/emit-billing-kpis.use-case';
 import { TypeOrmBillingKpiRepository } from './infrastructure/repositories/typeorm-billing-kpi.repository';
+import { billingEntities } from './billing-entities';
 import { billingOperatorPersistence } from './billing-operator-persistence.module-providers';
 import { CHARGE_REPOSITORY } from './application/ports/charge-repository.port';
 import { PROVIDER_EVENT_REPOSITORY } from './application/ports/provider-event-repository.port';
 import { SUBSCRIPTION_REPOSITORY } from './application/ports/subscription-repository.port';
-import { BillingAccountEntity } from './infrastructure/entities/billing-account.entity';
-import { ChargeLineEntity } from './infrastructure/entities/charge-line.entity';
-import { ChargeEntity } from './infrastructure/entities/charge.entity';
-import { ProviderEventEntity } from './infrastructure/entities/provider-event.entity';
-import { FeaturePriceVersionEntity } from './infrastructure/entities/feature-price-version.entity';
-import { FeaturePriceEntity } from './infrastructure/entities/feature-price.entity';
-import { SubscriptionItemEntity } from './infrastructure/entities/subscription-item.entity';
-import { SubscriptionEntity } from './infrastructure/entities/subscription.entity';
 import { SIGNUP_REGISTRATION_LOCK } from './application/ports/signup-registration-lock.port';
 import { SIGNUP_REGISTRATION_REPOSITORY } from './application/ports/signup-registration-repository.port';
 import { ReserveSignupRegistrationUseCase } from './application/use-cases/reserve-signup-registration.use-case';
 import { InternalBillingRegistrationController } from './infrastructure/controllers/internal-billing-registration.controller';
-import { SignupRegistrationEntity } from './infrastructure/entities/signup-registration.entity';
 import { TypeOrmSignupRegistrationLockAdapter } from './infrastructure/locks/typeorm-signup-registration-lock.adapter';
 import { TypeOrmSignupRegistrationRepository } from './infrastructure/repositories/typeorm-signup-registration.repository';
 import { TypeOrmBillingAccountRepository } from './infrastructure/repositories/typeorm-billing-account.repository';
@@ -86,7 +78,6 @@ import { SweepOneSubscriptionUseCase } from './application/use-cases/sweep-one-s
 import { PurgeProviderEventsUseCase } from './application/use-cases/purge-provider-events.use-case';
 import { PublishSubscriptionRemindersUseCase } from './application/use-cases/publish-subscription-reminders.use-case';
 import { RecoveryChargePlanner } from './application/services/recovery-charge-planner.service';
-import { ProviderHealthEntity } from './infrastructure/entities/provider-health.entity';
 import { SubscriptionSweepRules } from './application/services/subscription-sweep-rules.service';
 import { SweepTenantPurgeUseCase } from './application/use-cases/sweep-tenant-purge.use-case';
 import { ReconcileChargesJob } from './application/jobs/reconcile-charges.job';
@@ -152,19 +143,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     AuditLogModule,
     // `RequestContext` for the manager's billing controller (M26-S14): the tenant of the caller.
     RequestModule,
-    TypeOrmModule.forFeature([
-      FeaturePriceEntity,
-      FeaturePriceVersionEntity,
-      SubscriptionEntity,
-      SubscriptionItemEntity,
-      BillingAccountEntity,
-      SignupRegistrationEntity,
-      ...billingOperatorPersistence.entities,
-      ChargeEntity,
-      ChargeLineEntity,
-      ProviderEventEntity,
-      ProviderHealthEntity,
-    ]),
+    TypeOrmModule.forFeature(billingEntities),
   ],
   controllers: [
     InternalBillingRegistrationController,
@@ -334,6 +313,10 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     SUBSCRIPTION_REPOSITORY,
     BILLING_PLATFORM_PORT,
     CHARGE_REPOSITORY,
+    // Injected by `BillingPurgeModule`'s PROVIDER step (M27-S11).
+    ProviderChargeCancellationService,
+    AmbiguousCreationResolverService,
+    BILLING_PROVIDER_REGISTRY,
     FakeBillingProvider,
     CachingSubscriptionRepository,
   ],

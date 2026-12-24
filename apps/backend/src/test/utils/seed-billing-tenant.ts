@@ -7,8 +7,9 @@ import { ProviderEventEntity } from '../../contexts/billing/infrastructure/entit
 import { SignupRegistrationEntity } from '../../contexts/billing/infrastructure/entities/signup-registration.entity';
 import { SubscriptionEntity } from '../../contexts/billing/infrastructure/entities/subscription.entity';
 import { TenantPurgeJobEntity } from '../../contexts/billing/infrastructure/entities/tenant-purge-job.entity';
+import { FakeBillingProvider } from '../../contexts/billing/infrastructure/providers/fake-billing.provider';
 import { uuidv7 } from '../../shared/domain/uuid-v7';
-import { addDaysUTC } from '../../shared/utils/calendar-date';
+import { addDaysUTC, todayUTC } from '../../shared/utils/calendar-date';
 import {
   BillingAccountEntityBuilder,
   ChargeEntityBuilder,
@@ -258,4 +259,45 @@ export async function deleteBillingTenantRows(
       tenantIds,
     ]);
   }
+}
+
+/**
+ * Makes a seeded charge real at the fake provider: creates the provider's charge and rebinds the
+ * row to its id, so a cancel the PROVIDER purge step sends reaches something (the seed's own
+ * `pay_...` ids exist nowhere). Returns the provider charge id.
+ */
+export async function bindChargeToFakeProvider(
+  ds: DataSource,
+  fake: FakeBillingProvider,
+  tenantId: string,
+  chargeId: string,
+): Promise<string> {
+  const { providerCustomerId } = await fake.ensureCustomer(
+    tenantId,
+    {
+      name: 'Lava Rápido',
+      email: 'billing@example.test',
+      taxId: '11144477735',
+      countryCode: 'BR',
+      address: null,
+    },
+    null,
+  );
+  const created = await fake.createCharge({
+    merchantProfileKey: 'BRL_FAKE',
+    providerCustomerId,
+    dueDate: addDaysUTC(todayUTC(), 7),
+    lines: [{ description: 'HOTSITE STANDARD', amountMinor: 4900 }],
+    currency: 'BRL',
+    taxBehavior: 'INCLUSIVE',
+    customerLocation: { countryCode: 'BR' },
+    description: 'purge seed',
+    externalReference: chargeId,
+    returnUrl: 'https://app.ikaro.test/dashboard/billing',
+  });
+  await ds.query(
+    `UPDATE "billing"."charges" SET "provider_charge_id" = $1 WHERE "tenant_id" = $2 AND "id" = $3`,
+    [created.providerChargeId, tenantId, chargeId],
+  );
+  return created.providerChargeId;
 }

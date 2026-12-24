@@ -114,6 +114,13 @@ export interface TenantPurgeWorkSession {
    * leaves it recorded for the redelivery instead of losing the warning.
    */
   resolveUnknownOutcome(key: string): void;
+  /**
+   * Assigns the **absolute** count of `key` in the work row (one short transaction, like every
+   * durable step). For a participant that deletes nothing and derives its numbers from durable
+   * facts at the end (PROVIDER): assigning, never adding, so a replay or a crash before finalize
+   * cannot double a count. Throws for a negative or non-integer value.
+   */
+  setCount(key: string, value: number): Promise<void>;
   /** Extends the lease during a long external call. */
   renewLease(): Promise<void>;
 }

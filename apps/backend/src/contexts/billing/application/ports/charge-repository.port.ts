@@ -74,6 +74,22 @@ export interface IChargeRepository {
   /** The charges a tenant can still pay (`PENDING` / `OVERDUE`), oldest due date first. */
   findOpenByTenant(tenantId: string): Promise<Charge[]>;
 
+  /**
+   * The charges the PROVIDER purge step (M27-S11) still has to settle at the provider, one page,
+   * ordered by id after `afterId` (`null` starts the pass): open charges (`PENDING` / `OVERDUE`),
+   * cancelled ones whose `provider_cancel_pending` flag is set, and cancelled ones whose provider
+   * creation was in flight and never answered (`provider_creation_status = 'PENDING'`, no provider
+   * id, a creation attempt recorded: the TD64 predicate; a charge cancelled before any attempt holds
+   * nothing at the provider and is not selected). Tenant-scoped, served by `IDX_billing_charges_history`;
+   * a tenant has a handful of charges, so the page is a cursor, not a scan. A charge that stays
+   * unresolved stays selected, which is why the caller pages on from the last id.
+   */
+  listPurgeUnresolvedByTenant(
+    tenantId: string,
+    afterId: string | null,
+    limit: number,
+  ): Promise<Charge[]>;
+
   /** The subscription's one open `RECOVERY` charge (`UQ_billing_charges_open_recovery`), if any. */
   findOpenRecoveryBySubscription(tenantId: string, subscriptionId: string): Promise<Charge | null>;
 

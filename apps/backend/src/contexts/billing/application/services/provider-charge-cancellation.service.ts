@@ -7,7 +7,11 @@ import {
 } from '../../../../shared/ports/transaction-manager.port';
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import type { Charge } from '../../domain/charge.aggregate';
-import { ChargeAlreadyPaidError } from '../../domain/errors/billing-provider.errors';
+import {
+  ChargeAlreadyPaidError,
+  ProviderRequestError,
+  type ProviderRequestFailure,
+} from '../../domain/errors/billing-provider.errors';
 import type { Subscription } from '../../domain/subscription.aggregate';
 import { resolveBillingRecipientEmail } from '../helpers/billing-recipient-email.helper';
 import { paidFactFromStatus } from '../helpers/charge-status-verification';
@@ -25,7 +29,7 @@ import {
   ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY,
 } from '../ports/subscription-repository.port';
-import { ApplyChargeFactService } from './apply-charge-fact.service';
+import { type ApplyChargeFactResult, ApplyChargeFactService } from './apply-charge-fact.service';
 
 export interface CancelProviderChargesCommand {
   tenantId: string;
@@ -37,18 +41,34 @@ export interface CancelProviderChargesCommand {
 /**
  * What became of each charge. `CANCELLED`: the provider cancelled it and the flag is cleared.
  * `PAID`: the provider refused because it was just paid, so that charge is the payment and went
- * through `ApplyChargeFactService` (UC-114 step 4). `LEFT_FLAGGED`: every other failure; the flag
+ * through `ApplyChargeFactService` (UC-114 step 4). `LEFT_FLAGGED`: the provider failed; the flag
  * stays and reconcile (M26-S07) retries. `SKIPPED`: nothing to do at the provider (not flagged,
- * or the provider never knew the charge).
+ * or the provider never knew the charge). `PAID_UNAPPLIED` and `LOCAL_ERROR` are counted as
+ * `leftFlagged`: the provider says the charge is paid but the local state refused the fact
+ * (`ILLEGAL`, or the charge is gone), and a failure that is not the provider's (a database error).
  */
 export interface CancelProviderChargesResult {
   cancelled: number;
   paid: number;
   leftFlagged: number;
   skipped: number;
+  /** One entry per requested charge, in order: what the purge's PROVIDER step (M27-S11) decides from. */
+  outcomes: ChargeCancelOutcome[];
 }
 
-type CancelOutcome = 'CANCELLED' | 'PAID' | 'LEFT_FLAGGED' | 'SKIPPED';
+export type ChargeCancelOutcomeKind =
+  'CANCELLED' | 'PAID' | 'PAID_UNAPPLIED' | 'LEFT_FLAGGED' | 'SKIPPED' | 'LOCAL_ERROR';
+
+export interface ChargeCancelOutcome {
+  chargeId: string;
+  outcome: ChargeCancelOutcomeKind;
+  /** The provider's failure for `LEFT_FLAGGED`; `NO_ADAPTER` when no adapter serves the subscription's profile (`SKIPPED`). */
+  reason?: ProviderRequestFailure | 'NO_ADAPTER';
+  /** The non-provider error behind `LOCAL_ERROR`, for the caller that must propagate it. */
+  error?: unknown;
+}
+
+type CancelDetail = Omit<ChargeCancelOutcome, 'chargeId'>;
 
 /**
  * The provider side of cancelling charges, shared by the status sweep (a suspension cancels the
@@ -59,6 +79,13 @@ type CancelOutcome = 'CANCELLED' | 'PAID' | 'LEFT_FLAGGED' | 'SKIPPED';
  * provider, then clear the flag. It never throws: one charge's failure never stops the others, and
  * a charge left flagged is retried by reconcile.
  */
+// The fact results that leave the charge paid locally: applied now, or already in that state.
+const PAID_APPLIED: ReadonlySet<ApplyChargeFactResult> = new Set([
+  'APPLIED',
+  'NO_CHANGE',
+  'DUPLICATE',
+]);
+
 @Injectable()
 export class ProviderChargeCancellationService {
   private readonly logger = new AppLogger(ProviderChargeCancellationService.name);
@@ -78,30 +105,36 @@ export class ProviderChargeCancellationService {
     // Read past the access cache: `exempt` decides whether a paid fact carries a billing email, and
     // an exemption committed a moment ago (the operator's hook calls this service) must be seen.
     const subscription = await this.subscriptions.findFreshByTenantId(input.tenantId);
-    if (subscription === null) return { ...result, skipped: input.chargeIds.length };
-    const outcomes = await mapSequentially(input.chargeIds, (chargeId) =>
-      this.cancelOne(subscription, chargeId, input).catch((err: unknown): CancelOutcome => {
-        this.logFailure(input.tenantId, chargeId, err);
-        return 'LEFT_FLAGGED';
-      }),
-    );
-    for (const outcome of outcomes) {
+    if (subscription === null) {
+      const outcomes = input.chargeIds.map((chargeId) => ({
+        chargeId,
+        outcome: 'SKIPPED' as const,
+      }));
+      return { ...result, skipped: input.chargeIds.length, outcomes };
+    }
+    const outcomes = await mapSequentially(input.chargeIds, async (chargeId) => ({
+      chargeId,
+      ...(await this.cancelOne(subscription, chargeId, input).catch((err: unknown) =>
+        this.failed(input.tenantId, chargeId, err),
+      )),
+    }));
+    for (const { outcome } of outcomes) {
       if (outcome === 'CANCELLED') result.cancelled += 1;
       else if (outcome === 'PAID') result.paid += 1;
-      else if (outcome === 'LEFT_FLAGGED') result.leftFlagged += 1;
-      else result.skipped += 1;
+      else if (outcome === 'SKIPPED') result.skipped += 1;
+      else result.leftFlagged += 1;
     }
-    return result;
+    return { ...result, outcomes };
   }
 
   private async cancelOne(
     subscription: Subscription,
     chargeId: string,
     input: CancelProviderChargesCommand,
-  ): Promise<CancelOutcome> {
+  ): Promise<CancelDetail> {
     const charge = await this.charges.findById(input.tenantId, chargeId);
     if (charge === null || !charge.providerCancelPending || charge.providerChargeId === null) {
-      return 'SKIPPED';
+      return { outcome: 'SKIPPED' };
     }
     // A key with no adapter yet leaves the flag for a later run, and is no failure.
     const adapter = this.registry.tryResolve(subscription.merchantProfileKey);
@@ -111,7 +144,7 @@ export class ProviderChargeCancellationService {
         chargeId,
         merchantProfileKey: subscription.merchantProfileKey,
       });
-      return 'SKIPPED';
+      return { outcome: 'SKIPPED', reason: 'NO_ADAPTER' };
     }
     try {
       await adapter.cancelCharge(charge.providerChargeId);
@@ -120,30 +153,31 @@ export class ProviderChargeCancellationService {
       return this.settlePaid(adapter, subscription, charge, input);
     }
     await this.clearFlag(input.tenantId, chargeId);
-    return 'CANCELLED';
+    return { outcome: 'CANCELLED' };
   }
 
   // The provider refused because the charge was just paid: it is the payment, applied through the
   // one shared service once the provider confirms it (a re-read, never the refusal alone). A re-read
-  // that does not confirm leaves the flag for reconcile.
+  // that does not confirm leaves the flag for reconcile, and so does a paid fact the local state
+  // refuses (`ILLEGAL`) or a charge that is gone: those are `PAID_UNAPPLIED`, never `PAID`.
   private async settlePaid(
     adapter: BillingProviderPort,
     subscription: Subscription,
     charge: Charge,
     input: CancelProviderChargesCommand,
-  ): Promise<CancelOutcome> {
+  ): Promise<CancelDetail> {
     const status = await adapter.fetchChargeStatus(charge.providerChargeId!);
     const fact = paidFactFromStatus(status, charge, this.clock.now());
-    if (fact === null) return 'LEFT_FLAGGED';
+    if (fact === null) return { outcome: 'LEFT_FLAGGED' };
     const account = await this.accounts.findByTenantId(input.tenantId);
-    await this.applyFact.execute({
+    const applied = await this.applyFact.execute({
       tenantId: input.tenantId,
       chargeId: charge.id,
       fact,
       recipientEmail: resolveBillingRecipientEmail(subscription.exempt, account),
       correlationId: input.correlationId,
     });
-    return 'PAID';
+    return { outcome: PAID_APPLIED.has(applied) ? 'PAID' : 'PAID_UNAPPLIED' };
   }
 
   // B-C1 alone, on a fresh read: a webhook can have settled the charge since it was cancelled.
@@ -156,11 +190,15 @@ export class ProviderChargeCancellationService {
     });
   }
 
-  private logFailure(tenantId: string, chargeId: string, err: unknown): void {
+  // One charge's failure never stops the others. A provider failure leaves the flag for the retry;
+  // anything else is the caller's own (a database error): it is reported, never mistaken for the provider's.
+  private failed(tenantId: string, chargeId: string, err: unknown): CancelDetail {
     this.logger.warn('billing_provider_cancel_failed: left flagged for the retry', {
       tenantId,
       chargeId,
       error: err instanceof Error ? err.message : String(err),
     });
+    if (err instanceof ProviderRequestError) return { outcome: 'LEFT_FLAGGED', reason: err.reason };
+    return { outcome: 'LOCAL_ERROR', error: err };
   }
 }

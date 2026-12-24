@@ -164,7 +164,7 @@ The operator accounts grid needs per row `purgeJob { id, status, reason, request
 7. **Data-subject erasure response time** (LGPD) — the response window the runbook promises (owner; M17-S51).
 8. **PROVIDER retry count N** (decision 18, default 5) — confirm with the provider's cancellation failure modes.
 9. **M17-S51** depends on this map; its story text now points here.
-10. **Resolved.** Platform owns STORAGE and Billing owns PROVIDER.
+10. **Resolved.** Platform owns STORAGE and Billing owns PROVIDER (built, M27-S11: the PROVIDER step cancels the tenant's open charges at the provider, keeps the provider customer, the paid payments and the NFS-e, and completes with a warning when the provider stays unreachable).
 
 ## 9. Historical questions and decisions
 
