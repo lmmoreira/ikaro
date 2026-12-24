@@ -263,7 +263,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ## Phase 1 — One source of truth
 
-### Story 4 — Token pipeline: generated prototype tokens and hotsite-isolation proof
+### Story 4 — Token pipeline: generated prototype tokens and hotsite-isolation proof ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § 2. Colour System — Fixed SaaS Palette (NOT the hotsite `--ba-*` tokens); `docs/ENGINEERING_RULES_FRONTEND.md` § Hotsite full-page components must explicitly paint `--ba-background`.
