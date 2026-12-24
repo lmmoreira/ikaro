@@ -84,7 +84,10 @@ describe('generated catalog HTML', () => {
     expect(discard).toContain('>Descartar<');
     const unsaved = byPath.get('dialog-family/unsaved-changes.html') ?? '';
     expect(unsaved).toContain('role="alertdialog"');
+    expect(unsaved).toContain('Descartar alterações?');
     expect(unsaved).toContain('Você tem alterações não salvas neste recurso.');
+    expect(unsaved).toContain('>Continuar editando<');
+    expect(unsaved).toContain('>Descartar alterações<');
     const dialog = byPath.get('dialog-family/dialog-open.html') ?? '';
     expect(dialog).toContain('role="dialog"');
     expect(dialog).toContain('Detalhes da reserva');

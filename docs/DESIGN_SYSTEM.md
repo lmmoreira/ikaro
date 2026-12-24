@@ -139,7 +139,7 @@ Dates, money, durations and numbers are formatted by the helpers in `apps/web/sh
 | Focus indicator | every focused control draws an outline or a ring; with `forced-colors: active` it must be an outline, because forced colors removes a box-shadow |
 | Target size (2.5.8) | every enabled control is at least 24 by 24 CSS px; an action inside a sentence is the inline exception and is marked `data-catalog-inline` |
 | Reduced motion | with `prefers-reduced-motion: reduce` only colour changes of at most 200 ms run |
-| Reflow and zoom | no sideways scroll at 320 CSS px (400% zoom of 1280) and at 640 CSS px (200%) |
+| Reflow and zoom | no sideways scroll and no clipped content (a box that hides its overflow, an element drawn outside the viewport; an ellipsis truncation is deliberate and allowed) at 320 CSS px (400% zoom of 1280) and at 640 CSS px (200%) |
 | Pointer modes | a hover colour applies with a mouse and leaves nothing behind after a tap on a touch screen |
 | Contrast of colour pairs | `apps/web/design-system/tokens/contrast.spec.ts` measures every token pair the primitives draw |
 

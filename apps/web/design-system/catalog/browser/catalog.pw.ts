@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
+import { clippedElements } from './clipped-elements';
 
 // The catalog's real-browser checks (TD78 Story 6): what jsdom cannot see (colour contrast, sizes,
 // reflow, forced colors, pointer modes). Every story of the built catalog, at 390 and 1280. The
@@ -194,16 +195,41 @@ for (const [label, size] of [
   test.describe(`reflow at ${label}`, () => {
     test.use({ viewport: size });
     for (const story of STORIES) {
-      test(`${story.id} does not scroll sideways`, async ({ page }) => {
+      test(`${story.id} does not scroll sideways or clip content`, async ({ page }) => {
         await openStory(page, story.id);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(overflow).toBeLessThanOrEqual(0);
+        expect(await clippedElements(page)).toEqual([]);
       });
     }
   });
 }
+
+test.describe('the clipped-content check', () => {
+  test.use({ viewport: { width: 320, height: 256 } });
+
+  test('flags a box that hides what overflows it and an element drawn outside the viewport', async ({
+    page,
+  }) => {
+    await page.setContent(
+      `<div style="overflow:hidden;width:100px"><p style="width:400px;white-space:nowrap">cut off text</p></div>
+       <p style="position:absolute;left:600px">off screen</p>`,
+    );
+    const found = await clippedElements(page);
+    expect(found.some((line) => line.startsWith('hides overflow'))).toBe(true);
+    expect(found.some((line) => line.startsWith('outside the viewport'))).toBe(true);
+  });
+
+  test('passes an ellipsis truncation and content that fits', async ({ page }) => {
+    await page.setContent(
+      `<p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100px">a very long label that is truncated on purpose</p>
+       <p>fits</p>`,
+    );
+    expect(await clippedElements(page)).toEqual([]);
+  });
+});
 
 test.describe('ActionPane draws the desktop aside or the mobile bar, never both', () => {
   const panes = STORIES.filter((story) => story.title === 'Components/Action pane');

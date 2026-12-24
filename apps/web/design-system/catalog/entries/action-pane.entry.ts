@@ -28,7 +28,10 @@ export const entry: CatalogEntry = {
     },
     { check: 'target size (2.5.8)', result: 'every enabled control is at least 24 by 24 CSS px' },
     { check: 'reduced motion', result: 'only colour changes of 150 ms run' },
-    { check: 'reflow at 320 and 640 CSS px (400% and 200% zoom)', result: 'no sideways scroll' },
+    {
+      check: 'reflow at 320 and 640 CSS px (400% and 200% zoom)',
+      result: 'no sideways scroll and no clipped content',
+    },
     {
       check: 'breakpoints',
       result: 'the desktop aside shows at 1280 and the mobile bar at 390, never both',

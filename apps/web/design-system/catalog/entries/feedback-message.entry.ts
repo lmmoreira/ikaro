@@ -22,7 +22,10 @@ export const entry: CatalogEntry = {
     },
     { check: 'target size (2.5.8)', result: 'every enabled control is at least 24 by 24 CSS px' },
     { check: 'reduced motion', result: 'only colour changes of 150 ms run' },
-    { check: 'reflow at 320 and 640 CSS px (400% and 200% zoom)', result: 'no sideways scroll' },
+    {
+      check: 'reflow at 320 and 640 CSS px (400% and 200% zoom)',
+      result: 'no sideways scroll and no clipped content',
+    },
     { check: 'announcement', result: 'an error is role=alert, a success is an <output> status' },
   ],
   codePaths: ['apps/web/shared/components/ui/feedback-message.tsx'],

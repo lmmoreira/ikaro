@@ -51,7 +51,10 @@ export const entry: CatalogEntry = {
         'every enabled control is at least 24 by 24 CSS px (the inline size is the 2.5.8 inline exception)',
     },
     { check: 'reduced motion', result: 'only colour changes of 150 ms run' },
-    { check: 'reflow at 320 and 640 CSS px (400% and 200% zoom)', result: 'no sideways scroll' },
+    {
+      check: 'reflow at 320 and 640 CSS px (400% and 200% zoom)',
+      result: 'no sideways scroll and no clipped content',
+    },
     {
       check: 'pointer modes',
       result:
