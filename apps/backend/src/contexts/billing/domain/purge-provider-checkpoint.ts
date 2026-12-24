@@ -31,6 +31,11 @@ export interface PurgeProviderCheckpoint {
   /** Charges the provider says are paid but the local state refused, capped for the warning. */
   paymentUnverifiedIds: string[];
   paymentUnverifiedTotal: number;
+  /**
+   * The highest charge id counted beyond the id cap. A pass walks ids in ascending order, so a
+   * charge at or below it was counted in an earlier pass and is not counted again.
+   */
+  overCapHighId: string | null;
 }
 
 export function newCheckpoint(startedAt: Date, found: number): PurgeProviderCheckpoint {
@@ -42,6 +47,7 @@ export function newCheckpoint(startedAt: Date, found: number): PurgeProviderChec
     startedAt: startedAt.toISOString(),
     found,
     paid: 0,
+    overCapHighId: null,
     paymentUnverifiedIds: [],
     paymentUnverifiedTotal: 0,
   };
@@ -66,6 +72,7 @@ export function parseCheckpoint(
     paymentUnverifiedIds: ids,
     paymentUnverifiedTotal:
       typeof raw.paymentUnverifiedTotal === 'number' ? raw.paymentUnverifiedTotal : ids.length,
+    overCapHighId: typeof raw.overCapHighId === 'string' ? raw.overCapHighId : null,
   };
 }
 
@@ -74,14 +81,19 @@ export function withUnverifiedPayment(
   chargeId: string,
 ): PurgeProviderCheckpoint {
   if (checkpoint.paymentUnverifiedIds.includes(chargeId)) return checkpoint;
-  const ids =
-    checkpoint.paymentUnverifiedIds.length < PURGE_PROVIDER_UNVERIFIED_ID_CAP
-      ? [...checkpoint.paymentUnverifiedIds, chargeId]
-      : checkpoint.paymentUnverifiedIds;
+  if (checkpoint.paymentUnverifiedIds.length < PURGE_PROVIDER_UNVERIFIED_ID_CAP) {
+    return {
+      ...checkpoint,
+      paymentUnverifiedIds: [...checkpoint.paymentUnverifiedIds, chargeId],
+      paymentUnverifiedTotal: checkpoint.paymentUnverifiedTotal + 1,
+    };
+  }
+  // Beyond the cap the id is not kept: a charge already counted in an earlier pass is skipped.
+  if (checkpoint.overCapHighId !== null && chargeId <= checkpoint.overCapHighId) return checkpoint;
   return {
     ...checkpoint,
-    paymentUnverifiedIds: ids,
     paymentUnverifiedTotal: checkpoint.paymentUnverifiedTotal + 1,
+    overCapHighId: chargeId,
   };
 }
 

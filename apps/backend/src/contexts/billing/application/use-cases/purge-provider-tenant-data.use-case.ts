@@ -222,8 +222,9 @@ export class PurgeProviderTenantDataUseCase {
     state: PurgeProviderCheckpoint,
     chargeId: string,
   ): PurgeProviderCheckpoint {
-    // One line per charge id, not one per pass: a charge already recorded is not logged again.
-    if (state.paymentUnverifiedIds.includes(chargeId)) return state;
+    // One line per charge, not one per pass: a charge already counted is not logged again.
+    const next = withUnverifiedPayment(state, chargeId);
+    if (next === state) return state;
     this.logger.warn(
       'billing_purge_payment_unverified: reconcile by hand before any cancel or refund',
       {
@@ -232,7 +233,7 @@ export class PurgeProviderTenantDataUseCase {
         chargeId,
       },
     );
-    return withUnverifiedPayment(state, chargeId);
+    return next;
   }
 
   private async complete(

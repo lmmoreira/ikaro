@@ -92,7 +92,7 @@ export class PurgeProviderChargeSettler {
   private async verifyResolved(charge: Charge, correlationId: string): Promise<ChargeSettleResult> {
     const needsCancelRound = await this.txManager.run(async () => {
       const locked = await this.charges.findByIdForUpdate(charge.tenantId, charge.id);
-      if (locked === null || locked.status !== 'CANCELED' || locked.providerChargeId === null) {
+      if (locked?.status !== 'CANCELED' || locked.providerChargeId === null) {
         return false;
       }
       if (!locked.providerCancelPending) {
