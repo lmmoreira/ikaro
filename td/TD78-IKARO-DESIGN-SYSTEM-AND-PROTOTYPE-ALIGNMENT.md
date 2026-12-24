@@ -310,7 +310,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Independent review:** Codex, 2 rounds, final `VERDICT: CHANGES_REQUESTED` on the delta (0 Critical, 5 Important, 1 Minor), all accepted and applied.
 - **Not verified:** exact contrast ratios (my estimates: muted on muted 4.39, destructive on tint 4.36, placeholder 2.60) and that three fixes suffice for every real use; stability of the real hotsite renders and fonts; binary and doc behaviour of the new roots under Sonar and dependency-cruiser (Story 6 / O4); a `design-system/**` filter edit running the whole `app` job set on output-only PRs.
 
-### Story 5 — Compiled component CSS and generated shell partials
+### Story 5 — Compiled component CSS and generated shell partials ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; Story 4 output; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (shell sections).
