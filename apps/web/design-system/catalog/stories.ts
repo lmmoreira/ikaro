@@ -14,21 +14,33 @@ export interface CatalogStory {
 
 setProjectAnnotations([preview]);
 
-const modules = import.meta.glob<Record<string, unknown>>('./entries/*.stories.tsx', {
+const modules = import.meta.glob<Parameters<typeof composeStories>[0]>('./entries/*.stories.tsx', {
   eager: true,
 });
 
+interface ComposedStory {
+  readonly id: string;
+  (props: Record<string, never>): React.ReactNode;
+}
+
+// `composeStories` types its result as `unknown` for a module of an open shape, so the shape the
+// catalog relies on is checked here instead of asserted.
+function isComposedStory(value: unknown): value is ComposedStory {
+  return typeof value === 'function' && typeof (value as { id?: unknown }).id === 'string';
+}
+
 export function catalogStories(): CatalogStory[] {
   return Object.values(modules).flatMap((module) =>
-    Object.values(composeStories(module as Parameters<typeof composeStories>[0])).map((story) => {
-      const composed = story as unknown as { id: string } & React.ComponentType;
-      const [group, file] = composed.id.split('--');
-      return {
-        id: composed.id,
-        folder: group.replace(/^components-/, ''),
-        file,
-        Story: composed,
-      };
-    }),
+    Object.values(composeStories(module))
+      .filter(isComposedStory)
+      .map((story) => {
+        const [group, file] = story.id.split('--');
+        return {
+          id: story.id,
+          folder: group.replace(/^components-/, ''),
+          file,
+          Story: () => story({}),
+        };
+      }),
   );
 }
