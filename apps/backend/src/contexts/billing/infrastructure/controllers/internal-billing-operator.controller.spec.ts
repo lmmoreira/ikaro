@@ -71,6 +71,7 @@ describe('InternalBillingOperatorController', () => {
         // service needs a registry and four repositories, so a one-method double stands in; the
         // exempt hook's provider call is asserted in set-tenant-exempt.use-case.spec.ts.
         { execute: jest.fn() } as unknown as ProviderChargeCancellationService,
+        new InMemoryTenantPurgeJobRepository(),
       ),
       new ListTenantBillingStatusUseCase(subscriptions, new InMemoryChargeRepository(), clock),
       new RetryTenantPurgeUseCase(

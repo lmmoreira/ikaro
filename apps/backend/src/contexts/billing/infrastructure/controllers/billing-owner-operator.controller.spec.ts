@@ -98,6 +98,7 @@ describe('BillingOwnerOperatorController', () => {
         new InMemoryChargeRepository(),
         // No charge exists in this spec, so the provider step is never reached.
         { execute: jest.fn() } as unknown as ProviderChargeCancellationService,
+        new InMemoryTenantPurgeJobRepository(),
       ),
       new ListOperatorPricesUseCase(new InMemoryFeaturePriceRepository(), clock),
       createPrice as unknown as CreateFeaturePriceUseCase,
