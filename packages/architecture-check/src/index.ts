@@ -8,6 +8,12 @@ export type {
 export { checkAggregatePropsUseSharedValueObjects } from './detectors/aggregate-primitive-vo';
 export { checkBffTypesLiveInModuleFiles } from './detectors/bff-controller-type-placement';
 export type { BffInlineTypeException } from './detectors/bff-controller-type-placement';
+export { checkCatalogCoverage } from './detectors/catalog-coverage';
+export type {
+  CatalogChangeContext,
+  CatalogCoverageException,
+  CatalogCoveragePolicy,
+} from './detectors/catalog-coverage';
 export { checkClosedEnumRegistry } from './detectors/closed-enum-registry';
 export type {
   ClosedEnumMemberKind,

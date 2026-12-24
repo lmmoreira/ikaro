@@ -110,6 +110,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 | `domain-event-audit-coverage` | every domain event has an `audit-log` subscription |
 | `tenant-access-route-metadata`, `event-handler-suspension-declaration` | every backend route declares its tenant-access policy (UC-125); every `subscribe()` call carries a literal `{ skipWhenSuspended }` |
 | `lock-catalog-coverage`, `occupancy-release-choke-point` | every lock in the code is in `docs/LOCK_CATALOG.md`; occupancy is released only through the shared choke-point helper |
+| `catalog-coverage` | every `shared/components/ui` and `hotsite` component has a catalog entry or a baseline row, and a covered component changes together with its entry (diffed against `git merge-base HEAD origin/main`, so the job checks out full history) |
 
 **Weekly billing provider contract job** (`weekly-billing-contract.yml`, M26-S37) — a scheduled workflow, not a PR gate; description and policy: `docs/CI_CD_PIPELINE.md` § Weekly billing provider contract job; strategy: `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock.
 

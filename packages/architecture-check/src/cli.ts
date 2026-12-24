@@ -7,6 +7,7 @@ import {
   type AgentContextPolicy,
   checkAggregatePropsUseSharedValueObjects,
   checkBffTypesLiveInModuleFiles,
+  checkCatalogCoverage,
   checkClosedEnumRegistry,
   checkDocDetectorCitations,
   checkDocLinkIntegrity,
@@ -52,6 +53,7 @@ import {
   type TenantAccessRoutePolicy,
   type TestDataHarnessRegistration,
 } from './index';
+import { resolveCatalogChangeContext } from './catalog-change-context';
 import { loadProject } from './project';
 
 const root = resolve(__dirname, '../../..');
@@ -172,6 +174,22 @@ const jestCacheDirectoryExceptions: JestCacheDirectoryException[] = (policy.exce
     reviewBy: exception.reviewBy ?? '',
   }));
 const englishNames = englishNamesPolicy(policy);
+const catalogBaseline = (
+  JSON.parse(
+    readFileSync(
+      resolve(root, 'packages/architecture-check/catalog-coverage-baseline.json'),
+      'utf8',
+    ),
+  ) as { uncataloguedComponents: string[] }
+).uncataloguedComponents;
+const catalogCoverageExceptions = (policy.exceptions ?? [])
+  .filter((exception) => exception.rule === 'catalog-coverage')
+  .map((exception) => ({
+    path: exception.path ?? '',
+    rationale: exception.rationale ?? '',
+    owner: exception.owner ?? '',
+    reviewBy: exception.reviewBy ?? '',
+  }));
 const closedEnumRegistry = policy.closedEnumRegistry;
 if (!closedEnumRegistry?.length) {
   throw new Error('The architecture policy must register at least one closed-enum registry entry.');
@@ -203,6 +221,17 @@ const repositoryFiles = execFileSync(
 )
   .split('\n')
   .filter((file) => file && existsSync(resolve(root, file)));
+
+const catalogChange = resolveCatalogChangeContext(
+  (args) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
+  Boolean(process.env.CI),
+);
+if (catalogChange.status === 'unresolved' && !catalogChange.ci) {
+  process.stdout.write(
+    '[architecture-check] catalog-coverage: change check SKIPPED (no merge-base with origin/main; fetch it to run the check locally)\n',
+  );
+}
 
 const results = [
   checkAgentContextFile(root, agentContextPolicy),
@@ -243,6 +272,12 @@ const results = [
   checkClosedEnumRegistry([validation, types], closedEnumRegistry),
   checkTenantAccessRouteMetadata([backend], tenantAccessRouteMetadata),
   checkEventHandlerSuspensionDeclaration(backend),
+  checkCatalogCoverage(web, {
+    repositoryFiles,
+    baseline: catalogBaseline,
+    exceptions: catalogCoverageExceptions,
+    change: catalogChange,
+  }),
 ];
 // Documentation that names a detector or a doc size is checked against what this run just computed.
 const KNOWN_RULE_IDS = new Set([

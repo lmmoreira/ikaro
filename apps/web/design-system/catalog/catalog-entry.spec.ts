@@ -23,13 +23,15 @@ const COMPLETE: CatalogEntry = {
 };
 
 describe('catalog entries', () => {
-  it('exist for the four pilot components', () => {
-    expect(entries.map(([file]) => file.replace('./entries/', '')).sort()).toEqual([
-      'action-pane.entry.ts',
-      'button.entry.ts',
-      'dialog-family.entry.ts',
-      'feedback-message.entry.ts',
-    ]);
+  it('include the four pilot components (a later story adds more, so the list may grow)', () => {
+    expect(entries.map(([file]) => file.replace('./entries/', ''))).toEqual(
+      expect.arrayContaining([
+        'action-pane.entry.ts',
+        'button.entry.ts',
+        'dialog-family.entry.ts',
+        'feedback-message.entry.ts',
+      ]),
+    );
   });
 
   it.each(entries)('%s has every template field', (_file, entry) => {

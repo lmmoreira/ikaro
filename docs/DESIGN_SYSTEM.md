@@ -90,13 +90,13 @@ There are no per-section owners: this is a single-developer repository and the r
 |---|---|---|
 | a token in `app/globals.css` or a default in `default-branding.ts` | the generated token stylesheet; the hotsite-unchanged proof | Story 4 (`pnpm design-system:tokens`; `generated-files.spec.ts` fails on a stale output; `contrast.spec.ts` keeps every token pair at its WCAG threshold); `globals-css-tokens.spec.ts` and `hotsite-token-isolation.spec.ts` pin the hotsite-safe values |
 | a component or class under `app/`, `features/`, `shared/`, `shells/` or `providers/` | the compiled stylesheet regenerated | Story 5 (`pnpm design-system:css`; `css.spec.ts` fails on a stale `design-system/css/prototype.css` or font, and on any class a shell partial uses that the stylesheet does not define) |
-| a primitive in `shared/components/ui/` | its catalog entry (`*.entry.ts`, `*.stories.tsx`) and its HTML equivalents regenerated (`pnpm design-system:catalog-html`) | `generate-catalog-html.spec.tsx` fails on a stale HTML equivalent and on a class the stylesheet does not define; Story 6b's `catalog-coverage` check will fail a primitive with no entry; review until then |
+| a primitive in `shared/components/ui/` | its catalog entry (`*.entry.ts`, `*.stories.tsx`) and its HTML equivalents regenerated (`pnpm design-system:catalog-html`) | `generate-catalog-html.spec.tsx` fails on a stale HTML equivalent and on a class the stylesheet does not define; the `catalog-coverage` check (Story 6b, `pnpm architecture-check`) fails a primitive or branded component with no entry, an entry naming a missing file, and a covered component that changed against `main` without its `.entry.ts` or `.stories.tsx` |
 | a shell in `shells/` or `features/customer/components/`, or the tenant layout's root | the shell partials regenerated from it | Story 5 (`pnpm design-system:shells`; `generate-shell-files.spec.tsx` fails on a stale partial; `shells.spec.tsx` fails when `app/[slug]/layout.tsx` loses the root the partials wrap the hotsite and customer shells in). There is no CI visual-comparison job: the user dropped the harness on 2026-12-24 |
 | a journey's status, screens or stories | its manifest, and what the manifest generates (hub, README index row, pages table) | Stories 13 and 14 |
 | a screen ships | its journey becomes `Built (frozen)` | Story 17 |
 | a pattern or foundation | its catalog entry and this doc's links | Stories 6a, 11 |
 
-Today the checks that exist are the token specs, the compiled-CSS and shell-partial specs (Stories 4 and 5, above) and `doc-link-integrity`; every other row in the table is review until its story lands, and a PR that changes the left column without the right is incomplete.
+Today the checks that exist are the token specs, the compiled-CSS and shell-partial specs (Stories 4 and 5, above), `doc-link-integrity` and `catalog-coverage` (Story 6b); every other row in the table is review until its story lands, and a PR that changes the left column without the right is incomplete.
 
 ## 8. Discrepancy policy
 
@@ -108,7 +108,7 @@ Today the checks that exist are the token specs, the compiled-CSS and shell-part
 ## 9. Governance
 
 - **Adding a component:** it goes in the layer its placement rules assign (`docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model), ships its spec and its catalog entry in the same PR, and uses the semantic tokens, never a raw palette class or a hex literal in a `ui/` primitive.
-- **Changing a primitive:** its catalog entry changes in the same PR (Story 6b enforces it; review until then), and a change to a token or primitive that the hotsite uses carries the hotsite-unchanged proof.
+- **Changing a primitive:** its catalog entry changes in the same PR (`catalog-coverage` enforces it: it diffs the branch against `git merge-base HEAD origin/main`), and a change to a token or primitive that the hotsite uses carries the hotsite-unchanged proof.
 - **Deprecating a primitive:** a primitive that feature code still imports is not deleted. Its catalog entry is marked deprecated with the replacement, its call sites move in a named story, and it is removed when no importer is left.
 - **A new design decision** (a new pattern, a new look, a new foundation value): decided by the repository author, written into the catalog entry or this doc in the PR that introduces it.
 - **A missing component in a prototype** is recorded as a `GAP` in the journey, not drawn as a look-alike.
@@ -161,7 +161,8 @@ These browser checks are **local only**: no CI job runs them (user decision, TD7
 | Open | Story |
 |---|---|
 | Create `design-system/` and `prototypes/`, generate tokens, extend `doc-link-integrity` to `design-system/` | 4 |
-| Foundations; `catalog-coverage` check | 6a, 6b |
+| Foundations | 6a |
+| Delete each component's row from `packages/architecture-check/catalog-coverage-baseline.json` as its entry lands (the baseline only shrinks); the baseline closes at Story 20 | 7 to 10, 20 |
 | Journey manifest, `journey-integrity`, freezing the shipped journeys, English paths | 13, 14, 17, 18 |
 | Load rows in `.copilot/context.md` §10 and the skills | 16 |
 | Remove `--ik-*`, the legacy shared CSS and the inventory snapshot; update this doc | 20 |
