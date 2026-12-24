@@ -1206,6 +1206,8 @@ The expiry sweep's watermark (TD60-S01): one row (keyed by job name, `loyalty-ex
 - **Reset:** deleting the row forces one full re-read from the beginning (the first run has no watermark either). The `NOT EXISTS` keeps that correct.
 - **Not built, the next step:** the slice is read into memory at once, so after a very long outage it could be large. When that matters, read it in chunks ordered by `(expires_at, id)` and cap the batch.
 
+Tenant purge (UC-132, M27-S09): the schema's tables are erased in the order of `LOYALTY_PURGE_TABLES` (`src/contexts/loyalty/domain/loyalty-purge-tables.ts`): `balance_expiry_log`, `loyalty_redemptions`, `loyalty_entries`, `loyalty_balances`. `balance_expiry_log` has no `tenant_id`, so its rows are reached through their entry (`DELETE … WHERE ctid IN (SELECT l.ctid FROM balance_expiry_log l JOIN loyalty_entries e ON e.id = l.entry_id WHERE e.tenant_id = $1 LIMIT $2)`, served by `IDX_loyalty_entries_tenant_id`), and it goes first because its foreign key to `loyalty_entries` has no `ON DELETE`. `expiry_sweep_state` is global and is never erased (`LOYALTY_PURGE_KEPT_TABLES`). `typeorm-loyalty-tenant-eraser.repository.integration.spec.ts` fails if a table, a foreign-key order or a trigger on the schema is not accounted for; a new `loyalty` table is added to the list in the same change. An expiry run that started before the purge request can write a log row after the log was emptied: deleting that entry then fails on `FK_balance_expiry_log_entry`, and that one conflict starts another pass (`LOYALTY_VERIFY_MAX_PASSES`, then the kit's exhausted error); any other integrity error stays a permanent failure. No `PointsExpired`, `LoyaltyRedeemed` or notification is published.
+
 ---
 
 ## Schema: `notification`

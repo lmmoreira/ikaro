@@ -13,6 +13,7 @@ import { BookingModule } from './contexts/booking/booking.module';
 import { CustomerModule } from './contexts/customer/customer.module';
 import { CustomerPurgeModule } from './contexts/customer/customer-purge.module';
 import { StaffPurgeModule } from './contexts/staff/staff-purge.module';
+import { LoyaltyPurgeModule } from './contexts/loyalty/loyalty-purge.module';
 import { LoyaltyModule } from './contexts/loyalty/loyalty.module';
 import { NotificationModule } from './contexts/notification/notification.module';
 import { PlatformModule } from './contexts/platform/platform.module';
@@ -106,6 +107,7 @@ import {
     CustomerModule,
     CustomerPurgeModule,
     StaffPurgeModule,
+    LoyaltyPurgeModule,
     LoyaltyModule,
     StaffModule,
     NotificationModule,
