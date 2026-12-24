@@ -440,26 +440,47 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 6b — `catalog-coverage` check (the catalog cannot go stale)
 **Agent:** frontend-ts
 **Complexity:** S
-**Docs to load:** `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors; `test-harness-registration` and `journey-integrity` (Story 14) as detector precedents; Story 6 entry format.
+**Docs to load:** `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors; `packages/architecture-check/src/detectors/lock-catalog-coverage.ts` and `english-names.ts` as detector precedents; Story 6 entry format (`apps/web/design-system/catalog/catalog-entry.ts`).
 **Dependencies:** TD78-S06
-**Pattern:** detector with a baseline ratchet.
+**Pattern:** detector with a ratchet baseline and a base-revision change check — force: the catalog is hand-written, so without a mechanical check it goes stale the way the prototypes did.
 
-**Description:** Add a `catalog-coverage` detector to `packages/architecture-check`: every `apps/web/shared/components/ui/*.tsx` (and the branded set in `shared/components/hotsite/`) has a catalog entry or a registered exemption with owner and review date (in `architecture-policy.json`, never a wildcard); an entry whose component file is gone fails; and a change to a covered component file without a change to its catalog entry fails in CI (the diff-aware part runs where the repo's other diff-scoped checks do — verify in discovery). Today's uncatalogued primitives are recorded in a baseline that may shrink, never grow, until Story 20 closes it. This replaces finding the gap list by hand in Story 20.
+**Description:** Add a `catalog-coverage` detector to `packages/architecture-check`. Scope: every non-spec `apps/web/shared/components/ui/*.tsx` and `apps/web/shared/components/hotsite/*.tsx`. (1) Each has a catalog entry (its path in some `entries/*.entry.ts` `codePaths`, read from the AST of the already-registered `apps/web` project), is in the baseline, or has an exact-path exemption in `architecture-policy.json` `exceptions[]` (`rule: 'catalog-coverage'`, rationale, owner, review date, never a wildcard). (2) An entry whose `codePath` is gone fails. (3) The baseline lists today's 47 uncatalogued components (39 `ui/`, 8 `hotsite/`); a listed path that is now catalogued or gone fails, so it can only shrink. (4) Change check against the base revision, which the CLI derives itself as `git merge-base HEAD origin/main` (no env var, no hook change): a covered file changed in the diff without its `.entry.ts` or `.stories.tsx` in the same diff fails, and a path added to the baseline versus the base revision fails (the PR that introduces the baseline file is allowed). If the base cannot be resolved: locally a loud "change check skipped" line, with `CI` set a finding (fail closed, never a silent skip on a shallow clone). No escape hatch: an edit that changes nothing an entry describes touches the entry or stories file. Stories 7 to 10 each delete their components' rows from the baseline; Story 20 closes it.
 
 **Prototype references:** none.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- `packages/architecture-check/src/detectors/catalog-coverage.ts` and `.spec.ts`; detector registration; baseline file; `packages/architecture-check/architecture-policy.json` only for a genuine exemption (needs an explicit yes).
-- `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors — one line for the new detector.
+- Create `packages/architecture-check/src/detectors/catalog-coverage.ts` and `catalog-coverage.spec.ts`.
+- Modify `packages/architecture-check/src/index.ts` (export) and `src/cli.ts` (read the baseline, derive the base revision, call the detector with the `apps/web` project and `repositoryFiles`).
+- Create (explicit yes, given at discovery) `packages/architecture-check/catalog-coverage-baseline.json`: one path per line, so Stories 7 to 10 merge cleanly in parallel.
+- Modify (explicit yes, given at discovery) `.github/workflows/pr-quality.yml`: `fetch-depth: 0` on the `architecture-check` job only.
+- Modify (explicit yes, given at discovery) `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors (one line), `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (detector table row), `docs/DESIGN_SYSTEM.md` (the update-rule table, the governance bullet "Changing a primitive" and the open-items table; each says "Story 6b will enforce it / review until then").
+- Verify only: `packages/architecture-check/architecture-policy.json` (no exemption planned), `apps/web/design-system/catalog/catalog-entry.spec.ts` (its "path exists" rule overlaps the detector's on purpose: it runs only in the web CI job, the detector on every push).
 
 **Acceptance criteria — product:**
-- [ ] CI fails when a new `ui/` primitive has no catalog entry, or an existing primitive changes without its entry, and does not fail on today's baseline.
+- [ ] CI fails when a new `ui/` or `hotsite/` component has no catalog entry, or a covered component changes without its entry, and does not fail on today's baseline.
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] A deliberately uncatalogued component fails, a catalogued one passes; a removed component with a live entry fails; the baseline may fall but not grow.
-- E2E: none.
-- [ ] Runs inside the `ci:fast` time budget (measured).
+- Unit (`catalog-coverage.spec.ts`, permanent positive and negative fixtures, scanned-target count):
+  - [ ] An uncatalogued component outside the baseline fails with file, line and remediation; a catalogued one passes and is counted.
+  - [ ] One entry listing several files (the dialog family) covers all of them.
+  - [ ] An entry whose `codePath` is gone fails; an entry with no readable `codePaths` array fails (never skipped).
+  - [ ] A baselined path that is now catalogued or gone fails; an uncatalogued path not in the baseline fails.
+  - [ ] A path added to the baseline versus the base revision fails; the PR that introduces the baseline file passes.
+  - [ ] A covered `ui/*.tsx` in the diff with no `.entry.ts` or `.stories.tsx` in it fails; with one it passes; a spec-only or uncovered change is not flagged.
+  - [ ] Base unresolvable: no `CI` gives the "skipped" line and no finding; with `CI` set it is a finding.
+  - [ ] An exemption with an empty field, a wildcard, a path matching nothing, or a catalogued path fails; `.spec.tsx` and the hotsite `.ts` helpers are not targets.
+- Integration (CLI, run in `/pre-pr`): on `main` plus the baseline `pnpm architecture-check` exits 0 and prints `catalog-coverage: scanned N target(s)`; editing a covered component on a scratch branch without its entry fails it.
+- E2E: none. Tenant isolation: not applicable.
+- [ ] Runs inside the `ci:fast` time budget: `pnpm architecture-check` time before and after, in the PR body.
+- [ ] Live check: the PR's own `pr-quality` run shows the `architecture-check` job passing with `fetch-depth: 0` and the change check active.
 - [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+**Resolved during story-discovery (2026-12-24):**
+- **Pattern:** detector with a ratchet baseline and a base-revision change check — force: a hand-written catalog goes stale unless a mechanical check fails the build.
+- **Decisions:** 1. Change check compares with the base revision via git, as this story's criterion says (user; the reviewer agreed; a content digest was rejected because a re-stamp passes with the entry untouched, and a coverage-only check leaves non-rendering changes and baseline growth to review). 2. No escape hatch for a no-visible-change edit: touch the entry or stories file (user, by choosing the recommended option). 3. The CLI derives the base itself, with no env var or hook change; unresolvable base fails closed in CI (author). 4. The baseline is a separate one-path-per-line JSON file, not 47 `exceptions[]` rows (evidence: temporary debt, parallel merges). 5. Detector over a Vitest rule: it runs on every push, including docs-only (evidence: `.githooks/pre-push`). 6. The explicit yes for the baseline JSON, `pr-quality.yml` and the four docs was given at discovery.
+- **Design review:** pure function `checkCatalogCoverage(webProject, repositoryFiles, policy)`, file system and git injected, composed in `cli.ts`; second adapter is the fixture project. Likely next changes: a new covered folder is one scope constant and a fixture; Stories 7 to 10 only delete baseline lines. Not a hot path.
+- **Out of scope / Non-goals:** catalog entries for baselined components (Stories 7 to 12), a visual comparison, a new CI job, changes to `catalog-entry.spec.ts`, closing the baseline (Story 20).
+- **Independent review:** Codex, 1 round, `VERDICT: BLOCKED_NEEDS_DECISION` (0 Critical, 2 Important, both accepted: the digest option did not meet the criterion, and a working-tree baseline cannot prove it never grew). The reviewer reported its own claim-by-claim check as not exhaustive; no second round ran because the user confirmed the recommendation. The review script rejected the id `TD78-S06b` (its TD pattern has no letter suffix), so it was dispatched as `TD78`.
+- **Not verified:** `codePaths` parsing across all four entries (read, not run); the baseline run time; `git merge-base HEAD origin/main` on the PR merge ref in the real `pr-quality` job.
 
 ### Story 7 — Catalog: form controls
 **Agent:** frontend-ts
@@ -473,6 +494,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** form screens in `journeys/manager/prototypes/configuracoes/`, `equipe/`, `resources/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
+- Delete the rows of the components this story catalogues from `packages/architecture-check/catalog-coverage-baseline.json` (Story 6b; one path per line, so parallel stories merge cleanly).
 - `apps/web/design-system/catalog/` entries; `apps/web/shared/components/ui/` files and specs only where a defect is proven.
 
 **Acceptance criteria — product:**
@@ -495,6 +517,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** list and detail screens across `journeys/manager/prototypes/` and `journeys/staff/prototypes/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
+- Delete the rows of the components this story catalogues from `packages/architecture-check/catalog-coverage-baseline.json` (Story 6b; one path per line, so parallel stories merge cleanly).
 - `apps/web/design-system/catalog/` entries; `apps/web/shared/components/ui/` files and specs only where a defect is proven.
 
 **Acceptance criteria — product:**
@@ -517,6 +540,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** `journeys/shared/reschedule-picker.css`, scheduling and picker screens under `journeys/staff/prototypes/agenda/`, `horarios/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
+- Delete the rows of the components this story catalogues from `packages/architecture-check/catalog-coverage-baseline.json` (Story 6b; one path per line, so parallel stories merge cleanly).
 - `apps/web/design-system/catalog/` entries; `apps/web/shared/components/ui/` and `apps/web/features/booking/components/public/` files and specs only where a defect is proven; `journeys/shared/reschedule-picker.css` replaced.
 
 **Acceptance criteria — product:**
@@ -539,6 +563,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** `journeys/shared/hotsite.html`, `hotsite-logged-in.html`, `journeys/guest/prototypes/`, `journeys/customer/prototypes/book-a-service/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated.
 **Files to create/modify:**
+- Delete the rows of the components this story catalogues from `packages/architecture-check/catalog-coverage-baseline.json` (Story 6b; one path per line, so parallel stories merge cleanly).
 - `apps/web/design-system/catalog/` branded entries; `apps/web/shared/components/hotsite/` and `apps/web/shells/hotsite/components/` files only where a defect (or a Story 2-approved view/container split) is proven.
 
 **Acceptance criteria — product:**
