@@ -78,7 +78,31 @@ export class PurgeProviderChargeSettler {
       lastAttemptAt: charge.providerCreationLastAttemptAt ?? new Date(0),
       correlationId,
     });
-    return { providerDown: resolution === 'LEFT', paid: false, paymentUnverified: false };
+    if (resolution === 'LEFT') return { providerDown: true, paid: false, paymentUnverified: false };
+    if (resolution !== 'RESOLVED')
+      return { providerDown: false, paid: false, paymentUnverified: false };
+    return this.verifyResolved(charge, correlationId);
+  }
+
+  // A resolved creation holds the provider's invoice, and the resolver cancels only a payable one: a
+  // paid match is stored with no flag and no payment applied, and a local failure of its own cancel
+  // is not reported. The charge is flagged and put through the one cancel path, which cancels a
+  // cancelled invoice as a no-op, applies a payment through the shared service and rethrows a
+  // local error, so none of the three ends as a clean cancellation.
+  private async verifyResolved(charge: Charge, correlationId: string): Promise<ChargeSettleResult> {
+    const needsCancelRound = await this.txManager.run(async () => {
+      const locked = await this.charges.findByIdForUpdate(charge.tenantId, charge.id);
+      if (locked === null || locked.status !== 'CANCELED' || locked.providerChargeId === null) {
+        return false;
+      }
+      if (!locked.providerCancelPending) {
+        locked.markProviderCancelPending();
+        await this.charges.save(locked);
+      }
+      return true;
+    });
+    if (!needsCancelRound) return { providerDown: false, paid: false, paymentUnverified: false };
+    return this.cancelAtProvider(charge, correlationId);
   }
 
   private async cancelAtProvider(

@@ -6,6 +6,7 @@ import { PURGE_TIME_BUDGET_MS } from '../../../../shared/purge/tenant-purge-kit.
 import { TenantPurgeWorkService } from '../../../../shared/purge/tenant-purge-work.service';
 import { TenantPurgeWorkTransitions } from '../../../../shared/purge/tenant-purge-work.transitions';
 import { ChargeBuilder, SubscriptionBuilder } from '../../../../test/builders/billing';
+import type { Charge } from '../../domain/charge.aggregate';
 import { AdvancingSleeper } from '../../../../test/infrastructure/advancing-sleeper';
 import {
   createSweepHarness,
@@ -291,6 +292,58 @@ describe('PurgeProviderTenantDataUseCase', () => {
       expect(world.h.provider.cancelCalls).toBe(0);
       expect(completionData()).toMatchObject({ counts: { found: 1, unresolved: 0 } });
       expect(completionData()?.metadata).toBeUndefined();
+    });
+
+    const orphanInvoice = async (charge: Charge) => {
+      const { providerCustomerId } = await world.h.provider.ensureCustomer(
+        subscription.tenantId,
+        {
+          name: 'Lava Rápido',
+          email: 'billing@example.test',
+          taxId: '11144477735',
+          countryCode: 'BR',
+          address: null,
+        },
+        null,
+      );
+      const created = await world.h.provider.createCharge({
+        merchantProfileKey: 'BRL_FAKE',
+        providerCustomerId,
+        dueDate: '2026-03-17',
+        lines: [{ description: 'HOTSITE STANDARD', amountMinor: charge.amount.amountMinor }],
+        currency: 'BRL',
+        taxBehavior: 'INCLUSIVE',
+        customerLocation: { countryCode: 'BR' },
+        description: 'orphan',
+        externalReference: charge.id,
+        returnUrl: 'https://app.ikaro.test/dashboard/billing',
+      });
+      return created.providerChargeId;
+    };
+    const oldEnough = PROVIDER_CREATION_LEASE_MINUTES + AMBIGUOUS_CREATION_GRACE_MINUTES + 1;
+
+    it('an orphan invoice found PAID is applied as a payment, never reported as a clean cancellation', async () => {
+      const charge = await seedAmbiguous(oldEnough);
+      world.h.provider.simulatePayment(await orphanInvoice(charge), 'PIX');
+
+      await expect(runToCompletion()).resolves.toEqual({ status: 'COMPLETED' });
+
+      expect((await world.h.charges.findById(charge.tenantId, charge.id))?.status).toBe('PAID');
+      expect(completionData()).toMatchObject({
+        counts: { found: 1, cancelled: 0, paid: 1, unresolved: 0 },
+      });
+    });
+
+    it('an orphan invoice found payable is cancelled at the provider and leaves nothing flagged', async () => {
+      const charge = await seedAmbiguous(oldEnough);
+      const providerChargeId = await orphanInvoice(charge);
+
+      await expect(runToCompletion()).resolves.toEqual({ status: 'COMPLETED' });
+
+      expect(world.h.provider.charges.get(providerChargeId)?.state).toBe('CANCELED');
+      const stored = await world.h.charges.findById(charge.tenantId, charge.id);
+      expect(stored?.providerCancelPending).toBe(false);
+      expect(completionData()).toMatchObject({ counts: { found: 1, paid: 0, unresolved: 0 } });
     });
 
     it('a recent attempt is still WAITING after every pass: it stays unresolved and the step ends with the warning', async () => {
