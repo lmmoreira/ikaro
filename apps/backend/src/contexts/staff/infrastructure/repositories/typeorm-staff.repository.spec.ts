@@ -1,11 +1,12 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { StaffEntityBuilder } from '../../../../test/builders/staff/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { runWithEntityManager } from '../../../../shared/infrastructure/transaction-context';
 import { OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
 import { Staff } from '../../domain/staff.aggregate';
+import { StaffAlreadyExistsError } from '../../domain/errors/staff-domain.error';
 import { StaffEntity } from '../entities/staff.entity';
 import { TypeOrmStaffRepository } from './typeorm-staff.repository';
 
@@ -201,6 +202,24 @@ describe('TypeOrmStaffRepository', () => {
         tenantId: 'tenant-1',
       });
       expect(ormRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('maps a unique-key violation (23505) to StaffAlreadyExistsError and rethrows anything else', async () => {
+      const { builder, manager } = updateBuilder(1);
+      const staff = linked();
+      const unique = Object.assign(new QueryFailedError('UPDATE', [], new Error('dup')), {
+        code: '23505',
+      });
+      builder.execute.mockRejectedValueOnce(unique);
+      await expect(
+        runWithEntityManager(manager, () => repo.linkGoogleAccount(staff)),
+      ).rejects.toThrow(StaffAlreadyExistsError);
+
+      const boom = new Error('connection lost');
+      builder.execute.mockRejectedValueOnce(boom);
+      await expect(runWithEntityManager(manager, () => repo.linkGoogleAccount(staff))).rejects.toBe(
+        boom,
+      );
     });
 
     it('returns false when the row no longer exists', async () => {

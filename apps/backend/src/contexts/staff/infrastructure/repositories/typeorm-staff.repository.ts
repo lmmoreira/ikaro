@@ -105,13 +105,7 @@ export class TypeOrmStaffRepository implements IStaffRepository {
         await this.repo.save(entity);
       }
     } catch (err) {
-      if (
-        err instanceof QueryFailedError &&
-        (err as QueryFailedError & { code: string }).code === '23505'
-      ) {
-        throw new StaffAlreadyExistsError(staff.email.address);
-      }
-      throw err;
+      throw mapUniqueViolation(err, staff);
     }
     await drainDomainEvents(staff, this.outboxPublisher);
   }
@@ -131,13 +125,7 @@ export class TypeOrmStaffRepository implements IStaffRepository {
         .execute();
       return (result.affected ?? 0) > 0;
     } catch (err) {
-      if (
-        err instanceof QueryFailedError &&
-        (err as QueryFailedError & { code: string }).code === '23505'
-      ) {
-        throw new StaffAlreadyExistsError(staff.email.address);
-      }
-      throw err;
+      throw mapUniqueViolation(err, staff);
     }
   }
 
@@ -172,4 +160,16 @@ export class TypeOrmStaffRepository implements IStaffRepository {
     entity.updatedAt = staff.updatedAt;
     return entity;
   }
+}
+
+// A `23505` is the (tenant_id, google_oauth_id) or (tenant_id, email) unique key; anything else is
+// not this repository's to translate.
+function mapUniqueViolation(err: unknown, staff: Staff): unknown {
+  if (
+    err instanceof QueryFailedError &&
+    (err as QueryFailedError & { code: string }).code === '23505'
+  ) {
+    return new StaffAlreadyExistsError(staff.email.address);
+  }
+  return err;
 }
