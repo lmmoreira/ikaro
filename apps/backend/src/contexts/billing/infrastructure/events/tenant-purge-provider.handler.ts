@@ -31,7 +31,7 @@ export class TenantPurgeProviderHandler extends TenantPurgeParticipantHandler<Pu
     // Explicit `@Inject`: the base class's own `@Inject(EVENT_BUS)` sits at index 0 of the same
     // inherited metadata array and would win over the reflected type of this parameter.
     @Inject(PurgeProviderTenantDataUseCase)
-    private readonly purgeProviderTenantData: PurgeProviderTenantDataUseCase,
+    private readonly purgeProviderTenantData: Pick<PurgeProviderTenantDataUseCase, 'execute'>,
     @Inject(EVENT_BUS) eventBus: IEventBus,
     @Inject(TENANT_PURGE_FAILURE_RECORDER) failureRecorder: ITenantPurgeFailureRecorder,
   ) {

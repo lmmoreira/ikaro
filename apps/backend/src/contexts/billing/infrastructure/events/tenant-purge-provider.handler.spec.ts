@@ -5,10 +5,7 @@ import {
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantPurgeFailureRecorder } from '../../../../test/infrastructure/in-memory-tenant-purge-failure-recorder';
 import { TenantPurgeParticipantError } from '../../../../shared/purge/tenant-purge-work.errors';
-import type {
-  PurgeProviderTenantDataUseCase,
-  PurgeProviderTenantDataUseCaseInput,
-} from '../../application/use-cases/purge-provider-tenant-data.use-case';
+import type { PurgeProviderTenantDataUseCaseInput } from '../../application/use-cases/purge-provider-tenant-data.use-case';
 import { TenantPurgeProviderHandler } from './tenant-purge-provider.handler';
 
 class RecordingPurgeProviderTenantData {
@@ -32,12 +29,8 @@ describe('TenantPurgeProviderHandler', () => {
     bus = new InMemoryEventBus();
     recorder = new InMemoryTenantPurgeFailureRecorder();
     useCase = new RecordingPurgeProviderTenantData();
-    // The handler calls only `execute()`; the recorder stands in for the class without its dependencies.
-    handler = new TenantPurgeProviderHandler(
-      useCase as unknown as PurgeProviderTenantDataUseCase,
-      bus,
-      recorder,
-    );
+    // The handler depends only on `execute()`, so the recorder satisfies its parameter type as it is.
+    handler = new TenantPurgeProviderHandler(useCase, bus, recorder);
   });
 
   it('subscribes only to TenantPurgeRequested, never the root event, with skipWhenSuspended false', () => {
