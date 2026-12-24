@@ -208,6 +208,58 @@ describe('PurgeLoyaltyTenantDataUseCase (integration — real Postgres and purge
       });
     });
 
+    it('recovers when an expiry run holds an uncommitted log row while the purge deletes the entry', async () => {
+      const { tenantId, jobId, entryIds } = await seedTenant({
+        entries: 4,
+        expiryLogs: 1,
+        redemptions: 1,
+        balances: 1,
+      });
+      const other = await seedTenant({ entries: 2, expiryLogs: 2, balances: 1 });
+      const expiryRun = ds.createQueryRunner();
+      await expiryRun.connect();
+      await expiryRun.startTransaction();
+      let purge: Promise<unknown> | undefined;
+      try {
+        // The expiry run's insert takes a key-share lock on the entry, uncommitted.
+        await expiryRun.query(
+          `INSERT INTO "loyalty"."balance_expiry_log" ("entry_id") VALUES ($1)`,
+          [entryIds[3]],
+        );
+        purge = run(tenantId, jobId);
+        // The purge's entry delete queues behind that lock: wait until the database says so.
+        const deadline = Date.now() + 10_000;
+        let blocked = false;
+        while (!blocked && Date.now() < deadline) {
+          const rows = (await ds.query(
+            `SELECT 1 FROM pg_stat_activity
+              WHERE wait_event_type = 'Lock' AND query ILIKE '%loyalty_entries%' AND query ILIKE '%DELETE%'`,
+          )) as unknown[];
+          blocked = rows.length > 0;
+          if (!blocked) await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        expect(blocked).toBe(true);
+      } finally {
+        await expiryRun.commitTransaction();
+        await expiryRun.release();
+      }
+
+      expect(await purge).toEqual({ status: 'COMPLETED' });
+      expect(await countLoyalty(ds, tenantId)).toEqual(NOTHING_LEFT);
+      expect(await storedCounts(tenantId, jobId)).toEqual({
+        balance_expiry_log: 2,
+        loyalty_redemptions: 1,
+        loyalty_entries: 4,
+        loyalty_balances: 1,
+      });
+      expect(await countLoyalty(ds, other.tenantId)).toEqual({
+        balance_expiry_log: 2,
+        loyalty_redemptions: 0,
+        loyalty_entries: 2,
+        loyalty_balances: 1,
+      });
+    });
+
     it('does not retry a foreign key of another constraint: the real database error stays permanent', async () => {
       const { tenantId, jobId, entryIds } = await seedTenant({ entries: 2, balances: 1 });
       // A key of a table that is not Loyalty's, in a schema of its own, referencing an entry.

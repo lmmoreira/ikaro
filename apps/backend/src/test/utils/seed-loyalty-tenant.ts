@@ -34,9 +34,9 @@ export async function seedLoyalty(
     await ds.query(
       `INSERT INTO "loyalty"."loyalty_entries"
          ("id", "tenant_id", "customer_id", "booking_id", "booking_line_id", "service_id", "points", "expires_at")
-       SELECT ids.id, $1, $2, $3, gen_random_uuid(), $3, 10, now() - interval '1 day'
-         FROM unnest($4::uuid[]) AS ids(id)`,
-      [tenantId, uuidv7(), uuidv7(), entryIds],
+       SELECT ids.id, $1, $2, $3, ids.line_id, $3, 10, now() - interval '1 day'
+         FROM unnest($4::uuid[], $5::uuid[]) AS ids(id, line_id)`,
+      [tenantId, uuidv7(), uuidv7(), entryIds, entryIds.map(() => uuidv7())],
     );
   }
   if (expiryLogs > 0) {
@@ -48,15 +48,15 @@ export async function seedLoyalty(
   if (redemptions > 0) {
     await ds.query(
       `INSERT INTO "loyalty"."loyalty_redemptions" ("id", "tenant_id", "customer_id", "points_redeemed", "redeemed_by")
-       SELECT gen_random_uuid(), $1, $2, 5, $3 FROM generate_series(1, $4)`,
-      [tenantId, uuidv7(), uuidv7(), redemptions],
+       SELECT ids.id, $1, $2, 5, $3 FROM unnest($4::uuid[]) AS ids(id)`,
+      [tenantId, uuidv7(), uuidv7(), Array.from({ length: redemptions }, () => uuidv7())],
     );
   }
   if (balances > 0) {
     await ds.query(
       `INSERT INTO "loyalty"."loyalty_balances" ("tenant_id", "customer_id", "current_points")
-       SELECT $1, gen_random_uuid(), 10 FROM generate_series(1, $2)`,
-      [tenantId, balances],
+       SELECT $1, ids.id, 10 FROM unnest($2::uuid[]) AS ids(id)`,
+      [tenantId, Array.from({ length: balances }, () => uuidv7())],
     );
   }
   return entryIds;
