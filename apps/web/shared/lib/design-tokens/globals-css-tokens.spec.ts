@@ -30,16 +30,16 @@ const GRAY_200 = 'oklch(92.8% 0.006 264.531)';
 // The tokens the product renders: retuned from the old slate hex values to the palette the
 // components actually use (TD58 Story 7).
 const RETUNED: Record<string, string> = {
-  '--primary': 'oklch(54.6% 0.245 262.881)', // blue-600
+  '--primary': 'oklch(54% 0.245 262.881)', // blue-600, darkened for the hover contrast
   '--ring': 'oklch(62.3% 0.214 259.815)', // blue-500
   '--secondary': GRAY_200,
   '--muted': 'oklch(96.7% 0.003 264.542)', // gray-100
-  '--muted-foreground': 'oklch(55.1% 0.027 264.364)', // gray-500
+  '--muted-foreground': 'oklch(54% 0.027 264.364)', // gray-500, darkened for contrast
   '--accent': 'oklch(97% 0.014 254.604)', // blue-50
   '--accent-foreground': 'oklch(48.8% 0.243 264.376)', // blue-700
-  '--destructive': 'oklch(57.7% 0.245 27.325)', // red-600
+  '--destructive': 'oklch(56% 0.245 27.325)', // red-600, darkened for contrast
   '--border': GRAY_200,
-  '--input': GRAY_200,
+  '--input': 'oklch(66% 0.01 258.338)', // a 3:1 field edge, darker than gray-200
 };
 
 // `body` reads --foreground/--background and the tenant hotsite inherits `body`, so these must
@@ -59,7 +59,7 @@ const UNCHANGED: Record<string, string> = {
 const ADDED: Record<string, string> = {
   '--surface-app': 'oklch(98.5% 0.002 247.839)', // gray-50
   '--sidebar': 'oklch(21% 0.034 264.665)', // gray-900
-  '--subtle-foreground': 'oklch(70.7% 0.022 261.325)', // gray-400
+  '--subtle-foreground': 'oklch(54% 0.022 261.325)', // between gray-500 and gray-600, for contrast
   '--border-strong': 'oklch(87.2% 0.01 258.338)', // gray-300
   '--destructive-tint': 'oklch(97.1% 0.013 17.38)', // red-50
 };

@@ -19,6 +19,8 @@
     "build:test-deps": "pnpm build:libs",
     "format": "pnpm -r run format",
     "test:e2e": "pnpm --filter @ikaro/web run e2e",
+    "design-system:tokens": "pnpm --filter @ikaro/web run design-system:tokens",
+    "design-system:tokens:check": "pnpm --filter @ikaro/web run design-system:tokens:check",
     "infra:up": "docker compose -f docker/docker-compose.yml up -d --wait && pnpm hotsite-templates:seed",
     "hotsite-templates:seed": "pnpm --filter @ikaro/infra-scripts run sync-hotsite-template-assets --emulator",
     "infra:down": "docker compose -f docker/docker-compose.yml down",

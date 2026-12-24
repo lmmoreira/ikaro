@@ -41,6 +41,9 @@ jobs:
             app:
               - 'apps/**'
               - 'packages/**'
+              # The generated token stylesheets the prototypes read: a change to one must run the
+              # unit job whose generated-files spec compares them with the generator's output.
+              - 'design-system/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'

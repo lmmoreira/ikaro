@@ -5,19 +5,13 @@
    NEVER reads --ba-*: those tokens belong to the tenant's public hotsite.
    Link it instead of tokens.css from a customer-account prototype:
      <link rel="stylesheet" href="../../../shared/customer-shell.css">
+   The --ik-* values are GENERATED from what the built shell renders into
+   design-system/tokens/ik-tokens.css (pnpm design-system:tokens); never copy a value here.
    ============================================================ */
+@import url('../../design-system/tokens/ik-tokens.css');
+
 :root {
   color-scheme: only light;
-  --ik-primary:    #2563eb;   /* blue-600 */
-  --ik-on-primary: #ffffff;
-  --ik-soft:       #eff6ff;   /* blue-50 */
-  --ik-text:       #111827;   /* gray-900 */
-  --ik-bg:         #f9fafb;   /* CustomerShell <main> background */
-  --ik-border:     #f3f4f6;   /* gray-100 */
-  --ik-radius:     8px;       /* rounded-lg: buttons, inputs */
-  --ik-radius-card:12px;      /* rounded-xl: cards */
-  --ik-shadow:     none;
-  --ik-font:       'Geist', 'Inter', system-ui, sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: var(--ik-font); background: var(--ik-bg); color: var(--ik-text); line-height: 1.5; }

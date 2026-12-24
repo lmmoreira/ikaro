@@ -34,3 +34,8 @@ infra/terraform/pubsub-catalog.json
 # — reformatting those on pull makes every future re-vendor diff noisy
 # against upstream for no benefit, same reasoning as *.md above.
 .claude/skills/
+
+# Written by `pnpm design-system:tokens` (declaration text copied verbatim from its sources, for
+# example the hotsite shadow `rgba(0,0,0,0.10)`); `generated-files.spec.ts` compares them byte for byte,
+# so reformatting them would fail that spec.
+design-system/tokens/

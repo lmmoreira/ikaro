@@ -191,6 +191,29 @@ describe('checkDocLinkIntegrity', () => {
       ]);
     });
 
+    it('checks a design-system/ citation: passes a real path and fails a missing one', () => {
+      const ok = scan({
+        'design-system/README.md': '# readme',
+        'docs/SOURCE.md': 'see `design-system/README.md` and `design-system/`',
+      });
+      const bad = scan({
+        'design-system/README.md': '# readme',
+        'docs/SOURCE.md': 'see `design-system/gone.md` and `design-system/gone-dir/`',
+      });
+
+      expect(ok.findings).toEqual([]);
+      expect(bad.findings).toEqual([
+        expect.objectContaining({ message: expect.stringContaining('design-system/gone.md') }),
+        expect.objectContaining({ message: expect.stringContaining('design-system/gone-dir/') }),
+      ]);
+    });
+
+    it('leaves a journey-relative prototypes/<name>/ citation alone', () => {
+      const result = scan({ 'journeys/staff/agenda.md': 'see `prototypes/agenda/dev-notes.md`' });
+
+      expect(result.findings).toEqual([]);
+    });
+
     it('scans a journeys/ markdown file as a source', () => {
       const result = scan({ 'journeys/staff/agenda.md': 'see `docs/MISSING.md`' });
 
