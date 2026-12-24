@@ -188,5 +188,5 @@ The catalog is Storybook 11 with `@storybook/nextjs-vite` (`docs/design-system/s
 
 **HTML equivalent.** `design-system/catalog/<entry>/<story>.html` is what the real component renders for that story, with generated ids renamed and the modal layer's scaffolding removed; an open dialog includes its portal. It supersedes the hand-copied `journeys/shared/feedback-pane.css` for new work; the old file stays untouched until Story 20 because 221 frozen prototypes link it. How a prototype includes these files is decided with the prototype authoring path (Stories 13 to 16).
 
-**A deviation is a decision, not a note.** The first one recorded is the dialog footers' mobile order (the primary action is drawn first, Tab runs cancel then primary); the browser check fails when it stops being true, so the entry cannot go stale.
+**A deviation is a decision, not a note.** A deviation that still holds is asserted by the browser check, which fails when it stops being true, so the entry cannot go stale. The dialog footers' mobile order was one: it was resolved on review by stacking the footer in DOM order, so the Tab order check now holds for every dialog at 390 and 1280.
 

@@ -22,8 +22,7 @@ export const entry: CatalogEntry = {
     { check: 'axe with colour contrast, at 390 and 1280', result: 'no violation in any story' },
     {
       check: 'keyboard and focus order',
-      result:
-        'Tab visits the controls in reading order in every dialog on desktop; on mobile see the first deviation',
+      result: 'Tab visits the controls in reading order in every dialog, on desktop and on mobile',
     },
     {
       check: 'focus indicator, also in forced colors',
@@ -48,7 +47,7 @@ export const entry: CatalogEntry = {
   htmlEquivalent: 'dialog-family',
   owner: 'repository author',
   deviations: [
-    'Below sm the footers use flex-col-reverse: the primary action is drawn first while the DOM order, and so Tab, runs cancel then primary. Kept as the mobile sheet convention until the repository author decides otherwise (changing it moves the primary action in every dialog); the browser check fails if this stops being true.',
+    'Below sm the dialog footers now stack in DOM order (cancel above the primary action) instead of flex-col-reverse, so Tab order and drawn order agree on a phone; desktop is unchanged (a row, primary on the right). Decided by the repository author on TD78 Story 6 review: this moves the primary action to the bottom of every dialog on a phone.',
     'alert-dialog did not return focus to an opener that is not a trigger (a confirmation opened from state, as the unsaved-changes guard does); it now shares useOpenerFocusReturn with dialog.',
     'Border, surface and text moved from gray-200, white, gray-950, gray-900 and gray-500 to --border, --background, --foreground and --muted-foreground: the same white and grays, the foreground a step bluer (slate).',
   ],

@@ -80,10 +80,7 @@ function DialogFooter({
   ...props
 }: Readonly<React.HTMLAttributes<HTMLDivElement>>): React.JSX.Element {
   return (
-    <div
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
-      {...props}
-    />
+    <div className={cn('flex flex-col gap-2 sm:flex-row sm:justify-end', className)} {...props} />
   );
 }
 

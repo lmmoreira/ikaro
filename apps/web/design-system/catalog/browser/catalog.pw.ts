@@ -24,16 +24,6 @@ const VIEWPORTS = {
   desktop: { width: 1280, height: 800 },
 } as const;
 
-// Reviewed deviation (the Dialog family entry): below `sm` the footers use `flex-col-reverse`, which
-// draws the primary action first while the DOM, and so Tab, runs cancel then primary. Kept until the
-// repository author decides otherwise; the check below fails if it stops being true, so the entry
-// cannot go stale.
-const MOBILE_REVERSED_FOOTER = new Set([
-  'components-dialog-family--alert-dialog-open',
-  'components-dialog-family--discard-changes',
-  'components-dialog-family--unsaved-changes',
-]);
-
 const FOCUSABLE =
   ':is(a[href], button, input, select, textarea, [tabindex]):not([disabled]):not([tabindex="-1"])';
 // A modal dialog hides the page behind it, so its own controls are the ones a user can reach.
@@ -99,7 +89,7 @@ async function walkTabOrder(page: Page): Promise<{ top: number; left: number }[]
   return rects;
 }
 
-async function checkTabOrder(page: Page, id: string, viewportName: string): Promise<void> {
+async function checkTabOrder(page: Page, id: string): Promise<void> {
   await openStory(page, id);
   const rects = await walkTabOrder(page);
   const misordered = rects.filter((rect, i) => {
@@ -107,11 +97,7 @@ async function checkTabOrder(page: Page, id: string, viewportName: string): Prom
     if (!before) return false;
     return Math.abs(rect.top - before.top) <= 4 ? rect.left < before.left : rect.top < before.top;
   });
-  if (viewportName === 'mobile' && MOBILE_REVERSED_FOOTER.has(id)) {
-    expect(misordered.length, 'the reviewed footer reversal no longer applies').toBeGreaterThan(0);
-  } else {
-    expect(misordered, `Tab order against reading order: ${JSON.stringify(rects)}`).toEqual([]);
-  }
+  expect(misordered, `Tab order against reading order: ${JSON.stringify(rects)}`).toEqual([]);
 }
 
 async function checkFocusIndicator(page: Page, id: string): Promise<void> {
@@ -180,12 +166,11 @@ async function checkReducedMotion(page: Page, id: string): Promise<void> {
   }
 }
 
-function registerStoryChecks(viewportName: string, story: IndexEntry): void {
+function registerStoryChecks(story: IndexEntry): void {
   test.describe(story.id, () => {
     test('axe, including colour contrast, finds no violation', ({ page }) =>
       checkAxe(page, story.id));
-    test('Tab visits the controls in reading order', ({ page }) =>
-      checkTabOrder(page, story.id, viewportName));
+    test('Tab visits the controls in reading order', ({ page }) => checkTabOrder(page, story.id));
     test('a focused control shows a focus indicator, also in forced colors', ({ page }) =>
       checkFocusIndicator(page, story.id));
     test('every enabled control is at least 24 by 24 CSS px (2.5.8)', ({ page }) =>
@@ -198,7 +183,7 @@ function registerStoryChecks(viewportName: string, story: IndexEntry): void {
 for (const [viewportName, size] of Object.entries(VIEWPORTS)) {
   test.describe(`every story at ${viewportName} (${size.width}px)`, () => {
     test.use({ viewport: size });
-    for (const story of STORIES) registerStoryChecks(viewportName, story);
+    for (const story of STORIES) registerStoryChecks(story);
   });
 }
 
