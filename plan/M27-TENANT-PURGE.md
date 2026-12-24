@@ -1404,7 +1404,7 @@ PROVIDER cancels every open charge of the tenant at the payment provider (Asaas 
 
 ---
 
-### M27-S12 — BILLING participant: anonymise the billing account and erase the registration, keep the fiscal rows (UC-132)
+### M27-S12 — BILLING participant: anonymise the billing account and erase the registration, keep the fiscal rows (UC-132) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
