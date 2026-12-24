@@ -1,8 +1,8 @@
 // Serves the built catalog (`pnpm design-system:catalog:build`) for the browser checks. A plain
 // static file server: Storybook's `iframe.html` is ES modules and does not load from `file://`.
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, relative, resolve, sep } from 'node:path';
 
 const root = resolve(process.argv[2] ?? 'storybook-static');
 const port = Number(process.argv[3] ?? 6007);
@@ -17,10 +17,23 @@ const TYPES = {
   '.map': 'application/json',
 };
 
+// The files served are listed once, at start, from the built folder. A request is looked up in
+// that list by its URL path and never joined onto a directory, so no request can name a file that
+// is not part of the build.
+function listFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? listFiles(join(directory, entry.name)) : [join(directory, entry.name)],
+  );
+}
+
+const files = new Map(
+  listFiles(root).map((file) => [`/${relative(root, file).split(sep).join('/')}`, file]),
+);
+
 createServer((request, response) => {
-  const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
-  const file = normalize(join(root, pathname === '/' ? 'index.html' : pathname));
-  if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+  const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+  const file = files.get(pathname === '/' ? '/index.html' : pathname);
+  if (file === undefined) {
     response.writeHead(404).end('not found');
     return;
   }

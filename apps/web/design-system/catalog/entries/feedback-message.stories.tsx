@@ -11,13 +11,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Error: Story = {
+const ErrorStory: Story = {
   args: {
     variant: 'error',
     title: 'Não foi possível salvar',
     children: 'Informe o nome do serviço.',
   },
 };
+
+// Exported as `Error` so the story id stays `components-feedback-message--error`; a local named
+// `Error` would shadow the global.
+export { ErrorStory as Error };
 
 export const Success: Story = {
   args: { variant: 'success', title: 'Alterações salvas', children: 'O serviço foi atualizado.' },

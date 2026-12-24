@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Plus } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
-import { entry } from './button.entry';
-import { BUTTON_SIZES, BUTTON_VARIANTS } from './button.entry';
+import { BUTTON_SIZES, BUTTON_VARIANTS, entry } from './button.entry';
 
 const meta = {
   title: 'Components/Button',

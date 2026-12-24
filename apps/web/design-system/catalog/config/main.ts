@@ -11,7 +11,7 @@ const config: StorybookConfig = {
   addons: [],
   framework: '@storybook/nextjs-vite',
   core: { disableTelemetry: true },
-  async viteFinal(viteConfig) {
+  viteFinal(viteConfig) {
     return mergeConfig(viteConfig, {
       resolve: {
         // `@ikaro/types` and `@ikaro/i18n` are built as CommonJS (`main: dist/index.js`); a browser
