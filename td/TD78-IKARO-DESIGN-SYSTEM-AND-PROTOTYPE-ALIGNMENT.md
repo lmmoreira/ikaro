@@ -358,7 +358,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ## Phase 2 — Component and pattern catalog
 
-### Story 6 — Catalog harness and pilot: button, feedback-message, dialog
+### Story 6 — Catalog harness and pilot: button, feedback-message, dialog ✅ Done
 **Agent:** frontend-ts
 **Complexity:** L
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; `docs/design-system/spike-decision-record.md` (Q1, Q3, O3 to O5); `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure; `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives.
