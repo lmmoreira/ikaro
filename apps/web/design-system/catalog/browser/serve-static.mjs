@@ -2,10 +2,11 @@
 // static file server: Storybook's `iframe.html` is ES modules and does not load from `file://`.
 import { createReadStream, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, relative, resolve, sep } from 'node:path';
+import { extname, join, relative, sep } from 'node:path';
 
-const root = resolve(process.argv[2] ?? 'storybook-static');
-const port = Number(process.argv[3] ?? 6007);
+// The folder and the port are fixed: nothing a caller passes can point the server somewhere else.
+const root = join(import.meta.dirname, '..', '..', '..', 'storybook-static');
+const port = 6007;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
