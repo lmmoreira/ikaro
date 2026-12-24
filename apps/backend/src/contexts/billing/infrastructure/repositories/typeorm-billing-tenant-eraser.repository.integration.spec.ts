@@ -1,10 +1,11 @@
 import { INestApplication } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryRunner } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import {
   ITransactionManager,
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
+import { waitForParkedBehind } from '../../../../test/utils/booking-lock-race-world';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import {
   deleteBillingTenantRows,
@@ -30,8 +31,6 @@ const KEPT_TABLES = [
 /** Billing tables with no tenant: the price list and the provider health rows. */
 const GLOBAL_TABLES = ['feature_prices', 'feature_price_versions', 'provider_health'] as const;
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 describe('TypeOrmBillingTenantEraserRepository (integration — real Postgres)', () => {
   let app: INestApplication;
   let ds: DataSource;
@@ -46,14 +45,32 @@ describe('TypeOrmBillingTenantEraserRepository (integration — real Postgres)',
   });
 
   afterAll(async () => {
-    await deleteBillingTenantRows(ds, tenantIds);
-    await app.close();
+    try {
+      await deleteBillingTenantRows(ds, tenantIds);
+    } finally {
+      await app.close();
+    }
   });
 
   const seed = async (extraCharges = 0) => {
     const seeded = await seedBillingTenant(ds, { extraCharges });
     tenantIds.push(seeded.tenantId);
     return seeded;
+  };
+
+  // A concurrent transaction on its own connection: the test holds locks on it, then commits.
+  const openHolder = async (): Promise<{ runner: QueryRunner; pid: number }> => {
+    const runner = ds.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    const [{ pid }] = (await runner.query('SELECT pg_backend_pid() AS pid')) as { pid: number }[];
+    return { runner, pid: Number(pid) };
+  };
+
+  // Always runs in a `finally`: a failed assertion must not leave the holder's locks in place.
+  const closeHolder = async (runner: QueryRunner): Promise<void> => {
+    if (runner.isTransactionActive) await runner.rollbackTransaction();
+    await runner.release();
   };
 
   const batch = (tenantId: string, table: (typeof BILLING_PURGE_TABLES)[number], limit: number) =>
@@ -164,31 +181,32 @@ describe('TypeOrmBillingTenantEraserRepository (integration — real Postgres)',
   describe('locks (docs/LOCK_CATALOG.md: P-K1 → one statement, no explicit Billing lock)', () => {
     it("waits for a holder of the charge rows (the PROVIDER step's findByIdsForUpdate) and then scrubs the committed row", async () => {
       const { tenantId, chargeIds } = await seed();
-      const holder = ds.createQueryRunner();
-      await holder.connect();
-      await holder.startTransaction();
-      await holder.query(
-        `SELECT 1 FROM "billing"."charges" WHERE "tenant_id" = $1 AND "id" = ANY($2::uuid[])
-          ORDER BY "id" FOR UPDATE`,
-        [tenantId, chargeIds],
-      );
-      // The holder's own committed-later write: what the batch must see once it gets the row.
-      await holder.query(`UPDATE "billing"."charges" SET "status" = 'OVERDUE' WHERE "id" = $1`, [
-        [...chargeIds].sort()[0],
-      ]);
+      const { runner: holder, pid } = await openHolder();
+      try {
+        await holder.query(
+          `SELECT 1 FROM "billing"."charges" WHERE "tenant_id" = $1 AND "id" = ANY($2::uuid[])
+            ORDER BY "id" FOR UPDATE`,
+          [tenantId, chargeIds],
+        );
+        // The holder's own committed-later write: what the batch must see once it gets the row.
+        await holder.query(`UPDATE "billing"."charges" SET "status" = 'OVERDUE' WHERE "id" = $1`, [
+          [...chargeIds].sort()[0],
+        ]);
 
-      let finished = false;
-      const running = batch(tenantId, 'charges', 500).then((n) => {
-        finished = true;
-        return n;
-      });
-      await sleep(400);
-      expect(finished).toBe(false);
+        let finished = false;
+        const running = batch(tenantId, 'charges', 500).then((n) => {
+          finished = true;
+          return n;
+        });
+        await waitForParkedBehind(ds, pid);
+        expect(finished).toBe(false);
 
-      await holder.commitTransaction();
-      await holder.release();
+        await holder.commitTransaction();
 
-      expect(await running).toBe(2);
+        expect(await running).toBe(2);
+      } finally {
+        await closeHolder(holder);
+      }
       const snapshot = await snapshotBillingTenant(ds, tenantId);
       const lowest = [...chargeIds].sort()[0];
       expect(snapshot.chargeFacts.find((row) => row['id'] === lowest)?.['status']).toBe('OVERDUE');
@@ -218,47 +236,50 @@ describe('TypeOrmBillingTenantEraserRepository (integration — real Postgres)',
       await ds.query(`INSERT INTO "billing"."charges" SELECT * FROM "charge_move"`);
       await ds.query(`DROP TABLE "charge_move"`);
 
-      const holder = ds.createQueryRunner();
-      await holder.connect();
-      await holder.startTransaction();
-      await holder.query(`SELECT 1 FROM "billing"."charges" WHERE "id" = $1 FOR UPDATE`, [low]);
+      const { runner: holder, pid } = await openHolder();
+      try {
+        await holder.query(`SELECT 1 FROM "billing"."charges" WHERE "id" = $1 FOR UPDATE`, [low]);
 
-      const running = batch(tenantId, 'charges', 500);
-      await sleep(400);
-      // The holder now locks the second charge, as a one-by-one locker in id order does.
-      await holder.query(`SELECT 1 FROM "billing"."charges" WHERE "id" = $1 FOR UPDATE`, [high]);
-      await holder.commitTransaction();
-      await holder.release();
+        const running = batch(tenantId, 'charges', 500);
+        // The batch is now waiting on the lowest id, so it holds no other charge row yet.
+        await waitForParkedBehind(ds, pid);
+        // The holder now locks the second charge, as a one-by-one locker in id order does.
+        await holder.query(`SELECT 1 FROM "billing"."charges" WHERE "id" = $1 FOR UPDATE`, [high]);
+        await holder.commitTransaction();
 
-      expect(await running).toBe(2);
+        expect(await running).toBe(2);
+      } finally {
+        await closeHolder(holder);
+      }
     });
 
     it("waits for a manager's identity save holding the account row and the anonymised row wins", async () => {
       const { tenantId } = await seed();
-      const holder = ds.createQueryRunner();
-      await holder.connect();
-      await holder.startTransaction();
-      await holder.query(
-        `SELECT 1 FROM "billing"."billing_accounts" WHERE "tenant_id" = $1 FOR UPDATE`,
-        [tenantId],
-      );
-      await holder.query(
-        `UPDATE "billing"."billing_accounts" SET "legal_name" = 'Typed by the manager'
-          WHERE "tenant_id" = $1`,
-        [tenantId],
-      );
+      const { runner: holder, pid } = await openHolder();
+      try {
+        await holder.query(
+          `SELECT 1 FROM "billing"."billing_accounts" WHERE "tenant_id" = $1 FOR UPDATE`,
+          [tenantId],
+        );
+        await holder.query(
+          `UPDATE "billing"."billing_accounts" SET "legal_name" = 'Typed by the manager'
+            WHERE "tenant_id" = $1`,
+          [tenantId],
+        );
 
-      let finished = false;
-      const running = batch(tenantId, 'billing_accounts', 500).then((n) => {
-        finished = true;
-        return n;
-      });
-      await sleep(400);
-      expect(finished).toBe(false);
-      await holder.commitTransaction();
-      await holder.release();
+        let finished = false;
+        const running = batch(tenantId, 'billing_accounts', 500).then((n) => {
+          finished = true;
+          return n;
+        });
+        await waitForParkedBehind(ds, pid);
+        expect(finished).toBe(false);
+        await holder.commitTransaction();
 
-      expect(await running).toBe(1);
+        expect(await running).toBe(1);
+      } finally {
+        await closeHolder(holder);
+      }
       expect((await snapshotBillingTenant(ds, tenantId)).account).toMatchObject({
         legal_name: null,
         tax_id: null,
