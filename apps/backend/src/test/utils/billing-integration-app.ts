@@ -17,6 +17,7 @@ import { TenantPurgeJobEntity } from '../../contexts/billing/infrastructure/enti
 import { TenantPurgeStepEntity } from '../../contexts/billing/infrastructure/entities/tenant-purge-step.entity';
 import { SubscriptionItemEntity } from '../../contexts/billing/infrastructure/entities/subscription-item.entity';
 import { SubscriptionEntity } from '../../contexts/billing/infrastructure/entities/subscription.entity';
+import { BillingPurgeModule } from '../../contexts/billing/billing-purge.module';
 import { BillingModule } from '../../contexts/billing/billing.module';
 import { HotsiteConfigEntity } from '../../contexts/platform/infrastructure/entities/hotsite-config.entity';
 import { TenantEntity } from '../../contexts/platform/infrastructure/entities/tenant.entity';
@@ -68,6 +69,12 @@ export interface BillingIntegrationAppOptions {
   useRealOutbox?: boolean;
   /** Outbox settings the real publisher and relay read (see `setOutboxEnv`). */
   outboxConfig?: Readonly<Record<string, string | number | boolean>>;
+  /**
+   * Boot Billing's own tenant-purge step (M27-S12): `BillingPurgeModule`, whose handler subscribes to
+   * `TenantPurgeRequested`. The purge kit and the real admission validator and failure recorder are
+   * already part of this app. Default false: the other specs keep their wiring.
+   */
+  withBillingPurge?: boolean;
 }
 
 /**
@@ -86,6 +93,7 @@ export async function createBillingIntegrationApp(
     failableOutbox = false,
     useRealOutbox = false,
     outboxConfig = {},
+    withBillingPurge = false,
   } = options;
   setOutboxEnv(outboxConfig);
 
@@ -132,6 +140,7 @@ export async function createBillingIntegrationApp(
       DevClockModule.register(appEnv),
       DevBillingModule.register(appEnv),
       BillingModule,
+      ...(withBillingPurge ? [BillingPurgeModule] : []),
     ],
     providers: extraProviders,
   });

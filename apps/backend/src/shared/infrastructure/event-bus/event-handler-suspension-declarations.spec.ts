@@ -142,6 +142,7 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
       ['billing', 'billing-audit-log.handler.ts', 12],
       ['billing', 'tenant-provisioned-billing.handler.ts', 1],
       ['billing', 'tenant-purge-context-completed.handler.ts', 1], // the purge coordinator (M27-S13)
+      ['billing', 'tenant-purge-billing.handler.ts', 1], // the BILLING purge participant (M27-S12)
     ])('%s/%s runs while suspended (state sync, audit, Billing)', (context, file, sites) => {
       const declared = declarations(context, file);
       expect(declared).toHaveLength(sites);
