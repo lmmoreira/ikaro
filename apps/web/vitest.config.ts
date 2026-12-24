@@ -50,6 +50,10 @@ export default defineConfig({
         '**/.next/**',
         '**/app/**/page.tsx',
         '**/app/**/layout.tsx',
+        // The catalog's Storybook config and its local real-browser checks run in Storybook and
+        // Playwright, never in Vitest.
+        'design-system/catalog/config/**',
+        'design-system/catalog/browser/**',
         'playwright.config.ts',
       ],
     },

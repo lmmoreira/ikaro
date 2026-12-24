@@ -1674,6 +1674,9 @@
   .border-destructive {
     border-color: var(--destructive);
   }
+  .border-destructive-border {
+    border-color: var(--destructive-border);
+  }
   .border-emerald-200 {
     border-color: var(--color-emerald-200);
   }
@@ -1727,6 +1730,9 @@
   }
   .border-slate-300 {
     border-color: var(--color-slate-300);
+  }
+  .border-success-border {
+    border-color: var(--success-border);
   }
   .border-transparent {
     border-color: transparent;
@@ -1847,6 +1853,9 @@
   }
   .bg-destructive {
     background-color: var(--destructive);
+  }
+  .bg-destructive-tint {
+    background-color: var(--destructive-tint);
   }
   .bg-destructive-tint\/40 {
     background-color: var(--destructive-tint);
@@ -1994,6 +2003,9 @@
   }
   .bg-slate-900 {
     background-color: var(--color-slate-900);
+  }
+  .bg-success-tint {
+    background-color: var(--success-tint);
   }
   .bg-surface-app {
     background-color: var(--surface-app);
@@ -2613,6 +2625,9 @@
   .text-destructive-foreground {
     color: var(--destructive-foreground);
   }
+  .text-destructive-text {
+    color: var(--destructive-text);
+  }
   .text-emerald-700 {
     color: var(--color-emerald-700);
   }
@@ -2789,6 +2804,9 @@
   }
   .text-subtle-foreground {
     color: var(--subtle-foreground);
+  }
+  .text-success-text {
+    color: var(--success-text);
   }
   .text-teal-800 {
     color: var(--color-teal-800);
@@ -3161,6 +3179,9 @@
         background-color: color-mix(in oklab, var(--color-blue-600) 90%, transparent);
       }
     }
+    .hover\:bg-destructive-tint:hover {
+      background-color: var(--destructive-tint);
+    }
     .hover\:bg-destructive\/90:hover {
       background-color: var(--destructive);
     }
@@ -3235,6 +3256,9 @@
     .hover\:text-blue-700:hover {
       color: var(--color-blue-700);
     }
+    .hover\:text-destructive:hover {
+      color: var(--destructive);
+    }
     .hover\:text-foreground:hover {
       color: var(--foreground);
     }
@@ -3254,9 +3278,6 @@
     }
     .hover\:text-primary:hover {
       color: var(--primary);
-    }
-    .hover\:text-red-700:hover {
-      color: var(--color-red-700);
     }
     .hover\:text-white\/75:hover {
       color: color-mix(in srgb, #fff 75%, transparent);
@@ -3360,6 +3381,14 @@
   }
   .focus-visible\:ring-ring:focus-visible {
     --tw-ring-color: var(--ring);
+  }
+  .focus-visible\:outline-hidden:focus-visible {
+    --tw-outline-style: none;
+    outline-style: none;
+    @media (forced-colors: active) {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
   }
   .focus-visible\:outline:focus-visible {
     outline-style: var(--tw-outline-style);
@@ -3955,6 +3984,11 @@
   --subtle-foreground: oklch(54% 0.022 261.325);
   --border-strong: oklch(87.2% 0.01 258.338);
   --destructive-tint: oklch(97.1% 0.013 17.38);
+  --destructive-border: oklch(80.8% 0.114 19.571);
+  --destructive-text: oklch(44.4% 0.177 26.899);
+  --success-tint: oklch(98.2% 0.018 155.826);
+  --success-border: oklch(87.1% 0.15 154.449);
+  --success-text: oklch(44.8% 0.119 151.328);
 }
 @layer base {
   [data-slot='dashboard-shell'],

@@ -333,7 +333,7 @@ describe('AvailabilityCarousel', () => {
 
     const notice = within(await screen.findByTestId('fully-booked-message')).getByRole('alert');
     expect(notice.getAttribute('style')?.includes('--ba-radius') ?? false).toBe(branded);
-    expect(notice.className.includes('bg-red-50')).toBe(!branded);
+    expect(notice.className.includes('bg-destructive-tint')).toBe(!branded);
   });
 
   it('shows the fully booked message regardless of carouselDays value', async () => {

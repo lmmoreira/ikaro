@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
+import { useOpenerFocusReturn } from '@/shared/lib/dialog/use-opener-focus-return';
 import { cn } from '@/shared/utils/cn';
 import { buttonVariants } from '@/shared/components/ui/button';
 
@@ -24,19 +25,24 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 const AlertDialogContent = React.forwardRef<
   React.ComponentRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, ...props }, ref) => (
-  <AlertDialogPortal>
-    <AlertDialogOverlay />
-    <AlertDialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        'fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-md border border-gray-200 bg-white p-6 text-gray-950 shadow-lg outline-none',
-        className,
-      )}
-      {...props}
-    />
-  </AlertDialogPortal>
-));
+>(({ className, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  // A confirmation opened from state (an unsaved-changes guard) still gives focus back to its opener.
+  const focusReturn = useOpenerFocusReturn({ onOpenAutoFocus, onCloseAutoFocus });
+  return (
+    <AlertDialogPortal>
+      <AlertDialogOverlay />
+      <AlertDialogPrimitive.Content
+        ref={ref}
+        className={cn(
+          'fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-background p-6 text-foreground shadow-lg outline-none',
+          className,
+        )}
+        {...props}
+        {...focusReturn}
+      />
+    </AlertDialogPortal>
+  );
+});
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName;
 
 function AlertDialogHeader({
@@ -52,7 +58,7 @@ function AlertDialogFooter({
 }: Readonly<React.HTMLAttributes<HTMLDivElement>>): React.JSX.Element {
   return (
     <div
-      className={cn('mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn('mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end', className)}
       {...props}
     />
   );
@@ -64,7 +70,7 @@ const AlertDialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Title
     ref={ref}
-    className={cn('text-base font-bold text-gray-900', className)}
+    className={cn('text-base font-bold text-foreground', className)}
     {...props}
   />
 ));
@@ -76,7 +82,7 @@ const AlertDialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Description
     ref={ref}
-    className={cn('text-sm text-gray-500', className)}
+    className={cn('text-sm text-muted-foreground', className)}
     {...props}
   />
 ));

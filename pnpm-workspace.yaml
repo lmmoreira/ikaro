@@ -58,6 +58,9 @@ allowBuilds:
   '@parcel/watcher': true
   '@swc/core': true
   cpu-features: true
+  # Storybook (TD78 Story 6) pulls esbuild and msw; neither install script is needed to build the catalog.
+  esbuild: false
+  msw: false
   protobufjs: true
   sharp: true
   ssh2: true

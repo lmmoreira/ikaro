@@ -45,3 +45,7 @@ infra/terraform/pubsub-catalog.json
 # example the hotsite shadow `rgba(0,0,0,0.10)`); `generated-files.spec.ts` compares them byte for byte,
 # so reformatting them would fail that spec.
 design-system/tokens/
+
+# Written by `pnpm design-system:catalog-html` (TD78 Story 6): the DOM serializer's own output,
+# checked byte for byte by generate-catalog-html.spec.tsx.
+design-system/catalog/

@@ -22,8 +22,8 @@ export interface FeedbackMessageProps extends Omit<FeedbackModel, 'variant' | 'b
 }
 
 const VARIANT_CLASS: Record<FeedbackModel['variant'], string> = {
-  error: 'border-red-300 bg-red-50 text-red-800',
-  success: 'border-green-300 bg-green-50 text-green-800',
+  error: 'border-destructive-border bg-destructive-tint text-destructive-text',
+  success: 'border-success-border bg-success-tint text-success-text',
 };
 
 export function FeedbackMessage({
@@ -67,7 +67,7 @@ export function FeedbackMessage({
           type="button"
           variant="outline"
           size="sm"
-          className="mt-1.5 self-start bg-white text-inherit"
+          className="mt-1.5 self-start bg-background text-inherit"
           onClick={onRetry}
         >
           {retryLabel}

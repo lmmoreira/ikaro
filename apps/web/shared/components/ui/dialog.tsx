@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { useOpenerFocusReturn } from '@/shared/lib/dialog/use-opener-focus-return';
 import { cn } from '@/shared/utils/cn';
 
 // Ported from shadcn/ui's `dialog` (new-york, Radix) — the Root/Portal/Overlay/Content/Title/
@@ -43,10 +44,8 @@ const DialogContent = React.forwardRef<
     { className, overlayClassName, overlayTestId, onOpenAutoFocus, onCloseAutoFocus, ...props },
     ref,
   ) => {
-    // Radix returns focus on close only to a `DialogTrigger`. A dialog opened from state (a sheet
-    // mounted by its parent, a button that is not a trigger) would drop focus on <body>, so the
-    // element that had focus when the dialog opened is remembered and given focus back.
-    const openerRef = React.useRef<HTMLElement | null>(null);
+    // A dialog opened from state, not from a `DialogTrigger`, still gives focus back to its opener.
+    const focusReturn = useOpenerFocusReturn({ onOpenAutoFocus, onCloseAutoFocus });
 
     return (
       <DialogPortal>
@@ -57,19 +56,11 @@ const DialogContent = React.forwardRef<
           // off; the native action sheets this replaces exposed it, and it is valid on role="dialog".
           aria-modal="true"
           className={cn(
-            'fixed left-1/2 top-1/2 z-[70] grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-gray-200 bg-white p-6 text-gray-950 shadow-lg outline-none',
+            'fixed left-1/2 top-1/2 z-[70] grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border bg-background p-6 text-foreground shadow-lg outline-none',
             className,
           )}
           {...props}
-          onOpenAutoFocus={(event) => {
-            openerRef.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            onOpenAutoFocus?.(event);
-          }}
-          onCloseAutoFocus={(event) => {
-            onCloseAutoFocus?.(event);
-            if (!event.defaultPrevented) openerRef.current?.focus();
-          }}
+          {...focusReturn}
         />
       </DialogPortal>
     );
@@ -89,10 +80,7 @@ function DialogFooter({
   ...props
 }: Readonly<React.HTMLAttributes<HTMLDivElement>>): React.JSX.Element {
   return (
-    <div
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
-      {...props}
-    />
+    <div className={cn('flex flex-col gap-2 sm:flex-row sm:justify-end', className)} {...props} />
   );
 }
 
@@ -102,7 +90,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-sm font-semibold text-gray-900', className)}
+    className={cn('text-sm font-semibold text-foreground', className)}
     {...props}
   />
 ));
@@ -114,7 +102,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('text-sm text-gray-500', className)}
+    className={cn('text-sm text-muted-foreground', className)}
     {...props}
   />
 ));

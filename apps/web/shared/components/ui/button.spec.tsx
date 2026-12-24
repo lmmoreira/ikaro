@@ -53,10 +53,10 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Rejeitar' });
     expect(button).toHaveClass(
       'border',
-      'border-red-200',
-      'text-red-700',
-      'hover:bg-red-50',
-      'hover:text-red-700',
+      'border-destructive-border',
+      'text-destructive',
+      'hover:bg-destructive-tint',
+      'hover:text-destructive',
     );
     expect(button).not.toHaveClass('hover:text-foreground');
   });

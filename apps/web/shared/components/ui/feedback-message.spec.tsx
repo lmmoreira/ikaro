@@ -26,6 +26,22 @@ describe('FeedbackMessage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('draws the error and the success from semantic tokens, never a palette step', () => {
+    const { rerender } = render(<FeedbackMessage title="Falhou" />);
+    expect(screen.getByRole('alert')).toHaveClass(
+      'border-destructive-border',
+      'bg-destructive-tint',
+      'text-destructive-text',
+    );
+
+    rerender(<FeedbackMessage variant="success" title="Salvo" />);
+    expect(screen.getByRole('status')).toHaveClass(
+      'border-success-border',
+      'bg-success-tint',
+      'text-success-text',
+    );
+  });
+
   it('offers a retry only when asked to, and fires it', async () => {
     const onRetry = vi.fn();
     const { rerender } = render(<FeedbackMessage title="Falhou" />);

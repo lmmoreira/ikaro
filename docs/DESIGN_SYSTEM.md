@@ -52,8 +52,8 @@ Tokens, primitives, composed patterns, feature components, shells and pages, wha
 |---|---|---|
 | `docs/DESIGN_SYSTEM.md` | this entry doc | yes |
 | `docs/design-system/` | reports and records about the system: the Story 1 inventory and the Story 2 decision record. Not the same folder as the top-level `design-system/` below. | yes |
-| `apps/web/design-system/` | the generators (tokens, compiled CSS, shell partials, page expander) and, from Story 6, the catalog's code. Inside `apps/web` because the real components, the `@/` alias, lint and type-check live there (`docs/design-system/spike-decision-record.md` § Decisions, D6). It is not under `app/` (no route) and not under `shared/components/ui/` (no production import). | Stories 4, 5 |
-| `design-system/` (top level) | **generated output only**: tokens (`tokens/`), the compiled stylesheet (`css/prototype.css`), the self-hosted Inter (`fonts/`), the shell partials (`shells/`), the catalog's generated entries; markdown. No TS or TSX source and no hand-written file other than a README. | Stories 4, 5 |
+| `apps/web/design-system/` | the generators (tokens, compiled CSS, shell partials, page expander) and the catalog's code (`catalog/`: Storybook config, one `*.entry.ts` and one `*.stories.tsx` per component, the HTML generator, the local browser checks). Inside `apps/web` because the real components, the `@/` alias, lint and type-check live there (`docs/design-system/spike-decision-record.md` § Decisions, D6). It is not under `app/` (no route) and not under `shared/components/ui/` (no production import). | Stories 4, 5, 6 |
+| `design-system/` (top level) | **generated output only**: tokens (`tokens/`), the compiled stylesheet (`css/prototype.css`), the self-hosted Inter (`fonts/`), the shell partials (`shells/`), the catalog's HTML equivalents (`catalog/<entry>/<story>.html`, one file per story, rendered from the real component); markdown. The built Storybook (`storybook-static`) is never committed. No TS or TSX source and no hand-written file other than a README. | Stories 4, 5 |
 | `prototypes/` (top level) | **new** prototypes only, built from the generated CSS and shell partials | Story 4 (folder), Story 5 (what it reads) |
 | `journeys/` | the what and why: journey `.md`, `use-cases.md`, `dev-notes.md` and the journey manifest, plus every existing prototype, left in place so links and story citations keep working | yes |
 
@@ -90,7 +90,7 @@ There are no per-section owners: this is a single-developer repository and the r
 |---|---|---|
 | a token in `app/globals.css` or a default in `default-branding.ts` | the generated token stylesheet; the hotsite-unchanged proof | Story 4 (`pnpm design-system:tokens`; `generated-files.spec.ts` fails on a stale output; `contrast.spec.ts` keeps every token pair at its WCAG threshold); `globals-css-tokens.spec.ts` and `hotsite-token-isolation.spec.ts` pin the hotsite-safe values |
 | a component or class under `app/`, `features/`, `shared/`, `shells/` or `providers/` | the compiled stylesheet regenerated | Story 5 (`pnpm design-system:css`; `css.spec.ts` fails on a stale `design-system/css/prototype.css` or font, and on any class a shell partial uses that the stylesheet does not define) |
-| a primitive in `shared/components/ui/` | its catalog entry | Story 6b's `catalog-coverage` check; review until then |
+| a primitive in `shared/components/ui/` | its catalog entry (`*.entry.ts`, `*.stories.tsx`) and its HTML equivalents regenerated (`pnpm design-system:catalog-html`) | `generate-catalog-html.spec.tsx` fails on a stale HTML equivalent and on a class the stylesheet does not define; Story 6b's `catalog-coverage` check will fail a primitive with no entry; review until then |
 | a shell in `shells/` or `features/customer/components/`, or the tenant layout's root | the shell partials regenerated from it | Story 5 (`pnpm design-system:shells`; `generate-shell-files.spec.tsx` fails on a stale partial; `shells.spec.tsx` fails when `app/[slug]/layout.tsx` loses the root the partials wrap the hotsite and customer shells in). There is no CI visual-comparison job: the user dropped the harness on 2026-12-24 |
 | a journey's status, screens or stories | its manifest, and what the manifest generates (hub, README index row, pages table) | Stories 13 and 14 |
 | a screen ships | its journey becomes `Built (frozen)` | Story 17 |
@@ -130,12 +130,25 @@ Dates, money, durations and numbers are formatted by the helpers in `apps/web/sh
 ## 11. Accessibility
 
 - **Target: WCAG 2.2 AA for catalog entries.** Existing production UI keeps the WCAG 2.1 AA rule it already has (`docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § 3. Shared Component Library; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § 7. Adding a New Module); raising it is a separate decision.
-- **axe covers only part of AA.** The shared `axe` instance disables `color-contrast` because jsdom cannot resolve custom properties (`docs/TESTING_STRATEGY.md` § Axe accessibility testing). The checklist every catalog entry repeats (axe, keyboard and focus-order matrix, a visible focus-ring token, target size, reduced motion, reflow and 200% zoom, contrast of every colour pair in use) is defined in TD78 Story 6; this doc states the target and links to it.
+- **axe covers only part of AA.** The shared `axe` instance disables `color-contrast` because jsdom cannot resolve custom properties (`docs/TESTING_STRATEGY.md` § Axe accessibility testing). The checklist every catalog entry repeats is below; `apps/web/design-system/catalog/browser/catalog.pw.ts` runs it against every story at 390 and 1280, and each entry records what it observed.
+
+| Item | What the check asserts |
+|---|---|
+| axe | no violation with `color-contrast` enabled (the page-level rules `landmark-one-main`, `page-has-heading-one` and `region` are off: a component shown alone cannot satisfy them) |
+| Keyboard and focus order | Tab visits the controls in reading order; a dialog moves focus in, keeps it inside, and gives it back to the control that opened it on Escape and on cancel, also when it is opened from state |
+| Focus indicator | every focused control draws an outline or a ring; with `forced-colors: active` it must be an outline, because forced colors removes a box-shadow |
+| Target size (2.5.8) | every enabled control is at least 24 by 24 CSS px; an action inside a sentence is the inline exception and is marked `data-catalog-inline` |
+| Reduced motion | with `prefers-reduced-motion: reduce` only colour changes of at most 200 ms run |
+| Reflow and zoom | no sideways scroll and no clipped content (a box that hides its overflow, an element drawn outside the viewport; an ellipsis truncation is deliberate and allowed) at 320 CSS px (400% zoom of 1280) and at 640 CSS px (200%) |
+| Pointer modes | a hover colour applies with a mouse and leaves nothing behind after a tap on a touch screen |
+| Contrast of colour pairs | `apps/web/design-system/tokens/contrast.spec.ts` measures every token pair the primitives draw |
+
+These browser checks are **local only**: no CI job runs them (user decision, TD78 Story 6), so run `pnpm design-system:catalog:check` before a PR that touches a catalogued component. CI runs the jsdom smoke spec (`catalog.spec.tsx`: every story renders and passes axe without contrast), the entry-field spec and the generated-HTML spec.
 
 ## 12. Display modes
 
 - **Light only.** The app has no dark theme: `apps/web` has no `dark:` class, no `color-scheme` declaration and no `prefers-color-scheme` rule (searched 2026-12-23). Dark mode is out of scope for TD78 and for every catalog entry.
-- **Forced colors and reduced motion are not handled today** (`apps/web` has no `forced-colors`, `motion-reduce` or `prefers-reduced-motion` rule, same search). What must hold, checked by the Story 6 checklist and fixed in Story 6 or 6a if proven: state is never carried by colour alone, and a visible focus indicator survives forced-colors mode. The primitives draw focus as a `ring-1` box-shadow (`apps/web/shared/components/ui/button.tsx`), which forced-colors mode removes, so this is a known thing to prove, not a claim that the code complies.
+- **Forced colors and reduced motion have no stylesheet rule of their own** (`apps/web` has no `forced-colors`, `motion-reduce` or `prefers-reduced-motion` rule, searched 2026-12-23). What must hold is checked per story by the § 11 checklist: state is never carried by colour alone, and a visible focus indicator survives forced-colors mode. The Story 6 pilot proved the second was false for `Button` (a `ring-1` box-shadow, removed by forced colors, with `focus-visible:outline-none` removing the only fallback) and fixed it with `focus-visible:outline-hidden`: a transparent outline that forced colors paints. A primitive that draws focus as a ring only is the same defect.
 
 ## 13. Prototype rules that bind the system
 
@@ -148,8 +161,32 @@ Dates, money, durations and numbers are formatted by the helpers in `apps/web/sh
 | Open | Story |
 |---|---|
 | Create `design-system/` and `prototypes/`, generate tokens, extend `doc-link-integrity` to `design-system/` | 4 |
-| Catalog harness, entry format, accessibility checklist, `allowBuilds` decision for Storybook | 6 |
 | Foundations; `catalog-coverage` check | 6a, 6b |
 | Journey manifest, `journey-integrity`, freezing the shipped journeys, English paths | 13, 14, 17, 18 |
 | Load rows in `.copilot/context.md` §10 and the skills | 16 |
 | Remove `--ik-*`, the legacy shared CSS and the inventory snapshot; update this doc | 20 |
+
+## 15. Catalog entries
+
+The catalog is Storybook 11 with `@storybook/nextjs-vite` (`docs/design-system/spike-decision-record.md`, D5). It shows the real components, never copies. Config lives in `apps/web/design-system/catalog/config/` (not a `.storybook/` folder: type-check and lint skip dot-folders).
+
+| Command (repository root) | Does |
+|---|---|
+| `pnpm design-system:catalog` | starts the gallery on port 6006 |
+| `pnpm design-system:catalog:build` | builds the static gallery into `apps/web/storybook-static` (gitignored) |
+| `pnpm design-system:catalog:check` | builds it and runs the real-browser checks of § 11 |
+| `pnpm design-system:catalog-html` | rewrites the HTML equivalents; `...:check` compares them |
+
+**One entry per component**, two files in `apps/web/design-system/catalog/entries/`:
+
+| File | Holds |
+|---|---|
+| `<name>.entry.ts` | the `CatalogEntry` (`catalog-entry.ts`): `name`, `intent` (one sentence), `usage` (rules, when to and when not to), `variants`, `states`, `a11y` (each § 11 item with what was observed), `codePaths` (repository-relative, must exist), `htmlEquivalent` (the generated folder), `owner`, `deviations` (a reviewed departure from a rule or a sibling, with the reason) |
+| `<name>.stories.tsx` | the CSF stories: every variant and state, rendered from the real component, with sample copy in pt-BR; `title` is `Components/<Name>` and the story id's group becomes the generated folder |
+
+`catalog-entry.spec.ts` fails an entry that leaves a field empty or points at a missing file. A story that needs layout around it marks the wrapper `data-catalog-frame` (and filler text `data-catalog-filler`): the HTML generator removes both. Wrapper classes must exist in the app's own sources, because the compiled stylesheet scans production code only (`generate-catalog-html.spec.tsx` fails on a class it lacks).
+
+**HTML equivalent.** `design-system/catalog/<entry>/<story>.html` is what the real component renders for that story, with generated ids renamed and the modal layer's scaffolding removed; an open dialog includes its portal. It supersedes the hand-copied `journeys/shared/feedback-pane.css` for new work; the old file stays untouched until Story 20 because 221 frozen prototypes link it. How a prototype includes these files is decided with the prototype authoring path (Stories 13 to 16).
+
+**A deviation is a decision, not a note.** A deviation that still holds is asserted by the browser check, which fails when it stops being true, so the entry cannot go stale. The dialog footers' mobile order was one: it was resolved on review by stacking the footer in DOM order, so the Tab order check now holds for every dialog at 390 and 1280.
+

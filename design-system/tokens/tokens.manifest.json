@@ -146,6 +146,36 @@
     },
     {
       "file": "semantic.css",
+      "name": "--destructive-border",
+      "value": "oklch(80.8% 0.114 19.571)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--destructive-text",
+      "value": "oklch(44.4% 0.177 26.899)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--success-tint",
+      "value": "oklch(98.2% 0.018 155.826)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--success-border",
+      "value": "oklch(87.1% 0.15 154.449)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--success-text",
+      "value": "oklch(44.8% 0.119 151.328)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
       "name": "--color-background",
       "value": "var(--background)",
       "origin": "apps/web/app/globals.css (:root and @theme inline)"
@@ -286,6 +316,36 @@
       "file": "semantic.css",
       "name": "--color-destructive-tint",
       "value": "var(--destructive-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-destructive-border",
+      "value": "var(--destructive-border)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-destructive-text",
+      "value": "var(--destructive-text)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-success-tint",
+      "value": "var(--success-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-success-border",
+      "value": "var(--success-border)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-success-text",
+      "value": "var(--success-text)",
       "origin": "apps/web/app/globals.css (:root and @theme inline)"
     },
     {
