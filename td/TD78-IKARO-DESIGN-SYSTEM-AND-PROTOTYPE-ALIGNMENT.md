@@ -437,7 +437,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - E2E: none unless a production token changes (then the hotsite threshold-0 proof applies).
 - [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
 
-### Story 6b — `catalog-coverage` check (the catalog cannot go stale)
+### Story 6b — `catalog-coverage` check (the catalog cannot go stale) ✅ Done
 **Agent:** frontend-ts
 **Complexity:** S
 **Docs to load:** `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors; `packages/architecture-check/src/detectors/lock-catalog-coverage.ts` and `english-names.ts` as detector precedents; Story 6 entry format (`apps/web/design-system/catalog/catalog-entry.ts`).
