@@ -415,7 +415,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Independent review:** Codex, 2 rounds, final `VERDICT: CHANGES_REQUESTED` on the delta (0 Critical, 5 Important, 1 Minor), all accepted and applied: token aliases, regenerated stylesheet, the contrast detector's fixed token list and its negative control, a class-resolution test for catalog HTML, named browser assertions, an explicit state mapping for the two reds. Round 1 findings (package aliases, keyboard matrix, question wording) were accepted too; the claim that portal dialogs are unproven was answered by the Story 2 record and covered by a content assertion.
 - **Not verified:** Storybook 11.1 CLI config-directory flag, `composeStories` export and build with `nextjs-vite`; lint behaviour on the new folder; the full transitive import graph from hotsite code to the pilot primitives (direct importers: none); the colour values and ratios after the token mapping; whether the browser checks prove any further defect; the HTML capture of every dialog-family state beyond the Story 2 alert-dialog example.
 
-### Story 6a — Catalog: foundations
+### Story 6a — Catalog: foundations ✅ Done
 **Agent:** frontend-ts
 **Complexity:** L
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 6 entry template (`apps/web/design-system/catalog/catalog-entry.ts`); `apps/web/app/globals.css`; `apps/web/features/platform/hotsite/default-branding.ts`; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § 2. Branding & Design Token System.
