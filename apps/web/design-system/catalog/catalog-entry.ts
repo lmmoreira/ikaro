@@ -49,7 +49,7 @@ export function missingEntryFields(entry: CatalogEntry): string[] {
     if (entry[field].length === 0) missing.push(field);
   }
   // Optional, but when present it must name a folder.
-  if (entry.htmlEquivalent !== undefined && entry.htmlEquivalent.trim() === '') {
+  if (entry.htmlEquivalent?.trim() === '') {
     missing.push('htmlEquivalent');
   }
   for (const item of entry.a11y) {

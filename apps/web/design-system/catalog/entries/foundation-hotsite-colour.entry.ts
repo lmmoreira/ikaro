@@ -29,7 +29,7 @@ export const entry: CatalogEntry = {
     {
       check: 'contrast of a tenant palette',
       result:
-        'the hotsite derives its text colours so that they meet 4.5:1 against the tenant surface (`applyBranding()`: `pickReadableColor`, `deriveHeroTextColor`); this sheet shows the default palette only',
+        '`pickReadableColor` raises a text colour to 4.5:1 against its surface; `deriveHeroTextColor` only picks the better of two colours it is given, so a tenant palette whose colours are all alike is not guaranteed 4.5:1 (`applyBranding()`). This sheet shows the default palette only, which is measured',
     },
   ],
   codePaths: [

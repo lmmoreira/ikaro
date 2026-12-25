@@ -1,12 +1,12 @@
 import globalsCss from '../../../app/globals.css?raw';
 import themeCss from 'tailwindcss/theme.css?raw';
 import type { CatalogEntry } from '../catalog-entry';
-import { ABSENT_COLOUR_ROLES, readColourFoundation } from '../foundations/colour';
+import { readColourFoundation } from '../foundations/colour';
 
 // Every row is read from `app/globals.css` and Tailwind's theme when the catalog renders;
 // `foundations/colour.spec.ts` fails a token that has no role.
 export const COLOUR_ROWS = readColourFoundation(globalsCss, themeCss);
-export { ABSENT_COLOUR_ROLES };
+export { ABSENT_COLOUR_ROLES } from '../foundations/colour';
 
 export const entry: CatalogEntry = {
   name: 'Colour',
@@ -23,9 +23,9 @@ export const entry: CatalogEntry = {
   states: ['rest'],
   a11y: [
     {
-      check: 'colour contrast of every pair the system draws',
+      check: 'colour contrast of the pairs the system draws',
       result:
-        '`tokens/contrast.spec.ts` measures each inventoried pair and sweeps every component source file; a pair under 4.5:1 (3:1 for graphics) fails unless it is on the reviewed list',
+        '`tokens/contrast.spec.ts` measures each inventoried pair, and sweeps every component source file for a text colour and an opaque background in the same class list; a pair under 4.5:1 (3:1 for graphics) fails unless it is on the reviewed list. The sweep does not see a background inherited from an ancestor, a state variant (`hover:`) or a translucent background (the sidebar role badge, `bg-blue-600/25`), so a passing sweep is not complete contrast verification',
     },
     {
       check: 'axe with colour contrast, at 390 and 1280',

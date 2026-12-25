@@ -105,7 +105,7 @@ export interface ColourRow {
 // The palette steps of Tailwind's own theme (`--color-gray-200: oklch(...)`).
 export function readPalette(themeCss: string): Map<string, string> {
   const palette = new Map<string, string>();
-  for (const [, step, value] of themeCss.matchAll(/--color-([a-z]+-\d+):\s*([^;]+);/g)) {
+  for (const [, step, value] of themeCss.matchAll(/--color-([a-z]+-\d+):([^;]+);/g)) {
     palette.set(step, value.trim());
   }
   return palette;

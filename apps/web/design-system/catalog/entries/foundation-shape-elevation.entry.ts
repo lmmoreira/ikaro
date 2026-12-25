@@ -31,6 +31,6 @@ export const entry: CatalogEntry = {
         'the ring is the `outline-hidden` plus `ring-1` pair of `ui/button.tsx`: `Components/Button` is where the browser spec walks it',
     },
   ],
-  codePaths: ['apps/web/app/globals.css', 'apps/web/shared/components/ui/button.tsx'],
+  codePaths: ['apps/web/app/globals.css'],
   owner: 'repository author',
 };

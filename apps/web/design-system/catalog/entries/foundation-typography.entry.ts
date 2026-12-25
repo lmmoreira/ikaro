@@ -6,13 +6,13 @@ import { readTailwindTheme } from '../foundations/tailwind-theme';
 export const THEME = readTailwindTheme(themeCss);
 /** The sans stack `@theme inline` pins in `globals.css`. */
 export const SANS_STACK =
-  /--font-sans:\s*([^;]+);/
+  /--font-sans:([^;]+);/
     .exec(globalsCss.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1]
     ?.replaceAll(/\s+/g, ' ')
     .trim() ?? '';
 /** The font-family the body rule declares in `globals.css`. */
 export const BODY_FONT_STACK =
-  /body\s*\{[^}]*font-family:\s*([^;]+);/.exec(globalsCss)?.[1]?.trim() ?? '';
+  /body\s*\{[^}]*font-family:([^;]+);/.exec(globalsCss)?.[1]?.trim() ?? '';
 
 export const entry: CatalogEntry = {
   name: 'Typography',

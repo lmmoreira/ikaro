@@ -5,9 +5,35 @@
 
 const LITERAL = /'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g;
 
+// A template literal reads as its own text plus the literals inside its `${...}` expressions, so
+// `\`px-2 ${ok ? 'bg-a text-b' : 'bg-c text-d'}\`` yields the outer classes and both branches.
+function templateStrings(template: string): string[] {
+  const inner: string[] = [];
+  let outside = '';
+  let index = 0;
+  while (index < template.length) {
+    if (!template.startsWith('${', index)) {
+      outside += template[index];
+      index += 1;
+      continue;
+    }
+    let depth = 1;
+    let end = index + 2;
+    while (depth > 0 && end < template.length) {
+      if (template[end] === '{') depth += 1;
+      if (template[end] === '}') depth -= 1;
+      end += 1;
+    }
+    inner.push(...strings(template.slice(index + 2, end - 1)));
+    outside += ' ';
+    index = end;
+  }
+  return [outside, ...inner];
+}
+
 function strings(text: string): string[] {
-  return [...text.matchAll(LITERAL)].map(
-    ([, single, double, template]) => single ?? double ?? template ?? '',
+  return [...text.matchAll(LITERAL)].flatMap(([, single, double, template]) =>
+    template === undefined ? [single ?? double ?? ''] : templateStrings(template),
   );
 }
 

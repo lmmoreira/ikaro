@@ -54,7 +54,7 @@ describe('colour foundation', () => {
   it('gives every real token its utility alias, so none renders transparent', () => {
     const rows = readColourFoundation(globalsCss, themeCss);
     expect(rows.filter((row) => row.utility === '(no alias)').map((row) => row.token)).toEqual([]);
-    expect(rows.length).toBe(Object.keys(COLOUR_ROLES).length);
+    expect(rows).toHaveLength(Object.keys(COLOUR_ROLES).length);
   });
 
   it('reads the origin of the real tokens: a palette step, a tuned step or a literal', () => {

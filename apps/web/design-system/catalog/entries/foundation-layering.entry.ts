@@ -68,9 +68,6 @@ export const entry: CatalogEntry = {
       result: 'a modal traps focus (Radix); the table does not change tab order',
     },
   ],
-  codePaths: [
-    'apps/web/shared/components/ui/dialog.tsx',
-    'apps/web/shells/dashboard/components/MoreSheet.tsx',
-  ],
+  codePaths: ['apps/web/shells/dashboard/components/MoreSheet.tsx'],
   owner: 'repository author',
 };

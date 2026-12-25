@@ -10,6 +10,7 @@ import { LAYERS } from '../entries/foundation-layering.entry';
 import {
   type SourceFile,
   diffAgainstTable,
+  readIconModules,
   readSourceFiles,
   scanIconSizes,
   scanIcons,
@@ -43,18 +44,29 @@ describe('scanZIndex', () => {
 });
 
 describe('scanIcons and scanIconSizes', () => {
-  const source = `import { Bell, type Search, Check as Tick } from 'lucide-react';
+  const source = `import { Bell, type LucideIcon, Check as Tick } from 'lucide-react';
     import {
       Plus,
+      Search as Magnifier,
     } from "lucide-react";
-    const x = <Bell className="h-4 w-4" />; const y = <Plus size={20} />; const z = <Tick className="size-5" />;`;
+    const x = <Bell className="h-4 w-4" />; const y = <Plus size={20} />; const z = <Tick className="size-6" />;
+    const w = <Magnifier className="h-[18px] w-[18px]" />; const v = <Bell className="size-[1.5rem]" />;`;
 
   it('reads named, type, aliased and multi-line imports by their exported name', () => {
     expect(values(scanIcons([file('a.tsx', source)]))).toEqual(['Bell', 'Check', 'Plus', 'Search']);
   });
 
-  it('reads the size of each drawn icon from h-N, size-N and a size prop', () => {
-    expect(values(scanIconSizes([file('a.tsx', source)]))).toEqual(['16px', '20px']);
+  it('leaves out a type-only import', () => {
+    expect(values(scanIcons([file('a.tsx', source)]))).not.toContain('LucideIcon');
+  });
+
+  it('reads the size of each drawn icon from h-N, size-N, an arbitrary length and a size prop, under its local name', () => {
+    expect(values(scanIconSizes([file('a.tsx', source)]))).toEqual([
+      '16px',
+      '18px',
+      '20px',
+      '24px',
+    ]);
   });
 
   it('ignores a file that imports no icon', () => {
@@ -68,13 +80,14 @@ describe('scanMotion', () => {
       'a.tsx',
       "const a = 'transition-colors duration-200 hover:animate-pulse ease-out motion-reduce:transition-none';",
     ),
-    file('b.tsx', "const b = 'transition duration-and';"),
+    file('b.tsx', "const b = 'transition duration-and transition-[transform,opacity]';"),
   ]);
 
   it('reads durations, transitions, easings and animations', () => {
     expect(values(scan.durations)).toEqual(['duration-200']);
     expect(values(scan.transitions)).toEqual([
       'transition',
+      'transition-[transform,opacity]',
       'transition-colors',
       'transition-none',
     ]);
@@ -120,7 +133,9 @@ describe('diffAgainstTable', () => {
 });
 
 describe('the real source against the foundation tables', () => {
-  const files = readSourceFiles(join(__dirname, '..', '..', '..'));
+  const webRoot = join(__dirname, '..', '..', '..');
+  const files = readSourceFiles(webRoot);
+  const iconModules = readIconModules(webRoot);
   const names = (table: readonly { name: string }[]): string[] => table.map((row) => row.name);
   const none = { unlisted: [], unused: [] };
 
@@ -134,7 +149,7 @@ describe('the real source against the foundation tables', () => {
   });
 
   it('lists every lucide icon in use and no other', () => {
-    expect(diffAgainstTable(scanIcons(files), names(ICONS))).toEqual(none);
+    expect(diffAgainstTable(scanIcons(iconModules), names(ICONS))).toEqual(none);
   });
 
   it('lists every icon size in use and no other', () => {

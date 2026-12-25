@@ -17,6 +17,10 @@ export const TRANSITIONS: readonly { readonly name: string; readonly use: string
   { name: 'transition-opacity', use: 'A fade.' },
   { name: 'transition-shadow', use: 'A lifted card.' },
   { name: 'transition-transform', use: 'A slide or a rotation.' },
+  {
+    name: 'transition-[transform,opacity]',
+    use: 'A slide that also fades: the more sheet of the dashboard.',
+  },
 ];
 
 export const ANIMATIONS: readonly { readonly name: string; readonly use: string }[] = [

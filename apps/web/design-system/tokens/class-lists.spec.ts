@@ -17,6 +17,27 @@ describe('classLists', () => {
   });
 });
 
+describe('a template literal with interpolations', () => {
+  const badge = "ok ? 'bg-violet-100 text-violet-700' : 'bg-gray-100 text-gray-700'";
+
+  it('reads the literals inside ${...} as class lists of their own', () => {
+    expect(classLists(`const c = \`px-2 \${${badge}}\`;`)).toEqual(
+      expect.arrayContaining(['bg-violet-100 text-violet-700', 'bg-gray-100 text-gray-700']),
+    );
+  });
+
+  it('gives the same lists as the cn() form', () => {
+    const inCn = classLists(`cn('px-2', ${badge})`).join('|');
+    expect(inCn).toContain('bg-violet-100 text-violet-700');
+  });
+
+  it('leaves no quote fragment in a class name', () => {
+    expect(classNames(`const c = \`px-2 \${${badge}}\`;`).filter((n) => n.includes("'"))).toEqual(
+      [],
+    );
+  });
+});
+
 describe('callAlternatives', () => {
   it('keeps the two branches of a ternary apart, so a pair that never coexists is not formed', () => {
     expect(callAlternatives("'p-2', on ? 'text-white' : 'bg-white'")).toEqual([

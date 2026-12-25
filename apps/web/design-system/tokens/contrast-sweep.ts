@@ -60,6 +60,38 @@ function resolve(applied: Applied, lookup: ColourLookup, under?: LinearRgb): Lin
     : colour;
 }
 
+function label(applied: Applied): string {
+  return applied.alpha === undefined
+    ? applied.name
+    : `${applied.name}/${Math.round(applied.alpha * 100)}`;
+}
+
+// Every foreground of one class list that falls under the threshold on an opaque background of it.
+function listFindings(
+  file: string,
+  list: string,
+  lookup: ColourLookup,
+  threshold: number,
+): SweepFinding[] {
+  const backgrounds = appliedColours(list, 'bg', lookup).filter((bg) => bg.alpha === undefined);
+  const found: SweepFinding[] = [];
+  for (const foreground of appliedColours(list, 'text', lookup)) {
+    for (const background of backgrounds) {
+      const under = resolve(background, lookup);
+      const ratio = contrastRatio(resolve(foreground, lookup, under), under);
+      if (ratio < threshold) {
+        found.push({
+          file,
+          foreground: label(foreground),
+          background: label(background),
+          ratio: Math.round(ratio * 100) / 100,
+        });
+      }
+    }
+  }
+  return found;
+}
+
 export function sweepContrast(
   files: readonly SweepFile[],
   lookup: ColourLookup,
@@ -68,25 +100,8 @@ export function sweepContrast(
   const findings = new Map<string, SweepFinding>();
   for (const file of files) {
     for (const list of classLists(file.source)) {
-      const backgrounds = appliedColours(list, 'bg', lookup).filter((bg) => bg.alpha === undefined);
-      if (backgrounds.length === 0) continue;
-      for (const foreground of appliedColours(list, 'text', lookup)) {
-        for (const background of backgrounds) {
-          const under = resolve(background, lookup);
-          const ratio = contrastRatio(resolve(foreground, lookup, under), under);
-          if (ratio >= threshold) continue;
-          const label = (applied: Applied) =>
-            applied.alpha === undefined
-              ? applied.name
-              : `${applied.name}/${Math.round(applied.alpha * 100)}`;
-          const key = `${file.path}|${label(foreground)}|${label(background)}`;
-          findings.set(key, {
-            file: file.path,
-            foreground: label(foreground),
-            background: label(background),
-            ratio: Math.round(ratio * 100) / 100,
-          });
-        }
+      for (const finding of listFindings(file.path, list, lookup, threshold)) {
+        findings.set(`${finding.file}|${finding.foreground}|${finding.background}`, finding);
       }
     }
   }
