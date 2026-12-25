@@ -1,4 +1,63 @@
+import {
+  AlertTriangle,
+  Bell,
+  Calendar,
+  CalendarDays,
+  CalendarIcon,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Clock,
+  Filter,
+  ImageOff,
+  Info,
+  Lock,
+  LogOut,
+  MessageSquare,
+  MoreHorizontal,
+  Plus,
+  Repeat,
+  Search,
+  Star,
+  Unlock,
+  Wrench,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import type { CatalogEntry } from '../catalog-entry';
+
+// Each icon the table lists, by the name it is imported under: a typed map, not a lookup into the
+// whole library. `source-scans.spec.ts` keeps the table equal to the source; the spec below checks
+// that every listed name has a sample here.
+export const SAMPLES: Record<string, LucideIcon> = {
+  AlertTriangle,
+  Bell,
+  Calendar,
+  CalendarDays,
+  CalendarIcon,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Clock,
+  Filter,
+  ImageOff,
+  Info,
+  Lock,
+  LogOut,
+  MessageSquare,
+  MoreHorizontal,
+  Plus,
+  Repeat,
+  Search,
+  Star,
+  Unlock,
+  Wrench,
+  X,
+};
 
 // One row per `lucide-react` icon the source imports; `foundations/source-scans.spec.ts` fails an
 // icon the source uses and this table lacks, and an icon listed here that no file imports.

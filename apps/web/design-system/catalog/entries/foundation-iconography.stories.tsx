@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import * as lucide from 'lucide-react';
 import { FoundationRows, FoundationSection } from '../foundations/foundation-sheet';
-import { ICONS, ICON_SIZES, INLINE_SVG_FILES, entry } from './foundation-iconography.entry';
+import {
+  ICONS,
+  ICON_SIZES,
+  INLINE_SVG_FILES,
+  SAMPLES,
+  entry,
+} from './foundation-iconography.entry';
 
 const meta = {
   title: 'Foundations/Iconography',
@@ -11,17 +16,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const library = lucide as unknown as Record<
-  string,
-  React.ComponentType<{ className?: string; style?: React.CSSProperties }>
->;
-
 export const Default: Story = {
   render: () => (
     <FoundationSection title="Icons in use" note="Every lucide-react icon the app imports.">
       <FoundationRows
         rows={ICONS.map((icon) => {
-          const Icon = library[icon.name];
+          const Icon = SAMPLES[icon.name];
           return {
             name: icon.name,
             detail: icon.use,
@@ -35,7 +35,7 @@ export const Default: Story = {
 
 export const Sizes: Story = {
   render: () => {
-    const Icon = library.Search;
+    const Icon = SAMPLES.Search;
     return (
       <FoundationSection title="Icon sizes" note="Drawn with h-N w-N.">
         <FoundationRows

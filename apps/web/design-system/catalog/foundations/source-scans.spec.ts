@@ -1,6 +1,11 @@
 import { join } from 'node:path';
 import { ANIMATIONS, DURATIONS, TRANSITIONS } from '../entries/foundation-motion.entry';
-import { ICONS, ICON_SIZES, INLINE_SVG_FILES } from '../entries/foundation-iconography.entry';
+import {
+  ICONS,
+  ICON_SIZES,
+  INLINE_SVG_FILES,
+  SAMPLES,
+} from '../entries/foundation-iconography.entry';
 import { LAYERS } from '../entries/foundation-layering.entry';
 import {
   type SourceFile,
@@ -139,6 +144,10 @@ describe('the real source against the foundation tables', () => {
         ICON_SIZES.map((item) => item.size),
       ),
     ).toEqual(none);
+  });
+
+  it('draws a sample for every listed icon', () => {
+    expect(names(ICONS).filter((name) => !(name in SAMPLES))).toEqual([]);
   });
 
   it('lists every inline svg file and no other', () => {
