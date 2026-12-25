@@ -23,7 +23,7 @@ export function normaliseIds(html: string): string {
 // What the real component renders for one story: the container's markup plus every node a portal
 // added to <body> (an open dialog). The attributes the modal layer sets on the page behind it are
 // left out, they describe the moment of capture, not the component.
-function serialise(container: HTMLElement): string {
+export function serialise(container: HTMLElement): string {
   // Works on a copy: React still owns the live nodes and removes them again on cleanup.
   const copy = document.createElement('div');
   copy.append(container.cloneNode(true));

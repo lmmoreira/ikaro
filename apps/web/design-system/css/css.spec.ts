@@ -49,6 +49,15 @@ describe('the committed prototype stylesheet', () => {
     expect(missing).toEqual({});
   });
 
+  it('maps --surface-panel to gray-50, the same step as --surface-app', () => {
+    const globals = readFileSync(globalsPath, 'utf8');
+    const value = (name: string): string | undefined =>
+      new RegExp(`${name}:\\s*([^;]+);`).exec(globals)?.[1];
+    expect(value('--surface-panel')).toBe(value('--surface-app'));
+    expect(committedCss).toContain('.bg-surface-panel');
+    expect(committedCss).toContain('.hover\\:bg-surface-panel');
+  });
+
   it('flags a class the stylesheet does not define (negative control)', () => {
     const known = classesInStylesheet('.flex{display:flex}.gap-2{gap:.5rem}');
     expect(unresolvedClasses('<p class="flex gap-2 not-a-class group">x</p>', known)).toEqual([
