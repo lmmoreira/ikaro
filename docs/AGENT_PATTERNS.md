@@ -1183,9 +1183,9 @@ export function ThingForm(): React.JSX.Element {
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <Card>
         <CardContent className="space-y-4 p-6">
-          <input
+          <Input
             aria-label={t('durationMin')}
-            className={feedback.fieldErrors.durationMinMinutes ? FIELD_INVALID_CLASS : undefined}
+            aria-invalid={feedback.fieldErrors.durationMinMinutes ? true : undefined}
             onChange={(event) => {
               patch({ durationMinMinutes: event.target.value });
               feedback.clear(); // an edit removes the old error and success
