@@ -52,7 +52,8 @@ The likely cause is the staff Agenda left open across midnight. `apps/web/app/da
 2. **Agenda.** `BookingQueuePage` derives today, tomorrow and the window from the live key. A window the user has not moved follows today; a week the user chose with the arrows stays. The server-fetched initial data is used only for the keys it was fetched for (compare with the server's `today`, not the live one), so old rows are never shown under a new day. A selected day that falls out of the window is dropped.
 3. **Schedule page.** `todayKey` is live: today highlight, "go to today", the past-date checks of the closure and opening sheets, and the now-line. The selected day and week do not move by themselves.
 4. **Instant to day.** Reschedule preselection and both slot-suggestion paths use the tenant's day of `scheduledAt`.
-5. **Calendar Date to day.** `WeekNav` and `ScheduleDateTimeRangeSheet` use `toLocalISODate`.
+5. **Calendar Date to day.** `ScheduleDateTimeRangeSheet` uses `toLocalISODate`.
+6. **Week strip.** `WeekNav` builds its days by calendar-date arithmetic: day keys from the window's start key with `addDaysToDateKey`, and the displayed Dates (local midnight) from those keys. Swapping only the key conversion is not enough: the current `addDays` adds UTC days to a local-midnight Date, so across a daylight-saving fall-back the local date repeats (`America/New_York`, from 2026-10-31: 1 November appears twice). `America/Sao_Paulo` has no such transition today.
 
 **Backend use case steps:** none.
 **Backend HTTP surface:** none.
@@ -71,7 +72,7 @@ The likely cause is the staff Agenda left open across midnight. `apps/web/app/da
 - `features/booking/components/dashboard/bookings/detail/BookingDetailPage.tsx` (passes the tenant timezone)
 - `features/booking/hooks/useInitialSlotSuggestions.ts`
 - `features/booking/model/booking-approve-action.ts`
-- `shells/dashboard/components/WeekNav.tsx`
+- `shells/dashboard/components/WeekNav.tsx` (day building and keys)
 - `features/booking/components/dashboard/schedule/ScheduleDateTimeRangeSheet.tsx`
 
 **Acceptance criteria — product:**
@@ -91,6 +92,7 @@ The likely cause is the staff Agenda left open across midnight. `apps/web/app/da
   - [ ] `SchedulePage`: rollover moves today and keeps the selected day
   - [ ] the three instant-to-day paths with a 21:00+ São Paulo booking
   - [ ] `WeekNav` keys on a device ahead of UTC (the real component: `BookingQueuePage.spec.tsx` mocks it, so it cannot catch this)
+  - [ ] `WeekNav` across a daylight-saving fall-back: a 14-day window from 2026-10-31 under `America/New_York` has 14 consecutive keys and matching day numbers (a clock-boundary constant, not "now")
   - [ ] `ScheduleDateTimeRangeSheet` on a device east of the tenant
 - Tenant isolation: not applicable (no query, key scoping or endpoint change)
 - E2E: none — covered by unit tests with a controlled clock
