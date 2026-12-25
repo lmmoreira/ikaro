@@ -166,6 +166,7 @@ These browser checks are **local only**: no CI job runs them (user decision, TD7
 | Journey manifest, `journey-integrity`, freezing the shipped journeys, English paths                                                                                           | 13, 14, 17, 18 |
 | Load rows in `.copilot/context.md` §10 and the skills                                                                                                                         | 16             |
 | Remove `--ik-*`, the legacy shared CSS and the inventory snapshot; update this doc                                                                                            | 20             |
+| Decide the neutral-panel token: `--surface-app` means "page background" yet about 43 raw `bg-gray-50` sites use that colour as a panel or card fill; either name a panel token (`--muted` is gray-100) and migrate them under the contrast sweep, or keep raw neutrals | decide at 7 |
 
 ## 15. Catalog entries
 
