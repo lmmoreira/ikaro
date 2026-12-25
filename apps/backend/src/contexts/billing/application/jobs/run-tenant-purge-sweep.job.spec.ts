@@ -1,6 +1,7 @@
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { SubscriptionBuilder } from '../../../../test/builders/billing';
 import { AdvanceableClock } from '../../../../test/infrastructure/advanceable-clock';
+import { InMemoryOperatorAuditRepository } from '../../../../test/repositories/billing/in-memory-operator-audit.repository';
 import { InMemoryBillingPlatformPort } from '../../../../test/infrastructure/in-memory-billing-platform.port';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
@@ -47,6 +48,7 @@ describe('RunTenantPurgeSweepJob (UC-132)', () => {
       subscriptions,
       new InMemoryTenantPurgeJobRepository(),
       outbox,
+      new InMemoryOperatorAuditRepository(),
       new InMemoryBillingPlatformPort(),
       txManager,
       clock,

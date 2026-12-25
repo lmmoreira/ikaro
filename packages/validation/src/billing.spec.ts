@@ -5,6 +5,7 @@ import {
   FEATURE_KEYS,
   OperatorAccountsQuerySchema,
   OwnerExtendGraceSchema,
+  OwnerDeleteTenantSchema,
   OwnerOperatorActionSchema,
   OwnerSetExemptSchema,
   PlanPreviewSchema,
@@ -136,6 +137,22 @@ describe('owner operator schemas', () => {
     expect(OwnerOperatorActionSchema.parse({ reason: '  abuse  ', operator: 'mallory' })).toEqual({
       reason: 'abuse',
     });
+  });
+
+  it('OwnerDeleteTenantSchema trims the reason, keeps the typed slug and strips an operator a caller sends', () => {
+    expect(
+      OwnerDeleteTenantSchema.parse({ reason: '  r  ', confirmSlug: 'acme', operator: 'mallory' }),
+    ).toEqual({ reason: 'r', confirmSlug: 'acme' });
+  });
+
+  it.each([
+    [{ reason: '   ', confirmSlug: 'acme' }],
+    [{ reason: 'x'.repeat(501), confirmSlug: 'acme' }],
+    [{ reason: 'r' }],
+    [{ reason: 'r', confirmSlug: '' }],
+    [{ reason: 'r', confirmSlug: 'x'.repeat(201) }],
+  ])('NEGATIVE: OwnerDeleteTenantSchema rejects %j', (body) => {
+    expect(OwnerDeleteTenantSchema.safeParse(body).success).toBe(false);
   });
 
   it.each([[''], ['   '], ['x'.repeat(501)]])('NEGATIVE: rejects the reason %j', (reason) => {

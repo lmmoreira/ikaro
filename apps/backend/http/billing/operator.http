@@ -61,6 +61,16 @@ Content-Type: application/json
 
 ###
 
+### Delete a tenant (UC-147). 202 { purgeJobId, status }; same refusals as the owner route (409 BILLING_PURGE_NOT_ALLOWED until suspended 24 hours, 403 own tenant, 400 mistyped slug). The reason is accepted but never stored, sent or logged
+POST {{baseUrl}}/internal/tenants/{{tenantId}}/billing/delete
+X-Internal-Key: {{internalKey}}
+X-Platform-Admin-Key: {{platformKey}}
+Content-Type: application/json
+
+{ "operator": "Your Name", "reason": "tenant asked to be removed", "confirmSlug": "the-tenant-slug" }
+
+###
+
 ### Retry a failed or stalled purge (UC-149). 202; 409 unless the latest purge is FAILED or has made no progress for 60 minutes. The reason is accepted but never stored, sent or logged
 POST {{baseUrl}}/internal/tenants/{{tenantId}}/billing/purge/retry
 X-Internal-Key: {{internalKey}}

@@ -20,6 +20,8 @@ import {
 import { InternalApiGuard } from '../../../../shared/guards/internal-api.guard';
 import { PlatformAdminGuard } from '../../../../shared/guards/platform-admin.guard';
 import {
+  DeleteTenantDto,
+  DeleteTenantSchema,
   ExtendGraceDto,
   ExtendGraceSchema,
   ListTenantBillingStatusDto,
@@ -37,6 +39,10 @@ import {
   ListTenantBillingStatusUseCase,
   ListTenantBillingStatusUseCaseResult,
 } from '../../application/use-cases/list-tenant-billing-status.use-case';
+import {
+  OperatorDeleteTenantUseCase,
+  OperatorDeleteTenantUseCaseResult,
+} from '../../application/use-cases/operator-delete-tenant.use-case';
 import {
   RetryTenantPurgeUseCase,
   RetryTenantPurgeUseCaseResult,
@@ -73,6 +79,7 @@ export class InternalBillingOperatorController {
     private readonly setTenantExempt: SetTenantExemptUseCase,
     private readonly listTenantBillingStatus: ListTenantBillingStatusUseCase,
     private readonly retryPurge: RetryTenantPurgeUseCase,
+    private readonly deleteTenant: OperatorDeleteTenantUseCase,
   ) {}
 
   @Post('tenants/:tenantId/billing/suspend')
@@ -112,6 +119,20 @@ export class InternalBillingOperatorController {
     @Headers('x-correlation-id') correlationId: string,
   ): Promise<SetTenantExemptUseCaseResult> {
     return this.setTenantExempt.execute({ tenantId, correlationId, ...dto }).catch(mapBillingError);
+  }
+
+  // UC-147, CLI parity. The body keeps the verb's `{ operator, reason }` shape plus the typed slug;
+  // the reason is validated and goes no further (only the fixed reason code is audited).
+  @Post('tenants/:tenantId/billing/delete')
+  @HttpCode(HttpStatus.ACCEPTED)
+  deleteTenantAccount(
+    @Param('tenantId', CanonicalParseUUIDPipe) tenantId: string,
+    @Body(new ZodValidationPipe(DeleteTenantSchema)) { operator, confirmSlug }: DeleteTenantDto,
+    @Headers('x-correlation-id') correlationId: string,
+  ): Promise<OperatorDeleteTenantUseCaseResult> {
+    return this.deleteTenant
+      .execute({ tenantId, operator, confirmSlug, correlationId })
+      .catch(mapBillingError);
   }
 
   // UC-149, CLI parity. The body keeps the verb's `{ operator, reason }` shape, but only `operator`

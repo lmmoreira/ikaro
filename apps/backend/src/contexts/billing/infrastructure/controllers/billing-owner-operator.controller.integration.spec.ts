@@ -258,6 +258,111 @@ describe('BillingOwnerOperatorController (integration)', () => {
     });
   });
 
+  describe('POST delete (UC-147)', () => {
+    const seedSuspendedTenant = async (hoursAgo: number): Promise<{ id: string; slug: string }> => {
+      const slug = `del-${uuidv7().slice(-12)}`;
+      const id = await newTenant(slug);
+      await ds.getRepository(SubscriptionEntity).insert(
+        new SubscriptionEntityBuilder()
+          .withTenantId(id)
+          .withSuspension('NON_PAYMENT', new Date(Date.now() - hoursAgo * 3_600_000))
+          .build(),
+      );
+      return { id, slug };
+    };
+    const deleteBody = (slug: string) => ({
+      reason: 'contact maria@example.com about it',
+      confirmSlug: slug,
+      operator: 'Mallory',
+    });
+
+    it('requests the purge: 202, the job, the audit row of the session actor with only the fixed reason code', async () => {
+      const target = await seedSuspendedTenant(48);
+
+      const { body } = await request(app.getHttpServer())
+        .post(`/billing/operator/accounts/${target.id}/delete`)
+        .set(asOwner())
+        .send(deleteBody(target.slug))
+        .expect(202);
+
+      expect(body).toEqual({ purgeJobId: expect.any(String), status: 'REQUESTED' });
+      const job = await ds
+        .getRepository(TenantPurgeJobEntity)
+        .findOneByOrFail({ tenantId: target.id });
+      expect(job).toMatchObject({
+        id: body.purgeJobId,
+        status: 'REQUESTED',
+        reason: 'OPERATOR_REQUEST',
+      });
+      const audits = await auditRowsOf(target.id);
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({
+        actor: ACTOR_ID,
+        action: 'DELETE_TENANT',
+        payload: { reason: 'OPERATOR_REQUEST' },
+      });
+      expect((await subscriptionOf(target.id)).purgeRequestedAt).not.toBeNull();
+    });
+
+    it('answers each refusal with its documented status and writes nothing', async () => {
+      const young = await seedSuspendedTenant(10);
+      const mistyped = await seedSuspendedTenant(48);
+      const post = (id: string, body: object) =>
+        request(app.getHttpServer())
+          .post(`/billing/operator/accounts/${id}/delete`)
+          .set(asOwner())
+          .send(body);
+
+      const tooYoung = await post(young.id, { reason: 'r', confirmSlug: young.slug }).expect(409);
+      expect(tooYoung.body).toMatchObject({
+        code: 'BILLING_PURGE_NOT_ALLOWED',
+        params: { availableAt: expect.any(String) },
+      });
+      const mismatch = await post(mistyped.id, { reason: 'r', confirmSlug: 'wrong' }).expect(400);
+      expect(mismatch.body).toMatchObject({ code: 'BILLING_SLUG_CONFIRMATION_MISMATCH' });
+      await post(mistyped.id, { reason: '   ', confirmSlug: mistyped.slug }).expect(400);
+      await post(mistyped.id, { reason: 'x'.repeat(501), confirmSlug: mistyped.slug }).expect(400);
+      await post(mistyped.id, { reason: 'r' }).expect(400);
+
+      for (const { id } of [young, mistyped]) {
+        expect(await auditRowsOf(id)).toHaveLength(0);
+        expect((await subscriptionOf(id)).purgeRequestedAt).toBeNull();
+      }
+    });
+
+    it("refuses a second delete (409) and Ikaro's own tenant (403)", async () => {
+      const target = await seedSuspendedTenant(48);
+      const send = (id: string, slug: string) =>
+        request(app.getHttpServer())
+          .post(`/billing/operator/accounts/${id}/delete`)
+          .set(asOwner())
+          .send({ reason: 'r', confirmSlug: slug });
+      await send(target.id, target.slug).expect(202);
+
+      const again = await send(target.id, target.slug).expect(409);
+
+      expect(again.body).toMatchObject({ code: 'BILLING_PURGE_IN_PROGRESS' });
+      expect(await auditRowsOf(target.id)).toHaveLength(1);
+
+      await ds.getRepository(SubscriptionEntity).insert(
+        new SubscriptionEntityBuilder()
+          .withTenantId(ownerTenantId)
+          .withSuspension('OPERATOR', new Date(Date.now() - 48 * 3_600_000))
+          .build(),
+      );
+      const protectedOwner = await send(ownerTenantId, OWNER_SLUG).expect(403);
+      expect(protectedOwner.body).toMatchObject({ code: 'BILLING_PURGE_PROTECTED' });
+    });
+
+    it('a STAFF caller of the owner tenant is refused (403)', async () => {
+      await request(app.getHttpServer())
+        .post(`/billing/operator/accounts/${uuidv7()}/delete`)
+        .set(asOwner('STAFF'))
+        .send({ reason: 'r', confirmSlug: 'x' })
+        .expect(403);
+    });
+  });
+
   describe('GET accounts', () => {
     it('carries the name and slug of each tenant of the page', async () => {
       const slug = `listed-${uuidv7().slice(-12)}`;
@@ -367,6 +472,7 @@ describe('BillingOwnerOperatorController (integration)', () => {
       { method: 'post', path: () => `/billing/operator/accounts/${uuidv7()}/unsuspend` },
       { method: 'post', path: () => `/billing/operator/accounts/${uuidv7()}/grace` },
       { method: 'post', path: () => `/billing/operator/accounts/${uuidv7()}/purge/retry` },
+      { method: 'post', path: () => `/billing/operator/accounts/${uuidv7()}/delete` },
       { method: 'put', path: () => `/billing/operator/accounts/${uuidv7()}/exempt` },
       { method: 'get', path: () => '/billing/operator/prices?countryCode=BR' },
       { method: 'put', path: () => '/billing/operator/prices' },

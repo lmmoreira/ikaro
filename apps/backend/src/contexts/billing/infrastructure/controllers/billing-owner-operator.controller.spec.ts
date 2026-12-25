@@ -1,6 +1,8 @@
 import { TenantPurgeJobBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { InMemoryTenantPurgeWorkRepository } from '../../../../test/infrastructure/in-memory-tenant-purge-work.repository';
+import { OperatorDeleteTenantUseCase } from '../../application/use-cases/operator-delete-tenant.use-case';
+import { TenantPurgeRequesterService } from '../../application/services/tenant-purge-requester.service';
 import { RetryTenantPurgeUseCase } from '../../application/use-cases/retry-tenant-purge.use-case';
 import { InMemoryTenantPurgeJobRepository } from '../../../../test/repositories/billing/in-memory-tenant-purge-job.repository';
 import { ManagerRoleGuard } from '../../../../shared/guards/manager-role.guard';
@@ -16,6 +18,7 @@ import { InMemoryOperatorAuditRepository } from '../../../../test/repositories/b
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
 import {
   OwnerAdjustFeaturePricesSchema,
+  OwnerDeleteTenantSchema,
   OwnerExtendGraceSchema,
   OwnerOperatorActionSchema,
   OwnerSetExemptSchema,
@@ -112,8 +115,35 @@ describe('BillingOwnerOperatorController', () => {
         tx,
         clock,
       ),
+      new OperatorDeleteTenantUseCase(
+        platform,
+        new TenantPurgeRequesterService(
+          subscriptions,
+          purgeJobs,
+          outbox,
+          audits,
+          platform,
+          tx,
+          clock,
+        ),
+      ),
     );
   });
+
+  const seedSuspendedTenant = async (slug = 'acme') => {
+    const subscription = new SubscriptionBuilder()
+      .withSuspension('NON_PAYMENT', new Date(NOW.getTime() - 48 * 60 * 60 * 1000))
+      .build();
+    await subscriptions.save(subscription);
+    platform.seed({
+      tenantId: subscription.tenantId,
+      slug,
+      countryCode: 'BR',
+      timezone: 'America/Sao_Paulo',
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    });
+    return subscription;
+  };
 
   it('carries ManagerRoleGuard then PlatformOwnerGuard on every route of the class', () => {
     const guards = Reflect.getMetadata('__guards__', BillingOwnerOperatorController) as unknown[];
@@ -249,6 +279,62 @@ describe('BillingOwnerOperatorController', () => {
     await expect(controller.retryTenantPurge(job.tenantId, CORRELATION_ID)).rejects.toMatchObject({
       status: 409,
     });
+  });
+
+  it('deleteAccount requests the purge as the session actor, answers 202 and audits only the fixed reason code', async () => {
+    const subscription = await seedSuspendedTenant();
+
+    const result = await controller.deleteAccount(
+      subscription.tenantId,
+      { reason: 'contact maria@example.com', confirmSlug: 'acme' },
+      CORRELATION_ID,
+    );
+
+    expect(result).toEqual({ purgeJobId: expect.any(String), status: 'REQUESTED' });
+    expect(audits.saved).toHaveLength(1);
+    expect(audits.saved[0]).toMatchObject({ action: 'DELETE_TENANT', actor: ACTOR_ID });
+    expect(audits.saved[0].payload()).toEqual({ reason: 'OPERATOR_REQUEST' });
+    expect(JSON.stringify([audits.saved, outbox.published])).not.toContain('maria@example.com');
+    expect(
+      Reflect.getMetadata('__httpCode__', BillingOwnerOperatorController.prototype.deleteAccount),
+    ).toBe(202);
+  });
+
+  it('deleteAccount refuses a mistyped slug with a 400 and a request with no signed-in actor with a 403', async () => {
+    const subscription = await seedSuspendedTenant();
+
+    await expect(
+      controller.deleteAccount(
+        subscription.tenantId,
+        { reason: 'r', confirmSlug: 'other' },
+        CORRELATION_ID,
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    context.actorId = undefined;
+    expect(() =>
+      controller.deleteAccount(
+        subscription.tenantId,
+        { reason: 'r', confirmSlug: 'acme' },
+        CORRELATION_ID,
+      ),
+    ).toThrow(expect.objectContaining({ status: 403 }));
+
+    expect(audits.saved).toHaveLength(0);
+    expect(purgeJobs.saved).toHaveLength(0);
+  });
+
+  it('NEGATIVE: the delete schema strips an `operator`, trims the reason and rejects a blank, over-long or slug-less body', () => {
+    expect(
+      OwnerDeleteTenantSchema.parse({ reason: '  r  ', confirmSlug: 'acme', operator: 'Mallory' }),
+    ).toEqual({ reason: 'r', confirmSlug: 'acme' });
+    for (const body of [
+      { reason: '   ', confirmSlug: 'acme' },
+      { reason: 'x'.repeat(501), confirmSlug: 'acme' },
+      { reason: 'r' },
+      { reason: 'r', confirmSlug: '' },
+    ]) {
+      expect(OwnerDeleteTenantSchema.safeParse(body).success).toBe(false);
+    }
   });
 
   it('accounts answers the enriched page', async () => {

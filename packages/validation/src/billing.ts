@@ -113,6 +113,12 @@ export const OPERATOR_REASON_MAX_LENGTH = 500;
 const OperatorReasonSchema = z.string().trim().min(1).max(OPERATOR_REASON_MAX_LENGTH);
 
 export const OwnerOperatorActionSchema = z.object({ reason: OperatorReasonSchema });
+// UC-147, `POST /v1/billing/operator/accounts/:tenantId/delete`: the typed reason is validated (the
+// page warns against personal data) and never stored; `confirmSlug` is checked by the use case.
+export const OwnerDeleteTenantSchema = z.object({
+  reason: OperatorReasonSchema,
+  confirmSlug: BillingDiscardSchema.shape.confirmSlug,
+});
 export const OwnerExtendGraceSchema = z.object({
   reason: OperatorReasonSchema,
   graceUntil: z.iso.datetime(),

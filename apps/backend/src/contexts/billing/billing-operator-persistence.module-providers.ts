@@ -5,7 +5,7 @@ import { OPERATOR_AUDIT_REPOSITORY } from './application/ports/operator-audit-re
 import { TENANT_PURGE_JOB_REPOSITORY } from './application/ports/tenant-purge-job-repository.port';
 import { RecordTenantPurgeFailureUseCase } from './application/use-cases/record-tenant-purge-failure.use-case';
 import { RecordTenantPurgeStepUseCase } from './application/use-cases/record-tenant-purge-step.use-case';
-import { RequestTenantPurgeUseCase } from './application/use-cases/request-tenant-purge.use-case';
+import { OperatorDeleteTenantUseCase } from './application/use-cases/operator-delete-tenant.use-case';
 import { RetryTenantPurgeUseCase } from './application/use-cases/retry-tenant-purge.use-case';
 import { TenantPurgeRequesterService } from './application/services/tenant-purge-requester.service';
 import { BillingAuditLogHandler } from './infrastructure/events/billing-audit-log.handler';
@@ -33,8 +33,8 @@ const providers: Provider[] = [
   { provide: TENANT_PURGE_JOB_REPOSITORY, useClass: TypeOrmTenantPurgeJobRepository },
   // Admission of every purge participant's delivery (M27-S04); the kit itself lives in shared/.
   { provide: TENANT_PURGE_DISPATCH_VALIDATOR, useClass: BillingTenantPurgeDispatchValidator },
-  // The purge coordinator (M27-S13): admission and step recording. No route calls the first yet.
-  RequestTenantPurgeUseCase,
+  // The purge coordinator (M27-S13): step recording; the operator delete (M27-S17) requests a purge.
+  OperatorDeleteTenantUseCase,
   RecordTenantPurgeStepUseCase,
   // Failure recording and the operator retry (M27-S15); the handler base reaches the recorder
   // through its token, the two operator controllers call the retry.
@@ -48,12 +48,14 @@ const providers: Provider[] = [
 
 // What `BillingModule` exports of this persistence to the rest of the app (the purge kit reads the
 // dispatch validator through its token, M27-S04; every participant handler reads the failure
-// recorder through its token, M27-S15). `RetryTenantPurgeUseCase` is exported for the owner
-// operator controller, which lives in its own module (`BillingOwnerOperatorModule`).
+// recorder through its token, M27-S15). `RetryTenantPurgeUseCase` and `OperatorDeleteTenantUseCase`
+// are exported for the owner operator controller, which lives in its own module
+// (`BillingOwnerOperatorModule`).
 const moduleExports: (symbol | Type<unknown>)[] = [
   TENANT_PURGE_DISPATCH_VALIDATOR,
   TENANT_PURGE_FAILURE_RECORDER,
   RetryTenantPurgeUseCase,
+  OperatorDeleteTenantUseCase,
 ];
 
 export const billingOperatorPersistence = { entities, providers, exports: moduleExports };

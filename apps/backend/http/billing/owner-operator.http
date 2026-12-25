@@ -77,6 +77,17 @@ Content-Type: application/json
 
 { "reason": "paying on Friday", "graceUntil": "2030-01-01T00:00:00Z" }
 
+### Delete a tenant (UC-147). 202 { purgeJobId, status }; 409 BILLING_PURGE_NOT_ALLOWED (params.availableAt) unless the tenant has been SUSPENDED for 24 hours; 403 for Ikaro's own tenant; 400 for a mistyped slug. The reason is validated (1-500 chars) and never stored, sent or logged: only the fixed code OPERATOR_REQUEST is audited
+POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/delete
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+x-correlation-id: 01980000-0000-7000-8000-0000000000c3
+Content-Type: application/json
+
+{ "reason": "tenant asked to be removed", "confirmSlug": "the-tenant-slug" }
+
 ### Retry a failed or stalled purge (UC-149). 202; 409 unless the latest purge is FAILED or has made no progress for 60 minutes. No body: a retry records no reason
 POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/purge/retry
 x-tenant-id: {{ownerTenantId}}
