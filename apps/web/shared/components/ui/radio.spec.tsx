@@ -39,7 +39,7 @@ describe('Radio', () => {
 
     expect(ref.current).toBeInstanceOf(HTMLInputElement);
     expect(screen.getByRole('radio')).toBeDisabled();
-    expect(screen.getByRole('radio')).toHaveClass('mt-1');
+    expect(screen.getByRole('radio')).toHaveClass('mt-1', 'h-4', 'w-4', 'accent-primary');
   });
 
   it('has no accessibility violations', async () => {

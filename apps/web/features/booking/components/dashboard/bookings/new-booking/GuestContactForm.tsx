@@ -6,13 +6,12 @@ import { useTranslations } from 'next-intl';
 import type { ContactField } from '@/features/booking/model/contact-validation';
 import type { StaffGuestContact } from '@/features/booking/hooks/useStaffGuestContact';
 import { buildContactPhone } from '@/shared/utils/contact-phone';
-import { cn } from '@/shared/utils/cn';
 import {
   formatPhoneForDisplay,
   phonePlaceholder,
   sanitizePhoneInput,
 } from '@/shared/utils/phone-format';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 
 type GuestFormFeedback = Pick<
@@ -41,8 +40,6 @@ export function GuestContactForm({
     ? value.contactPhone.slice(phonePrefix.length)
     : value.contactPhone;
   const { fieldErrors, fieldProps, fieldErrorId } = feedback;
-  const inputClass = (field: ContactField, base?: string): string =>
-    cn(base, fieldErrors[field] && FIELD_INVALID_CLASS);
   const message = (field: ContactField): React.JSX.Element | null =>
     fieldErrors[field] ? (
       <div data-testid="guest-error">
@@ -57,7 +54,6 @@ export function GuestContactForm({
         <Input
           id="guest-name"
           data-testid="guest-name"
-          className={inputClass('name')}
           value={value.contactName}
           maxLength={255}
           {...fieldProps('name')}
@@ -68,7 +64,7 @@ export function GuestContactForm({
       <div>
         <Label htmlFor="guest-phone">{t('guestPhone')}</Label>
         <div className="flex">
-          <span className="flex items-center rounded-l-md border border-r-0 border-border bg-gray-50 px-3 text-sm font-medium text-gray-700">
+          <span className="flex items-center rounded-l-md border border-r-0 border-border bg-surface-panel px-3 text-sm font-medium text-gray-700">
             {phonePrefix}
           </span>
           <Input
@@ -76,7 +72,7 @@ export function GuestContactForm({
             type="tel"
             inputMode="numeric"
             data-testid="guest-phone"
-            className={inputClass('phone', 'rounded-l-none')}
+            className="rounded-l-none"
             placeholder={phonePlaceholder(phonePrefix)}
             value={formatPhoneForDisplay(localPhone, phonePrefix)}
             {...fieldProps('phone')}
@@ -94,7 +90,6 @@ export function GuestContactForm({
           id="guest-email"
           type="email"
           data-testid="guest-email"
-          className={inputClass('email')}
           value={value.contactEmail}
           {...fieldProps('email')}
           onChange={(event) => onChange({ ...value, contactEmail: event.target.value })}

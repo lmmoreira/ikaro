@@ -49,7 +49,7 @@ export function PhoneField({
       <div className="flex">
         <span
           data-testid={prefixTestId}
-          className="flex items-center rounded-l-md border border-r-0 border-border bg-gray-50 px-3 text-sm font-medium text-gray-600"
+          className="flex items-center rounded-l-md border border-r-0 border-border bg-surface-panel px-3 text-sm font-medium text-gray-600"
         >
           {phonePrefix}
         </span>
@@ -62,7 +62,7 @@ export function PhoneField({
           value={formatPhoneForDisplay(value, phonePrefix)}
           onChange={(event) => onChange(sanitizePhoneInput(event.target.value, phonePrefix))}
           {...field.inputProps}
-          className={field.inputClassName('rounded-l-none')}
+          className="rounded-l-none"
         />
       </div>
       {hint && !field.error && <p className="mt-1.5 text-sm text-gray-500">{hint}</p>}
@@ -108,7 +108,7 @@ export function PostalCodeField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         {...field.inputProps}
-        className={field.inputClassName('max-w-56')}
+        className="max-w-56"
       />
       {isLookingUp && (
         <p data-testid="settings-address-zip-loading" className="mt-1.5 text-sm text-gray-500">

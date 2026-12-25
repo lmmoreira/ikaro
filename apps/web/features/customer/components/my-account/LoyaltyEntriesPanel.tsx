@@ -33,7 +33,9 @@ export function LoyaltyEntriesPanel({
             )}
             data-testid="loyalty-entry-row"
             className={`flex items-center justify-between rounded-xl border border-gray-100 p-4 transition-colors ${
-              entry.expired ? 'bg-gray-50 hover:bg-gray-100' : 'bg-white hover:bg-gray-50'
+              entry.expired
+                ? 'bg-surface-panel hover:bg-gray-100'
+                : 'bg-white hover:bg-surface-panel'
             }`}
           >
             <div>

@@ -110,7 +110,7 @@ export function HotsiteSharingPreview({
             </h3>
             <div
               data-testid="visual-sharing-whatsapp"
-              className="max-w-sm overflow-hidden rounded-lg border border-gray-200 bg-gray-50"
+              className="max-w-sm overflow-hidden rounded-lg border border-gray-200 bg-surface-panel"
             >
               {imageUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element -- may be a signed storage URL */

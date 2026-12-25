@@ -1,6 +1,6 @@
 'use client';
 
-import { Checkbox } from '@/shared/components/ui/checkbox';
+import { CheckboxField } from '@/shared/components/ui/checkbox-field';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { SchedulingExceptionBookingSummary, SchedulingExceptionItem } from '@ikaro/types';
@@ -185,12 +185,12 @@ export function SchedulingExceptionRow({
   const interactive = outcome?.kind !== 'resolved';
   const checkbox =
     onToggleSelected && interactive ? (
-      <Checkbox
+      <CheckboxField
+        srOnlyLabel
+        label={t('selectEntryAria', { name: booking.contactName })}
         checked={selected}
         onChange={() => onToggleSelected(item.id)}
-        aria-label={t('selectEntryAria', { name: booking.contactName })}
         data-testid="scheduling-exception-checkbox"
-        className="h-[1.125rem] w-[1.125rem] cursor-pointer accent-blue-600"
       />
     ) : null;
   const actions =

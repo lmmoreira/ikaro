@@ -72,7 +72,6 @@ export function SettingsLoyaltySection({
             onChange={(event) => onFieldChange('pointsPerCurrencyUnit', event.target.value)}
             {...points.inputProps}
             wrapperClassName="max-w-56"
-            className={points.inputClassName()}
           />
           {!points.error && (
             <p id={points.hintId} className="mt-1.5 text-sm text-gray-500">
@@ -115,7 +114,6 @@ export function SettingsLoyaltySection({
             onChange={(event) => onFieldChange('loyaltyNotificationMinPoints', event.target.value)}
             {...minPoints.inputProps}
             wrapperClassName="max-w-56"
-            className={minPoints.inputClassName()}
           />
           {!minPoints.error && (
             <p id={minPoints.hintId} className="mt-1.5 text-sm text-gray-500">

@@ -18,6 +18,12 @@ describe('Label', () => {
     expect(screen.getByLabelText('Name')).toBeInstanceOf(HTMLInputElement);
   });
 
+  it('draws the label on the foreground token', () => {
+    render(<Label>Name</Label>);
+
+    expect(screen.getByText('Name')).toHaveClass('text-foreground');
+  });
+
   it('carries the shared field-label look and merges a custom className', () => {
     render(<Label className="text-red-700">Name</Label>);
 

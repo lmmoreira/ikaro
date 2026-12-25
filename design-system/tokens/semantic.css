@@ -21,6 +21,7 @@
   --input: oklch(66% 0.01 258.338);
   --ring: oklch(62.3% 0.214 259.815);
   --surface-app: oklch(98.5% 0.002 247.839);
+  --surface-panel: oklch(98.5% 0.002 247.839);
   --sidebar: oklch(21% 0.034 264.665);
   --subtle-foreground: oklch(54% 0.022 261.325);
   --border-strong: oklch(87.2% 0.01 258.338);
@@ -50,6 +51,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-surface-app: var(--surface-app);
+  --color-surface-panel: var(--surface-panel);
   --color-sidebar: var(--sidebar);
   --color-subtle-foreground: var(--subtle-foreground);
   --color-border-strong: var(--border-strong);

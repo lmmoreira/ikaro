@@ -60,7 +60,7 @@ function CustomerRow({
   return (
     <Link
       href={`/dashboard/loyalty/${customer.customerId}`}
-      className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-gray-50"
+      className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-surface-panel"
     >
       <InitialsAvatar name={customer.name} tone={avatarToneAt(index)} />
 

@@ -11,7 +11,7 @@ interface OccurrencePagerProps {
 }
 
 const LINK_CLASS =
-  'rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-gray-50';
+  'rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-surface-panel';
 const OFF_CLASS =
   'rounded-lg border border-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-300';
 

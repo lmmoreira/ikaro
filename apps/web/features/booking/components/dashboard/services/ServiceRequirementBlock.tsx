@@ -6,7 +6,7 @@ import type { ResourceResponse, ResourceType } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Label } from '@/shared/components/ui/label';
-import { Radio } from '@/shared/components/ui/radio';
+import { RadioField } from '@/shared/components/ui/radio-field';
 import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 import {
@@ -70,33 +70,27 @@ function SelectionModeRadios({
         {t('resourceSelectionModeLabel')}
       </Label>
       <div className="space-y-1.5 text-sm">
-        <label className="flex items-center gap-2">
-          <Radio
-            name={name}
-            data-testid="resource-selection-mode-none"
-            checked={choice === 'NONE'}
-            onChange={() => onSelect('NONE')}
-          />
-          {t('resourceSelectionModeNone')}
-        </label>
-        <label className="flex items-center gap-2">
-          <Radio
-            name={name}
-            data-testid="resource-selection-mode-customer-choice"
-            checked={choice === 'CUSTOMER_CHOICE'}
-            onChange={() => onSelect('CUSTOMER_CHOICE')}
-          />
-          {t('resourceSelectionModeCustomerChoice')}
-        </label>
-        <label className="flex items-center gap-2">
-          <Radio
-            name={name}
-            data-testid="resource-selection-mode-auto"
-            checked={choice === 'AUTO'}
-            onChange={() => onSelect('AUTO')}
-          />
-          {t('resourceSelectionModeAuto')}
-        </label>
+        <RadioField
+          label={t('resourceSelectionModeNone')}
+          name={name}
+          data-testid="resource-selection-mode-none"
+          checked={choice === 'NONE'}
+          onChange={() => onSelect('NONE')}
+        />
+        <RadioField
+          label={t('resourceSelectionModeCustomerChoice')}
+          name={name}
+          data-testid="resource-selection-mode-customer-choice"
+          checked={choice === 'CUSTOMER_CHOICE'}
+          onChange={() => onSelect('CUSTOMER_CHOICE')}
+        />
+        <RadioField
+          label={t('resourceSelectionModeAuto')}
+          name={name}
+          data-testid="resource-selection-mode-auto"
+          checked={choice === 'AUTO'}
+          onChange={() => onSelect('AUTO')}
+        />
       </div>
     </div>
   );

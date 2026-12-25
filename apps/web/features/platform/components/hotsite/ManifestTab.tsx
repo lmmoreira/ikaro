@@ -2,12 +2,11 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { SectionCard } from '@/shared/components/ui/section-card';
 import { Textarea } from '@/shared/components/ui/textarea';
 import { Button } from '@/shared/components/ui/button';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
-import { cn } from '@/shared/utils/cn';
 import type { LayoutOwnerContext } from '@/features/platform/hotsite/default-layout';
 import {
   parseManifestJson,
@@ -83,10 +82,7 @@ export function ManifestTab({ value, ownerContext, onApply }: ManifestTabProps):
           value={text}
           onChange={(event) => handleTextChange(event.target.value)}
           spellCheck={false}
-          className={cn(
-            'min-h-[28rem] font-mono text-xs',
-            fieldErrors.manifest && FIELD_INVALID_CLASS,
-          )}
+          className="min-h-[28rem] font-mono text-xs"
           {...fieldProps('manifest')}
         />
         <FieldFeedback id={fieldErrorId('manifest')}>{fieldErrors.manifest}</FieldFeedback>

@@ -88,7 +88,6 @@ describe('ServiceFormFields', () => {
     ] as const) {
       const input = screen.getByTestId(testId);
       expect(input).toHaveAttribute('aria-invalid', 'true');
-      expect(input).toHaveClass('ring-red-600');
       expect(
         document.getElementById((input.getAttribute('aria-describedby') ?? '').split(' ')[0]),
       ).toHaveTextContent(message);

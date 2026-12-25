@@ -22,7 +22,7 @@ export function NewBookingServiceCard({
 }: NewBookingServiceCardProps): React.JSX.Element {
   const t = useTranslations('booking.serviceSelection');
   const text = useServicePriceText(service);
-  let border = 'border-gray-200 bg-white hover:bg-gray-50';
+  let border = 'border-gray-200 bg-white hover:bg-surface-panel';
   if (isUnavailable) border = FIELD_INVALID_CLASS;
   else if (isSelected) border = 'border-blue-500 bg-blue-50/60';
 

@@ -3,9 +3,8 @@
 import { NumberInput } from '@/shared/components/ui/number-input';
 import { useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/shared/components/ui/card';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Label } from '@/shared/components/ui/label';
-import { cn } from '@/shared/utils/cn';
 
 interface ServiceBufferAfterMinutesFieldProps {
   // '' = no override: the service inherits the business default (saved as null).
@@ -60,10 +59,6 @@ export function ServiceBufferAfterMinutesField({
           aria-describedby={invalid ? 'resource-buffer-invalid' : undefined}
           onChange={(event) => onChange(event.target.value)}
           wrapperClassName="w-48"
-          className={cn(
-            'disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-gray-400',
-            invalid && FIELD_INVALID_CLASS,
-          )}
         />
         <p className="mt-1 text-xs text-gray-500">{hint}</p>
         {invalid && (

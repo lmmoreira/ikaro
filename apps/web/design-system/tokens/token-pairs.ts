@@ -140,6 +140,8 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
   text('--accent-foreground', '--accent', 'rest', ['button.tsx', 'pill-multi-select.tsx']),
   text('--foreground', '--muted', 'hover and focus', ['button.tsx', 'select.tsx']),
   text('--foreground', '--surface-app', 'rest', ['app shell page background']),
+  text('--foreground', '--surface-panel', 'rest', ['switch-field.tsx', 'checkbox-field.tsx']),
+  text('--muted-foreground', '--surface-panel', 'rest', ['switch-field.tsx']),
   text('--foreground', '--destructive-tint', 'invalid field text', [
     'input.tsx',
     'color-picker.tsx',
@@ -183,6 +185,19 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
     'input.tsx',
     'pill-select.tsx',
     'color-picker.tsx',
+  ]),
+  nonText('--muted-foreground', '--surface-panel', 'switch off track on its row', [
+    'switch-field.tsx',
+  ]),
+  nonText('--background', '--muted-foreground', 'switch thumb on the off track', [
+    'switch-field.tsx',
+  ]),
+  nonText('--primary', '--surface-panel', 'switch on track on its row', ['switch-field.tsx']),
+  nonText('--background', '--primary', 'switch thumb on the on track', ['switch-field.tsx']),
+  nonText('--destructive', '--destructive-tint', 'invalid border on the invalid tint', [
+    'field-feedback.tsx',
+    'input.tsx',
+    'number-input.tsx',
   ]),
   nonText('--input', '--background', 'field boundary', [
     'input.tsx',

@@ -48,7 +48,7 @@ interface ScheduleResourceColumnsBoardProps extends ScheduleTimelineRenderProps 
 // ScheduleTimelineBoard already draws for zero events.
 function ColumnsFeedback({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className="flex min-h-[14rem] items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-6 text-center text-sm text-gray-500">
+    <div className="flex min-h-[14rem] items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-surface-panel px-6 text-center text-sm text-gray-500">
       {children}
     </div>
   );

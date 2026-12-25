@@ -214,7 +214,7 @@ describe('LoyaltyPage', () => {
 
     expect(screen.getByText('Expirado')).toBeInTheDocument();
     const expiredRow = screen.getByText('Lavagem Simples').closest('a');
-    expect(expiredRow?.className).toContain('bg-gray-50');
+    expect(expiredRow?.className).toContain('bg-surface-panel');
     expect(expiredRow?.className).not.toContain('opacity-');
   });
 

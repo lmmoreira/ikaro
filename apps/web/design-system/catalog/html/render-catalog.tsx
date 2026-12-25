@@ -20,10 +20,59 @@ export function normaliseIds(html: string): string {
   return result;
 }
 
+// The inline properties Radix's popper and select layers set on the nodes of an open list. A
+// declaration list is read by splitting, not by one pattern, so a long style cannot backtrack.
+const RADIX_LAYER_PROPERTIES = new Set([
+  'position',
+  'left',
+  'top',
+  'transform',
+  'min-width',
+  'z-index',
+  'will-change',
+  'pointer-events',
+  'flex',
+  'display',
+  'flex-direction',
+  'overflow',
+  'box-sizing',
+  'max-height',
+  'outline',
+  'animation',
+]);
+
+function declarationNames(style: string): string[] {
+  return style
+    .split(';')
+    .map((declaration) => declaration.trim())
+    .filter((declaration) => declaration !== '')
+    .map((declaration) => declaration.slice(0, declaration.indexOf(':')).trim());
+}
+
+function isRadixScaffoldingStyle(style: string): boolean {
+  const names = declarationNames(style);
+  return (
+    names.length > 0 &&
+    names.every((name) => name.startsWith('--radix-') || RADIX_LAYER_PROPERTIES.has(name))
+  );
+}
+
+// The modal layer's own `pointer-events` on the page behind it, while it is open.
+function isPointerEventsStyle(style: string): boolean {
+  const declarations = style
+    .split(';')
+    .map((declaration) => declaration.trim())
+    .filter((declaration) => declaration !== '');
+  return (
+    declarations.length === 1 &&
+    ['pointer-events: none', 'pointer-events: auto'].includes(declarations[0] ?? '')
+  );
+}
+
 // What the real component renders for one story: the container's markup plus every node a portal
 // added to <body> (an open dialog). The attributes the modal layer sets on the page behind it are
 // left out, they describe the moment of capture, not the component.
-function serialise(container: HTMLElement): string {
+export function serialise(container: HTMLElement): string {
   // Works on a copy: React still owns the live nodes and removes them again on cleanup.
   const copy = document.createElement('div');
   copy.append(container.cloneNode(true));
@@ -37,6 +86,23 @@ function serialise(container: HTMLElement): string {
   }
   // Radix's focus guards are scaffolding of the live page; they carry inline styles of their own.
   for (const guard of copy.querySelectorAll('[data-radix-focus-guard]')) guard.remove();
+  // The popper layer positions an open list (`position: fixed`, a transform, `--radix-*` variables)
+  // and Radix sets `pointer-events` on parts it manages: both describe the moment and the place of
+  // the capture, not the component, so only these styles are removed. Any other `style` stays and
+  // fails the generated-HTML spec.
+  for (const wrapper of copy.querySelectorAll('[data-radix-popper-content-wrapper]')) {
+    wrapper.removeAttribute('style');
+    for (const inner of wrapper.querySelectorAll('[style]')) {
+      if (isRadixScaffoldingStyle(inner.getAttribute('style') ?? '')) {
+        inner.removeAttribute('style');
+      }
+    }
+  }
+  for (const managed of copy.querySelectorAll('[style]')) {
+    if (isPointerEventsStyle(managed.getAttribute('style') ?? '')) {
+      managed.removeAttribute('style');
+    }
+  }
   // The container itself is the test renderer's wrapper, not part of the component.
   const parts = [
     ...(copy.firstElementChild?.childNodes ?? []),

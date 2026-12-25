@@ -2,7 +2,7 @@
 
 import { NumberInput } from '@/shared/components/ui/number-input';
 import { Label } from '@/shared/components/ui/label';
-import { Radio } from '@/shared/components/ui/radio';
+import { RadioField } from '@/shared/components/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { PolicyNumberField } from './PolicyNumberField';
@@ -23,15 +23,13 @@ export function PolicyConfirmationCard({ policy, onPatch }: PolicyCardProps): Re
         <h2 className="text-sm font-semibold text-gray-900">
           {t('politicasConfirmationCardTitle')}
         </h2>
-        <label className="flex items-center gap-2 text-sm">
-          <Radio
-            name="policy-approval-mode"
-            data-testid="policy-approval-manual"
-            checked={policy.defaultApprovalMode === 'MANUAL_APPROVAL'}
-            onChange={() => onPatch({ defaultApprovalMode: 'MANUAL_APPROVAL' })}
-          />
-          {t('politicasApprovalManual')}
-        </label>
+        <RadioField
+          label={t('politicasApprovalManual')}
+          name="policy-approval-mode"
+          data-testid="policy-approval-manual"
+          checked={policy.defaultApprovalMode === 'MANUAL_APPROVAL'}
+          onChange={() => onPatch({ defaultApprovalMode: 'MANUAL_APPROVAL' })}
+        />
         {policy.defaultApprovalMode === 'MANUAL_APPROVAL' && (
           <div className="ml-6 max-w-[10rem]">
             <Label htmlFor="policy-hold-minutes" className="mb-1 text-xs text-gray-500">
@@ -49,15 +47,13 @@ export function PolicyConfirmationCard({ policy, onPatch }: PolicyCardProps): Re
             />
           </div>
         )}
-        <label className="flex items-center gap-2 text-sm">
-          <Radio
-            name="policy-approval-mode"
-            data-testid="policy-approval-auto"
-            checked={policy.defaultApprovalMode === 'AUTO_CONFIRM'}
-            onChange={() => onPatch({ defaultApprovalMode: 'AUTO_CONFIRM' })}
-          />
-          {t('politicasApprovalAuto')}
-        </label>
+        <RadioField
+          label={t('politicasApprovalAuto')}
+          name="policy-approval-mode"
+          data-testid="policy-approval-auto"
+          checked={policy.defaultApprovalMode === 'AUTO_CONFIRM'}
+          onChange={() => onPatch({ defaultApprovalMode: 'AUTO_CONFIRM' })}
+        />
 
         <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-3">
           <div>

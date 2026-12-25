@@ -164,7 +164,7 @@ export function BookingPhotoPicker({
     currentPhotos && (currentPhotos.beforeUrls.length > 0 || currentPhotos.afterUrls.length > 0);
 
   return (
-    <div className="rounded-md border border-gray-200 bg-gray-50 p-4">
+    <div className="rounded-md border border-gray-200 bg-surface-panel p-4">
       <div className="mb-3 flex items-center justify-between">
         <h4 className="text-sm font-semibold text-gray-900">{t('title')}</h4>
         <Button

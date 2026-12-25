@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { classesInStylesheet, unresolvedClasses } from '../../css/stylesheet-classes';
-import { normaliseIds, renderCatalogFiles } from './render-catalog';
+import { normaliseIds, renderCatalogFiles, serialise } from './render-catalog';
 
 vi.mock(
   'next/navigation',
@@ -113,6 +113,46 @@ describe('generated catalog HTML', () => {
       if (unresolved.length > 0) missing[file.path] = unresolved;
     }
     expect(missing).toEqual({});
+  });
+
+  it('keeps the options of the open Select and renders no style attribute for it', () => {
+    const open =
+      renderCatalogFiles().find((file) => file.path === 'select/open.html')?.content ?? '';
+    expect(open).toContain('role="listbox"');
+    expect(open.match(/role="option"/g) ?? []).toHaveLength(3);
+    expect(open).not.toMatch(/\sstyle="/);
+  });
+
+  describe('serialise', () => {
+    function capture(markup: string): string {
+      const container = document.createElement('div');
+      container.innerHTML = markup;
+      document.body.append(container);
+      const html = serialise(container);
+      container.remove();
+      return html;
+    }
+
+    it('strips the popper layer positioning and Radix pointer-events styles', () => {
+      const html = capture(
+        '<div data-radix-popper-content-wrapper="" style="position: fixed; transform: translate(0px, 8px); --radix-popper-available-width: 300px;"><div role="listbox" style="pointer-events: auto;"></div></div>',
+      );
+      expect(html).not.toMatch(/\sstyle=/);
+      expect(html).toContain('role="listbox"');
+    });
+
+    it('keeps a stray style inside the popper wrapper too', () => {
+      const html = capture(
+        '<div data-radix-popper-content-wrapper="" style="position: fixed;"><div style="color:red;">x</div></div>',
+      );
+      expect(html).toMatch(/\sstyle="color:red;"/);
+      expect(html).not.toMatch(/position: fixed/);
+    });
+
+    it('keeps a style that is not Radix scaffolding, so the generated-HTML check still fails on it', () => {
+      const html = capture('<p style="color:red">x</p>');
+      expect(html).toMatch(/\sstyle="color:red"/);
+    });
   });
 
   describe('normaliseIds', () => {

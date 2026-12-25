@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import { configureAxe } from 'jest-axe';
@@ -33,7 +33,7 @@ const entryModules = import.meta.glob<{ entry: { htmlEquivalent?: string } }>(
 // instead (docs/DESIGN_SYSTEM.md § 9. Governance). `black` is left out on purpose: the overlay
 // scrim is `bg-black/50`, a dimming layer, not a palette colour.
 const PALETTE_CLASS =
-  /(?:^|[\s'"`])((?:[a-z-]+:)*(?:bg|text|border|ring|divide|fill|stroke|outline)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}|white)\b)/g;
+  /(?:^|[\s'"`])((?:[^\s'"`:]+:)*(?:bg|text|border(?:-[trblxyse])?|ring|divide|fill|stroke|outline)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}|white)\b)/g;
 
 function paletteClasses(source: string): string[] {
   return [...source.matchAll(PALETTE_CLASS)].map((match) => match[1]);
@@ -128,8 +128,28 @@ describe('the component catalog', () => {
     });
   });
 
-  describe('the five pilot primitives', () => {
-    const files = ['button', 'feedback-message', 'action-pane', 'dialog', 'alert-dialog'];
+  describe('the pilot and form-control primitives', () => {
+    const files = [
+      'button',
+      'feedback-message',
+      'action-pane',
+      'dialog',
+      'alert-dialog',
+      'input',
+      'textarea',
+      'native-select',
+      'select',
+      'checkbox',
+      'checkbox-field',
+      'radio',
+      'radio-field',
+      'switch-field',
+      'number-input',
+      'label',
+      'field-feedback',
+      'file-input',
+      'file-dropzone',
+    ];
 
     it.each(files)('%s draws no raw palette class', (name) => {
       const source = readFileSync(join(webRoot, `shared/components/ui/${name}.tsx`), 'utf8');
@@ -140,6 +160,150 @@ describe('the component catalog', () => {
       expect(
         paletteClasses("cn('border-red-200 bg-white hover:bg-red-50 bg-black/50 bg-primary')"),
       ).toEqual(['border-red-200', 'bg-white', 'hover:bg-red-50']);
+    });
+
+    it('sees a palette class behind a bracketed variant or on one side (negative control)', () => {
+      expect(
+        paletteClasses(
+          "cn('aria-[invalid=true]:bg-red-50 [&>svg]:text-gray-500 data-[state=checked]:bg-white border-t-gray-200')",
+        ),
+      ).toEqual([
+        'aria-[invalid=true]:bg-red-50',
+        '[&>svg]:text-gray-500',
+        'data-[state=checked]:bg-white',
+        'border-t-gray-200',
+      ]);
+    });
+  });
+
+  describe('the form controls (TD78 Story 7)', () => {
+    const FORM_CONTROLS: Record<string, readonly string[]> = {
+      'components-input': ['default', 'filled', 'invalid', 'disabled'],
+      'components-textarea': ['default', 'filled', 'invalid', 'disabled'],
+      'components-native-select': ['default', 'selected', 'invalid', 'disabled'],
+      'components-select': ['default', 'selected', 'open', 'invalid', 'disabled'],
+      'components-checkbox': ['unchecked', 'checked', 'disabled'],
+      'components-checkbox-field': ['inline', 'with-hint', 'menu', 'disabled', 'sr-only-label'],
+      'components-radio': ['group', 'disabled'],
+      'components-radio-field': [
+        'group',
+        'with-hint-and-trailing',
+        'menu',
+        'disabled',
+        'sr-only-label',
+      ],
+      'components-switch-field': ['off', 'on', 'with-hint', 'disabled'],
+      'components-number-input': ['suffix', 'prefix', 'invalid', 'disabled'],
+      'components-label': ['default'],
+      'components-field-feedback': ['message'],
+      'components-file-input': ['as-button-label'],
+      'components-file-dropzone': ['empty', 'with-hint', 'with-preview', 'invalid', 'disabled'],
+    };
+
+    it.each(Object.entries(FORM_CONTROLS))(
+      '%s has a story for each state it names',
+      (group, names) => {
+        const ids = stories.map((candidate) => candidate.id);
+        for (const name of names) expect(ids, `${group}--${name}`).toContain(`${group}--${name}`);
+      },
+    );
+
+    it('covers each of the twelve controls and both row components in an entry', () => {
+      const covered = new Set(
+        Object.values(
+          import.meta.glob<{ entry: { codePaths: readonly string[] } }>('./entries/*.entry.ts', {
+            eager: true,
+          }),
+        ).flatMap((module) => module.entry.codePaths),
+      );
+      for (const name of [
+        'input',
+        'textarea',
+        'native-select',
+        'select',
+        'checkbox',
+        'checkbox-field',
+        'radio',
+        'radio-field',
+        'switch-field',
+        'number-input',
+        'label',
+        'field-feedback',
+        'file-input',
+        'file-dropzone',
+      ]) {
+        expect(covered, name).toContain(`apps/web/shared/components/ui/${name}.tsx`);
+      }
+    });
+
+    it('lists every unitPosition number-input.tsx declares, and fails one it does not know', () => {
+      const source = readFileSync(join(webRoot, 'shared/components/ui/number-input.tsx'), 'utf8');
+      const declared = /unitPosition\?: ((?:'[a-z]+'(?: \| )?)+)/.exec(source)?.[1] ?? '';
+      const positions = [...declared.matchAll(/'([a-z]+)'/g)].map((match) => match[1]).sort();
+      expect(positions).toEqual(['prefix', 'suffix']);
+      const stories = catalogStories().map((candidate) => candidate.id);
+      for (const position of positions)
+        expect(stories).toContain(`components-number-input--${position}`);
+      const withNew = source.replace("'prefix' | 'suffix'", "'prefix' | 'suffix' | 'inside'");
+      expect([
+        ...(/unitPosition\?: ((?:'[a-z]+'(?: \| )?)+)/.exec(withNew)?.[1] ?? '').matchAll(
+          /'([a-z]+)'/g,
+        ),
+      ]).toHaveLength(3);
+    });
+
+    it('renders the open Select as a listbox with its options', () => {
+      const open = story('components-select--open');
+      render(<open.Story />);
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Segunda',
+        'Terça',
+        'Sábado',
+      ]);
+    });
+
+    it('renders a number input without any inline style, in both unit positions', () => {
+      for (const id of ['components-number-input--suffix', 'components-number-input--prefix']) {
+        const numberStory = story(id);
+        const { container } = render(<numberStory.Story />);
+        expect(container.querySelector('[style]')).toBeNull();
+        cleanup();
+      }
+    });
+  });
+
+  describe('the one invalid look', () => {
+    // A target that cannot carry aria-invalid keeps the class; every other import is a field that
+    // sets aria-invalid and passes nothing else.
+    const REVIEWED_IMPORTS = new Set([
+      'shared/components/ui/field-feedback.tsx',
+      'shared/components/ui/file-dropzone.tsx',
+      'features/billing/components/operator/OperatorDateField.tsx',
+      'features/booking/components/recurring/NewRecurringScheduleDateField.tsx',
+      'features/booking/components/dashboard/bookings/new-booking/NewBookingServiceCard.tsx',
+    ]);
+
+    function importsOfInvalidClass(root: string, directory = ''): string[] {
+      const found: string[] = [];
+      for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
+        const relative = directory === '' ? entry.name : `${directory}/${entry.name}`;
+        if (entry.isDirectory()) {
+          if (['node_modules', '.next', 'e2e', 'storybook-static'].includes(entry.name)) continue;
+          found.push(...importsOfInvalidClass(root, relative));
+        } else if (/\.(?:ts|tsx)$/.test(entry.name) && !/\.spec\.tsx?$/.test(entry.name)) {
+          const source = readFileSync(join(root, relative), 'utf8');
+          if (/\bFIELD_INVALID_CLASS\b/.test(source)) found.push(relative);
+        }
+      }
+      return found;
+    }
+
+    it('lets only a target that cannot carry aria-invalid import FIELD_INVALID_CLASS', () => {
+      const offenders = ['app', 'features', 'shared', 'shells'].flatMap((folder) =>
+        importsOfInvalidClass(webRoot, folder).filter((file) => !REVIEWED_IMPORTS.has(file)),
+      );
+      expect(offenders).toEqual([]);
     });
   });
 });

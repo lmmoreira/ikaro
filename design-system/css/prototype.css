@@ -93,7 +93,6 @@
     --color-slate-600: oklch(44.6% 0.043 257.281);
     --color-slate-700: oklch(37.2% 0.044 257.287);
     --color-slate-900: oklch(20.8% 0.042 265.755);
-    --color-gray-50: oklch(98.5% 0.002 247.839);
     --color-gray-100: oklch(96.7% 0.003 264.542);
     --color-gray-200: oklch(92.8% 0.006 264.531);
     --color-gray-300: oklch(87.2% 0.01 258.338);
@@ -722,6 +721,10 @@
   .aspect-square {
     aspect-ratio: 1 / 1;
   }
+  .size-6 {
+    width: calc(var(--spacing) * 6);
+    height: calc(var(--spacing) * 6);
+  }
   .size-8 {
     width: calc(var(--spacing) * 8);
     height: calc(var(--spacing) * 8);
@@ -877,6 +880,9 @@
   }
   .max-h-full {
     max-height: 100%;
+  }
+  .min-h-6 {
+    min-height: calc(var(--spacing) * 6);
   }
   .min-h-12 {
     min-height: calc(var(--spacing) * 12);
@@ -1875,9 +1881,6 @@
   .bg-emerald-100 {
     background-color: var(--color-emerald-100);
   }
-  .bg-gray-50 {
-    background-color: var(--color-gray-50);
-  }
   .bg-gray-100 {
     background-color: var(--color-gray-100);
   }
@@ -1935,6 +1938,9 @@
   .bg-muted {
     background-color: var(--muted);
   }
+  .bg-muted-foreground {
+    background-color: var(--muted-foreground);
+  }
   .bg-orange-50 {
     background-color: var(--color-orange-50);
   }
@@ -1964,12 +1970,6 @@
   }
   .bg-red-50 {
     background-color: var(--color-red-50);
-  }
-  .bg-red-50\/40 {
-    background-color: color-mix(in srgb, oklch(97.1% 0.013 17.38) 40%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--color-red-50) 40%, transparent);
-    }
   }
   .bg-red-50\/70 {
     background-color: color-mix(in srgb, oklch(97.1% 0.013 17.38) 70%, transparent);
@@ -2007,9 +2007,6 @@
   .bg-slate-100 {
     background-color: var(--color-slate-100);
   }
-  .bg-slate-300 {
-    background-color: var(--color-slate-300);
-  }
   .bg-slate-900 {
     background-color: var(--color-slate-900);
   }
@@ -2018,6 +2015,9 @@
   }
   .bg-surface-app {
     background-color: var(--surface-app);
+  }
+  .bg-surface-panel {
+    background-color: var(--surface-panel);
   }
   .bg-teal-100 {
     background-color: var(--color-teal-100);
@@ -2902,6 +2902,9 @@
   .accent-blue-600 {
     accent-color: var(--color-blue-600);
   }
+  .accent-primary {
+    accent-color: var(--primary);
+  }
   .opacity-0 {
     opacity: 0%;
   }
@@ -3000,6 +3003,9 @@
   .ring-blue-600 {
     --tw-ring-color: var(--color-blue-600);
   }
+  .ring-destructive {
+    --tw-ring-color: var(--destructive);
+  }
   .ring-red-100 {
     --tw-ring-color: var(--color-red-100);
   }
@@ -3082,8 +3088,8 @@
     --tw-ring-inset: inset;
   }
   @media (hover: hover) {
-    :is(:where(.group):hover .group-hover\:bg-gray-50) {
-      background-color: var(--color-gray-50);
+    :is(:where(.group):hover .group-hover\:bg-surface-panel) {
+      background-color: var(--surface-panel);
     }
     :is(:where(.group):hover .group-hover\:text-gray-900\/70) {
       color: color-mix(in srgb, oklch(21% 0.034 264.665) 70%, transparent);
@@ -3093,6 +3099,9 @@
         color: color-mix(in oklab, var(--color-gray-900) 70%, transparent);
       }
     }
+  }
+  :is(:where(.group):has(:is(input:disabled)) .group-has-\[input\:disabled\]\:opacity-50) {
+    opacity: 50%;
   }
   .placeholder\:\[color\:var\(--ba-secondary-muted\,var\(--ba-secondary-text\)\)\]::placeholder {
     color: var(--ba-secondary-muted,var(--ba-secondary-text));
@@ -3138,6 +3147,16 @@
   .focus-within\:z-20:focus-within {
     z-index: 20;
   }
+  .focus-within\:border-destructive:focus-within {
+    border-color: var(--destructive);
+  }
+  .focus-within\:border-ring:focus-within {
+    border-color: var(--ring);
+  }
+  .focus-within\:ring-1:focus-within {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
   .focus-within\:ring-2:focus-within {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -3145,12 +3164,29 @@
   .focus-within\:ring-blue-200:focus-within {
     --tw-ring-color: var(--color-blue-200);
   }
-  @media (hover: hover) {
-    .hover\:border-blue-300:hover {
-      border-color: var(--color-blue-300);
+  .focus-within\:ring-destructive:focus-within {
+    --tw-ring-color: var(--destructive);
+  }
+  .focus-within\:ring-ring:focus-within {
+    --tw-ring-color: var(--ring);
+  }
+  .focus-within\:outline-hidden:focus-within {
+    --tw-outline-style: none;
+    outline-style: none;
+    @media (forced-colors: active) {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
     }
+  }
+  @media (hover: hover) {
     .hover\:border-border-strong:hover {
       border-color: var(--border-strong);
+    }
+    .hover\:border-destructive:hover {
+      border-color: var(--destructive);
+    }
+    .hover\:border-ring:hover {
+      border-color: var(--ring);
     }
     .hover\:bg-\[var\(--ba-btn-hover-bg\)\]:hover {
       background-color: var(--ba-btn-hover-bg);
@@ -3194,9 +3230,6 @@
     .hover\:bg-emerald-100:hover {
       background-color: var(--color-emerald-100);
     }
-    .hover\:bg-gray-50:hover {
-      background-color: var(--color-gray-50);
-    }
     .hover\:bg-gray-100:hover {
       background-color: var(--color-gray-100);
     }
@@ -3236,6 +3269,12 @@
     }
     .hover\:bg-slate-100:hover {
       background-color: var(--color-slate-100);
+    }
+    .hover\:bg-surface-app:hover {
+      background-color: var(--surface-app);
+    }
+    .hover\:bg-surface-panel:hover {
+      background-color: var(--surface-panel);
     }
     .hover\:bg-white:hover {
       background-color: var(--color-white);
@@ -3359,6 +3398,14 @@
   .focus\:ring-ring:focus {
     --tw-ring-color: var(--ring);
   }
+  .focus\:outline-hidden:focus {
+    --tw-outline-style: none;
+    outline-style: none;
+    @media (forced-colors: active) {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+  }
   .focus\:outline-none:focus {
     --tw-outline-style: none;
     outline-style: none;
@@ -3421,15 +3468,6 @@
   .disabled\:cursor-not-allowed:disabled {
     cursor: not-allowed;
   }
-  .disabled\:bg-gray-50:disabled {
-    background-color: var(--color-gray-50);
-  }
-  .disabled\:bg-slate-50:disabled {
-    background-color: var(--color-slate-50);
-  }
-  .disabled\:text-gray-400:disabled {
-    color: var(--color-gray-400);
-  }
   .disabled\:opacity-40:disabled {
     opacity: 40%;
   }
@@ -3446,9 +3484,45 @@
     opacity: 70%;
   }
   @media (hover: hover) {
-    .disabled\:hover\:bg-slate-50:disabled:hover {
-      background-color: var(--color-slate-50);
+    .disabled\:hover\:bg-surface-panel:disabled:hover {
+      background-color: var(--surface-panel);
     }
+  }
+  .has-\[input\:disabled\]\:cursor-not-allowed:has(:is(input:disabled)) {
+    cursor: not-allowed;
+  }
+  .has-\[input\:disabled\]\:border-input\/50:has(:is(input:disabled)) {
+    border-color: var(--input);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--input) 50%, transparent);
+    }
+  }
+  .has-\[input\:disabled\]\:opacity-50:has(:is(input:disabled)) {
+    opacity: 50%;
+  }
+  .has-\[input\:enabled\]\:cursor-pointer:has(:is(input:enabled)) {
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .has-\[input\:enabled\]\:hover\:bg-surface-panel:has(:is(input:enabled)):hover {
+      background-color: var(--surface-panel);
+    }
+  }
+  .has-\[input\:read-only\]\:bg-muted:has(:is(input:read-only)) {
+    background-color: var(--muted);
+  }
+  .has-\[input\[aria-invalid\=true\]\]\:border-destructive:has(:is(input[aria-invalid=true])) {
+    border-color: var(--destructive);
+  }
+  .has-\[input\[aria-invalid\=true\]\]\:bg-destructive-tint:has(:is(input[aria-invalid=true])) {
+    background-color: var(--destructive-tint);
+  }
+  .has-\[input\[aria-invalid\=true\]\]\:ring-1:has(:is(input[aria-invalid=true])) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .has-\[input\[aria-invalid\=true\]\]\:ring-destructive:has(:is(input[aria-invalid=true])) {
+    --tw-ring-color: var(--destructive);
   }
   .has-\[select\:disabled\]\:opacity-50:has(:is(select:disabled)) {
     opacity: 50%;
@@ -3468,14 +3542,15 @@
   .aria-\[invalid\=true\]\:border-destructive[aria-invalid="true"] {
     border-color: var(--destructive);
   }
-  .aria-\[invalid\=true\]\:border-red-500[aria-invalid="true"] {
-    border-color: var(--color-red-500);
-  }
   .aria-\[invalid\=true\]\:bg-destructive-tint[aria-invalid="true"] {
     background-color: var(--destructive-tint);
   }
-  .aria-\[invalid\=true\]\:bg-red-50[aria-invalid="true"] {
-    background-color: var(--color-red-50);
+  .aria-\[invalid\=true\]\:ring-1[aria-invalid="true"] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .aria-\[invalid\=true\]\:ring-destructive[aria-invalid="true"] {
+    --tw-ring-color: var(--destructive);
   }
   .data-\[disabled\]\:pointer-events-none[data-disabled] {
     pointer-events: none;
@@ -3981,6 +4056,7 @@
   --input: oklch(66% 0.01 258.338);
   --ring: oklch(62.3% 0.214 259.815);
   --surface-app: oklch(98.5% 0.002 247.839);
+  --surface-panel: oklch(98.5% 0.002 247.839);
   --sidebar: oklch(21% 0.034 264.665);
   --subtle-foreground: oklch(54% 0.022 261.325);
   --border-strong: oklch(87.2% 0.01 258.338);

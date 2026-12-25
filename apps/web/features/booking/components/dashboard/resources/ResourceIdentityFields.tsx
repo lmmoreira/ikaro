@@ -5,9 +5,8 @@ import { Label } from '@/shared/components/ui/label';
 import { NativeSelect } from '@/shared/components/ui/native-select';
 import { useTranslations } from 'next-intl';
 import type { ResourceStaffOptionItem, ResourceType } from '@ikaro/types';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
-import { cn } from '@/shared/utils/cn';
 import { ChoiceCard } from '@/shared/components/ui/choice-card';
 
 const EDITABLE_TYPES: readonly Exclude<ResourceType, 'LOCATION'>[] = ['STAFF', 'ROOM', 'EQUIPMENT'];
@@ -97,7 +96,6 @@ export function ResourceIdentityFields({
                 if (picked) onNameChange(picked.name ?? '');
               }}
               {...fieldProps('refId')}
-              className={cn(fieldErrors.refId && FIELD_INVALID_CLASS)}
             >
               <option value="">{t('staffPlaceholder')}</option>
               {selectableStaffOptions.map((staff) => (
@@ -125,7 +123,6 @@ export function ResourceIdentityFields({
               onChange={(event) => onNameChange(event.target.value)}
               placeholder={t('staffNamePlaceholder')}
               {...fieldProps('name')}
-              className={cn(fieldErrors.name && FIELD_INVALID_CLASS)}
             />
             <FieldFeedback id={fieldErrorId('name')}>{fieldErrors.name}</FieldFeedback>
           </div>
@@ -143,7 +140,6 @@ export function ResourceIdentityFields({
             onChange={(event) => onNameChange(event.target.value)}
             placeholder={type === 'ROOM' ? t('roomNamePlaceholder') : t('equipmentNamePlaceholder')}
             {...fieldProps('name')}
-            className={cn(fieldErrors.name && FIELD_INVALID_CLASS)}
           />
           <p className="mt-1.5 text-sm text-gray-500">
             {type === 'ROOM' ? t('roomNameHint') : t('equipmentNameHint')}

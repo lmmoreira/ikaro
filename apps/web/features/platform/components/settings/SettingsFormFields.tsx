@@ -1,4 +1,4 @@
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { NativeSelect } from '@/shared/components/ui/native-select';
@@ -6,7 +6,6 @@ import { NumberInput } from '@/shared/components/ui/number-input';
 import { Textarea } from '@/shared/components/ui/textarea';
 import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import type { SettingsFormErrors } from '@/features/platform/settings-form';
-import { cn } from '@/shared/utils/cn';
 
 // Extracted from SettingsForm (TD37-S5A) — the reusable field primitives (label + input + hint +
 // error, in various shapes) are a self-contained, fully generic concern, unrelated to the
@@ -27,7 +26,6 @@ interface FieldWiring {
   readonly errorId: string;
   readonly hintId: string;
   readonly inputProps: ReturnType<SettingsFieldFeedback['fieldProps']>;
-  readonly inputClassName: (base?: string) => string;
 }
 
 // The visible hint is announced with the input only while it is shown (no error); an error takes
@@ -48,7 +46,6 @@ export function settingsFieldWiring(
     errorId,
     hintId,
     inputProps: { ...feedback.fieldProps(name), 'aria-describedby': describedBy },
-    inputClassName: (base) => cn(base, error && FIELD_INVALID_CLASS),
   };
 }
 
@@ -87,7 +84,6 @@ export function SuffixNumberField({
         onChange={(event) => onChange(event.target.value)}
         {...field.inputProps}
         wrapperClassName="max-w-56"
-        className={field.inputClassName()}
       />
       {hint && !field.error && (
         <p id={field.hintId} className="mt-1.5 text-sm text-gray-500">
@@ -138,7 +134,6 @@ export function TextField({
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         {...field.inputProps}
-        className={field.inputClassName()}
       />
       {hint && !field.error && (
         <p id={field.hintId} className="mt-1.5 text-sm text-gray-500">
@@ -184,7 +179,7 @@ export function TextareaField({
         onChange={(event) => onChange(event.target.value)}
         {...field.inputProps}
         rows={5}
-        className={field.inputClassName('min-h-32 resize-y')}
+        className="min-h-32 resize-y"
       />
       {hint && !field.error && (
         <p id={field.hintId} className="mt-1.5 text-sm text-gray-500">
@@ -228,7 +223,6 @@ export function SelectField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         {...field.inputProps}
-        className={field.inputClassName()}
         wrapperClassName="max-w-56"
       >
         {options.map((option) => (
@@ -259,7 +253,7 @@ export function ReadOnlyField({ testId, label, value }: ReadOnlyFieldProps): Rea
       <span className="mb-1.5 block text-sm font-semibold text-gray-900">{label}</span>
       <p
         data-testid={testId}
-        className="rounded-md border border-border bg-gray-50 px-3 py-2.5 text-sm text-gray-600"
+        className="rounded-md border border-border bg-surface-panel px-3 py-2.5 text-sm text-gray-600"
       >
         {value}
       </p>

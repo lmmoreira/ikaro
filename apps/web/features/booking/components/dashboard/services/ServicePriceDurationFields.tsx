@@ -4,10 +4,9 @@ import { NumberInput } from '@/shared/components/ui/number-input';
 import { Label } from '@/shared/components/ui/label';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle } from 'lucide-react';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
-import { cn } from '@/shared/utils/cn';
 
 interface ServicePriceDurationFieldsProps {
   readonly priceAmount: string;
@@ -59,10 +58,6 @@ export function ServicePriceDurationFields({
           placeholder={t('createPricePlaceholder')}
           {...fieldProps('priceAmount')}
           aria-describedby={priceError ? fieldErrorId('priceAmount') : 'service-price-warning'}
-          className={cn(
-            'border-border bg-white py-2.5 text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100',
-            priceError && FIELD_INVALID_CLASS,
-          )}
         />
         <FieldFeedback id={fieldErrorId('priceAmount')}>{priceError}</FieldFeedback>
         {!priceError && (
@@ -92,10 +87,6 @@ export function ServicePriceDurationFields({
           placeholder={t('createDurationPlaceholder')}
           {...fieldProps('durationMinutes')}
           aria-describedby={durationDescribedBy}
-          className={cn(
-            'border-border bg-white py-2.5 text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100',
-            durationError && FIELD_INVALID_CLASS,
-          )}
         />
         {durationLocked && (
           <p

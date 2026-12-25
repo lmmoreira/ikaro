@@ -122,6 +122,12 @@
     },
     {
       "file": "semantic.css",
+      "name": "--surface-panel",
+      "value": "oklch(98.5% 0.002 247.839)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
       "name": "--sidebar",
       "value": "oklch(21% 0.034 264.665)",
       "origin": "apps/web/app/globals.css (:root and @theme inline)"
@@ -292,6 +298,12 @@
       "file": "semantic.css",
       "name": "--color-surface-app",
       "value": "var(--surface-app)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-surface-panel",
+      "value": "var(--surface-panel)",
       "origin": "apps/web/app/globals.css (:root and @theme inline)"
     },
     {

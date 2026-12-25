@@ -2,9 +2,8 @@
 
 import { NativeSelect } from '@/shared/components/ui/native-select';
 import { useTranslations } from 'next-intl';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { resolveErrorMessageFromApiError } from '@/shared/lib/i18n/resolve-error-message';
-import { cn } from '@/shared/utils/cn';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import { useSelectableResources } from '@/features/booking/schedule/useSelectableResources';
 
@@ -41,7 +40,6 @@ export function ResourceSelectField({
           disabled={isLoading || isError}
           aria-invalid={isError ? true : undefined}
           aria-describedby={isError ? 'resource-select-field-error' : undefined}
-          className={cn(isError && FIELD_INVALID_CLASS)}
         >
           <option value={ALL_BUSINESS_VALUE}>
             {isLoading ? commonT('loading') : t('resourcePickerAllBusiness')}

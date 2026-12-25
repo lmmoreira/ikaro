@@ -70,7 +70,7 @@ export default async function AuthErrorPage({ searchParams }: Props) {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6">
+    <main className="flex min-h-screen items-center justify-center bg-surface-app px-6">
       <div className="w-full max-w-[26rem] rounded-xl bg-white p-9 text-center shadow-sm">
         <div
           aria-hidden="true"

@@ -123,7 +123,7 @@ export function BookingsList({
       {showInactiveNotice && (
         <Card
           data-testid="inactive-tenant-notice"
-          className="mt-4 flex flex-col gap-1 rounded-xl border-gray-200 bg-gray-50 p-4 shadow-none"
+          className="mt-4 flex flex-col gap-1 rounded-xl border-gray-200 bg-surface-panel p-4 shadow-none"
         >
           <p className="text-sm font-semibold text-gray-800">{tInactive('noticeTitle')}</p>
           <p className="text-sm leading-relaxed text-gray-600">{tInactive('noticeBody')}</p>

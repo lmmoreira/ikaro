@@ -1,13 +1,11 @@
 'use client';
 
-import { Checkbox } from '@/shared/components/ui/checkbox';
+import { CheckboxField } from '@/shared/components/ui/checkbox-field';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { NativeSelect } from '@/shared/components/ui/native-select';
 import { useTranslations } from 'next-intl';
 import type { ServiceIntakeQuestionType } from '@ikaro/types';
-import { FIELD_INVALID_CLASS } from '@/shared/components/ui/field-feedback';
-import { cn } from '@/shared/utils/cn';
 import { Button } from '@/shared/components/ui/button';
 
 export interface IntakeQuestionDraft {
@@ -117,7 +115,6 @@ export function IntakeQuestionCard({
             maxLength={500}
             aria-invalid={labelInvalid || undefined}
             aria-describedby={labelInvalid ? labelMessageIds.join(' ') : undefined}
-            className={cn(labelInvalid && FIELD_INVALID_CLASS)}
           />
           <p
             data-testid="intake-question-fieldkey"
@@ -144,18 +141,15 @@ export function IntakeQuestionCard({
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-2 text-sm">
-        <Checkbox
-          id={requiredId}
-          data-testid="intake-question-required"
-          data-question-index={index}
-          checked={question.required}
-          onChange={(event) => onChangeRequired(event.target.checked)}
-        />
-        <Label htmlFor={requiredId} className="mb-0 font-normal text-inherit">
-          {t('formularioQuestionRequiredLabel')}
-        </Label>
-      </div>
+      <CheckboxField
+        rowClassName="mt-3"
+        label={t('formularioQuestionRequiredLabel')}
+        id={requiredId}
+        data-testid="intake-question-required"
+        data-question-index={index}
+        checked={question.required}
+        onChange={(event) => onChangeRequired(event.target.checked)}
+      />
     </div>
   );
 }

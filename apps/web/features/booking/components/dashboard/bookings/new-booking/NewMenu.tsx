@@ -42,7 +42,7 @@ export function NewMenu({ items = NEW_MENU_ITEMS }: NewMenuProps): React.JSX.Ele
             data-testid="new-menu-item"
             data-item={item.key}
             onClick={() => setOpen(false)}
-            className="block rounded-md px-3 py-2 hover:bg-gray-50"
+            className="block rounded-md px-3 py-2 hover:bg-surface-panel"
           >
             <span className="block text-sm font-semibold text-gray-900">
               {t(`items.${item.key}.label`)}

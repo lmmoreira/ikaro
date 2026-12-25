@@ -73,7 +73,7 @@ describe('MarkCompleteLineFields unit', () => {
     for (const input of screen.getAllByRole('spinbutton', { name: 'Cobrado' })) {
       expect(input).toHaveAccessibleDescription('R$');
       expect(input.parentElement).toHaveTextContent('R$');
-      expect(input.parentElement?.querySelector('span')).toHaveClass('left-3');
+      expect(input.previousElementSibling).toHaveTextContent('R$');
     }
   });
 });

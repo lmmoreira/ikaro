@@ -66,7 +66,6 @@ describe('GuestContactForm', () => {
     expect(screen.queryByTestId('guest-error')).not.toBeInTheDocument();
     for (const id of ['guest-name', 'guest-phone', 'guest-email']) {
       expect(screen.getByTestId(id)).not.toHaveAttribute('aria-invalid');
-      expect(screen.getByTestId(id).className).not.toContain('border-red-600');
     }
   });
 
@@ -84,7 +83,6 @@ describe('GuestContactForm', () => {
       const input = screen.getByTestId(testId);
       const message = screen.getByTestId('guest-error');
       expect(input).toHaveAttribute('aria-invalid', 'true');
-      expect(input.className).toContain('border-red-600');
       expect(input).toHaveFocus();
       expect(message).toHaveTextContent('Informe o contato.');
       // a field message has no role; the input reaches it through aria-describedby

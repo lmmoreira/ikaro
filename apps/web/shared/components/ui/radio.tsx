@@ -11,7 +11,7 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
       ref={ref}
       type="radio"
       className={cn(
-        'h-4 w-4 border-gray-300 accent-blue-600 disabled:cursor-not-allowed disabled:opacity-50',
+        'h-4 w-4 border-input accent-primary disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       {...props}

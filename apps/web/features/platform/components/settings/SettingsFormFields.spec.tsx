@@ -54,7 +54,6 @@ describe('SuffixNumberField', () => {
       'id',
       'cancellationWindowHours-error',
     );
-    expect(input.className).toContain('ring-red-600');
   });
 
   it('ignores an error recorded for another field', () => {

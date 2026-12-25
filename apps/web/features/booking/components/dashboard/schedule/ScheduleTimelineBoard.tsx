@@ -60,7 +60,7 @@ function TimelineEmptyState({
   return (
     <div
       className={cn(
-        'relative flex items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-4 text-center',
+        'relative flex items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-surface-panel px-4 text-center',
         compact ? 'min-h-[10rem]' : 'min-h-[14rem] p-6',
       )}
     >
@@ -109,7 +109,7 @@ function TimelineCompactBoard({
 
   const grid = (
     <div
-      className="relative rounded-2xl border border-gray-200 bg-gray-50"
+      className="relative rounded-2xl border border-gray-200 bg-surface-panel"
       style={{ height: `${timelineHeight}px` }}
     >
       {Array.from({ length: timeline.slotCount }, (_, index) => (
@@ -177,7 +177,7 @@ function TimelineDesktopBoard({
 
   const grid = (
     <div
-      className="relative rounded-2xl border border-gray-200 bg-gray-50"
+      className="relative rounded-2xl border border-gray-200 bg-surface-panel"
       style={{ height: `${timelineHeight}px` }}
     >
       {Array.from({ length: timeline.slotCount }, (_, index) => (

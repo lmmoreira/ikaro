@@ -375,4 +375,10 @@ describe('TrialSignupForm — presentation', () => {
 
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('keeps the terms checkbox on the palette the public trial page always drew', () => {
+    renderForm();
+
+    expect(screen.getByTestId('trial-terms')).toHaveClass('border-gray-300', 'accent-blue-600');
+  });
 });

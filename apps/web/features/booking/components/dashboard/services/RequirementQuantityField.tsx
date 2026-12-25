@@ -2,11 +2,10 @@
 
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Label } from '@/shared/components/ui/label';
 import { NumberInput } from '@/shared/components/ui/number-input';
 import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
-import { cn } from '@/shared/utils/cn';
 
 interface RequirementQuantityFieldProps {
   readonly idBase: string;
@@ -59,7 +58,6 @@ export function RequirementQuantityField({
         aria-invalid={message || hasDemandError ? true : undefined}
         aria-describedby={describedBy.filter(Boolean).join(' ') || undefined}
         wrapperClassName="w-28"
-        className={cn('py-1.5', message && FIELD_INVALID_CLASS)}
       />
       <FieldFeedback id={errorId} testId="resource-type-quantity-error">
         {message}

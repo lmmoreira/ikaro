@@ -61,6 +61,7 @@ describe('OperatorDateField', () => {
     renderField({ invalid: true });
 
     expect(screen.getByTestId('f')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('f')).toHaveClass('border-destructive', 'ring-destructive');
     expect(screen.getByTestId('f')).toHaveAttribute('id', 'f-id');
   });
 
@@ -105,5 +106,6 @@ describe('OperatorDateField', () => {
     renderField();
 
     expect(screen.getByTestId('f')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByTestId('f')).not.toHaveClass('border-destructive');
   });
 });

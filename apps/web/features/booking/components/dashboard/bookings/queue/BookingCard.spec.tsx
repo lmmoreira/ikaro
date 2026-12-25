@@ -206,7 +206,7 @@ describe('BookingCard — today variant', () => {
 describe('BookingCard — upcoming variant', () => {
   it('draws an upcoming booking on a quiet background, not faded by opacity', () => {
     render(<BookingCard booking={makeBooking({ status: 'APPROVED' })} variant="upcoming" />);
-    expect(screen.getByTestId('card').className).toContain('bg-gray-50');
+    expect(screen.getByTestId('card').className).toContain('bg-surface-panel');
     expect(screen.getByTestId('card').className).not.toContain('opacity-');
   });
 

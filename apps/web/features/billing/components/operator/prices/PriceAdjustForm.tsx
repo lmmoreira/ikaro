@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import type { BillingOperatorPriceDto } from '@ikaro/types';
 import { Card, CardContent } from '@/shared/components/ui/card';
-import { Checkbox } from '@/shared/components/ui/checkbox';
+import { CheckboxField } from '@/shared/components/ui/checkbox-field';
 import type { FeedbackModel } from '@/shared/components/ui/feedback-message';
 import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
@@ -190,21 +190,20 @@ export function PriceAdjustForm({
                   {prices.map((price) => {
                     const key = excludeKey(price);
                     return (
-                      <label key={key} className="flex items-center gap-2 text-sm text-gray-700">
-                        <Checkbox
-                          checked={values.excluded.includes(key)}
-                          onChange={(event) =>
-                            set({
-                              excluded: event.target.checked
-                                ? [...values.excluded, key]
-                                : values.excluded.filter((item) => item !== key),
-                            })
-                          }
-                          data-testid="adjust-exclude"
-                          data-price={key}
-                        />
-                        {label(price.featureKey, price.tier, 'row')}
-                      </label>
+                      <CheckboxField
+                        key={key}
+                        label={label(price.featureKey, price.tier, 'row')}
+                        checked={values.excluded.includes(key)}
+                        onChange={(event) =>
+                          set({
+                            excluded: event.target.checked
+                              ? [...values.excluded, key]
+                              : values.excluded.filter((item) => item !== key),
+                          })
+                        }
+                        data-testid="adjust-exclude"
+                        data-price={key}
+                      />
                     );
                   })}
                 </div>
