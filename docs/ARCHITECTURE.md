@@ -130,14 +130,14 @@ src/contexts/booking/
 │   ├── helpers/           # pure helpers/types used by BOTH use cases and jobs (only when shared)
 │   ├── jobs/               # cron job classes — batch orchestrators above use cases
 │   └── dtos/
-├── infrastructure/        # External implementations — flat, no adapters/ wrapper
+├── infrastructure/        # External implementations — flat, no adapters/ wrapper: an adapter that is not a repository, handler or cross-context one gets a folder named for what it adapts (`localization/`, `frontend-revalidation/`)
 │   ├── controllers/       # REST API
 │   ├── repositories/      # TypeORM repository adapters
 │   ├── entities/          # TypeORM entity classes
 │   ├── events/            # event/trigger handlers
 │   ├── http/              # <context>-error.mapper.ts
 │   ├── migrations/
-│   └── cross-context/     # sanctioned cross-context Port+Adapter (docs/BOUNDED_CONTEXTS.md § Rule 1)
+│   └── cross-context/     # sanctioned cross-context Port+Adapter (docs/BOUNDED_CONTEXTS.md § Rule 1); by convention `<this-context>-<other>.adapter.ts`, this context first (`booking-customer.adapter.ts`, `billing-tenant-access.adapter.ts`)
 └── booking.module.ts      # NestJS Module definition — at the context root, not inside infrastructure/
 ```
 
