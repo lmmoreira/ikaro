@@ -12,7 +12,7 @@ export const entry: CatalogEntry = {
   ],
   variants: [
     'type: text (default)',
-    'type: any native input type',
+    'type: each native input type (email, tel, password, date)',
     'className: caller width and spacing',
   ],
   states: [
