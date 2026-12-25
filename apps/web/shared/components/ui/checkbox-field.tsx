@@ -20,7 +20,7 @@ export interface CheckboxFieldProps extends Omit<CheckboxProps, 'children'> {
 
 const ROW = {
   inline: 'flex min-h-6 items-center gap-2 text-sm',
-  menu: 'flex min-h-6 items-center gap-3 rounded-xl px-2 py-2 transition-colors has-[input:enabled]:cursor-pointer has-[input:enabled]:hover:bg-surface-panel',
+  menu: 'flex min-h-6 items-center gap-3 rounded-xl px-2 py-2 text-sm font-medium transition-colors has-[input:enabled]:cursor-pointer has-[input:enabled]:hover:bg-surface-panel',
 } as const;
 
 // The labelled option row of a checkbox: the whole `<label>` is the tap target (WCAG 2.5.8), the

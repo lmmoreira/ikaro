@@ -29,6 +29,26 @@ function Group({ onPick }: { readonly onPick?: (value: string) => void }): React
 }
 
 describe('RadioField', () => {
+  it('sets the menu row text to 14px medium and keeps the inline row at 14px regular', () => {
+    const { rerender } = render(
+      <RadioField
+        variant="menu"
+        label="Hoje"
+        name="p"
+        value="a"
+        checked={false}
+        onChange={vi.fn()}
+      />,
+    );
+    const menuRow = screen.getByText('Hoje').closest('label') as HTMLElement;
+    expect(menuRow).toHaveClass('text-sm', 'font-medium');
+
+    rerender(<RadioField label="Hoje" name="p" value="a" checked={false} onChange={vi.fn()} />);
+    const inlineRow = screen.getByText('Hoje').closest('label') as HTMLElement;
+    expect(inlineRow).toHaveClass('text-sm');
+    expect(inlineRow).not.toHaveClass('font-medium');
+  });
+
   it('selects once when the label text or the row is clicked', async () => {
     const onPick = vi.fn();
     const user = userEvent.setup();

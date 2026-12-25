@@ -27,6 +27,19 @@ describe('CheckboxField', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it('sets the menu row text to 14px medium and keeps the inline row at 14px regular', () => {
+    const { rerender } = render(
+      <CheckboxField variant="menu" label="Hoje" checked={false} onChange={vi.fn()} />,
+    );
+    const menuRow = screen.getByText('Hoje').closest('label') as HTMLElement;
+    expect(menuRow).toHaveClass('text-sm', 'font-medium');
+
+    rerender(<CheckboxField label="Hoje" checked={false} onChange={vi.fn()} />);
+    const inlineRow = screen.getByText('Hoje').closest('label') as HTMLElement;
+    expect(inlineRow).toHaveClass('text-sm');
+    expect(inlineRow).not.toHaveClass('font-medium');
+  });
+
   it('is named by its label alone, not by the hint or the trailing count', () => {
     render(
       <CheckboxField
