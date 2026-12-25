@@ -141,15 +141,18 @@ export function scanIcons(files: readonly SourceFile[]): Usage[] {
   return sorted(found, (a, b) => byText(a.value, b.value));
 }
 
-// `h-4`, `size-4`, `h-[18px]`, `size-[1.5rem]` -> CSS px.
-const SIZE_CLASS =
-  /(?<![-\w:])(?:size|h)-(?:(\d+(?:\.\d+)?)|\[(\d+(?:\.\d+)?)(px|rem)\])(?![-\w])/g;
+// `h-4`, `size-4` (a step of Tailwind's 4px scale) and `h-[18px]`, `size-[1.5rem]` (an arbitrary
+// length), as CSS px.
+const SCALE_CLASS = /(?<![-\w:])(?:size|h)-(\d+(?:\.\d+)?)(?![-\w])/g;
+const LENGTH_CLASS = /(?<![-\w:])(?:size|h)-\[(\d+(?:\.\d+)?)(px|rem)\](?![-\w])/g;
 
 function sizesOf(attributes: string): Set<string> {
   const sizes = new Set<string>();
-  for (const [, units, length, unit] of attributes.matchAll(SIZE_CLASS)) {
-    if (units !== undefined) sizes.add(`${Number(units) * 4}px`);
-    else sizes.add(`${unit === 'rem' ? Number(length) * 16 : Number(length)}px`);
+  for (const [, units] of attributes.matchAll(SCALE_CLASS)) {
+    sizes.add(`${Number(units) * 4}px`);
+  }
+  for (const [, length, unit] of attributes.matchAll(LENGTH_CLASS)) {
+    sizes.add(`${unit === 'rem' ? Number(length) * 16 : Number(length)}px`);
   }
   for (const [, pixels] of attributes.matchAll(/\bsize=\{(\d+)\}/g)) sizes.add(`${pixels}px`);
   return sizes;
@@ -161,7 +164,7 @@ export function scanIconSizes(files: readonly SourceFile[]): Usage[] {
   for (const file of files) {
     const icons = lucideImports(file.source).map(({ local }) => local);
     if (icons.length === 0) continue;
-    const tag = new RegExp(`<(?:${icons.join('|')})\\b([^>]*?)/?>`, 'g');
+    const tag = new RegExp(String.raw`<(?:${icons.join('|')})\b([^>]*?)/?>`, 'g');
     for (const [, attributes] of file.source.matchAll(tag)) {
       for (const size of sizesOf(attributes)) found.push([size, file.path]);
     }
