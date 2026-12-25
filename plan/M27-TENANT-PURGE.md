@@ -1664,7 +1664,7 @@ Platform is the ninth participant and runs only on `TenantPurgeRootRequested` (n
 
 ---
 
-### M27-S17 — Operator deletes a tenant (UC-147)
+### M27-S17 — Operator deletes a tenant (UC-147) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
