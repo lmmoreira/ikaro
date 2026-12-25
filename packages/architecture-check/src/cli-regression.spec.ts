@@ -33,6 +33,14 @@ function runArchitectureCheck(): { status: number; output: string } {
   }
 }
 
+// A wrong exit code fails with the CLI's own output in the diff, so a CI-only failure names its detector.
+function expectExit(result: { status: number; output: string }, status: number): void {
+  expect({ status: result.status, output: result.status === status ? '' : result.output }).toEqual({
+    status,
+    output: '',
+  });
+}
+
 describe('AC2: a real fixture violation fails the actual pnpm architecture-check command', () => {
   it('blocks a real transactional-save violation via the actual pnpm architecture-check command, then accepts the corrected fixture', () => {
     const fixtureDir = mkdtempSync(join(backendContextsDir, '__td37s22-fixture-'));
@@ -102,7 +110,7 @@ describe('AC2: a real fixture violation fails the actual pnpm architecture-check
       );
 
       const corrected = runArchitectureCheck();
-      expect(corrected.status).toBe(0);
+      expectExit(corrected, 0);
     } finally {
       rmSync(fixtureDir, { recursive: true, force: true });
     }
@@ -130,7 +138,7 @@ describe('M25-S24: a route with no tenant-access metadata fails the real CLI', (
       );
 
       const unannotated = runArchitectureCheck();
-      expect(unannotated.status).toBe(1);
+      expectExit(unannotated, 1);
       expect(unannotated.output).toContain('[tenant-access-route-metadata]');
       expect(unannotated.output).toContain('gate-probe.controller.ts');
       expect(unannotated.output).toContain('GateProbeController.list');
@@ -155,7 +163,7 @@ describe('M25-S24: a route with no tenant-access metadata fails the real CLI', (
       );
 
       const annotated = runArchitectureCheck();
-      expect(annotated.status).toBe(0);
+      expectExit(annotated, 0);
       expect(annotated.output).not.toContain('GateProbeController.list');
     } finally {
       rmSync(fixtureDir, { recursive: true, force: true });
@@ -183,7 +191,7 @@ describe('M25-S33: the BFF is out of the tenant-access scan', () => {
       );
 
       const result = runArchitectureCheck();
-      expect(result.status).toBe(0);
+      expectExit(result, 0);
       expect(result.output).not.toContain('BffGateProbeController');
     } finally {
       rmSync(fixtureDir, { recursive: true, force: true });
