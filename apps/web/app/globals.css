@@ -35,7 +35,7 @@
   --ring: oklch(62.3% 0.214 259.815); /* blue-500, the focus colour every field uses */
 
   --surface-app: oklch(98.5% 0.002 247.839); /* gray-50: page background behind the shells */
-  --surface-panel: oklch(98.5% 0.002 247.839); /* gray-50: a panel, row hover or option fill on white */
+  --surface-panel: oklch(98.5% 0.002 247.839); /* gray-50: a panel or row fill */
   --sidebar: oklch(21% 0.034 264.665); /* gray-900: the dashboard sidebar rail */
   --subtle-foreground: oklch(54% 0.022 261.325); /* 4.5:1 placeholder, not gray-400 */
   --border-strong: oklch(87.2% 0.01 258.338); /* gray-300: hover borders */
