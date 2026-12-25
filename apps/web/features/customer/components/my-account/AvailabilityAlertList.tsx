@@ -59,7 +59,7 @@ function AlertSection({ testId, title, items, tenantSlug }: AlertSectionProps): 
                 <div
                   className={cn(
                     'flex h-[2.125rem] w-[2.125rem] shrink-0 items-center justify-center rounded-lg',
-                    terminal ? 'bg-gray-100 text-gray-400' : 'bg-blue-50 text-blue-600',
+                    terminal ? 'bg-gray-100 text-muted-foreground' : 'bg-blue-50 text-blue-600',
                   )}
                 >
                   <Bell className="h-4 w-4" aria-hidden="true" />

@@ -24,15 +24,19 @@ export interface CatalogEntry {
   readonly a11y: readonly CatalogA11yResult[];
   /** Repository-relative path of the real component file (or files). */
   readonly codePaths: readonly string[];
-  /** The folder of generated HTML under the top-level design-system `catalog` folder. */
-  readonly htmlEquivalent: string;
+  /**
+   * The folder of generated HTML under the top-level design-system `catalog` folder. A foundation
+   * entry (colour, spacing, layering) has none: it is read from tokens and source, and a static
+   * copy of it would have to restate values in hex or inline styles, which the generated HTML forbids.
+   */
+  readonly htmlEquivalent?: string;
   /** Who decides a change to the entry; the repository author until a team exists. */
   readonly owner: string;
   /** A place the component departs from the rule or from a sibling, reviewed and kept on purpose. */
   readonly deviations?: readonly string[];
 }
 
-export const REQUIRED_TEXT_FIELDS = ['name', 'intent', 'owner', 'htmlEquivalent'] as const;
+export const REQUIRED_TEXT_FIELDS = ['name', 'intent', 'owner'] as const;
 export const REQUIRED_LIST_FIELDS = ['usage', 'variants', 'states', 'a11y', 'codePaths'] as const;
 
 /** The fields a finished entry still lacks; empty when it is complete. */
@@ -43,6 +47,10 @@ export function missingEntryFields(entry: CatalogEntry): string[] {
   }
   for (const field of REQUIRED_LIST_FIELDS) {
     if (entry[field].length === 0) missing.push(field);
+  }
+  // Optional, but when present it must name a folder.
+  if (entry.htmlEquivalent !== undefined && entry.htmlEquivalent.trim() === '') {
+    missing.push('htmlEquivalent');
   }
   for (const item of entry.a11y) {
     if (item.check.trim() === '' || item.result.trim() === '') missing.push('a11y item');

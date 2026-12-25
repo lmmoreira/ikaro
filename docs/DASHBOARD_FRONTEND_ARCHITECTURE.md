@@ -57,6 +57,8 @@ The dashboard and `my-account` shells belong to the **Ikaro SaaS product**, not 
 
 **Why:** `--ba-*` variables are injected by `applyBranding()` on a wrapper element (`app/[slug]/layout.tsx` for the public hotsite subtree, and the tenant-switch page's own wrapper) and only exist inside that wrapper. In the dashboard routes those variables are never set — referencing them renders the browser default (often transparent or black), silently breaking the component with no build or type error. Under `my-account` they are inherited from the hotsite wrapper, but the account shell stays on the fixed palette by design: a tenant colour would repaint account chrome.
 
+Every semantic colour token (its role and where its value comes from) is catalogued in the `Foundations/Colour` entry of the design-system catalog (`docs/DESIGN_SYSTEM.md` § 15); the hotsite's `--ba-*` foundations are the separate `Foundations/Hotsite colour` entry.
+
 The full rule: **hotsite tree = `--ba-*` tokens; dashboard & account shells = Tailwind + shadcn fixed palette.** The only exception is the tenant-branded customer flows (information completion and the tenant switch): `docs/ENGINEERING_RULES_FRONTEND.md` § The `--ba-*` exception. See `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` §2 for the `--ba-*` variable definitions and `docs/ANTI_PATTERNS.md` for the concrete failure mode.
 
 ---

@@ -1,46 +1,33 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSourceFiles } from '../catalog/foundations/source-scans';
+import { readPalette } from '../catalog/foundations/colour';
 import { type LinearRgb, compositeOver, contrastRatio, parseColor } from './color';
+import { classLists } from './class-lists';
+import { colourLookup, sweepContrast } from './contrast-sweep';
 import { readSemanticTokens } from './read-semantic-tokens';
-import { REVIEWED_NOT_PAIRS, REQUIRED_RATIO, TOKEN_PAIRS, type PairColor } from './token-pairs';
+import {
+  REVIEWED_NOT_PAIRS,
+  REVIEWED_SWEEP_PAIRS,
+  REQUIRED_RATIO,
+  TOKEN_PAIRS,
+  type PairColor,
+} from './token-pairs';
 
 const webRoot = join(__dirname, '..', '..');
 const globalsCss = readFileSync(join(webRoot, 'app/globals.css'), 'utf8');
 const values = new Map(
   readSemanticTokens(globalsCss).tokens.map(({ name, value }) => [name, value]),
 );
+const themeCss = readFileSync(join(webRoot, 'node_modules/tailwindcss/theme.css'), 'utf8');
 
 function colorOf({ token, alpha, over }: PairColor): LinearRgb {
-  const value = values.get(token);
+  // A token starting with `--` is read from globals.css; anything else is a literal colour.
+  const value = token.startsWith('--') ? values.get(token) : token;
   if (!value) throw new Error(`${token} is not defined in globals.css`);
   const color = parseColor(value);
-  return alpha === undefined || !over
-    ? color
-    : compositeOver(color, alpha, colorOf({ token: over }));
-}
-
-// Every class list a source file builds: each quoted string (single, double or template quote,
-// over several lines), plus the strings inside one `cn(...)` or `clsx(...)` call joined into one
-// list, because the arguments of a call are applied to the same element.
-export function classLists(source: string): string[] {
-  const literal = /'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g;
-  const strings = (text: string): string[] =>
-    [...text.matchAll(literal)].map(
-      ([, single, double, template]) => single ?? double ?? template ?? '',
-    );
-  const lists = strings(source);
-  for (const call of source.matchAll(/\b(?:cn|clsx)\(/g)) {
-    let depth = 1;
-    let index = call.index + call[0].length;
-    const start = index;
-    while (depth > 0 && index < source.length) {
-      if (source[index] === '(') depth += 1;
-      if (source[index] === ')') depth -= 1;
-      index += 1;
-    }
-    lists.push(strings(source.slice(start, index - 1)).join(' '));
-  }
-  return lists;
+  if (alpha === undefined || !over) return color;
+  return compositeOver(color, alpha, colorOf(typeof over === 'string' ? { token: over } : over));
 }
 
 describe('design token contrast (WCAG 2.2 AA)', () => {
@@ -57,23 +44,6 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
   it('lists every pair once', () => {
     const keys = TOKEN_PAIRS.map((p) => `${p.foreground.token}|${p.background.token}|${p.state}`);
     expect(new Set(keys).size).toBe(keys.length);
-  });
-
-  describe('classLists', () => {
-    it('reads single, double and template quotes and joins the strings of a cn() call', () => {
-      const lists = classLists(
-        "const a = 'text-muted-foreground'; const b = \"bg-muted\"; const c = cn('text-primary', cond && `bg-accent`);",
-      );
-      expect(lists).toContain('text-muted-foreground');
-      expect(lists).toContain('bg-muted');
-      expect(lists).toContain('text-primary bg-accent');
-    });
-
-    it('reads a template literal that spans lines', () => {
-      expect(classLists('const a = `text-primary\n  bg-accent`;')).toContain(
-        'text-primary\n  bg-accent',
-      );
-    });
   });
 
   it('fails a pair that falls under its threshold (negative control)', () => {
@@ -130,5 +100,110 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
     expect(
       unclassifiedCombinations('probe.tsx', "const a = 'text-success-text bg-success-tint';"),
     ).toEqual([]);
+  });
+});
+
+// The sweep: every non-spec, non-e2e `.tsx` under app/, features/, shared/ and shells/. Its limit is
+// stated, not hidden: a background inherited from an ancestor is not seen (the sidebar's own pairs are
+// inventoried above for that reason), and a state variant is another state, so only the classes a list
+// applies at rest are paired.
+describe('the contrast sweep over every component source file', () => {
+  const lookup = colourLookup(values, readPalette(themeCss));
+  const swept = () => sweepContrast(readSourceFiles(webRoot), lookup);
+  const keyOf = (finding: { file: string; foreground: string; background: string }) =>
+    `${finding.file}|${finding.foreground}|${finding.background}`;
+  const reviewedKeys = REVIEWED_SWEEP_PAIRS.map((entry) => `${entry.file}|${entry.pair}`);
+
+  it('reports no pair under 4.5:1 that is not on the reviewed list', () => {
+    const unreviewed = swept()
+      .filter(
+        (finding) =>
+          !reviewedKeys.includes(`${finding.file}|${finding.foreground}|${finding.background}`),
+      )
+      .map(
+        (finding) =>
+          `${finding.ratio} ${finding.foreground} on ${finding.background} in ${finding.file}`,
+      );
+    expect(unreviewed).toEqual([]);
+  });
+
+  it('has no reviewed entry whose pair no longer exists', () => {
+    const found = new Set(swept().map(keyOf));
+    expect(reviewedKeys.filter((key) => !found.has(key))).toEqual([]);
+  });
+
+  it('gives every reviewed entry a reason', () => {
+    expect(REVIEWED_SWEEP_PAIRS.filter((entry) => entry.reason.trim() === '')).toEqual([]);
+  });
+
+  it('fails an unlisted failing pair (negative control)', () => {
+    const findings = sweepContrast(
+      [{ path: 'probe.tsx', source: "const a = 'bg-gray-100 text-gray-400';" }],
+      lookup,
+    );
+    expect(findings.map(keyOf)).toEqual(['probe.tsx|gray-400|gray-100']);
+    expect(findings[0].ratio).toBeLessThan(4.5);
+  });
+
+  it('passes the pair a token was tuned for', () => {
+    expect(
+      sweepContrast(
+        [{ path: 'probe.tsx', source: "const a = 'bg-muted text-muted-foreground';" }],
+        lookup,
+      ),
+    ).toEqual([]);
+  });
+
+  it('composites a translucent text colour over its background', () => {
+    const faint = sweepContrast(
+      [{ path: 'probe.tsx', source: "const a = 'bg-sidebar text-white/35';" }],
+      lookup,
+    );
+    expect(faint.map(keyOf)).toEqual(['probe.tsx|white/35|sidebar']);
+    expect(
+      sweepContrast(
+        [{ path: 'probe.tsx', source: "const a = 'bg-sidebar text-white/50';" }],
+        lookup,
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not report a pair whose two classes sit in mutually exclusive cn() variants', () => {
+    const source = "const a = cn('p-2', on ? 'text-gray-400' : 'bg-gray-100');";
+    expect(sweepContrast([{ path: 'probe.tsx', source }], lookup)).toEqual([]);
+    const joined = "const a = cn('p-2', on ? 'text-gray-400 bg-gray-100' : 'x');";
+    expect(sweepContrast([{ path: 'probe.tsx', source: joined }], lookup)).toHaveLength(1);
+  });
+
+  it('ignores a state variant, which is another state', () => {
+    const source = "const a = 'bg-gray-100 hover:text-gray-400';";
+    expect(sweepContrast([{ path: 'probe.tsx', source }], lookup)).toEqual([]);
+  });
+});
+
+describe('the sidebar pairs match the sidebar source', () => {
+  const alphas = (file: string): number[] =>
+    [
+      ...readFileSync(join(webRoot, file), 'utf8').matchAll(
+        /(?<![-\w:])text-white\/(\d+)(?![-\w])/g,
+      ),
+    ].map((match) => Number(match[1]));
+  const inventoried = new Set(
+    TOKEN_PAIRS.filter(
+      (pair) => pair.usedBy.includes('Sidebar.tsx') && pair.foreground.alpha !== undefined,
+    ).map((pair) => Math.round((pair.foreground.alpha ?? 0) * 100)),
+  );
+
+  it.each([
+    'shells/dashboard/components/Sidebar.tsx',
+    'shells/dashboard/components/SchedulingExceptionsNavItem.tsx',
+  ])('every text-white/N in %s has a sidebar pair', (file) => {
+    expect(alphas(file).filter((alpha) => !inventoried.has(alpha))).toEqual([]);
+  });
+
+  it('pins blue-600 in the active-item pair to the palette', () => {
+    const blue = readPalette(themeCss).get('blue-600');
+    const pair = TOKEN_PAIRS.find((p) => p.state.startsWith('active nav item'));
+    expect(pair?.background.token).toBe(blue);
   });
 });

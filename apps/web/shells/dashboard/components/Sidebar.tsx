@@ -69,7 +69,7 @@ export function Sidebar({
         </div>
         <div className="min-w-0">
           <p className="truncate text-sm font-bold leading-tight text-white">{tenantName}</p>
-          <p className="mt-0.5 text-[0.6875rem] text-white/40">@{tenantSlug}</p>
+          <p className="mt-0.5 text-[0.6875rem] text-white/50">@{tenantSlug}</p>
         </div>
       </div>
 
@@ -105,7 +105,7 @@ export function Sidebar({
       {/* Manager-only section */}
       {role === 'MANAGER' && (
         <>
-          <p className="px-4 pb-1 pt-[0.875rem] text-[0.625rem] font-bold uppercase tracking-[0.09em] text-white/35">
+          <p className="px-4 pb-1 pt-[0.875rem] text-[0.625rem] font-bold uppercase tracking-[0.09em] text-white/50">
             {t('nav.managerOnly')}
           </p>
           <nav className="flex flex-col gap-0.5 px-2">
@@ -135,7 +135,7 @@ export function Sidebar({
         <>
           <p
             data-testid="sidebar-platform-label"
-            className="px-4 pb-1 pt-[0.875rem] text-[0.625rem] font-bold uppercase tracking-[0.09em] text-white/35"
+            className="px-4 pb-1 pt-[0.875rem] text-[0.625rem] font-bold uppercase tracking-[0.09em] text-white/50"
           >
             {t('nav.platformOnly')}
           </p>
@@ -180,7 +180,7 @@ export function Sidebar({
         <a
           href={logoutUrl}
           title={t('sidebar.signOut')}
-          className="shrink-0 text-white/35 transition-colors hover:text-white/75"
+          className="shrink-0 text-white/50 transition-colors hover:text-white/75"
         >
           <LogOut className="h-4 w-4" />
         </a>

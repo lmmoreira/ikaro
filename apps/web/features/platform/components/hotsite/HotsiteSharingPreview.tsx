@@ -123,7 +123,7 @@ export function HotsiteSharingPreview({
               ) : (
                 <div
                   data-testid="visual-sharing-no-image"
-                  className="flex aspect-[1200/630] w-full items-center justify-center bg-gray-200 px-4 text-center text-sm text-gray-500"
+                  className="flex aspect-[1200/630] w-full items-center justify-center bg-gray-200 px-4 text-center text-sm text-gray-600"
                 >
                   {t('noImage')}
                 </div>

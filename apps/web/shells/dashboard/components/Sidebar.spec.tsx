@@ -115,6 +115,29 @@ describe('Sidebar', () => {
     expect(screen.getByText('@lavacar-bh')).toBeInTheDocument();
   });
 
+  it('draws its quiet text at white/50 (5.2:1 on the rail), never the 3.8:1 and 3.2:1 of white/40 and white/35', () => {
+    const { container } = render(
+      <Sidebar
+        tenantName="Lavacar BH"
+        tenantSlug="lavacar-bh"
+        userName="Ana Pereira"
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+        isPlatformOwner
+      />,
+    );
+
+    expect(screen.getByText('@lavacar-bh')).toHaveClass('text-white/50');
+    // The manager section and the platform section each carry a label.
+    const sectionLabels = container.querySelectorAll('p.uppercase');
+    expect(sectionLabels).toHaveLength(2);
+    for (const label of sectionLabels) expect(label).toHaveClass('text-white/50');
+    expect(screen.getByTitle('Sair')).toHaveClass('text-white/50', 'hover:text-white/75');
+    expect(container.innerHTML).not.toContain('text-white/40');
+    expect(container.innerHTML).not.toContain('text-white/35');
+  });
+
   it('renders user initials in the footer avatar', () => {
     render(
       <Sidebar

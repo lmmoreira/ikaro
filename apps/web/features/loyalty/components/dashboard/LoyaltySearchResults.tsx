@@ -39,7 +39,7 @@ function LoyaltySearchEmptyState({
 }): React.JSX.Element {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-muted-foreground">
         <Search className="h-5 w-5" aria-hidden="true" />
       </div>
       <p className="text-sm font-semibold text-gray-900">{title}</p>
@@ -72,7 +72,9 @@ function CustomerRow({
       <Badge
         className={cn(
           'shrink-0 border-0 px-3 py-1 text-xs font-bold',
-          customer.currentPoints > 0 ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-400',
+          customer.currentPoints > 0
+            ? 'bg-blue-100 text-blue-700'
+            : 'bg-gray-100 text-muted-foreground',
         )}
       >
         {pointsBadge(customer.currentPoints)}

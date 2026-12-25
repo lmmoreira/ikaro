@@ -87,6 +87,20 @@ describe('ServiceCard', () => {
     expect(screen.getByText('Inativo')).toBeInTheDocument();
   });
 
+  it('draws the icon tile in slate-600 when inactive and keeps the blue tile when active', () => {
+    const inactive = renderWithIntl(<ServiceCard service={makeService({ isActive: false })} />);
+    const inactiveTile = inactive.container.querySelector('svg')?.parentElement;
+    expect(inactiveTile).toHaveClass('bg-slate-100', 'text-slate-600');
+    expect(inactiveTile).not.toHaveClass('text-slate-400');
+    inactive.unmount();
+
+    const active = renderWithIntl(<ServiceCard service={makeService({ isActive: true })} />);
+    expect(active.container.querySelector('svg')?.parentElement).toHaveClass(
+      'bg-blue-50',
+      'text-blue-600',
+    );
+  });
+
   it('renders the Turma badge iff bookingModel is SESSION', () => {
     renderWithIntl(<ServiceCard service={makeService({ bookingModel: 'SESSION' })} />);
     expect(screen.getByText('Turma')).toBeInTheDocument();

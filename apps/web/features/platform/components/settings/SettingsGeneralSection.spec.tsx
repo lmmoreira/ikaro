@@ -21,6 +21,8 @@ describe('SettingsGeneralSection', () => {
     const slugInput = screen.getByTestId('settings-slug-input');
     expect(slugInput).toHaveValue('beloauto');
     expect(slugInput).toBeDisabled();
+    expect(slugInput).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(slugInput).not.toHaveClass('text-gray-500');
   });
 
   it('calls onNameChange when the name field changes', async () => {

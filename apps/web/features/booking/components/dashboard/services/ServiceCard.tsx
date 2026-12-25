@@ -29,7 +29,7 @@ export function ServiceCard({ service }: ServiceCardProps): React.JSX.Element {
       <div
         className={cn(
           'flex h-10 w-10 shrink-0 items-center justify-center rounded-md',
-          isActive ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-400',
+          isActive ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-600',
         )}
         aria-hidden="true"
       >

@@ -1,0 +1,94 @@
+import { type LinearRgb, compositeOver, contrastRatio, parseColor } from './color';
+import { classLists } from './class-lists';
+
+// The contrast sweep (TD78 Story 6a): every class list of every component source file that sets a
+// text colour and an opaque background colour in the same list, measured against WCAG 2.2 AA. A
+// static reader with a stated limit: a background inherited from an ancestor, a colour built from a
+// variable and a state variant (`hover:`) are not seen, so a pair it reports is a pair that is drawn
+// together in one `cn()` alternative or one string. A hit that is not a real pair goes on the
+// reviewed list in `token-pairs.ts` with its reason.
+export interface SweepFile {
+  readonly path: string;
+  readonly source: string;
+}
+
+export interface SweepFinding {
+  readonly file: string;
+  readonly foreground: string;
+  readonly background: string;
+  readonly ratio: number;
+}
+
+export type ColourLookup = (name: string) => string | undefined;
+
+const MINIMUM_TEXT_RATIO = 4.5;
+
+/** A lookup over the semantic tokens (`primary`) and the palette steps (`gray-500`, `white`). */
+export function colourLookup(
+  tokens: ReadonlyMap<string, string>,
+  palette: ReadonlyMap<string, string>,
+): ColourLookup {
+  return (name) => tokens.get(`--${name}`) ?? palette.get(name) ?? BASIC.get(name);
+}
+
+const BASIC = new Map([
+  ['white', '#ffffff'],
+  ['black', '#000000'],
+]);
+
+interface Applied {
+  readonly name: string;
+  readonly alpha?: number;
+}
+
+// The colour utilities of one class list that carry no variant (`hover:text-x` is another state).
+function appliedColours(list: string, kind: 'text' | 'bg', lookup: ColourLookup): Applied[] {
+  const found: Applied[] = [];
+  for (const name of list.split(/\s+/)) {
+    if (name.includes(':') || !name.startsWith(`${kind}-`)) continue;
+    const [colour, alpha] = name.slice(kind.length + 1).split('/');
+    if (lookup(colour) === undefined) continue;
+    found.push({ name: colour, alpha: alpha === undefined ? undefined : Number(alpha) / 100 });
+  }
+  return found;
+}
+
+function resolve(applied: Applied, lookup: ColourLookup, under?: LinearRgb): LinearRgb {
+  const colour = parseColor(lookup(applied.name) as string);
+  return applied.alpha !== undefined && under
+    ? compositeOver(colour, applied.alpha, under)
+    : colour;
+}
+
+export function sweepContrast(
+  files: readonly SweepFile[],
+  lookup: ColourLookup,
+  threshold = MINIMUM_TEXT_RATIO,
+): SweepFinding[] {
+  const findings = new Map<string, SweepFinding>();
+  for (const file of files) {
+    for (const list of classLists(file.source)) {
+      const backgrounds = appliedColours(list, 'bg', lookup).filter((bg) => bg.alpha === undefined);
+      if (backgrounds.length === 0) continue;
+      for (const foreground of appliedColours(list, 'text', lookup)) {
+        for (const background of backgrounds) {
+          const under = resolve(background, lookup);
+          const ratio = contrastRatio(resolve(foreground, lookup, under), under);
+          if (ratio >= threshold) continue;
+          const label = (applied: Applied) =>
+            applied.alpha === undefined
+              ? applied.name
+              : `${applied.name}/${Math.round(applied.alpha * 100)}`;
+          const key = `${file.path}|${label(foreground)}|${label(background)}`;
+          findings.set(key, {
+            file: file.path,
+            foreground: label(foreground),
+            background: label(background),
+            ratio: Math.round(ratio * 100) / 100,
+          });
+        }
+      }
+    }
+  }
+  return [...findings.values()];
+}

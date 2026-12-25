@@ -94,9 +94,10 @@ There are no per-section owners: this is a single-developer repository and the r
 | a shell in `shells/` or `features/customer/components/`, or the tenant layout's root | the shell partials regenerated from it | Story 5 (`pnpm design-system:shells`; `generate-shell-files.spec.tsx` fails on a stale partial; `shells.spec.tsx` fails when `app/[slug]/layout.tsx` loses the root the partials wrap the hotsite and customer shells in). There is no CI visual-comparison job: the user dropped the harness on 2026-12-24 |
 | a journey's status, screens or stories | its manifest, and what the manifest generates (hub, README index row, pages table) | Stories 13 and 14 |
 | a screen ships | its journey becomes `Built (frozen)` | Story 17 |
-| a pattern or foundation | its catalog entry and this doc's links | Stories 6a, 11 |
+| a foundation: a token in `globals.css`, a z-index, an icon, a motion utility, a hotsite branding choice | its role or table row in the matching `Foundations/<Name>` entry | Story 6a (`foundations/*.spec.ts` fail a colour token with no role, a z-index, `lucide-react` icon, icon size, inline-svg file, duration, transition or animation the source uses and the entry's table lacks, and a listed value no file uses any more; `contrast.spec.ts` sweeps every component source file and fails a text and background pair under 4.5:1 that is not on the reviewed list) |
+| a pattern | its catalog entry and this doc's links | Story 11 |
 
-Today the checks that exist are the token specs, the compiled-CSS and shell-partial specs (Stories 4 and 5, above), `doc-link-integrity` and `catalog-coverage` (Story 6b); every other row in the table is review until its story lands, and a PR that changes the left column without the right is incomplete.
+Today the checks that exist are the token specs, the compiled-CSS and shell-partial specs (Stories 4 and 5, above), the foundation and contrast-sweep specs (Story 6a), `doc-link-integrity` and `catalog-coverage` (Story 6b); every other row in the table is review until its story lands, and a PR that changes the left column without the right is incomplete.
 
 ## 8. Discrepancy policy
 
@@ -161,7 +162,6 @@ These browser checks are **local only**: no CI job runs them (user decision, TD7
 | Open | Story |
 |---|---|
 | Create `design-system/` and `prototypes/`, generate tokens, extend `doc-link-integrity` to `design-system/` | 4 |
-| Foundations | 6a |
 | Delete each component's row from `packages/architecture-check/catalog-coverage-baseline.json` as its entry lands (the baseline only shrinks); the baseline closes at Story 20 | 7 to 10, 20 |
 | Journey manifest, `journey-integrity`, freezing the shipped journeys, English paths | 13, 14, 17, 18 |
 | Load rows in `.copilot/context.md` §10 and the skills | 16 |
@@ -182,10 +182,12 @@ The catalog is Storybook 11 with `@storybook/nextjs-vite` (`docs/design-system/s
 
 | File | Holds |
 |---|---|
-| `<name>.entry.ts` | the `CatalogEntry` (`catalog-entry.ts`): `name`, `intent` (one sentence), `usage` (rules, when to and when not to), `variants`, `states`, `a11y` (each § 11 item with what was observed), `codePaths` (repository-relative, must exist), `htmlEquivalent` (the generated folder), `owner`, `deviations` (a reviewed departure from a rule or a sibling, with the reason) |
+| `<name>.entry.ts` | the `CatalogEntry` (`catalog-entry.ts`): `name`, `intent` (one sentence), `usage` (rules, when to and when not to), `variants`, `states`, `a11y` (each § 11 item with what was observed), `codePaths` (repository-relative, must exist), `htmlEquivalent` (the generated folder; optional, a foundation entry has none), `owner`, `deviations` (a reviewed departure from a rule or a sibling, with the reason) |
 | `<name>.stories.tsx` | the CSF stories: every variant and state, rendered from the real component, with sample copy in pt-BR; `title` is `Components/<Name>` and the story id's group becomes the generated folder |
 
 `catalog-entry.spec.ts` fails an entry that leaves a field empty or points at a missing file. A story that needs layout around it marks the wrapper `data-catalog-frame` (and filler text `data-catalog-filler`): the HTML generator removes both. Wrapper classes must exist in the app's own sources, because the compiled stylesheet scans production code only (`generate-catalog-html.spec.tsx` fails on a class it lacks).
+
+**Foundation entries.** Eight entries titled `Foundations/<Name>` catalogue what components sit on: `foundation-colour`, `foundation-hotsite-colour`, `foundation-typography`, `foundation-spacing-layout`, `foundation-shape-elevation`, `foundation-iconography`, `foundation-motion` and `foundation-layering`. They have no HTML equivalent: `htmlEquivalent` is omitted and the generator skips their stories, because a static copy would have to restate token values as hex or inline styles, which the generated HTML forbids. Each is rendered from a reader of its real source (`apps/web/design-system/catalog/foundations/`): the colour roles from `app/globals.css` (a token with no role fails `colour.spec.ts`), spacing, type, radius, shadow, easing and breakpoints from Tailwind's `theme.css` (`globals.css` defines colour only, so there are no other tokens), the hotsite sheet from the real `applyBranding()` once per editor choice, and z-index, icons, motion and raw palette use from a scan of the component sources (`source-scans.ts`). The stylesheets are imported as text (`?raw`); Vitest needs `css.include` for `.css?raw` in `vitest.config.ts` to return them. `warning`, `info` and chart colours do not exist and the colour entry says so. The hotsite sheet is separate from the SaaS one: a SaaS token name never appears in it and a `--ba-*` name never appears in the SaaS one.
 
 **HTML equivalent.** `design-system/catalog/<entry>/<story>.html` is what the real component renders for that story, with generated ids renamed and the modal layer's scaffolding removed; an open dialog includes its portal. It supersedes the hand-copied `journeys/shared/feedback-pane.css` for new work; the old file stays untouched until Story 20 because 221 frozen prototypes link it. How a prototype includes these files is decided with the prototype authoring path (Stories 13 to 16).
 

@@ -75,6 +75,18 @@ describe('generated catalog HTML', () => {
     }
   });
 
+  it('generates no HTML for a foundation story, and leaves the component files as they are', () => {
+    const paths = renderCatalogFiles().map((file) => file.path);
+    expect(
+      paths.filter((path) => path.includes('foundation') || path.startsWith('undefined/')),
+    ).toEqual([]);
+    expect(paths.filter((path) => path.endsWith('.html')).length).toBeGreaterThanOrEqual(25);
+    const manifest = JSON.parse(
+      readFileSync(join(OUTPUT_DIRECTORY, 'catalog.manifest.json'), 'utf8'),
+    ) as { files: string[] };
+    expect(manifest.files.filter((path) => path.includes('foundation'))).toEqual([]);
+  });
+
   it('keeps an open dialog with its real title and action buttons', () => {
     const byPath = new Map(renderCatalogFiles().map((file) => [file.path, file.content]));
     const discard = byPath.get('dialog-family/discard-changes.html') ?? '';

@@ -81,6 +81,12 @@ describe('EntryIcon', () => {
     const { container } = render(<EntryIcon expired />);
     expect(container.firstElementChild?.className).toContain('bg-gray-100');
   });
+
+  it('draws the expired icon in the muted foreground token, not gray-400', () => {
+    const { container } = render(<EntryIcon expired />);
+    expect(container.firstElementChild).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(container.firstElementChild).not.toHaveClass('text-gray-400');
+  });
 });
 
 describe('EmptyState', () => {
@@ -90,6 +96,14 @@ describe('EmptyState', () => {
     expect(screen.getByTestId('empty-icon')).toBeInTheDocument();
     expect(screen.getByText('Vazio')).toBeInTheDocument();
     expect(screen.getByText('Nada aqui')).toBeInTheDocument();
+  });
+
+  it('draws the icon circle in the muted foreground token, not gray-400', () => {
+    render(<EmptyState icon={<span data-testid="empty-icon" />} title="Vazio" body="Nada aqui" />);
+
+    const circle = screen.getByTestId('empty-icon').parentElement;
+    expect(circle).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(circle).not.toHaveClass('text-gray-400');
   });
 });
 

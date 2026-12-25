@@ -82,6 +82,15 @@ describe('ScheduleTimelineBoard', () => {
     expect(screen.getByText('Este dia está sem horário padrão.')).toBeInTheDocument();
   });
 
+  it('draws the closed-day icon in the muted foreground token (4.5:1 on gray-100)', () => {
+    const { container } = renderWithIntl(
+      <ScheduleTimelineBoard {...baseProps(CLOSED_TIMELINE, false)} />,
+    );
+    const circle = container.querySelector('svg')?.parentElement;
+    expect(circle).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(circle).not.toHaveClass('text-gray-500');
+  });
+
   it('renders a compact board with the booking event, no redundant status/count labels (TD44 Story 4)', () => {
     renderWithIntl(<ScheduleTimelineBoard {...baseProps(OPEN_TIMELINE, true)} />);
     expect(screen.getByText('João Silva')).toBeInTheDocument();

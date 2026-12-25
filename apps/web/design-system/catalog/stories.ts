@@ -6,8 +6,11 @@ import * as preview from './config/preview';
 export interface CatalogStory {
   /** Storybook's id, for example `components-button--default`. */
   readonly id: string;
-  /** The folder the entry's generated HTML lives in, and the file name inside it. */
-  readonly folder: string;
+  /**
+   * The folder the entry's generated HTML lives in, and the file name inside it. A foundation story
+   * (`foundations-colour--default`) has none: it generates no HTML.
+   */
+  readonly folder: string | undefined;
   readonly file: string;
   readonly Story: React.ComponentType;
 }
@@ -37,7 +40,7 @@ export function catalogStories(): CatalogStory[] {
         const [group, file] = story.id.split('--');
         return {
           id: story.id,
-          folder: group.replace(/^components-/, ''),
+          folder: group.startsWith('components-') ? group.replace(/^components-/, '') : undefined,
           file,
           Story: () => story({}),
         };
