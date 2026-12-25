@@ -107,7 +107,7 @@ describe('PurgeProviderChargeSettler', () => {
         world.settler.cancelOpenLocally('00000000-0000-7000-8000-00000000dead'),
       ).resolves.toBeUndefined();
 
-      expect(world.h.charges.saved.length).toBe(savesBefore);
+      expect(world.h.charges.saved).toHaveLength(savesBefore);
     });
   });
 
@@ -274,7 +274,7 @@ describe('PurgeProviderChargeSettler', () => {
 
       await world.settler.settle(charge, 'corr-1');
 
-      expect(world.h.charges.saved.length).toBe(savesBefore);
+      expect(world.h.charges.saved).toHaveLength(savesBefore);
     });
 
     it('a resolved creation with no provider id needs no cancel round', async () => {
