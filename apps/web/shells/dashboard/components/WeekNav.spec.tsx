@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
@@ -237,6 +237,11 @@ describe('WeekNav — closed days', () => {
     expect(pill('2026-06-17')).toHaveAttribute('data-closed', 'true');
     expect(pill('2026-06-18')).toHaveClass('text-gray-600');
     expect(pill('2026-06-19')).not.toHaveAttribute('data-closed');
+    for (const date of ['2026-06-16', '2026-06-17', '2026-06-18']) {
+      expect(within(pill(date)).getByText('Fechado')).toHaveClass('sr-only');
+      expect(within(pill(date)).getByText(/^\d+$/)).toHaveClass('line-through');
+    }
+    expect(within(pill('2026-06-19')).queryByText('Fechado')).toBeNull();
     for (const el of screen.getAllByTestId('week-day')) {
       expect(el.className).not.toMatch(/opacity-/);
     }

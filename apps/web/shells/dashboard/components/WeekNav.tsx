@@ -131,10 +131,11 @@ export function WeekNav({
               <span
                 className={`text-base font-bold leading-none ${
                   isSelected || isToday ? 'text-white' : ''
-                }`}
+                } ${isDimmed ? 'line-through' : ''}`}
               >
                 {day.getDate()}
               </span>
+              {isDimmed ? <span className="sr-only">{t('closedDay')}</span> : null}
               <span
                 className={`h-1.5 w-1.5 rounded-full ${getActivityDotClass(
                   hasActivity,
