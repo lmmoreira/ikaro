@@ -1,4 +1,4 @@
-import { JsonLocalizationAdapter } from '../../contexts/notification/infrastructure/adapters/json-localization.adapter';
+import { JsonLocalizationAdapter } from '../../contexts/notification/infrastructure/localization/json-localization.adapter';
 import { NotificationTemplateKey } from '../../contexts/notification/domain/notification-template-key.enum';
 import { NotificationTemplateBuilder } from '../builders/notification/notification-template.builder';
 import { InMemoryInboxRepository } from '../infrastructure/in-memory-inbox.repository';

@@ -5,7 +5,7 @@ import { InMemoryNotificationStaffPort } from '../../../../../test/infrastructur
 import { InMemoryNotificationPlatformPort } from '../../../../../test/infrastructure/in-memory-notification-platform.port';
 import { InMemoryNotificationTemplateRepository } from '../../../../../test/repositories/notification/in-memory-notification-template.repository';
 import { InMemoryTransactionManager } from '../../../../../test/infrastructure/in-memory-transaction-manager';
-import { JsonLocalizationAdapter } from '../../../infrastructure/adapters/json-localization.adapter';
+import { JsonLocalizationAdapter } from '../../../infrastructure/localization/json-localization.adapter';
 import { SendAdminDailyScheduleReminderNotificationDtoBuilder } from '../../../../../test/builders/notification/send-admin-daily-schedule-reminder-notification-dto.builder';
 import { NotificationTemplate } from '../../../domain/notification-template.aggregate';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';

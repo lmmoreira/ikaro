@@ -13,7 +13,7 @@
 | `MERCHANT_PROFILE_KEYS` (`BRL_FAKE`, `USD_FAKE`, `BRL_ASAAS_SANDBOX`, `USD_STRIPE_TEST`, `BRL_ASAAS_LIVE`, `USD_STRIPE_LIVE`), `resolveMerchantProfileKey` (appEnv x country) | `domain/merchant-profile-key.ts` |
 | Use cases (one file each): `CreateTrialSubscription` (`CONSUMER_NAME='create-trial-subscription'`), `GetTenantAccess` (`PROVISIONING_GRACE_MINUTES = 15`), `SuspendTenantByOperator`, `UnsuspendTenant`, `ExtendGrace`, `SetTenantExempt`, `ListTenantBillingStatus`, `ReserveSignupRegistration`, `GetFeaturePriceAt`, `ListSelectablePrices`, clock use cases | `application/use-cases/*.use-case.ts` |
 | `CachingSubscriptionRepository` (decorator over `ISubscriptionRepository`; invalidates on its own `save()`, after commit) | `infrastructure/repositories/caching-subscription.repository.ts` |
-| `TenantAccessAdapter` (implements shared `TENANT_ACCESS_PORT`) | `infrastructure/adapters/tenant-access.adapter.ts` |
+| `BillingTenantAccessAdapter` (implements shared `TENANT_ACCESS_PORT`) | `infrastructure/cross-context/billing-tenant-access.adapter.ts` |
 | `BillingPlatformAdapter` (the one read-only Platform tenant-info edge) | `infrastructure/cross-context/billing-platform.adapter.ts` |
 | Controllers: operator, access, registrations, dev clock | `infrastructure/controllers/internal-billing-{operator,access,registration}.controller.ts`, `internal-dev-clock.controller.ts` |
 | `BillingProviderPort` (ensureCustomer, createCharge, regeneratePaymentLink, cancelCharge, start/revokeAutoBilling, fetchChargeStatus, readAccountHealth, reenableWebhookQueue, parseWebhook), `BillingProviderRegistry`, `FakeBillingProvider`, `AsaasEventNormalizer`, `provider-config.guard.ts` | `application/ports/billing-provider.port.ts`, `infrastructure/providers/` |

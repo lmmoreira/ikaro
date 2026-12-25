@@ -38,7 +38,8 @@ describe('ProviderChargeCancellationService', () => {
 
     const result = await execute([charge.id]);
 
-    expect(result).toEqual({ cancelled: 1, paid: 0, leftFlagged: 0, skipped: 0 });
+    expect(result).toMatchObject({ cancelled: 1, paid: 0, leftFlagged: 0, skipped: 0 });
+    expect(result.outcomes).toEqual([{ chargeId: charge.id, outcome: 'CANCELLED' }]);
     expect(h.provider.charges.get(charge.providerChargeId!)?.state).toBe('CANCELED');
     expect(charge.providerCancelPending).toBe(false);
   });
@@ -77,13 +78,60 @@ describe('ProviderChargeCancellationService', () => {
     expect(charge.providerCancelPending).toBe(false);
   });
 
+  it('reports one outcome per charge, in order, with the provider failure reason (M27-S11)', async () => {
+    const first = await cancelledLocally();
+    const second = await cancelledLocally();
+    h.provider.failNextCall('UNAVAILABLE');
+
+    const result = await execute([first.id, second.id]);
+
+    expect(result.outcomes).toEqual([
+      { chargeId: first.id, outcome: 'LEFT_FLAGGED', reason: 'UNAVAILABLE' },
+      { chargeId: second.id, outcome: 'CANCELLED' },
+    ]);
+  });
+
+  it('a failure that is not the provider’s is LOCAL_ERROR carrying the error, counted as left flagged', async () => {
+    const charge = await cancelledLocally();
+    const boom = new Error('connection lost');
+    jest.spyOn(h.charges, 'findById').mockRejectedValueOnce(boom);
+
+    const result = await execute([charge.id]);
+
+    expect(result).toMatchObject({ leftFlagged: 1, cancelled: 0, paid: 0 });
+    expect(result.outcomes).toEqual([{ chargeId: charge.id, outcome: 'LOCAL_ERROR', error: boom }]);
+  });
+
+  it('a paid fact the local state refuses (ILLEGAL) is PAID_UNAPPLIED, never PAID', async () => {
+    const charge = await cancelledLocally();
+    h.provider.simulatePayment(charge.providerChargeId!, 'PIX');
+    jest.spyOn(h.applyFact, 'execute').mockResolvedValueOnce('ILLEGAL');
+
+    const result = await execute([charge.id]);
+
+    expect(result).toMatchObject({ paid: 0, leftFlagged: 1 });
+    expect(result.outcomes).toEqual([{ chargeId: charge.id, outcome: 'PAID_UNAPPLIED' }]);
+    expect(charge.providerCancelPending).toBe(true);
+  });
+
+  it('a paid response that fails verification (a different amount) is PAID_UNAPPLIED, not a failed call', async () => {
+    const charge = await cancelledLocally();
+    h.provider.simulatePayment(charge.providerChargeId!, 'PIX');
+    Object.assign(h.provider.charges.get(charge.providerChargeId!)!, { amountMinor: 1 });
+
+    const result = await execute([charge.id]);
+
+    expect(result.outcomes).toEqual([{ chargeId: charge.id, outcome: 'PAID_UNAPPLIED' }]);
+    expect(charge.providerCancelPending).toBe(true);
+  });
+
   it('a charge that is not flagged, or that the provider never knew, is skipped', async () => {
     const unflagged = await h.seedCharge(subscription, { dueDate: '2026-03-01' });
     const unknown = await cancelledLocally({ ready: false, period: ['2026-01-10', '2026-02-09'] });
 
     const result = await execute([unflagged.id, unknown.id, 'no-such-charge']);
 
-    expect(result).toEqual({ cancelled: 0, paid: 0, leftFlagged: 0, skipped: 3 });
+    expect(result).toMatchObject({ cancelled: 0, paid: 0, leftFlagged: 0, skipped: 3 });
   });
 
   it('a tenant with no subscription skips everything', async () => {
@@ -116,7 +164,10 @@ describe('ProviderChargeCancellationService', () => {
         correlationId: 'corr-cancel',
       });
 
-      expect(result).toEqual({ cancelled: 0, paid: 0, leftFlagged: 0, skipped: 1 });
+      expect(result).toMatchObject({ cancelled: 0, paid: 0, leftFlagged: 0, skipped: 1 });
+      expect(result.outcomes).toEqual([
+        { chargeId: charge.id, outcome: 'SKIPPED', reason: 'NO_ADAPTER' },
+      ]);
       expect(charge.providerCancelPending).toBe(true);
       expect(cancel).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledWith('billing_provider_not_supported: skipped', {

@@ -10,7 +10,7 @@ import { InMemoryNotificationLogRepository } from '../../../../test/repositories
 import { InMemoryNotificationTemplateRepository } from '../../../../test/repositories/notification/in-memory-notification-template.repository';
 import { NotificationTemplateKey } from '../../domain/notification-template-key.enum';
 import { SendTenantUnavailableNoticeNotificationUseCase } from '../../application/use-cases/send-tenant-unavailable-notice-notification/send-tenant-unavailable-notice-notification.use-case';
-import { JsonLocalizationAdapter } from '../adapters/json-localization.adapter';
+import { JsonLocalizationAdapter } from '../localization/json-localization.adapter';
 import { TenantUnavailableNoticeHandler } from './tenant-unavailable-notice.handler';
 
 const TENANT_ID = 'aaaaaaaa-0028-4000-8000-0000000000d1';

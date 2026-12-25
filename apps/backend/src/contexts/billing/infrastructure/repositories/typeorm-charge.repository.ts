@@ -34,6 +34,7 @@ import {
   chargeUpdateSet,
 } from './typeorm-charge.mapper';
 import { buildPageQuery } from './typeorm-charge.job-queries';
+import { purgeUnresolvedWhere } from './typeorm-charge.purge-queries';
 import { queryOperatorChargeSummaries } from './typeorm-charge.operator-summary';
 import { ChargeJobSelectors } from './typeorm-charge.job-selectors';
 import { CLAIM_FOR_PROVIDER_CREATION_SQL } from './typeorm-charge.sql';
@@ -96,6 +97,20 @@ export class TypeOrmChargeRepository extends ChargeJobSelectors implements IChar
     const rows = await manager.find(ChargeEntity, {
       where: { tenantId, status: In(OPEN_STATUSES) },
       order: { dueDate: 'ASC', id: 'ASC' },
+    });
+    return this.hydrate(manager, tenantId, rows);
+  }
+
+  async listPurgeUnresolvedByTenant(
+    tenantId: string,
+    afterId: string | null,
+    limit: number,
+  ): Promise<Charge[]> {
+    const manager = this.readManager();
+    const rows = await manager.find(ChargeEntity, {
+      where: purgeUnresolvedWhere(tenantId, afterId),
+      order: { id: 'ASC' },
+      take: limit,
     });
     return this.hydrate(manager, tenantId, rows);
   }

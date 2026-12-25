@@ -617,7 +617,7 @@
       "interfaceName": "IFrontendRevalidationPort",
       "methodName": "revalidate",
       "adapterPaths": [
-        "apps/backend/src/contexts/platform/infrastructure/adapters/frontend-revalidation.adapter.ts"
+        "apps/backend/src/contexts/platform/infrastructure/frontend-revalidation/frontend-revalidation.adapter.ts"
       ]
     },
     {

@@ -14,7 +14,7 @@ import { ListTenantIdsNotEntitledToUseCase } from '../../application/use-cases/l
  * served from it.
  */
 @Injectable()
-export class TenantAccessAdapter implements TenantAccessPort {
+export class BillingTenantAccessAdapter implements TenantAccessPort {
   constructor(
     private readonly getTenantAccess: GetTenantAccessUseCase,
     private readonly getBookable: GetBookableUntilUseCase,

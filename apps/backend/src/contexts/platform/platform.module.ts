@@ -75,7 +75,7 @@ import { LeadFormAnswerEntity } from './infrastructure/entities/lead-form-answer
 import { LeadFormConfigEntity } from './infrastructure/entities/lead-form-config.entity';
 import { LeadFormSubmissionEntity } from './infrastructure/entities/lead-form-submission.entity';
 import { TenantEntity } from './infrastructure/entities/tenant.entity';
-import { FrontendRevalidationAdapter } from './infrastructure/adapters/frontend-revalidation.adapter';
+import { FrontendRevalidationAdapter } from './infrastructure/frontend-revalidation/frontend-revalidation.adapter';
 import { PlatformTenantDirectoryAdapter } from './infrastructure/cross-context/platform-tenant-directory.adapter';
 import { PlatformTenantSettingsAdapter } from './infrastructure/cross-context/platform-tenant-settings.adapter';
 import { AnthropicLlmAdapter } from './infrastructure/llm/anthropic-llm.adapter';
@@ -88,7 +88,7 @@ import { CloudflareTurnstileAdapter } from './infrastructure/turnstile/cloudflar
 import { HotsiteContentReader } from './application/services/hotsite-content-reader.service';
 import { HotsiteImagePromotionService } from './application/services/hotsite-image-promotion.service';
 import { HotsiteTemplateMaterializer } from './application/services/hotsite-template-materializer.service';
-import { PackageTemplateCatalogueAdapter } from './infrastructure/adapters/package-template-catalogue.adapter';
+import { PackageTemplateCatalogueAdapter } from './infrastructure/package-template-catalogue/package-template-catalogue.adapter';
 import { ChatbotController } from './infrastructure/controllers/chatbot.controller';
 import { CronChatbotController } from './infrastructure/controllers/cron-chatbot.controller';
 import { CronLeadFormController } from './infrastructure/controllers/cron-lead-form.controller';

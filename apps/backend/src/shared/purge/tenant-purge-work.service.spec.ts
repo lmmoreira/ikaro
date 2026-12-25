@@ -296,6 +296,49 @@ describe('TenantPurgeWorkService', () => {
     expect(repo.get(key)?.checkpoint).toEqual({});
   });
 
+  it('setCount_assigns_an_absolute_value: a second call replaces the first and a replay re-emits the final one (M27-S11)', async () => {
+    const { service, repo, outbox } = build();
+    await service.execute(
+      input(async (session) => {
+        await session.setCount('cancelled', 7);
+        await session.setCount('cancelled', 3);
+        await session.setCount('unresolved', 0);
+      }),
+    );
+    expect(repo.get(key)?.counts).toEqual({ cancelled: 3, unresolved: 0 });
+    await service.execute(input(async () => undefined));
+    const [first, replay] = completions(outbox);
+    expect(first?.data.counts).toEqual({ cancelled: 3, unresolved: 0 });
+    expect(replay?.data.counts).toEqual(first?.data.counts);
+  });
+
+  it('setCount_survives_a_continuation: the count is in the work row, so the next delivery sees it', async () => {
+    const { service, repo } = build();
+    await service.execute(
+      input(async (session) => {
+        await session.setCount('found', 4);
+        session.continueWith({ completedPasses: 1 });
+      }),
+    );
+    expect(repo.get(key)?.counts).toEqual({ found: 4 });
+    await service.execute(
+      input(async (session) => {
+        expect(session.counts).toEqual({ found: 4 });
+      }),
+    );
+  });
+
+  it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'setCount_rejects_%s: only a non-negative integer is a count',
+    async (value) => {
+      const { service, repo } = build();
+      await expect(
+        service.execute(input(async (session) => session.setCount('cancelled', value))),
+      ).rejects.toBeInstanceOf(TenantPurgeInvalidWorkValueError);
+      expect(repo.get(key)?.counts).toEqual({});
+    },
+  );
+
   it('a_completed_replay_reemits_original_counts_and_metadata_with_a_new_event_id', async () => {
     const { service, outbox } = build();
     await service.execute(

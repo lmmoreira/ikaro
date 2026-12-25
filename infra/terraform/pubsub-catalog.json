@@ -311,6 +311,7 @@
       "purge-tenant-customer",
       "purge-tenant-loyalty",
       "purge-tenant-notification",
+      "purge-tenant-provider",
       "purge-tenant-staff",
       "purge-tenant-storage"
     ]

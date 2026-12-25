@@ -33,7 +33,7 @@
 | `ITenantRepository` port | `application/ports/tenant-repository.port.ts` |
 | `IFrontendRevalidationPort` | `application/ports/frontend-revalidation.port.ts` |
 | `IBookingLookupPort` (cross-context; historical — removed, `FeatureBookingPhotoUseCase` now depends only on `IStorageService`) | `application/ports/platform-booking.port.ts` |
-| `FrontendRevalidationAdapter` | `infrastructure/adapters/frontend-revalidation.adapter.ts` |
+| `FrontendRevalidationAdapter` | `infrastructure/frontend-revalidation/frontend-revalidation.adapter.ts` |
 | `BookingLookupAdapter` (cross-context, injects `BookingQueryService`; historical — removed with the port) | `infrastructure/cross-context/platform-booking.adapter.ts` |
 | `HotsiteController` (public manifest) | `infrastructure/controllers/hotsite.controller.ts` |
 | `HotsiteAdminController` | `infrastructure/controllers/hotsite-admin.controller.ts` |

@@ -129,3 +129,38 @@ export const PURGE_MIN_SUSPENSION_HOURS = 24;
  * clean-up deadline, and the purge waits this long after the mark. A code constant, not a tenant setting.
  */
 export const PURGE_WARNING_DAYS = 7;
+
+/**
+ * The PROVIDER step of a tenant purge (M27-S11) retries its provider calls in complete passes over
+ * the tenant's unresolved charges: at most this many, then the step completes with a warning (a
+ * stuck provider never holds the erasure, decision 18). Code constants, not env vars (the purge kit
+ * has none either, `shared/purge/tenant-purge-kit.constants.ts`).
+ */
+export const PURGE_PROVIDER_MAX_ATTEMPTS = 5;
+
+/** The wait before pass n + 1 is this many ms times 2^(n - 1): 2, 4, 8 and 16 s. The longest is far below one delivery's 40 s budget. */
+export const PURGE_PROVIDER_RETRY_DELAY_MS = 2_000;
+
+/** Charges read per page of the unresolved set, ordered by id (the pass cursor is the last id attempted). */
+export const PURGE_PROVIDER_PAGE_SIZE = 50;
+
+/** Consecutive provider outages (`UNAVAILABLE`) that end a pass early: the provider is down, the rest would only time out. */
+export const PURGE_PROVIDER_OUTAGE_STREAK = 3;
+
+/** Charge ids listed in the warning's `chargeIds`; the total is exact and the rest come from the unresolved query. */
+export const PURGE_PROVIDER_WARNING_ID_CAP = 100;
+
+/** Unverified payments remembered in the checkpoint (and so listed in the warning); each also has its own log line. */
+export const PURGE_PROVIDER_UNVERIFIED_ID_CAP = 50;
+/**
+ * Distinct unverified charges the checkpoint tracks, so the total is exact across passes and a
+ * changing set. At 150 ids the checkpoint is about 6 KB of its 8 KB budget; a tenant has one charge
+ * per period, so more is not a realistic case, and the warning then says the total is a lower bound.
+ */
+export const PURGE_PROVIDER_UNVERIFIED_TRACK_CAP = 150;
+
+/**
+ * A delivery starts another charge only with this much budget left: one charge can take up to three
+ * sequential provider calls of 8 s (`ASAAS_REQUEST_TIMEOUT_MS`) and the push deadline is 60 s.
+ */
+export const PURGE_PROVIDER_CHARGE_RESERVE_MS = 20_000;

@@ -223,6 +223,7 @@ export function createSweepHarness() {
     txManager,
     outbox,
     provider,
+    registry,
     subscriptions,
     accounts,
     charges,

@@ -54,6 +54,10 @@ export class FakeBillingProvider implements BillingProviderPort {
   private readonly emitter: FakeAsaasWebhookEmitter;
   private pending: FakeWebhookDelivery[] = [];
   private nextFailure: ProviderRequestFailure | null = null;
+  private failuresLeft = 0;
+  private failureReason: ProviderRequestFailure | null = null;
+  /** How many times `cancelCharge` was called, failed or not: the purge step's "exactly N passes". */
+  cancelCalls = 0;
   private queuePaused = false;
 
   constructor(@Inject(CLOCK) private readonly clock: IClock) {
@@ -104,6 +108,7 @@ export class FakeBillingProvider implements BillingProviderPort {
   }
 
   async cancelCharge(providerChargeId: string): Promise<void> {
+    this.cancelCalls += 1;
     this.consumeFailure();
     const charge = this.chargeOrThrow(providerChargeId);
     if (charge.state === 'CANCELED') return;
@@ -177,6 +182,21 @@ export class FakeBillingProvider implements BillingProviderPort {
   /** The next network call fails once, with the named failure. */
   failNextCall(reason: ProviderRequestFailure): void {
     this.nextFailure = reason;
+  }
+
+  /**
+   * The next `times` network calls fail with the named failure (`Infinity`: every call until
+   * `stopFailing`), a persistent outage for the purge's retry specs; `failNextCall` stays one-shot.
+   */
+  failCalls(reason: ProviderRequestFailure, times: number = Number.POSITIVE_INFINITY): void {
+    this.failureReason = reason;
+    this.failuresLeft = times;
+  }
+
+  /** Ends a `failCalls` outage. */
+  stopFailing(): void {
+    this.failureReason = null;
+    this.failuresLeft = 0;
   }
 
   pauseWebhookQueue(): void {
@@ -266,6 +286,10 @@ export class FakeBillingProvider implements BillingProviderPort {
   // ---- internals ----
 
   private consumeFailure(): void {
+    if (this.failureReason !== null && this.failuresLeft > 0) {
+      this.failuresLeft -= 1;
+      throw new ProviderRequestError(this.failureReason);
+    }
     if (this.nextFailure === null) return;
     const reason = this.nextFailure;
     this.nextFailure = null;

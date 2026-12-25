@@ -491,6 +491,23 @@ describe('FakeBillingProvider', () => {
       await expect(fake.ensureCustomer('tenant-1', IDENTITY, null)).resolves.toBeDefined();
     });
 
+    it('failCalls fails the next N calls, or every call until stopFailing, and counts cancel calls (M27-S11)', async () => {
+      const { fake } = setup();
+      const id = await charge(fake);
+      fake.failCalls('UNAVAILABLE', 2);
+
+      await expect(fake.cancelCharge(id)).rejects.toBeInstanceOf(ProviderRequestError);
+      await expect(fake.cancelCharge(id)).rejects.toBeInstanceOf(ProviderRequestError);
+      await expect(fake.cancelCharge(id)).resolves.toBeUndefined();
+      expect(fake.cancelCalls).toBe(3);
+
+      fake.failCalls('UNAVAILABLE');
+      await expect(fake.fetchChargeStatus(id)).rejects.toBeInstanceOf(ProviderRequestError);
+      await expect(fake.fetchChargeStatus(id)).rejects.toBeInstanceOf(ProviderRequestError);
+      fake.stopFailing();
+      await expect(fake.fetchChargeStatus(id)).resolves.toBeDefined();
+    });
+
     it('lets a paid Pix charge be paid after it went overdue', async () => {
       const { fake } = setup();
       const id = await charge(fake);
