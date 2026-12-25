@@ -1,12 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { TenantPurgeRequesterService } from '../services/tenant-purge-requester.service';
+import {
+  type SweepPurgeReason,
+  TenantPurgeRequesterService,
+} from '../services/tenant-purge-requester.service';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import {
   ITransactionManager,
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
-import type { PurgeReason } from '../../../../shared/purge/purge-reason';
 import {
   PurgeInProgressError,
   PurgeNotAllowedError,
@@ -81,7 +83,7 @@ export class SweepTenantPurgeUseCase {
 
   // The reason a purge may be requested now, from the unlocked read; `null` while nothing is due.
   // The coordinator applies the real admission rule under the lock.
-  private purgeReasonDue(snapshot: Subscription, now: Date): PurgeReason | null {
+  private purgeReasonDue(snapshot: Subscription, now: Date): SweepPurgeReason | null {
     if (snapshot.status !== 'SUSPENDED' || snapshot.exempt || snapshot.purgeRequestedAt !== null) {
       return null;
     }
@@ -113,7 +115,7 @@ export class SweepTenantPurgeUseCase {
 
   private async requestOrSkip(
     tenantId: string,
-    reason: PurgeReason,
+    reason: SweepPurgeReason,
     correlationId: string,
   ): Promise<'PURGE_REQUESTED' | 'NOT_ADMITTED'> {
     try {

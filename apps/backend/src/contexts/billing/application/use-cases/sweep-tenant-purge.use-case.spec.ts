@@ -1,5 +1,6 @@
 import { BillingAccountBuilder, SubscriptionBuilder } from '../../../../test/builders/billing';
 import { AdvanceableClock } from '../../../../test/infrastructure/advanceable-clock';
+import { InMemoryOperatorAuditRepository } from '../../../../test/repositories/billing/in-memory-operator-audit.repository';
 import { InMemoryBillingPlatformPort } from '../../../../test/infrastructure/in-memory-billing-platform.port';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
@@ -21,6 +22,7 @@ describe('SweepTenantPurgeUseCase', () => {
   let subscriptions: InMemorySubscriptionRepository;
   let accounts: InMemoryBillingAccountRepository;
   let jobs: InMemoryTenantPurgeJobRepository;
+  let audits: InMemoryOperatorAuditRepository;
   let clock: AdvanceableClock;
   let useCase: SweepTenantPurgeUseCase;
 
@@ -43,11 +45,13 @@ describe('SweepTenantPurgeUseCase', () => {
     subscriptions = new InMemorySubscriptionRepository(outbox);
     accounts = new InMemoryBillingAccountRepository();
     jobs = new InMemoryTenantPurgeJobRepository();
+    audits = new InMemoryOperatorAuditRepository();
     clock = new AdvanceableClock(NOW);
     const request = new TenantPurgeRequesterService(
       subscriptions,
       jobs,
       outbox,
+      audits,
       new InMemoryBillingPlatformPort(),
       txManager,
       clock,
@@ -140,6 +144,8 @@ describe('SweepTenantPurgeUseCase', () => {
       expect(result.outcome).toBe('PURGE_REQUESTED');
       expect(subscription.purgeRequestedAt).toEqual(NOW);
       expect(jobs.saved[0]).toMatchObject({ reason: 'SUSPENSION_AGE', status: 'REQUESTED' });
+      // The sweep has no operator: it writes no audit row.
+      expect(audits.saved).toHaveLength(0);
     });
 
     it('waits_while_the_warning_is_six_days_23_hours_59_old_even_past_the_deadline', async () => {

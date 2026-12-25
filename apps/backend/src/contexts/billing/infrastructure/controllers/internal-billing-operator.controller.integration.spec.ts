@@ -330,12 +330,15 @@ describe('InternalBillingOperatorController (integration)', () => {
         action: 'RETRY_PURGE',
         payload: {},
       });
-      const outboxText = JSON.stringify(
-        await ds.query(`SELECT "payload" FROM "shared"."outbox" WHERE "tenant_id" = $1`, [
-          tenantId,
-        ]),
-      );
-      expect(outboxText).not.toContain('maria@example.com');
+      // This app routes publishes to the in-memory bus, so that is the sink to read.
+      const purgeEvents = eventBus.published.filter((event) => event.tenantId === tenantId);
+      expect(purgeEvents).toHaveLength(1);
+      expect(purgeEvents[0]).toMatchObject({
+        eventName: 'TenantPurgeRequested',
+        correlationId: CORRELATION_ID,
+        data: { purgeJobId: body.purgeJobId, reason: 'OPERATOR_REQUEST' },
+      });
+      expect(JSON.stringify(purgeEvents)).not.toContain('maria@example.com');
     });
 
     it('refuses without both keys (401), and a tenant with no job is 409', async () => {
@@ -347,6 +350,108 @@ describe('InternalBillingOperatorController (integration)', () => {
         .expect(401);
 
       await post(retryUrl(tenantId)).expect(409);
+    });
+  });
+
+  describe('POST delete (UC-147)', () => {
+    const deleteUrl = (tenantId: string) => `/internal/tenants/${tenantId}/billing/delete`;
+    const seedSuspended = async (hoursAgo: number): Promise<{ tenantId: string; slug: string }> => {
+      const tenantId = newTenantId();
+      const slug = `del-${tenantId.slice(-12)}`;
+      await seedTenant(tenantId, slug);
+      await seedSubscription(tenantId, (b) =>
+        b.withSuspension('NON_PAYMENT', new Date(Date.now() - hoursAgo * 3_600_000)),
+      );
+      return { tenantId, slug };
+    };
+
+    it('requests the purge: 202, a DELETE_TENANT audit row for the typed operator with only the fixed reason code, the typed text kept out of every row', async () => {
+      const { tenantId, slug } = await seedSuspended(48);
+
+      const { body } = await post(deleteUrl(tenantId), {
+        operator: 'Ana Souza',
+        reason: 'call maria@example.com',
+        confirmSlug: slug,
+      }).expect(202);
+
+      expect(body).toEqual({ purgeJobId: expect.any(String), status: 'REQUESTED' });
+      const audits = await auditRowsOf(tenantId);
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({
+        actor: 'Ana Souza',
+        action: 'DELETE_TENANT',
+        payload: { reason: 'OPERATOR_REQUEST' },
+      });
+      expect((await subscriptionOf(tenantId)).purgeRequestedAt).not.toBeNull();
+      // This app routes publishes to the in-memory bus, so that is the sink to read.
+      const purgeEvents = eventBus.published.filter((event) => event.tenantId === tenantId);
+      expect(purgeEvents).toHaveLength(1);
+      expect(purgeEvents[0]).toMatchObject({
+        eventName: 'TenantPurgeRequested',
+        correlationId: CORRELATION_ID,
+        data: { purgeJobId: body.purgeJobId, reason: 'OPERATOR_REQUEST' },
+      });
+      expect(JSON.stringify(purgeEvents)).not.toContain('maria@example.com');
+    });
+
+    it('answers each refusal with its documented status and writes nothing', async () => {
+      const young = await seedSuspended(10);
+      const wrongSlug = await seedSuspended(48);
+
+      const tooYoung = await post(deleteUrl(young.tenantId), {
+        ...BODY,
+        confirmSlug: young.slug,
+      }).expect(409);
+      expect(tooYoung.body).toMatchObject({
+        code: 'BILLING_PURGE_NOT_ALLOWED',
+        params: { availableAt: expect.any(String) },
+      });
+      const mismatch = await post(deleteUrl(wrongSlug.tenantId), {
+        ...BODY,
+        confirmSlug: 'wrong',
+      }).expect(400);
+      expect(mismatch.body).toMatchObject({ code: 'BILLING_SLUG_CONFIRMATION_MISMATCH' });
+      await post(deleteUrl(wrongSlug.tenantId), { operator: 'Ana', confirmSlug: 'x' }).expect(400);
+
+      for (const { tenantId } of [young, wrongSlug]) {
+        expect(await auditRowsOf(tenantId)).toHaveLength(0);
+        expect((await subscriptionOf(tenantId)).purgeRequestedAt).toBeNull();
+      }
+    });
+
+    it("a second delete answers 409 BILLING_PURGE_IN_PROGRESS and leaves one audit row; Ikaro's own tenant is 403", async () => {
+      const { tenantId, slug } = await seedSuspended(48);
+      await post(deleteUrl(tenantId), { ...BODY, confirmSlug: slug }).expect(202);
+
+      const again = await post(deleteUrl(tenantId), { ...BODY, confirmSlug: slug }).expect(409);
+
+      expect(again.body).toMatchObject({ code: 'BILLING_PURGE_IN_PROGRESS' });
+      expect(await auditRowsOf(tenantId)).toHaveLength(1);
+
+      const ownerId = newTenantId();
+      await seedTenant(ownerId, OWNER_SLUG);
+      await seedSubscription(ownerId, (b) =>
+        b.withSuspension('OPERATOR', new Date(Date.now() - 48 * 3_600_000)),
+      );
+      const refused = await post(deleteUrl(ownerId), { ...BODY, confirmSlug: OWNER_SLUG }).expect(
+        403,
+      );
+      expect(refused.body).toMatchObject({ code: 'BILLING_PURGE_PROTECTED' });
+    });
+
+    it('refuses without both keys (401) and a tenant with no subscription is 404', async () => {
+      const tenantId = newTenantId();
+      await seedTenant(tenantId, `orphan-${tenantId.slice(-12)}`);
+      await request(app.getHttpServer())
+        .post(deleteUrl(tenantId))
+        .set('X-Internal-Key', INTERNAL_KEY)
+        .send({ ...BODY, confirmSlug: 'x' })
+        .expect(401);
+
+      await post(deleteUrl(tenantId), {
+        ...BODY,
+        confirmSlug: `orphan-${tenantId.slice(-12)}`,
+      }).expect(404);
     });
   });
 

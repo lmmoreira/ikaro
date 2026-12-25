@@ -74,8 +74,8 @@ describe('Cross-cutting backend routes — tenant access mapping (M25-S20)', () 
     },
   );
 
-  it('maps the 38 routes of the sixteen controllers', () => {
-    expect(rows).toHaveLength(38);
+  it('maps the 39 routes of the sixteen controllers', () => {
+    expect(rows).toHaveLength(39);
   });
 
   it('keeps the suspended-tenant-ids read explicit on its own handler', () => {

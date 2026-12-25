@@ -1,4 +1,4 @@
-import { OperatorAccountsQuerySchema } from '@ikaro/validation';
+import { BillingDiscardSchema, OperatorAccountsQuerySchema } from '@ikaro/validation';
 import { z } from 'zod';
 
 // The operator routes (M25-S15b, UC-111 / UC-137). `operator` is the person's name, sent by
@@ -15,6 +15,13 @@ const operatorFields = {
 
 export const OperatorActionSchema = z.object(operatorFields);
 export type OperatorActionDto = z.infer<typeof OperatorActionSchema>;
+
+// UC-147, the CLI twin of the owner's delete: the verb's `{ operator, reason }` plus the typed slug.
+export const DeleteTenantSchema = z.object({
+  ...operatorFields,
+  confirmSlug: BillingDiscardSchema.shape.confirmSlug,
+});
+export type DeleteTenantDto = z.infer<typeof DeleteTenantSchema>;
 
 export const ExtendGraceSchema = z.object({
   ...operatorFields,

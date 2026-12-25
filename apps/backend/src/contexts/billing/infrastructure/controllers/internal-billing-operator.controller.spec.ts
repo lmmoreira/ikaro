@@ -1,6 +1,9 @@
 import { TenantPurgeJobBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { InMemoryTenantPurgeWorkRepository } from '../../../../test/infrastructure/in-memory-tenant-purge-work.repository';
+import { OperatorDeleteTenantUseCase } from '../../application/use-cases/operator-delete-tenant.use-case';
+import { TenantPurgeRequesterService } from '../../application/services/tenant-purge-requester.service';
+import { DeleteTenantSchema } from '../../application/dtos/operator-billing.dto';
 import { RetryTenantPurgeUseCase } from '../../application/use-cases/retry-tenant-purge.use-case';
 import { InMemoryTenantPurgeJobRepository } from '../../../../test/repositories/billing/in-memory-tenant-purge-job.repository';
 import { InternalApiGuard } from '../../../../shared/guards/internal-api.guard';
@@ -29,6 +32,7 @@ describe('InternalBillingOperatorController', () => {
   let subscriptions: InMemorySubscriptionRepository;
   let controller: InternalBillingOperatorController;
   let purgeJobs: InMemoryTenantPurgeJobRepository;
+  let platform: InMemoryBillingPlatformPort;
   let audits: InMemoryOperatorAuditRepository;
   let outbox: InMemoryOutboxPublisher;
 
@@ -39,6 +43,7 @@ describe('InternalBillingOperatorController', () => {
     const clock = new AdvanceableClock(NOW);
     purgeJobs = new InMemoryTenantPurgeJobRepository(clock);
     outbox = new InMemoryOutboxPublisher(tx);
+    platform = new InMemoryBillingPlatformPort();
     controller = new InternalBillingOperatorController(
       new SuspendTenantByOperatorUseCase(
         subscriptions,
@@ -61,7 +66,7 @@ describe('InternalBillingOperatorController', () => {
         audits,
         tx,
         clock,
-        new InMemoryBillingPlatformPort(),
+        platform,
         {
           appEnv: 'local',
           platformOwnerSlug: null,
@@ -81,6 +86,18 @@ describe('InternalBillingOperatorController', () => {
         outbox,
         tx,
         clock,
+      ),
+      new OperatorDeleteTenantUseCase(
+        platform,
+        new TenantPurgeRequesterService(
+          subscriptions,
+          purgeJobs,
+          outbox,
+          audits,
+          platform,
+          tx,
+          clock,
+        ),
       ),
     );
   });
@@ -179,5 +196,50 @@ describe('InternalBillingOperatorController', () => {
         InternalBillingOperatorController.prototype.retryTenantPurge,
       ),
     ).toBe(202);
+  });
+
+  it('deleteTenantAccount audits the typed operator, answers 202 and never persists or emits the reason text', async () => {
+    const subscription = new SubscriptionBuilder()
+      .withSuspension('NON_PAYMENT', new Date(NOW.getTime() - 48 * 60 * 60 * 1000))
+      .build();
+    await subscriptions.save(subscription);
+    platform.seed({
+      tenantId: subscription.tenantId,
+      slug: 'acme',
+      countryCode: 'BR',
+      timezone: 'America/Sao_Paulo',
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    });
+    const body = {
+      operator: 'Ana Souza',
+      reason: 'contact maria@example.com',
+      confirmSlug: 'acme',
+    };
+
+    await expect(
+      controller.deleteTenantAccount(subscription.tenantId, body, CORRELATION_ID),
+    ).resolves.toEqual({ purgeJobId: expect.any(String), status: 'REQUESTED' });
+
+    expect(audits.saved).toHaveLength(1);
+    expect(audits.saved[0]).toMatchObject({ action: 'DELETE_TENANT', actor: 'Ana Souza' });
+    expect(audits.saved[0].payload()).toEqual({ reason: 'OPERATOR_REQUEST' });
+    expect(JSON.stringify([audits.saved, outbox.published])).not.toContain('maria@example.com');
+    expect(
+      Reflect.getMetadata(
+        '__httpCode__',
+        InternalBillingOperatorController.prototype.deleteTenantAccount,
+      ),
+    ).toBe(202);
+  });
+
+  it('NEGATIVE: the CLI delete schema requires the operator, the reason and the typed slug', () => {
+    for (const body of [
+      { reason: 'r', confirmSlug: 'acme' },
+      { operator: 'Ana', confirmSlug: 'acme' },
+      { operator: 'Ana', reason: 'r' },
+      { operator: 'Ana', reason: 'x'.repeat(501), confirmSlug: 'acme' },
+    ]) {
+      expect(DeleteTenantSchema.safeParse(body).success).toBe(false);
+    }
   });
 });

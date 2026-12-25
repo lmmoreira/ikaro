@@ -7,36 +7,54 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
+import { TenantEntityBuilder } from '../../../../test/builders/platform';
 import { FailingOnceOutboxPublisher } from '../../../../test/infrastructure/failing-once-outbox-publisher';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
-import { PurgeInProgressError, PurgeNotAllowedError } from '../../domain/errors/purge.errors';
+import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
+import {
+  PurgeInProgressError,
+  PurgeNotAllowedError,
+  SlugConfirmationMismatchError,
+} from '../../domain/errors/purge.errors';
+import { TenantEntity } from '../../../platform/infrastructure/entities/tenant.entity';
+import { OperatorAuditEntity } from '../../infrastructure/entities/operator-audit.entity';
 import { SubscriptionEntity } from '../../infrastructure/entities/subscription.entity';
 import { TenantPurgeJobEntity } from '../../infrastructure/entities/tenant-purge-job.entity';
+import {
+  IOperatorAuditRepository,
+  OPERATOR_AUDIT_REPOSITORY,
+} from '../ports/operator-audit-repository.port';
 import {
   ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY,
 } from '../ports/subscription-repository.port';
-import { RequestTenantPurgeUseCase } from './request-tenant-purge.use-case';
+import { OperatorDeleteTenantUseCase } from './operator-delete-tenant.use-case';
 
 const HOUR_MS = 60 * 60 * 1000;
+const OPERATOR = '0192f5a0-0000-7000-8000-0000000000a1';
 
 // Locks B-R1 and B-Q1 (docs/LOCK_CATALOG.md): the admission reads the subscription under its row
 // lock, so a concurrent request, exemption or payment is ordered against it; the one-open-job
 // unique index is the backstop for a second job.
-describe('RequestTenantPurgeUseCase (integration)', () => {
+describe('OperatorDeleteTenantUseCase (integration)', () => {
   let app: INestApplication;
   let ds: DataSource;
-  let useCase: RequestTenantPurgeUseCase;
+  let useCase: OperatorDeleteTenantUseCase;
+  let audits: IOperatorAuditRepository;
   let txManager: ITransactionManager;
   let subscriptions: ISubscriptionRepository;
   let outbox: FailingOnceOutboxPublisher;
   const tenants: string[] = [];
 
+  const slugOf = (tenantId: string) => `del-${tenantId.slice(-12)}`;
   const seed = async (suspendedHoursAgo = 48): Promise<string> => {
     const tenantId = uuidv7();
     tenants.push(tenantId);
+    await ds
+      .getRepository(TenantEntity)
+      .insert(new TenantEntityBuilder().withId(tenantId).withSlug(slugOf(tenantId)).build());
     await ds.getRepository(SubscriptionEntity).insert(
       new SubscriptionEntityBuilder()
         .withTenantId(tenantId)
@@ -46,7 +64,13 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     return tenantId;
   };
   const request = (tenantId: string) =>
-    useCase.execute({ tenantId, reason: 'OPERATOR_REQUEST', correlationId: 'corr-request' });
+    useCase.execute({
+      tenantId,
+      operator: OPERATOR,
+      confirmSlug: slugOf(tenantId),
+      correlationId: 'corr-request',
+    });
+  const auditsOf = (tenantId: string) => ds.getRepository(OperatorAuditEntity).findBy({ tenantId });
   const outboxRows = (tenantId: string) => findOutboxRows(ds, { tenantIds: [tenantId] });
   const jobsOf = (tenantId: string) => ds.getRepository(TenantPurgeJobEntity).findBy({ tenantId });
   const purgeRequestedAt = async (tenantId: string): Promise<Date | null> =>
@@ -55,13 +79,15 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
   beforeAll(async () => {
     ({ app, ds } = await createBillingIntegrationApp({ failableOutbox: true }));
     outbox = app.get<FailingOnceOutboxPublisher>(OUTBOX_PUBLISHER);
-    useCase = app.get(RequestTenantPurgeUseCase);
+    useCase = app.get(OperatorDeleteTenantUseCase);
+    audits = app.get<IOperatorAuditRepository>(OPERATOR_AUDIT_REPOSITORY);
     txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     subscriptions = app.get<ISubscriptionRepository>(SUBSCRIPTION_REPOSITORY);
   });
 
   afterAll(async () => {
     await deleteOutboxRows(ds, tenants);
+    await ds.query(`DELETE FROM "billing"."operator_audit" WHERE "tenant_id" = ANY($1)`, [tenants]);
     await ds.query(`DELETE FROM "billing"."tenant_purge_steps" WHERE "tenant_id" = ANY($1)`, [
       tenants,
     ]);
@@ -72,6 +98,7 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
       tenants,
     ]);
     await ds.query(`DELETE FROM "billing"."subscriptions" WHERE "tenant_id" = ANY($1)`, [tenants]);
+    await ds.getRepository(TenantEntity).delete(tenants);
     await app.close();
   });
 
@@ -95,7 +122,15 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
         }),
       }),
     ]);
+    expect(await auditsOf(tenantId)).toEqual([
+      expect.objectContaining({
+        actor: OPERATOR,
+        action: 'DELETE_TENANT',
+        payload: { reason: 'OPERATOR_REQUEST' },
+      }),
+    ]);
     // Tenant isolation: nothing happened to another tenant.
+    expect(await auditsOf(bystander)).toHaveLength(0);
     expect(await jobsOf(bystander)).toHaveLength(0);
     expect(await purgeRequestedAt(bystander)).toBeNull();
   });
@@ -110,11 +145,35 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     expect(await jobsOf(tenantId)).toHaveLength(0);
     expect(await purgeRequestedAt(tenantId)).toBeNull();
     expect(await outboxRows(tenantId)).toHaveLength(0);
+    expect(await auditsOf(tenantId)).toHaveLength(0);
 
     await expect(request(tenantId)).resolves.toMatchObject({ status: 'REQUESTED' });
+    expect(await auditsOf(tenantId)).toHaveLength(1);
     expect(await jobsOf(tenantId)).toHaveLength(1);
     expect(await outboxRows(tenantId)).toHaveLength(1);
     expect(await purgeRequestedAt(tenantId)).not.toBeNull();
+  });
+
+  it('rolls the job, purge_requested_at and the outbox row back when the audit insert fails', async () => {
+    const tenantId = await seed();
+    jest.spyOn(audits, 'save').mockRejectedValueOnce(new Error('audit insert failed'));
+
+    await expect(request(tenantId)).rejects.toThrow('audit insert failed');
+
+    expect(await jobsOf(tenantId)).toHaveLength(0);
+    expect(await purgeRequestedAt(tenantId)).toBeNull();
+    expect(await outboxRows(tenantId)).toHaveLength(0);
+    expect(await auditsOf(tenantId)).toHaveLength(0);
+  });
+
+  it('a second delete of the same tenant is refused and leaves exactly one audit row', async () => {
+    const tenantId = await seed();
+    await request(tenantId);
+
+    await expect(request(tenantId)).rejects.toBeInstanceOf(PurgeInProgressError);
+
+    expect(await auditsOf(tenantId)).toHaveLength(1);
+    expect(await jobsOf(tenantId)).toHaveLength(1);
   });
 
   it('two concurrent requests admit exactly one job; the other answers PurgeInProgressError (B-R1, B-Q1)', async () => {
@@ -128,6 +187,7 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     expect(rejected).toHaveLength(1);
     expect(rejected[0].reason).toBeInstanceOf(PurgeInProgressError);
     expect(await jobsOf(tenantId)).toHaveLength(1);
+    expect(await auditsOf(tenantId)).toHaveLength(1);
     expect(
       (await outboxRows(tenantId)).filter((r) => r.eventName === 'TenantPurgeRequested'),
     ).toHaveLength(1);
@@ -177,5 +237,31 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     expect((error as PurgeNotAllowedError).availableAt).toBeInstanceOf(Date);
     expect(await jobsOf(tenantId)).toHaveLength(0);
     expect(await purgeRequestedAt(tenantId)).toBeNull();
+    expect(await auditsOf(tenantId)).toHaveLength(0);
+  });
+
+  it('a wrong typed slug is refused before any lock, with nothing written', async () => {
+    const tenantId = await seed();
+
+    await expect(
+      useCase.execute({ tenantId, operator: OPERATOR, confirmSlug: 'wrong', correlationId: 'c' }),
+    ).rejects.toBeInstanceOf(SlugConfirmationMismatchError);
+
+    expect(await jobsOf(tenantId)).toHaveLength(0);
+    expect(await auditsOf(tenantId)).toHaveLength(0);
+    expect(await purgeRequestedAt(tenantId)).toBeNull();
+  });
+
+  it('a Platform tenant with no subscription is the typed not-found and creates nothing', async () => {
+    const tenantId = uuidv7();
+    tenants.push(tenantId);
+    await ds
+      .getRepository(TenantEntity)
+      .insert(new TenantEntityBuilder().withId(tenantId).withSlug(slugOf(tenantId)).build());
+
+    await expect(request(tenantId)).rejects.toBeInstanceOf(BillingTenantNotFoundError);
+
+    expect(await jobsOf(tenantId)).toHaveLength(0);
+    expect(await auditsOf(tenantId)).toHaveLength(0);
   });
 });

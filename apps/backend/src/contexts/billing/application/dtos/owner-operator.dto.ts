@@ -3,6 +3,7 @@ import {
   ScheduleFeaturePriceVersionSchema,
 } from './feature-price-admin.dto';
 import {
+  OwnerDeleteTenantSchema,
   OwnerExtendGraceSchema,
   OwnerOperatorActionSchema,
   OwnerSetExemptSchema,
@@ -16,6 +17,9 @@ import { CountryCodeSchema } from '../../../../shared/schemas/country-code.schem
 // stripped by these schemas (an object schema drops unknown keys).
 export { OwnerOperatorActionSchema };
 export type OwnerOperatorActionDto = z.infer<typeof OwnerOperatorActionSchema>;
+
+export { OwnerDeleteTenantSchema };
+export type OwnerDeleteTenantDto = z.infer<typeof OwnerDeleteTenantSchema>;
 
 export { OwnerExtendGraceSchema };
 export type OwnerExtendGraceDto = z.infer<typeof OwnerExtendGraceSchema>;

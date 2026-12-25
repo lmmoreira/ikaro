@@ -37,6 +37,8 @@ import {
   OwnerAdjustFeaturePricesDto,
   ListPricesQuerySchema,
   OwnerAdjustFeaturePricesSchema,
+  OwnerDeleteTenantDto,
+  OwnerDeleteTenantSchema,
   OwnerExtendGraceDto,
   OwnerExtendGraceSchema,
   OwnerOperatorActionDto,
@@ -64,6 +66,10 @@ import {
   ListOperatorPricesUseCase,
   ListOperatorPricesUseCaseResult,
 } from '../../application/use-cases/list-operator-prices.use-case';
+import {
+  OperatorDeleteTenantUseCase,
+  OperatorDeleteTenantUseCaseResult,
+} from '../../application/use-cases/operator-delete-tenant.use-case';
 import {
   RetryTenantPurgeUseCase,
   RetryTenantPurgeUseCaseResult,
@@ -115,6 +121,7 @@ export class BillingOwnerOperatorController {
     private readonly adjustFeaturePrices: AdjustFeaturePricesUseCase,
     private readonly scheduleFeaturePriceVersion: ScheduleFeaturePriceVersionUseCase,
     private readonly retryPurge: RetryTenantPurgeUseCase,
+    private readonly deleteTenant: OperatorDeleteTenantUseCase,
   ) {}
 
   @Get('accounts')
@@ -168,6 +175,21 @@ export class BillingOwnerOperatorController {
   ): Promise<SetTenantExemptUseCaseResult> {
     return this.setTenantExempt
       .execute({ tenantId, correlationId, ...dto, operator: this.operator() })
+      .catch(mapBillingError);
+  }
+
+  // UC-147: asks for the erasure of a tenant suspended for at least 24 hours. The typed reason is
+  // validated by the schema and goes no further: only the fixed reason code is audited.
+  // `202`: the erasure runs asynchronously.
+  @Post('accounts/:tenantId/delete')
+  @HttpCode(HttpStatus.ACCEPTED)
+  deleteAccount(
+    @Param('tenantId', CanonicalParseUUIDPipe) tenantId: string,
+    @Body(new ZodValidationPipe(OwnerDeleteTenantSchema)) { confirmSlug }: OwnerDeleteTenantDto,
+    @Headers('x-correlation-id') correlationId: string,
+  ): Promise<OperatorDeleteTenantUseCaseResult> {
+    return this.deleteTenant
+      .execute({ tenantId, confirmSlug, correlationId, operator: this.operator() })
       .catch(mapBillingError);
   }
 
