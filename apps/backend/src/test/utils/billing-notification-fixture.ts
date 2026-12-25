@@ -5,7 +5,7 @@ import { INotificationPlatformPort } from '../../contexts/notification/applicati
 import { INotificationStaffPort } from '../../contexts/notification/application/ports/notification-staff.port';
 import { INotificationTemplateRepository } from '../../contexts/notification/application/ports/notification-template-repository.port';
 import { PLATFORM_SCOPED_TEMPLATE_KEYS } from '../../contexts/notification/domain/notification-template-key.mapping';
-import { JsonLocalizationAdapter } from '../../contexts/notification/infrastructure/adapters/json-localization.adapter';
+import { JsonLocalizationAdapter } from '../../contexts/notification/infrastructure/localization/json-localization.adapter';
 import { IApplicationConfig } from '../../shared/ports/application-config.port';
 import { IInboxRepository } from '../../shared/ports/inbox.port';
 import { ITransactionManager } from '../../shared/ports/transaction-manager.port';

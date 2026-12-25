@@ -7,7 +7,7 @@ import {
 } from '../../domain/hotsite-config.aggregate';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { HotsiteImagePromotionService } from './hotsite-image-promotion.service';
-import { PackageTemplateCatalogueAdapter } from '../../infrastructure/adapters/package-template-catalogue.adapter';
+import { PackageTemplateCatalogueAdapter } from '../../infrastructure/package-template-catalogue/package-template-catalogue.adapter';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';

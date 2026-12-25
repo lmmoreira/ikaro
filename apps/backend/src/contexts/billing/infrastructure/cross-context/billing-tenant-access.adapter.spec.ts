@@ -10,18 +10,18 @@ import { ListPurgingTenantIdsUseCase } from '../../application/use-cases/list-pu
 import { ListSuspendedTenantIdsUseCase } from '../../application/use-cases/list-suspended-tenant-ids.use-case';
 import { ListTenantIdsNotEntitledToUseCase } from '../../application/use-cases/list-tenant-ids-not-entitled-to.use-case';
 import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
-import { TenantAccessAdapter } from './tenant-access.adapter';
+import { BillingTenantAccessAdapter } from './billing-tenant-access.adapter';
 
 const NOW = new Date('2026-11-12T12:00:00.000Z');
 
-describe('TenantAccessAdapter', () => {
+describe('BillingTenantAccessAdapter', () => {
   let subscriptions: InMemorySubscriptionRepository;
-  let adapter: TenantAccessAdapter;
+  let adapter: BillingTenantAccessAdapter;
 
   beforeEach(() => {
     subscriptions = new InMemorySubscriptionRepository();
     const clock = new AdvanceableClock(NOW);
-    adapter = new TenantAccessAdapter(
+    adapter = new BillingTenantAccessAdapter(
       new GetTenantAccessUseCase(subscriptions, new InMemoryBillingPlatformPort(), clock),
       new GetBookableUntilUseCase(subscriptions, clock),
       new ListSuspendedTenantIdsUseCase(subscriptions),

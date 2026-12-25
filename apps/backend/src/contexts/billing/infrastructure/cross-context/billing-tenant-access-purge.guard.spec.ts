@@ -14,7 +14,7 @@ import { GetTenantAccessUseCase } from '../../application/use-cases/get-tenant-a
 import { ListPurgingTenantIdsUseCase } from '../../application/use-cases/list-purging-tenant-ids.use-case';
 import { ListSuspendedTenantIdsUseCase } from '../../application/use-cases/list-suspended-tenant-ids.use-case';
 import { ListTenantIdsNotEntitledToUseCase } from '../../application/use-cases/list-tenant-ids-not-entitled-to.use-case';
-import { TenantAccessAdapter } from './tenant-access.adapter';
+import { BillingTenantAccessAdapter } from './billing-tenant-access.adapter';
 
 const NOW = new Date('2026-12-14T12:00:00.000Z');
 const ROLES: Array<ActorRole | undefined> = ['MANAGER', 'STAFF', 'CUSTOMER', undefined];
@@ -48,13 +48,13 @@ function contextFor(
 describe('TenantAccessGuard over a tenant with a purge requested', () => {
   let subscriptions: InMemorySubscriptionRepository;
   let guard: TenantAccessGuard;
-  let adapter: TenantAccessAdapter;
+  let adapter: BillingTenantAccessAdapter;
 
   beforeEach(() => {
     subscriptions = new InMemorySubscriptionRepository();
     const clock = new AdvanceableClock(NOW);
     // The platform knows no tenant: the root is deleted, and asking for it would throw not-found.
-    adapter = new TenantAccessAdapter(
+    adapter = new BillingTenantAccessAdapter(
       new GetTenantAccessUseCase(subscriptions, new InMemoryBillingPlatformPort(), clock),
       new GetBookableUntilUseCase(subscriptions, clock),
       new ListSuspendedTenantIdsUseCase(subscriptions),

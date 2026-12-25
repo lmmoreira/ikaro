@@ -19,7 +19,7 @@ import { DeleteHotsiteImageUseCase } from '../../application/use-cases/delete-ho
 import { DeleteHotsiteImageSchema } from '../../application/dtos/delete-hotsite-image.dto';
 import { HotsiteContentReader } from '../../application/services/hotsite-content-reader.service';
 import { HotsiteImagePromotionService } from '../../application/services/hotsite-image-promotion.service';
-import { PackageTemplateCatalogueAdapter } from '../adapters/package-template-catalogue.adapter';
+import { PackageTemplateCatalogueAdapter } from '../package-template-catalogue/package-template-catalogue.adapter';
 import { GetHotsiteContentUseCase } from '../../application/use-cases/get-hotsite-content.use-case';
 import { UpdateHotsiteContentUseCase } from '../../application/use-cases/update-hotsite-content.use-case';
 import { PublishHotsiteUseCase } from '../../application/use-cases/publish-hotsite.use-case';

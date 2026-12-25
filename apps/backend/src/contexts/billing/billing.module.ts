@@ -49,7 +49,7 @@ import { GetTenantAccessUseCase } from './application/use-cases/get-tenant-acces
 import { ListPurgingTenantIdsUseCase } from './application/use-cases/list-purging-tenant-ids.use-case';
 import { ListSuspendedTenantIdsUseCase } from './application/use-cases/list-suspended-tenant-ids.use-case';
 import { ListTenantIdsNotEntitledToUseCase } from './application/use-cases/list-tenant-ids-not-entitled-to.use-case';
-import { TenantAccessAdapter } from './infrastructure/adapters/tenant-access.adapter';
+import { BillingTenantAccessAdapter } from './infrastructure/cross-context/billing-tenant-access.adapter';
 import { BillingBookingAdapter } from './infrastructure/cross-context/billing-booking.adapter';
 import { BillingPlatformAdapter } from './infrastructure/cross-context/billing-platform.adapter';
 import { ExtendGraceUseCase } from './application/use-cases/extend-grace.use-case';
@@ -195,7 +195,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ListSuspendedTenantIdsUseCase,
     ListPurgingTenantIdsUseCase,
     ListTenantIdsNotEntitledToUseCase,
-    { provide: TENANT_ACCESS_PORT, useClass: TenantAccessAdapter },
+    { provide: TENANT_ACCESS_PORT, useClass: BillingTenantAccessAdapter },
     CreateTrialSubscriptionUseCase,
     TenantProvisionedBillingHandler,
     SuspendTenantByOperatorUseCase,

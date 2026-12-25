@@ -63,7 +63,7 @@ Three choices to internalize. It takes an explicit `tenantId`, because a cron ha
   }
 ```
 
-The `TenantAccessAdapter` itself says it "holds no cache of its own", so every reader of the subscription gets the cache, and every writer evicts it with no cache code. TTLs are asymmetric because a suspension is rare (seeing it five minutes late on another instance is fine) while a reinstatement is the moment someone is waiting. Eviction runs `scheduleAfterCommit`: invalidating inside the transaction would let another request refill the cache with the old row before the commit lands. Only a *present* subscription is cached, so the provisioning window ends exactly on time.
+The `BillingTenantAccessAdapter` itself says it "holds no cache of its own", so every reader of the subscription gets the cache, and every writer evicts it with no cache code. TTLs are asymmetric because a suspension is rare (seeing it five minutes late on another instance is fine) while a reinstatement is the moment someone is waiting. Eviction runs `scheduleAfterCommit`: invalidating inside the transaction would let another request refill the cache with the old row before the commit lands. Only a *present* subscription is cached, so the provisioning window ends exactly on time.
 
 ### One table, one evaluator
 

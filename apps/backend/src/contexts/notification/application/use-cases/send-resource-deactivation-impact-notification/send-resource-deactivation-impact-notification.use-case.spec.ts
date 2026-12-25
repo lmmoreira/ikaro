@@ -6,7 +6,7 @@ import { InMemoryNotificationPlatformPort } from '../../../../../test/infrastruc
 import { InMemoryNotificationStaffPort } from '../../../../../test/infrastructure/in-memory-notification-staff.port';
 import { InMemoryNotificationTemplateRepository } from '../../../../../test/repositories/notification/in-memory-notification-template.repository';
 import { InMemoryTransactionManager } from '../../../../../test/infrastructure/in-memory-transaction-manager';
-import { JsonLocalizationAdapter } from '../../../infrastructure/adapters/json-localization.adapter';
+import { JsonLocalizationAdapter } from '../../../infrastructure/localization/json-localization.adapter';
 import { NotificationTemplate } from '../../../domain/notification-template.aggregate';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import {

@@ -35,7 +35,7 @@ import { NotificationCustomerAdapter } from './infrastructure/cross-context/noti
 import { NotificationBookingAdapter } from './infrastructure/cross-context/notification-booking.adapter';
 import { NotificationStaffAdapter } from './infrastructure/cross-context/notification-staff.adapter';
 import { NotificationPlatformAdapter } from './infrastructure/cross-context/notification-platform.adapter';
-import { JsonLocalizationAdapter } from './infrastructure/adapters/json-localization.adapter';
+import { JsonLocalizationAdapter } from './infrastructure/localization/json-localization.adapter';
 import { DELIVERY_CHANNEL } from './application/ports/delivery-channel.port';
 import { EMAIL_SENDER } from './application/ports/email-sender.port';
 import { MailhogEmailAdapter } from './infrastructure/delivery/mailhog-email.adapter';

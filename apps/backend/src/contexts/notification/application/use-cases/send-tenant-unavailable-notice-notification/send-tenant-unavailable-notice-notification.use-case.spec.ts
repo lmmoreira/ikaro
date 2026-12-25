@@ -8,7 +8,7 @@ import { InMemoryTransactionManager } from '../../../../../test/infrastructure/i
 import { InMemoryNotificationLogRepository } from '../../../../../test/repositories/notification/in-memory-notification-log.repository';
 import { InMemoryNotificationTemplateRepository } from '../../../../../test/repositories/notification/in-memory-notification-template.repository';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
-import { JsonLocalizationAdapter } from '../../../infrastructure/adapters/json-localization.adapter';
+import { JsonLocalizationAdapter } from '../../../infrastructure/localization/json-localization.adapter';
 import { SendTenantUnavailableNoticeNotificationUseCase } from './send-tenant-unavailable-notice-notification.use-case';
 
 const TENANT_ID = 'aaaaaaaa-0000-4000-8000-000000002801';

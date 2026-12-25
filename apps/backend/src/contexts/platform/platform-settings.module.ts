@@ -17,7 +17,7 @@ import { GetTenantBusinessHoursForUpdateUseCase } from './application/use-cases/
 import { PLATFORM_OWNER_POLICY, PlatformOwnerPolicy } from './domain/platform-owner.policy';
 import { HotsiteConfigEntity } from './infrastructure/entities/hotsite-config.entity';
 import { TenantEntity } from './infrastructure/entities/tenant.entity';
-import { FrontendRevalidationAdapter } from './infrastructure/adapters/frontend-revalidation.adapter';
+import { FrontendRevalidationAdapter } from './infrastructure/frontend-revalidation/frontend-revalidation.adapter';
 import { PlatformTenantDirectoryAdapter } from './infrastructure/cross-context/platform-tenant-directory.adapter';
 import { PlatformTenantSettingsAdapter } from './infrastructure/cross-context/platform-tenant-settings.adapter';
 import { CachingTenantRepository } from './infrastructure/repositories/caching-tenant.repository';

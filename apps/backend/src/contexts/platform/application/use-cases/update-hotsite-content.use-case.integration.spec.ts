@@ -9,7 +9,7 @@ import { PlatformOwnerPolicy } from '../../domain/platform-owner.policy';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
 import { HotsiteImagePromotionService } from '../services/hotsite-image-promotion.service';
-import { PackageTemplateCatalogueAdapter } from '../../infrastructure/adapters/package-template-catalogue.adapter';
+import { PackageTemplateCatalogueAdapter } from '../../infrastructure/package-template-catalogue/package-template-catalogue.adapter';
 import { HotsiteConfigEntity } from '../../infrastructure/entities/hotsite-config.entity';
 import { LeadFormConfigEntity } from '../../infrastructure/entities/lead-form-config.entity';
 import { TenantEntity } from '../../infrastructure/entities/tenant.entity';
