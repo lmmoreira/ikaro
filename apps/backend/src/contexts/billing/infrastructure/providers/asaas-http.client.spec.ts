@@ -1,8 +1,5 @@
 import { Response as UndiciResponse } from 'undici';
-import {
-  GET_RESILIENT_DISPATCHER,
-  POST_RESILIENT_DISPATCHER,
-} from '../../../../shared/utils/resilient-dispatchers';
+import { createResilientDispatchers } from '../../../../shared/utils/resilient-dispatchers';
 import { ProviderRequestError } from '../../domain/errors/billing-provider.errors';
 import { AsaasStub } from './asaas-recorded-fixtures';
 import {
@@ -77,7 +74,12 @@ describe('AsaasHttpClient', () => {
       .on('GET', '/payments/p1', { status: 200, body: {} })
       .on('PUT', '/customers/c1', { status: 200, body: {} })
       .on('DELETE', '/payments/p1', { status: 200, body: {} });
-    const client = clientOver(stub);
+    const dispatchers = createResilientDispatchers({ maxConnections: 1 });
+    const client = new AsaasHttpClient(
+      { apiKey: API_KEY, baseUrl: ASAAS_SANDBOX_BASE_URL },
+      stub.fetch,
+      dispatchers,
+    );
 
     await client.request('POST', '/payments', { body: {} });
     await client.request('GET', '/payments/p1');
@@ -85,11 +87,29 @@ describe('AsaasHttpClient', () => {
     await client.request('DELETE', '/payments/p1');
 
     expect(stub.calls.map((call) => call.dispatcher)).toEqual([
-      POST_RESILIENT_DISPATCHER,
-      GET_RESILIENT_DISPATCHER,
-      GET_RESILIENT_DISPATCHER,
-      GET_RESILIENT_DISPATCHER,
+      dispatchers.post,
+      dispatchers.get,
+      dispatchers.get,
+      dispatchers.get,
     ]);
+  });
+
+  it('builds its own capped dispatchers when none are injected, never sharing another client’s', async () => {
+    const stub = new AsaasStub().on('GET', '/payments/p1', { status: 200, body: {} });
+    const first = new AsaasHttpClient(
+      { apiKey: API_KEY, baseUrl: ASAAS_SANDBOX_BASE_URL },
+      stub.fetch,
+    );
+    const second = new AsaasHttpClient(
+      { apiKey: API_KEY, baseUrl: ASAAS_SANDBOX_BASE_URL },
+      stub.fetch,
+    );
+
+    await first.request('GET', '/payments/p1');
+    await second.request('GET', '/payments/p1');
+
+    expect(stub.calls[0].dispatcher).toBeDefined();
+    expect(stub.calls[0].dispatcher).not.toBe(stub.calls[1].dispatcher);
   });
 
   it.each([500, 502, 429, 401])('answers a retryable error for status %s', async (status) => {

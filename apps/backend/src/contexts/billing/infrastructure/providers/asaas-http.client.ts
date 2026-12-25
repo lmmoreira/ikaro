@@ -1,12 +1,21 @@
 import { fetch as undiciFetch, type RequestInit } from 'undici';
 import { ProviderRequestError } from '../../domain/errors/billing-provider.errors';
 import {
-  GET_RESILIENT_DISPATCHER,
-  POST_RESILIENT_DISPATCHER,
+  createResilientDispatchers,
+  type ResilientDispatchers,
 } from '../../../../shared/utils/resilient-dispatchers';
 
 export const ASAAS_SANDBOX_BASE_URL = 'https://api-sandbox.asaas.com/v3';
 export const ASAAS_LIVE_BASE_URL = 'https://api.asaas.com/v3';
+
+/**
+ * The most calls in flight to Asaas from one instance: a bulkhead, so a burst (many tenants purged
+ * at once, a sweep) queues here, bounded by each call's own timeout, instead of reaching Asaas
+ * above its limit of 50 concurrent GETs (docs/ASAAS_PROVIDER.md A13). Below that limit on purpose:
+ * every Cloud Run instance has its own pool, so the account-wide ceiling is this times the
+ * instances.
+ */
+export const ASAAS_MAX_CONNECTIONS = 40;
 
 /**
  * Every provider call ends within this budget. The reconcile job (M26-S07) stops starting reads
@@ -54,6 +63,10 @@ export class AsaasHttpClient {
   constructor(
     private readonly config: AsaasHttpConfig,
     private readonly fetchFn: typeof undiciFetch = undiciFetch,
+    // Its own agent, so the cap and the retry numbers are Asaas's alone.
+    private readonly dispatchers: ResilientDispatchers = createResilientDispatchers({
+      maxConnections: ASAAS_MAX_CONNECTIONS,
+    }),
   ) {}
 
   async request(
@@ -72,7 +85,7 @@ export class AsaasHttpClient {
       },
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
       signal: AbortSignal.timeout(ASAAS_REQUEST_TIMEOUT_MS),
-      dispatcher: method === 'POST' ? POST_RESILIENT_DISPATCHER : GET_RESILIENT_DISPATCHER,
+      dispatcher: method === 'POST' ? this.dispatchers.post : this.dispatchers.get,
     };
 
     let response;
