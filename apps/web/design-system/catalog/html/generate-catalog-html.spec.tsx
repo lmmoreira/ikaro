@@ -119,7 +119,7 @@ describe('generated catalog HTML', () => {
     const open =
       renderCatalogFiles().find((file) => file.path === 'select/open.html')?.content ?? '';
     expect(open).toContain('role="listbox"');
-    expect((open.match(/role="option"/g) ?? []).length).toBe(3);
+    expect(open.match(/role="option"/g) ?? []).toHaveLength(3);
     expect(open).not.toMatch(/\sstyle="/);
   });
 
