@@ -157,7 +157,10 @@ describe('OperatorDeleteTenantUseCase', () => {
 
   it('refuses a tenant suspended 23 h 59 and admits one suspended exactly 24 h, and writes nothing for the refusal', async () => {
     const young = await suspendedFor(24 - 1 / 60);
-    await expect(del(young.tenantId)).rejects.toBeInstanceOf(PurgeNotAllowedError);
+    const refusal = await del(young.tenantId).catch((caught: unknown) => caught);
+    expect(refusal).toBeInstanceOf(PurgeNotAllowedError);
+    // suspended one minute short of 24 h: it becomes eligible one minute from now
+    expect((refusal as PurgeNotAllowedError).availableAt).toEqual(new Date(NOW.getTime() + 60_000));
     expect(young.purgeRequestedAt).toBeNull();
     expectNothingWritten();
 
