@@ -33,7 +33,7 @@ const entryModules = import.meta.glob<{ entry: { htmlEquivalent?: string } }>(
 // instead (docs/DESIGN_SYSTEM.md § 9. Governance). `black` is left out on purpose: the overlay
 // scrim is `bg-black/50`, a dimming layer, not a palette colour.
 const PALETTE_CLASS =
-  /(?:^|[\s'"`])((?:[a-z-]+:)*(?:bg|text|border|ring|divide|fill|stroke|outline)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}|white)\b)/g;
+  /(?:^|[\s'"`])((?:[^\s'"`:]+:)*(?:bg|text|border(?:-[trblxyse])?|ring|divide|fill|stroke|outline)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}|white)\b)/g;
 
 function paletteClasses(source: string): string[] {
   return [...source.matchAll(PALETTE_CLASS)].map((match) => match[1]);
@@ -160,6 +160,19 @@ describe('the component catalog', () => {
       expect(
         paletteClasses("cn('border-red-200 bg-white hover:bg-red-50 bg-black/50 bg-primary')"),
       ).toEqual(['border-red-200', 'bg-white', 'hover:bg-red-50']);
+    });
+
+    it('sees a palette class behind a bracketed variant or on one side (negative control)', () => {
+      expect(
+        paletteClasses(
+          "cn('aria-[invalid=true]:bg-red-50 [&>svg]:text-gray-500 data-[state=checked]:bg-white border-t-gray-200')",
+        ),
+      ).toEqual([
+        'aria-[invalid=true]:bg-red-50',
+        '[&>svg]:text-gray-500',
+        'data-[state=checked]:bg-white',
+        'border-t-gray-200',
+      ]);
     });
   });
 

@@ -88,4 +88,14 @@ describe('FileDropzone', () => {
       'has-[input:disabled]:opacity-50',
     );
   });
+
+  it('keeps the invalid cue on hover and focus', () => {
+    render(<FileDropzone title="Click to add" invalid data-testid="drop-input" />);
+
+    expect(screen.getByTestId('drop-input').closest('label')).toHaveClass(
+      'hover:border-destructive',
+      'hover:bg-destructive-tint',
+      'focus-within:border-destructive',
+    );
+  });
 });

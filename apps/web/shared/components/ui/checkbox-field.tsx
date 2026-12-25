@@ -55,12 +55,12 @@ export const CheckboxField = React.forwardRef<HTMLInputElement, CheckboxFieldPro
           ref={ref}
           {...props}
           // The name is the label text alone; the hint and the trailing value describe it.
-          aria-labelledby={labelId}
+          aria-labelledby={props['aria-labelledby'] ?? (props['aria-label'] ? undefined : labelId)}
           aria-describedby={
             [
               props['aria-describedby'],
               hint ? hintId : undefined,
-              trailing === undefined ? undefined : trailingId,
+              trailing == null ? undefined : trailingId,
             ]
               .filter(Boolean)
               .join(' ') || undefined
@@ -76,7 +76,7 @@ export const CheckboxField = React.forwardRef<HTMLInputElement, CheckboxFieldPro
             </span>
           ) : null}
         </span>
-        {trailing === undefined ? null : (
+        {trailing == null ? null : (
           <span
             id={trailingId}
             className="text-[0.6875rem] font-bold text-muted-foreground group-has-[input:disabled]:opacity-50"

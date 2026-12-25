@@ -141,6 +141,14 @@ describe('generated catalog HTML', () => {
       expect(html).toContain('role="listbox"');
     });
 
+    it('keeps a stray style inside the popper wrapper too', () => {
+      const html = capture(
+        '<div data-radix-popper-content-wrapper="" style="position: fixed;"><div style="color:red;">x</div></div>',
+      );
+      expect(html).toMatch(/\sstyle="color:red;"/);
+      expect(html).not.toMatch(/position: fixed/);
+    });
+
     it('keeps a style that is not Radix scaffolding, so the generated-HTML check still fails on it', () => {
       const html = capture('<p style="color:red">x</p>');
       expect(html).toMatch(/\sstyle="color:red"/);

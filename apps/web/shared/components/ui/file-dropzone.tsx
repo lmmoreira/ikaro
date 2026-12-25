@@ -29,7 +29,7 @@ export function FileDropzone({
       className={cn(
         'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-input bg-background px-6 py-8 text-center transition hover:border-ring hover:bg-accent focus-within:border-ring focus-within:outline-hidden focus-within:ring-1 focus-within:ring-ring has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50',
         invalid &&
-          `${FIELD_INVALID_CLASS} focus-within:border-destructive focus-within:ring-destructive`,
+          `${FIELD_INVALID_CLASS} hover:border-destructive hover:bg-destructive-tint focus-within:border-destructive focus-within:ring-destructive`,
         className,
       )}
     >

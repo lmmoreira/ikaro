@@ -167,4 +167,12 @@ describe('NumberInput', () => {
 
     expect(screen.getByRole('spinbutton', { name: 'Duration' })).toHaveFocus();
   });
+
+  it('fills the box with the muted token while the input is read-only', () => {
+    render(<NumberInput unit="min" readOnly defaultValue={30} aria-label="Locked" />);
+
+    expect(screen.getByRole('spinbutton', { name: 'Locked' }).parentElement).toHaveClass(
+      'has-[input:read-only]:bg-muted',
+    );
+  });
 });

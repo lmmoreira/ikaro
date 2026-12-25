@@ -110,4 +110,12 @@ describe('RadioField', () => {
 
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('keeps a caller-provided aria-label as the name and renders no trailing span for null', () => {
+    render(<RadioField label="Visible" aria-label="Explicit" trailing={null} onChange={vi.fn()} />);
+
+    const radio = screen.getByRole('radio', { name: 'Explicit' });
+    expect(radio).not.toHaveAttribute('aria-labelledby');
+    expect(radio).not.toHaveAttribute('aria-describedby');
+  });
 });

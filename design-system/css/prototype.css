@@ -3182,6 +3182,9 @@
     .hover\:border-border-strong:hover {
       border-color: var(--border-strong);
     }
+    .hover\:border-destructive:hover {
+      border-color: var(--destructive);
+    }
     .hover\:border-ring:hover {
       border-color: var(--ring);
     }

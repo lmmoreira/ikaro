@@ -113,4 +113,14 @@ describe('CheckboxField', () => {
     expect(container.querySelectorAll('input')).toHaveLength(1);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('keeps a caller-provided aria-label as the name and renders no trailing span for null', () => {
+    render(
+      <CheckboxField label="Visible" aria-label="Explicit" trailing={null} onChange={vi.fn()} />,
+    );
+
+    const box = screen.getByRole('checkbox', { name: 'Explicit' });
+    expect(box).not.toHaveAttribute('aria-labelledby');
+    expect(box).not.toHaveAttribute('aria-describedby');
+  });
 });
