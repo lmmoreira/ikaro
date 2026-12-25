@@ -21,7 +21,7 @@ export function ManagerSuspendedNotice({
 
   return (
     <main
-      className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-6 py-16 text-center"
+      className="flex min-h-screen flex-col items-center justify-center bg-surface-app px-6 py-16 text-center"
       data-testid="manager-suspended-notice"
     >
       <div className="w-full max-w-sm">

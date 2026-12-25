@@ -7,10 +7,9 @@ import { useTranslations } from 'next-intl';
 import { submitBookingInfoAsCustomer } from '@/features/booking/api/customer';
 import { Button } from '@/shared/components/ui/button';
 import { Card } from '@/shared/components/ui/card';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import type { FeedbackModel } from '@/shared/components/ui/feedback-message';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
-import { cn } from '@/shared/utils/cn';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { useCustomerLeaveGuard } from '../use-customer-leave-guard';
 import { CustomerPhotoUpload } from './CustomerPhotoUpload';
@@ -166,7 +165,7 @@ export function InfoSubmitForm({
               onChange={(event) => controller.changeMessage(event.target.value)}
               disabled={controller.isSubmitting}
               rows={4}
-              className={cn('mt-1.5', responseError && FIELD_INVALID_CLASS)}
+              className="mt-1.5"
               {...form.fieldProps('response')}
             />
             {responseError && (

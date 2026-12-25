@@ -2,8 +2,7 @@
 
 import { NumberInput } from '@/shared/components/ui/number-input';
 import { Label } from '@/shared/components/ui/label';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
-import { cn } from '@/shared/utils/cn';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import {
   parseNullableNumber,
   toNumberInput,
@@ -56,7 +55,6 @@ export function PolicyNumberField({
         value={toNumberInput(value)}
         onChange={(event) => onChange(parseNullableNumber(event.target.value))}
         {...fields.fieldProps(name)}
-        className={cn(message && FIELD_INVALID_CLASS)}
       />
       <FieldFeedback id={fields.fieldErrorId(name)}>{message}</FieldFeedback>
     </div>

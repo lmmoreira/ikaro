@@ -35,7 +35,9 @@ function CustomerRow({
         data-testid="customer-row"
         data-customer-id={customer.customerId}
         className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${
-          selected ? 'border-blue-500 bg-blue-50/60' : 'border-gray-200 bg-white hover:bg-gray-50'
+          selected
+            ? 'border-blue-500 bg-blue-50/60'
+            : 'border-gray-200 bg-white hover:bg-surface-panel'
         }`}
       >
         <Radio name="chosen-customer" className="sr-only" checked={selected} onChange={onSelect} />

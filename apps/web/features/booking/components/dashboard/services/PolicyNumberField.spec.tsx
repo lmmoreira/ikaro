@@ -50,14 +50,14 @@ describe('PolicyNumberField', () => {
   it('shows its unit after the number, so the label no longer carries it', () => {
     renderField(NO_FIELD_BINDINGS);
 
-    expect(screen.getByText('min')).toHaveClass('right-3');
+    expect(screen.getByLabelText('Duração mínima').nextElementSibling).toHaveTextContent('min');
     expect(screen.getByLabelText('Duração mínima')).toHaveAccessibleDescription('min');
   });
 
   it('puts a currency symbol before the number (prefix)', () => {
     renderField(NO_FIELD_BINDINGS, vi.fn(), null, { unit: 'R$', unitPosition: 'prefix' });
 
-    expect(screen.getByText('R$')).toHaveClass('left-3');
+    expect(screen.getByText('R$').nextElementSibling).toBe(screen.getByLabelText('Duração mínima'));
   });
 
   it('marks the input invalid and shows the message it is described by', () => {
@@ -66,7 +66,6 @@ describe('PolicyNumberField', () => {
     const input = screen.getByTestId('policy-duration-min');
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input.getAttribute('aria-describedby')).toContain('durationMinMinutes-error');
-    expect(input).toHaveClass('border-red-600');
     expect(screen.getByText('Informe a duração mínima.')).toHaveAttribute(
       'id',
       'durationMinMinutes-error',

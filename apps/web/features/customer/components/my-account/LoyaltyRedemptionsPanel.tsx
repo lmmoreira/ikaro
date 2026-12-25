@@ -61,7 +61,7 @@ export function LoyaltyRedemptionsPanel({
                     `/${tenantSlug}/my-account/loyalty`,
                   )}
                   data-testid="loyalty-redemption-row"
-                  className={`${rowClassName} transition-colors hover:bg-gray-50`}
+                  className={`${rowClassName} transition-colors hover:bg-surface-panel`}
                 >
                   {rowContent}
                 </Link>

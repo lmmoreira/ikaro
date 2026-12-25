@@ -118,6 +118,28 @@ describe('SchedulingExceptionRow', () => {
     expect(h.onToggleSelected).toHaveBeenCalledWith('exc-9');
   });
 
+  it('wraps the checkbox in a 24 px label target that toggles once and does not open the card link', async () => {
+    const user = userEvent.setup();
+    const h = handlers();
+    renderWithIntl(
+      <SchedulingExceptionRow item={makeSchedulingException({ id: 'exc-9' })} {...h} />,
+    );
+    const checkbox = screen.getByRole('checkbox', { name: 'Selecionar a reserva de João Silva' });
+    const target = checkbox.closest('label');
+    const link = screen.getByRole('link', { name: 'Ver detalhes do agendamento de João Silva' });
+    const linkClick = vi.fn();
+    link.addEventListener('click', linkClick);
+
+    expect(target).toHaveClass('size-6');
+    expect(link).not.toContainElement(target);
+
+    await user.click(target as HTMLElement);
+
+    expect(h.onToggleSelected).toHaveBeenCalledTimes(1);
+    expect(h.onToggleSelected).toHaveBeenCalledWith('exc-9');
+    expect(linkClick).not.toHaveBeenCalled();
+  });
+
   it('reflects the selected state on the card and the checkbox', () => {
     renderWithIntl(
       <SchedulingExceptionRow item={makeSchedulingException()} selected {...handlers()} />,

@@ -47,4 +47,14 @@ describe('SwitchField', () => {
 
     expect(screen.getByText('Ativo')).toBeInTheDocument();
   });
+
+  it('draws the panel, the on track and the off track on tokens', () => {
+    const { rerender } = render(<SwitchField checked={false} onChange={vi.fn()} label="Ativo" />);
+
+    const track = (): Element => screen.getByRole('switch').lastElementChild as Element;
+    expect(screen.getByRole('switch')).toHaveClass('bg-surface-panel', 'hover:bg-muted');
+    expect(track()).toHaveClass('bg-muted-foreground');
+    rerender(<SwitchField checked onChange={vi.fn()} label="Ativo" />);
+    expect(track()).toHaveClass('bg-primary');
+  });
 });

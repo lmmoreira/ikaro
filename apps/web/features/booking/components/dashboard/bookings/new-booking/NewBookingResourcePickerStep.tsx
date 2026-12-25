@@ -86,7 +86,7 @@ function PickerSection({
               className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 focus-within:ring-2 focus-within:ring-blue-200 ${
                 checked
                   ? 'border-blue-500 bg-blue-50/60'
-                  : 'border-gray-200 bg-white hover:bg-gray-50'
+                  : 'border-gray-200 bg-white hover:bg-surface-panel'
               }`}
             >
               <Radio

@@ -28,7 +28,7 @@ export function HomeCountTile({
 }: HomeCountTileProps): React.JSX.Element {
   return (
     <Link href={href} className="group block rounded-xl">
-      <Card className="flex items-center gap-3 rounded-xl border-gray-100 bg-white p-3.5 group-hover:bg-gray-50">
+      <Card className="flex items-center gap-3 rounded-xl border-gray-100 bg-white p-3.5 group-hover:bg-surface-panel">
         <div
           className={cn(
             'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',

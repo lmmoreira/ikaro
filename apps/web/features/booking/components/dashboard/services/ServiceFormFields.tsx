@@ -6,9 +6,8 @@ import { Label } from '@/shared/components/ui/label';
 import { Textarea } from '@/shared/components/ui/textarea';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
-import { cn } from '@/shared/utils/cn';
 import { ServicePickupSwitch } from './ServicePickupSwitch';
 import { ServicePriceDurationFields } from './ServicePriceDurationFields';
 
@@ -75,7 +74,6 @@ export function ServiceFormFields({
             maxLength={100}
             placeholder={t('createNamePlaceholder')}
             {...fieldProps('name')}
-            className={cn(fieldErrors.name && FIELD_INVALID_CLASS)}
           />
           <FieldFeedback id={fieldErrorId('name')}>{fieldErrors.name}</FieldFeedback>
         </div>
@@ -90,7 +88,7 @@ export function ServiceFormFields({
             maxLength={500}
             placeholder={t('createDescriptionPlaceholder')}
             {...fieldProps('description')}
-            className={cn('min-h-24', fieldErrors.description && FIELD_INVALID_CLASS)}
+            className="min-h-24"
           />
           <FieldFeedback id={fieldErrorId('description')}>{fieldErrors.description}</FieldFeedback>
         </div>
@@ -122,7 +120,6 @@ export function ServiceFormFields({
                 ? fieldErrorId('loyaltyPointsValue')
                 : 'service-points-hint'
             }
-            className={cn(fieldErrors.loyaltyPointsValue && FIELD_INVALID_CLASS)}
           />
           <FieldFeedback id={fieldErrorId('loyaltyPointsValue')}>
             {fieldErrors.loyaltyPointsValue}

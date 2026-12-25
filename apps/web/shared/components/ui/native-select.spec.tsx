@@ -71,7 +71,12 @@ describe('NativeSelect', () => {
     const select = screen.getByRole('combobox');
     expect(select).toBeDisabled();
     expect(select).toHaveAttribute('aria-invalid', 'true');
-    expect(select).toHaveClass('aria-[invalid=true]:border-red-500');
+    expect(select).toHaveClass(
+      'aria-[invalid=true]:border-destructive',
+      'aria-[invalid=true]:bg-destructive-tint',
+      'aria-[invalid=true]:ring-destructive',
+      'focus:outline-hidden',
+    );
   });
 
   it('has no accessibility violations', async () => {

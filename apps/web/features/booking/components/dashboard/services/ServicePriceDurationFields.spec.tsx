@@ -45,7 +45,6 @@ describe('ServicePriceDurationFields', () => {
 
     const input = screen.getByTestId('service-price-input');
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveClass('ring-red-600');
     const describedBy = (input.getAttribute('aria-describedby') ?? '').split(' ')[0];
     expect(document.getElementById(describedBy)).toHaveTextContent('Preço inválido');
     expect(document.getElementById('service-price-warning')).toBeNull();
@@ -79,7 +78,6 @@ describe('ServicePriceDurationFields', () => {
 
     const input = screen.getByTestId('service-duration-input');
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveClass('ring-red-600');
     const describedBy = (input.getAttribute('aria-describedby') ?? '').split(' ')[0];
     expect(document.getElementById(describedBy)).toHaveTextContent('Duração inválida');
   });
@@ -111,9 +109,9 @@ describe('ServicePriceDurationFields units', () => {
 
     const price = screen.getByTestId('service-price-input');
     expect(price.parentElement).toHaveTextContent('R$');
-    expect(price.parentElement?.querySelector('span')).toHaveClass('left-3');
+    expect(price.previousElementSibling).toHaveTextContent('R$');
     const duration = screen.getByTestId('service-duration-input');
     expect(duration.parentElement).toHaveTextContent('min');
-    expect(duration.parentElement?.querySelector('span')).toHaveClass('right-3');
+    expect(duration.nextElementSibling).toHaveTextContent('min');
   });
 });

@@ -13,17 +13,18 @@ describe('NumberInput', () => {
     const input = screen.getByRole('spinbutton', { name: 'Buffer' });
     expect(input).toHaveAttribute('type', 'number');
     expect(input).toHaveValue(10);
-    expect(screen.getByText('min')).toHaveClass('right-3');
-    expect(input).toHaveStyle({ paddingRight: 'calc(3ch + 1.75rem)' });
+    const unit = screen.getByText('min');
+    // The unit follows the input inside one box: nothing is measured or computed.
+    expect(input.nextElementSibling).toBe(unit);
+    expect(input).not.toHaveAttribute('style');
   });
 
-  it('puts a prefix unit on the left and pads the left side instead', () => {
+  it('puts a prefix unit before the input', () => {
     render(<NumberInput unit="R$" unitPosition="prefix" onChange={vi.fn()} aria-label="Price" />);
 
     const input = screen.getByRole('spinbutton', { name: 'Price' });
-    expect(screen.getByText('R$')).toHaveClass('left-3');
-    expect(input).toHaveStyle({ paddingLeft: 'calc(2ch + 1.75rem)' });
-    expect(input.style.paddingRight).toBe('');
+    expect(input.previousElementSibling).toBe(screen.getByText('R$'));
+    expect(input).not.toHaveAttribute('style');
   });
 
   it('forwards value props, the ref and calls onChange as the user types', async () => {
@@ -56,7 +57,7 @@ describe('NumberInput', () => {
     expect(onChange).toHaveBeenCalled();
   });
 
-  it('applies wrapperClassName to the frame and className to the input', () => {
+  it('applies wrapperClassName and className to the one bordered box, not the input', () => {
     render(
       <NumberInput
         unit="pts"
@@ -68,9 +69,20 @@ describe('NumberInput', () => {
     );
 
     const input = screen.getByRole('spinbutton', { name: 'Points' });
-    expect(input).toHaveClass('font-semibold');
-    expect(input.parentElement).toHaveClass('max-w-56');
+    const box = input.parentElement;
+    expect(box).toHaveClass('max-w-56', 'font-semibold', 'border', 'border-input');
     expect(input).not.toHaveClass('max-w-56');
+    expect(input).not.toHaveClass('border');
+  });
+
+  it('lets a caller className override the box surface', () => {
+    render(
+      <NumberInput unit="min" className="bg-surface-panel" onChange={vi.fn()} aria-label="A" />,
+    );
+
+    const box = screen.getByRole('spinbutton', { name: 'A' }).parentElement;
+    expect(box).toHaveClass('bg-surface-panel');
+    expect(box).not.toHaveClass('bg-background');
   });
 
   it('describes the input by its unit and never replaces a caller aria-describedby', () => {
@@ -94,22 +106,38 @@ describe('NumberInput', () => {
     expect(screen.getByRole('spinbutton', { name: 'Buffer' })).toHaveAccessibleDescription('min');
   });
 
-  it('keeps aria-invalid on the input so the invalid border still paints', () => {
+  it('keeps aria-invalid on the input and paints the invalid look on the box', () => {
     render(<NumberInput unit="min" aria-invalid onChange={vi.fn()} aria-label="Buffer" />);
 
-    expect(screen.getByRole('spinbutton', { name: 'Buffer' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
+    const input = screen.getByRole('spinbutton', { name: 'Buffer' });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input.parentElement).toHaveClass(
+      'has-[input[aria-invalid=true]]:border-destructive',
+      'has-[input[aria-invalid=true]]:bg-destructive-tint',
+      'has-[input[aria-invalid=true]]:ring-destructive',
     );
   });
 
-  it('keeps a caller style and merges the unit padding into it', () => {
-    render(<NumberInput unit="h" style={{ color: 'red' }} onChange={vi.fn()} aria-label="Hours" />);
+  it('draws the focus ring and the disabled look on the box', () => {
+    render(<NumberInput unit="min" disabled onChange={vi.fn()} aria-label="Buffer" />);
 
-    expect(screen.getByRole('spinbutton', { name: 'Hours' })).toHaveStyle({
-      color: 'rgb(255, 0, 0)',
-      paddingRight: 'calc(1ch + 1.75rem)',
-    });
+    const input = screen.getByRole('spinbutton', { name: 'Buffer' });
+    expect(input).toBeDisabled();
+    expect(input.parentElement).toHaveClass(
+      'focus-within:ring-ring',
+      'focus-within:outline-hidden',
+      'has-[input:disabled]:border-input/50',
+    );
+    // The input dims itself; the unit stays at full colour so its contrast still holds.
+    expect(input).toHaveClass('disabled:opacity-50');
+  });
+
+  it('never renders an inline style, whatever the unit length', () => {
+    const { container } = render(
+      <NumberInput unit="pontos por real" onChange={vi.fn()} aria-label="Long" />,
+    );
+
+    expect(container.querySelector('[style]')).toBeNull();
   });
 
   it('requires a unit at compile time', () => {
@@ -129,5 +157,14 @@ describe('NumberInput', () => {
     );
 
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('focuses the input when the unit is pressed', async () => {
+    const user = userEvent.setup();
+    render(<NumberInput unit="min" onChange={vi.fn()} aria-label="Duration" />);
+
+    await user.click(screen.getByText('min'));
+
+    expect(screen.getByRole('spinbutton', { name: 'Duration' })).toHaveFocus();
   });
 });

@@ -73,7 +73,13 @@ describe('Checkbox', () => {
     render(<Checkbox ref={ref} aria-label="Required" className="mt-1" />);
 
     expect(ref.current).toBeInstanceOf(HTMLInputElement);
-    expect(screen.getByRole('checkbox')).toHaveClass('mt-1', 'h-4', 'w-4');
+    expect(screen.getByRole('checkbox')).toHaveClass(
+      'mt-1',
+      'h-4',
+      'w-4',
+      'accent-primary',
+      'border-input',
+    );
   });
 
   it('has no accessibility violations when paired with its label', async () => {

@@ -1,8 +1,7 @@
 import { useTranslations } from 'next-intl';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
-import { cn } from '@/shared/utils/cn';
 import { renderConfirmStrong } from './ConfirmBlock';
 
 interface DiscardSlugFieldProps {
@@ -50,9 +49,8 @@ export function DiscardSlugField({
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        aria-invalid={mismatch}
+        aria-invalid={mismatch ? true : undefined}
         aria-describedby={describedByOf(mismatch, disabled)}
-        className={cn(mismatch && FIELD_INVALID_CLASS)}
         onChange={(event) => onChange(event.target.value)}
       />
       {disabled && (

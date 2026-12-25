@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
 import type { StaffResponse, StaffRole } from '@ikaro/types';
 import { useUpdateStaff } from '@/features/staff/hooks/useStaff';
 import { Card, CardContent } from '@/shared/components/ui/card';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
 import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
@@ -17,7 +17,6 @@ import { RoleSelectorField } from '@/features/staff/components/team/RoleSelector
 import { StaffRoleTopbarBadge } from '@/features/staff/components/team/StaffRoleTopbarBadge';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
-import { cn } from '@/shared/utils/cn';
 
 interface StaffDetailPageProps {
   readonly staff: StaffResponse;
@@ -105,7 +104,6 @@ export function StaffDetailPage({ staff }: StaffDetailPageProps): React.JSX.Elem
                 value={name}
                 onChange={(event) => edit(setName)(event.target.value)}
                 {...fieldProps('name')}
-                className={cn(fieldErrors.name && FIELD_INVALID_CLASS)}
               />
               <FieldFeedback id={fieldErrorId('name')}>{fieldErrors.name}</FieldFeedback>
             </div>

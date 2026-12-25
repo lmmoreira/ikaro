@@ -54,7 +54,16 @@ describe('FileDropzone', () => {
 
     const input = screen.getByTestId('drop-input');
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input.closest('label')).toHaveClass('ring-red-600');
+    expect(input.closest('label')).toHaveClass('border-destructive', 'ring-destructive');
+  });
+
+  it('draws a focus ring on the card when the hidden input is focused', () => {
+    render(<FileDropzone title="Click to add" data-testid="drop-input" />);
+
+    expect(screen.getByTestId('drop-input').closest('label')).toHaveClass(
+      'focus-within:ring-ring',
+      'focus-within:outline-hidden',
+    );
   });
 
   it('merges a className onto the card', () => {
@@ -67,5 +76,16 @@ describe('FileDropzone', () => {
     const { container } = render(<FileDropzone title="Click to add" hint="JPG or PNG" />);
 
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('dims the card and shows the not-allowed cursor when the input is disabled', () => {
+    render(<FileDropzone title="Click to add" disabled data-testid="drop-input" />);
+
+    const input = screen.getByTestId('drop-input');
+    expect(input).toBeDisabled();
+    expect(input.closest('label')).toHaveClass(
+      'has-[input:disabled]:cursor-not-allowed',
+      'has-[input:disabled]:opacity-50',
+    );
   });
 });

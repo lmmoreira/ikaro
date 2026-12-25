@@ -147,7 +147,6 @@ describe('ResourceSelectField', () => {
 
     const select = screen.getByTestId('resource-select-field');
     expect(select).toHaveAttribute('aria-invalid', 'true');
-    expect(select).toHaveClass('ring-red-600');
     expect(select).toHaveAccessibleDescription(/\S/);
   });
 });

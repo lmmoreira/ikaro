@@ -51,6 +51,10 @@ export const COLOUR_ROLES: Readonly<Record<string, ColourRole>> = {
     group: 'surface',
     use: 'The page background behind the shells, one step off white.',
   },
+  '--surface-panel': {
+    group: 'surface',
+    use: 'A panel, row hover or option fill drawn on white, the same step as --surface-app.',
+  },
   '--border': {
     group: 'border and focus',
     use: 'A divider or card edge. Not enough for a field edge: use --input.',

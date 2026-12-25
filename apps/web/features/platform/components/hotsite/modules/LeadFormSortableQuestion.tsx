@@ -7,11 +7,10 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { LeadFormQuestion, LeadFormQuestionType } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
-import { Checkbox } from '@/shared/components/ui/checkbox';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { CheckboxField } from '@/shared/components/ui/checkbox-field';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
-import { cn } from '@/shared/utils/cn';
 import { DragHandle } from '@/shared/components/ui/drag-handle';
 
 export type AdminQuestion = LeadFormQuestion & { hasSubmissions?: boolean };
@@ -115,7 +114,6 @@ export function LeadFormSortableQuestion({
             onChange={(event) => update({ label: event.target.value })}
             aria-invalid={labelError || undefined}
             aria-describedby={labelError ? labelErrorId : undefined}
-            className={cn(labelError && FIELD_INVALID_CLASS)}
           />
           <FieldFeedback id={labelErrorId} testId="lead-form-question-label-error">
             {labelError ? t('validation.questionLabel') : null}
@@ -136,13 +134,11 @@ export function LeadFormSortableQuestion({
             ))}
           </NativeSelect>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={question.required}
-            onChange={(event) => update({ required: event.target.checked })}
-          />
-          {t('question.required')}
-        </label>
+        <CheckboxField
+          label={t('question.required')}
+          checked={question.required}
+          onChange={(event) => update({ required: event.target.checked })}
+        />
         {isChoiceQuestion(question.type) && (
           <div className="space-y-2">
             <span className="block text-sm font-semibold">{t('question.options')}</span>
@@ -160,7 +156,7 @@ export function LeadFormSortableQuestion({
                     next[optionIndex] = event.target.value;
                     update({ options: next });
                   }}
-                  className={cn('min-w-0 flex-1', optionsError && FIELD_INVALID_CLASS)}
+                  className="min-w-0 flex-1"
                 />
                 <Button
                   type="button"

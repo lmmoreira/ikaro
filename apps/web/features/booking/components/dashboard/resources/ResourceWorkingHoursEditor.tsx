@@ -144,7 +144,7 @@ export function ResourceWorkingHoursEditor({
     return (
       <div
         data-testid="resource-hours-locked"
-        className="rounded-2xl border border-border bg-gray-50 p-3"
+        className="rounded-2xl border border-border bg-surface-panel p-3"
       >
         <p className="text-sm font-semibold text-gray-900">{t('useDefaultHours')}</p>
         <p className="text-sm text-gray-500">{t('locationHoursLockedHint')}</p>

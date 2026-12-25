@@ -91,7 +91,9 @@ function TermsField({
       <label className="flex items-start gap-2.5 text-sm leading-snug">
         <Checkbox
           data-testid="trial-terms"
-          className="mt-0.5"
+          // The public trial page is a tenant-facing page that must not change: it keeps the
+          // palette the shared Checkbox used before it moved to tokens (TD78-S07).
+          className="mt-0.5 border-gray-300 accent-blue-600"
           checked={values.termsAccepted}
           onChange={(event) => form.onTermsChange(event.target.checked)}
           {...feedback.fieldProps('terms')}

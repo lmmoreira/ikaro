@@ -1,4 +1,4 @@
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { cn } from '@/shared/utils/cn';
@@ -40,7 +40,6 @@ export function ConfigTextField({
         placeholder={placeholder}
         aria-invalid={error ? true : undefined}
         aria-describedby={showHelp ? helpId : undefined}
-        className={cn(error && FIELD_INVALID_CLASS)}
         onChange={(event) => onChange(event.target.value)}
       />
       {showHelp && (

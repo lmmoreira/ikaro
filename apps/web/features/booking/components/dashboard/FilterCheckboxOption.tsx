@@ -1,5 +1,4 @@
-import { Checkbox } from '@/shared/components/ui/checkbox';
-import { cn } from '@/shared/utils/cn';
+import { CheckboxField } from '@/shared/components/ui/checkbox-field';
 
 interface FilterCheckboxOptionProps {
   readonly label: string;
@@ -19,22 +18,13 @@ export function FilterCheckboxOption({
   count,
 }: FilterCheckboxOptionProps): React.JSX.Element {
   return (
-    <label
-      className={cn(
-        'flex items-center gap-3 rounded-xl px-2 py-2 transition-colors',
-        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-gray-50',
-      )}
-    >
-      <Checkbox
-        checked={checked}
-        disabled={disabled}
-        onChange={onChange}
-        className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-      />
-      <span className="min-w-0 flex-1 text-sm font-medium text-gray-900">{label}</span>
-      {count === undefined ? null : (
-        <span className="text-[0.6875rem] font-bold text-gray-400">{count}</span>
-      )}
-    </label>
+    <CheckboxField
+      variant="menu"
+      label={label}
+      trailing={count}
+      checked={checked}
+      disabled={disabled}
+      onChange={onChange}
+    />
   );
 }

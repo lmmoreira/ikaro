@@ -11,7 +11,7 @@ export default async function StaffLoginPage({
 
   if (!tenantSlug) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-6 py-16 text-center">
+      <main className="flex min-h-screen flex-col items-center justify-center bg-surface-app px-6 py-16 text-center">
         <div className="w-full max-w-sm">
           <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-xl bg-indigo-600 text-xl font-bold text-white">
             I
@@ -31,7 +31,7 @@ export default async function StaffLoginPage({
   });
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-6 py-16 text-center">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-surface-app px-6 py-16 text-center">
       <div className="w-full max-w-sm">
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-xl bg-indigo-600 text-xl font-bold text-white">
           I
@@ -42,7 +42,7 @@ export default async function StaffLoginPage({
 
         <a
           href={oauthUrl}
-          className="mt-8 inline-flex w-full items-center justify-center gap-3 rounded-lg border border-gray-200 bg-white px-6 py-3 text-sm font-semibold text-gray-900 shadow-sm transition-all hover:bg-gray-50"
+          className="mt-8 inline-flex w-full items-center justify-center gap-3 rounded-lg border border-gray-200 bg-white px-6 py-3 text-sm font-semibold text-gray-900 shadow-sm transition-all hover:bg-surface-panel"
         >
           <svg
             width="20"

@@ -27,14 +27,15 @@ export function FileDropzone({
   return (
     <label
       className={cn(
-        'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-gray-200 bg-gray-50 px-6 py-8 text-center transition hover:border-blue-300 hover:bg-blue-50/50',
-        invalid && FIELD_INVALID_CLASS,
+        'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-input bg-background px-6 py-8 text-center transition hover:border-ring hover:bg-accent focus-within:border-ring focus-within:outline-hidden focus-within:ring-1 focus-within:ring-ring has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50',
+        invalid &&
+          `${FIELD_INVALID_CLASS} focus-within:border-destructive focus-within:ring-destructive`,
         className,
       )}
     >
       {preview}
-      <span className="text-sm text-gray-600">{title}</span>
-      {hint && <span className="text-xs text-gray-400">{hint}</span>}
+      <span className="text-sm text-muted-foreground">{title}</span>
+      {hint && <span className="text-xs text-subtle-foreground">{hint}</span>}
       <FileInput aria-invalid={invalid ? true : undefined} {...inputProps} />
     </label>
   );

@@ -112,7 +112,7 @@ export function BookingDetailMain({ booking }: BookingDetailMainProps): React.JS
                 <p className="text-right text-sm text-gray-600">+{line.pointsValueAtBooking}</p>
               </div>
             ))}
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-3 border-t border-gray-100 bg-gray-50 px-4 py-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-3 border-t border-gray-100 bg-surface-panel px-4 py-3">
               <p className="text-sm font-semibold text-gray-900">{t('totalLabel')}</p>
               <p className="text-right text-sm font-bold text-blue-700">
                 {formatMoney(booking.totalPrice.amount)}

@@ -158,7 +158,7 @@ export function BookingDetailPage({
           {showInactiveNotice && (
             <Card
               data-testid="booking-inactive-notice"
-              className="flex flex-col gap-1 rounded-xl border-gray-200 bg-gray-50 p-4 shadow-none"
+              className="flex flex-col gap-1 rounded-xl border-gray-200 bg-surface-panel p-4 shadow-none"
             >
               <p className="text-sm font-semibold text-gray-800">{tInactive('badge')}</p>
               <p className="text-sm leading-relaxed text-gray-600">{tInactive('detailNotice')}</p>

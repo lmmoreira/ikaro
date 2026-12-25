@@ -80,7 +80,10 @@ describe('NewBookingServiceCard', () => {
     // outlined with the shared invalid class; the field message has no role, the checkbox
     // reaches it through aria-describedby
     expect(screen.getByTestId('service-unavailable')).not.toHaveAttribute('role');
-    expect(screen.getByTestId('service-card')).toHaveClass('ring-red-600');
+    expect(screen.getByTestId('service-card')).toHaveClass(
+      'border-destructive',
+      'ring-destructive',
+    );
     expect(screen.getByRole('checkbox')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('checkbox')).toHaveAccessibleDescription(/Lavagem Simples/);
   });

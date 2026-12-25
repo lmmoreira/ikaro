@@ -9,7 +9,7 @@ import { StaffErrorCode, type StaffRole } from '@ikaro/types';
 import { useInviteStaff } from '@/features/staff/hooks/useStaff';
 import { validateInviteForm } from '@/features/staff/invite-form';
 import { Card, CardContent } from '@/shared/components/ui/card';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
@@ -18,7 +18,6 @@ import { StaffRoleTopbarBadge } from '@/features/staff/components/team/StaffRole
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { extractProblemCode, resolveErrorMessage } from '@/shared/lib/i18n/resolve-error-message';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
-import { cn } from '@/shared/utils/cn';
 
 export function InviteForm(): React.JSX.Element {
   const t = useTranslations('dashboard.teamPage');
@@ -83,7 +82,6 @@ export function InviteForm(): React.JSX.Element {
                   onChange={(event) => edit(setFirstName)(event.target.value)}
                   placeholder={t('firstNamePlaceholder')}
                   {...fieldProps('firstName')}
-                  className={cn(fieldErrors.firstName && FIELD_INVALID_CLASS)}
                 />
                 <FieldFeedback id={fieldErrorId('firstName')}>
                   {fieldErrors.firstName}
@@ -99,7 +97,6 @@ export function InviteForm(): React.JSX.Element {
                   onChange={(event) => edit(setLastName)(event.target.value)}
                   placeholder={t('lastNamePlaceholder')}
                   {...fieldProps('lastName')}
-                  className={cn(fieldErrors.lastName && FIELD_INVALID_CLASS)}
                 />
                 <FieldFeedback id={fieldErrorId('lastName')}>{fieldErrors.lastName}</FieldFeedback>
               </div>
@@ -115,7 +112,6 @@ export function InviteForm(): React.JSX.Element {
                 onChange={(event) => edit(setEmail)(event.target.value)}
                 placeholder={t('emailPlaceholder')}
                 {...fieldProps('email')}
-                className={cn(fieldErrors.email && FIELD_INVALID_CLASS)}
               />
               {fieldErrors.email ? (
                 <FieldFeedback id={fieldErrorId('email')}>{fieldErrors.email}</FieldFeedback>

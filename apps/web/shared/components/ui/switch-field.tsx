@@ -29,19 +29,19 @@ export function SwitchField({
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 text-left transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-slate-50"
+      className="flex w-full items-center justify-between rounded-2xl bg-surface-panel px-4 py-3 text-left transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-surface-panel"
     >
       <span className="pr-4">
-        <span className="block text-sm font-semibold text-gray-900">{label}</span>
-        {hint && <span className="mt-0.5 block text-sm text-gray-500">{hint}</span>}
+        <span className="block text-sm font-semibold text-foreground">{label}</span>
+        {hint && <span className="mt-0.5 block text-sm text-muted-foreground">{hint}</span>}
       </span>
       <span
         className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-          checked ? 'bg-blue-600' : 'bg-slate-300'
+          checked ? 'bg-primary' : 'bg-muted-foreground'
         }`}
       >
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-background transition-transform ${
             checked ? 'translate-x-5' : 'translate-x-0.5'
           }`}
         />

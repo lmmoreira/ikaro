@@ -4,8 +4,7 @@ import { Label } from '@/shared/components/ui/label';
 import { NativeSelect } from '@/shared/components/ui/native-select';
 import { useTranslations } from 'next-intl';
 import type { ServiceBookingPolicyItem } from '@ikaro/types';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
-import { cn } from '@/shared/utils/cn';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import type { PolicyFieldBindings } from './policy-card-helpers';
 
 interface PolicyDurationPolicyFieldProps {
@@ -52,7 +51,6 @@ export function PolicyDurationPolicyField({
           );
         }}
         {...fields.fieldProps('durationPolicy')}
-        className={cn(message && FIELD_INVALID_CLASS)}
       >
         <option value="FIXED">{t('politicasDurationPolicyFixed')}</option>
         <option value="CUSTOMER_SELECTED" disabled={hasLegs}>

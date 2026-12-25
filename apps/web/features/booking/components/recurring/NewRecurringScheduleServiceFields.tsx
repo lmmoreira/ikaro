@@ -149,7 +149,7 @@ export function AutoResourceLine({ title, text }: AutoResourceLineProps): React.
   return (
     <div data-testid="new-schedule-resource-auto">
       <p className="mb-1 block text-sm font-semibold text-gray-900">{title}</p>
-      <p className="rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+      <p className="rounded-lg border border-dashed border-gray-200 bg-surface-panel px-3 py-2 text-sm text-gray-700">
         {text}
       </p>
     </div>

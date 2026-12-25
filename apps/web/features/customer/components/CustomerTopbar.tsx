@@ -139,14 +139,14 @@ export function CustomerTopbar({
           <div className="absolute right-0 top-full z-50 mt-2 min-w-48 overflow-hidden rounded-lg border border-gray-100 bg-white shadow-lg">
             <ShellNavLink
               href={`/${tenantSlug}`}
-              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-900/65 hover:bg-gray-50"
+              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-900/65 hover:bg-surface-panel"
             >
               ← {t('topbar.backToSite', { tenantName })}
             </ShellNavLink>
             {hasMultipleTenants && (
               <ShellNavLink
                 href="/switch-tenant"
-                className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-900/65 hover:bg-gray-50"
+                className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-900/65 hover:bg-surface-panel"
                 data-testid="switch-tenant-link"
               >
                 {t('topbar.switchTenant')}
@@ -155,7 +155,7 @@ export function CustomerTopbar({
             <hr className="border-gray-100" />
             <a
               href={logoutUrl}
-              className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-gray-50"
+              className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-surface-panel"
             >
               {t('topbar.signOut')}
             </a>

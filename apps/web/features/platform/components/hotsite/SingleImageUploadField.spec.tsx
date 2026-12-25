@@ -291,7 +291,7 @@ describe('SingleImageUploadField', () => {
     expect(screen.getByTestId('single-image-upload-input')).toHaveAttribute('aria-invalid', 'true');
     // The drop zone carries the shared invalid outline and the message is a field-level one.
     expect(screen.getByTestId('single-image-upload-input').closest('label')).toHaveClass(
-      'border-red-600',
+      'border-destructive',
     );
   });
 

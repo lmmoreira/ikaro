@@ -58,6 +58,7 @@ const UNCHANGED: Record<string, string> = {
 
 const ADDED: Record<string, string> = {
   '--surface-app': 'oklch(98.5% 0.002 247.839)', // gray-50
+  '--surface-panel': 'oklch(98.5% 0.002 247.839)', // gray-50, equal to --surface-app
   '--sidebar': 'oklch(21% 0.034 264.665)', // gray-900
   '--subtle-foreground': 'oklch(54% 0.022 261.325)', // between gray-500 and gray-600, for contrast
   '--border-strong': 'oklch(87.2% 0.01 258.338)', // gray-300

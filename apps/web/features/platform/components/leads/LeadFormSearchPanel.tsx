@@ -152,7 +152,7 @@ export function LeadFormSearchPanel({
 
   return (
     <div
-      className="mb-4 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4"
+      className="mb-4 space-y-3 rounded-lg border border-gray-200 bg-surface-panel p-4"
       data-testid="leads-search-panel"
     >
       <div className="flex items-center justify-between gap-3">

@@ -9,7 +9,7 @@ export type NoticeVariant = 'info' | 'warning' | 'neutral';
 const VARIANT_CLASS: Record<NoticeVariant, string> = {
   info: 'border-blue-200 bg-blue-50 text-blue-900',
   warning: 'border-amber-300 bg-amber-50 text-amber-900',
-  neutral: 'border-gray-200 bg-gray-50 text-gray-800',
+  neutral: 'border-gray-200 bg-surface-panel text-gray-800',
 };
 
 interface NoticeProps {

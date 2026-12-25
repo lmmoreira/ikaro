@@ -93,7 +93,7 @@ export function NewReservationMenu({
             role="menuitem"
             data-testid={item.testId}
             onClick={() => setOpen(false)}
-            className="block border-t border-gray-100 px-4 py-3 first:border-t-0 hover:bg-gray-50"
+            className="block border-t border-gray-100 px-4 py-3 first:border-t-0 hover:bg-surface-panel"
           >
             <strong className="block text-sm text-gray-900">{item.title}</strong>
             <span className="mt-0.5 block text-xs leading-snug text-gray-500">{item.hint}</span>

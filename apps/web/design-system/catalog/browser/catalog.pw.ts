@@ -1,40 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
+import { type IndexEntry, STORIES, VIEWPORTS, openStory } from './catalog-helpers';
 import { clippedElements } from './clipped-elements';
 
 // The catalog's real-browser checks (TD78 Story 6): what jsdom cannot see (colour contrast, sizes,
 // reflow, forced colors, pointer modes). Every story of the built catalog, at 390 and 1280. The
 // checklist these implement is docs/DESIGN_SYSTEM.md § 11. Accessibility.
 
-interface IndexEntry {
-  readonly id: string;
-  readonly type: string;
-  readonly title: string;
-  readonly name: string;
-}
-
-const index = JSON.parse(
-  readFileSync(join(__dirname, '..', '..', '..', 'storybook-static', 'index.json'), 'utf8'),
-) as { entries: Record<string, IndexEntry> };
-const STORIES = Object.values(index.entries).filter((entry) => entry.type === 'story');
-
-const VIEWPORTS = {
-  mobile: { width: 390, height: 844 },
-  desktop: { width: 1280, height: 800 },
-} as const;
-
 const FOCUSABLE =
   ':is(a[href], button, input, select, textarea, [tabindex]):not([disabled]):not([tabindex="-1"])';
 // A modal dialog hides the page behind it, so its own controls are the ones a user can reach.
 const MODAL = '[role="dialog"], [role="alertdialog"]';
-
-async function openStory(page: Page, id: string): Promise<void> {
-  await page.goto(`/iframe.html?id=${id}&viewMode=story`);
-  await page.locator(`#storybook-root > *, ${MODAL}`).first().waitFor({ state: 'visible' });
-  await page.evaluate(() => document.fonts.ready);
-}
 
 async function reachable(page: Page): Promise<Locator> {
   const modal = page.locator(MODAL);
@@ -51,27 +27,76 @@ async function visibleControls(page: Page): Promise<Locator[]> {
 // Whether the focused element draws something a user can see: an outline or a box-shadow.
 async function focusIndicator(page: Page): Promise<{ outline: boolean; shadow: boolean }> {
   return page.evaluate(() => {
-    const style = getComputedStyle(document.activeElement as Element);
+    // A visually hidden control (the file input behind its dropzone or button label) is clipped to
+    // 1 px: the label around it is what draws the indicator.
+    const active = document.activeElement as Element;
+    const box = active.getBoundingClientRect();
+    const shown = box.width <= 1 && box.height <= 1 ? (active.closest('label') ?? active) : active;
+    const draws = (element: Element): { outline: boolean; shadow: boolean } => {
+      const style = getComputedStyle(element);
+      return {
+        outline: style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0,
+        shadow: style.boxShadow !== 'none',
+      };
+    };
+    // A control inside a box that draws the ring on focus-within (NumberInput) shows it there.
+    const box2 = shown.parentElement?.closest(':focus-within:not(body):not(html)') ?? null;
+    const own = draws(shown);
+    const wrapper = box2 && box2 !== shown ? draws(box2) : own;
+    // A list option (Select) shows its focus by the fill the highlighted one has and the others lack.
+    const option = shown.getAttribute('role') === 'option';
+    const other = option ? document.querySelector('[role="option"]:not([data-highlighted])') : null;
+    const filled =
+      option && other
+        ? getComputedStyle(shown).backgroundColor !== getComputedStyle(other).backgroundColor
+        : false;
     return {
-      outline: style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0,
-      shadow: style.boxShadow !== 'none',
+      outline: own.outline || wrapper.outline,
+      shadow: own.shadow || wrapper.shadow || filled,
     };
   });
 }
 
 async function checkAxe(page: Page, id: string): Promise<void> {
   await openStory(page, id);
-  const result = await new AxeBuilder({ page })
-    // Page-level rules that a component shown alone cannot satisfy.
-    .disableRules(['landmark-one-main', 'page-has-heading-one', 'region'])
-    .analyze();
+  // Page-level rules that a component shown alone cannot satisfy.
+  const rules = ['landmark-one-main', 'page-has-heading-one', 'region'];
+  if (OPEN_OVERLAY_STORIES.has(id)) rules.push('aria-hidden-focus');
+  const result = await new AxeBuilder({ page }).disableRules(rules).analyze();
   expect(
     result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`),
   ).toEqual([]);
 }
 
+// How many times Tab lands inside the story: a radio group is one stop, however many radios it has.
+async function tabStops(page: Page): Promise<number> {
+  const controls = await visibleControls(page);
+  const radios = new Set<string>();
+  let stops = 0;
+  for (const control of controls) {
+    // A control inside a disabled fieldset matches :not([disabled]) but takes no focus.
+    if (await control.evaluate((node) => node.matches(':disabled'))) continue;
+    const group = await control.evaluate((node) =>
+      node instanceof HTMLInputElement && node.type === 'radio' && node.name !== ''
+        ? `${node.form?.id ?? ''}|${node.name}`
+        : null,
+    );
+    if (group === null) stops += 1;
+    else if (!radios.has(group)) {
+      radios.add(group);
+      stops += 1;
+    }
+  }
+  return stops;
+}
+
+// Stories that open a modal-style overlay from a trigger in the page: Radix hides the page behind
+// it from assistive technology while the trigger stays in the tab sequence, which axe's
+// aria-hidden-focus rule reports; the overlay itself (a portal) is still checked.
+const OPEN_OVERLAY_STORIES = new Set(['components-select--open']);
+
 async function walkTabOrder(page: Page): Promise<{ top: number; left: number }[]> {
-  const count = (await visibleControls(page)).length;
+  const count = await tabStops(page);
   const rects: { top: number; left: number }[] = [];
   // A modal puts focus on its first control itself, so the walk starts from that control.
   const startsFocused = await page.evaluate(
@@ -105,7 +130,7 @@ async function checkFocusIndicator(page: Page, id: string): Promise<void> {
   for (const forcedColors of ['none', 'active'] as const) {
     await page.emulateMedia({ forcedColors });
     await openStory(page, id);
-    const count = (await visibleControls(page)).length;
+    const count = await tabStops(page);
     for (let step = 0; step < count; step += 1) {
       await page.keyboard.press('Tab');
       const indicator = await focusIndicator(page);
@@ -125,8 +150,15 @@ async function checkTargetSize(page: Page, id: string): Promise<void> {
     const found: string[] = [];
     for (const element of document.querySelectorAll(selector)) {
       if (element.closest('[data-catalog-inline]')) continue; // inline text action, exempt in 2.5.8
-      const box = element.getBoundingClientRect();
-      if (box.width === 0 && box.height === 0) continue; // not rendered at this width
+      const own = element.getBoundingClientRect();
+      if (own.width === 0 && own.height === 0) continue; // not rendered at this width
+      // A control smaller than 24 px (a 16 px checkbox mark, a clipped file input) is measured by
+      // the <label> a user taps: clicking it activates the control.
+      const label =
+        element.closest('label') ??
+        (element.id ? document.querySelector(`label[for="${CSS.escape(element.id)}"]`) : null);
+      const box =
+        (own.width < 24 || own.height < 24) && label ? label.getBoundingClientRect() : own;
       if (box.width < 24 || box.height < 24) {
         found.push(
           `${element.outerHTML.slice(0, 60)} ${Math.round(box.width)}x${Math.round(box.height)}`,
@@ -149,11 +181,24 @@ const COLOUR_PROPERTIES = new Set([
   'box-shadow',
 ]);
 
+// A colour property or one of its longhands (`border-bottom-color`).
+const isColourProperty = (property: string): boolean =>
+  COLOUR_PROPERTIES.has(property) || property.endsWith('-color');
+
 async function checkReducedMotion(page: Page, id: string): Promise<void> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openStory(page, id);
-  for (const control of await visibleControls(page)) {
-    await control.hover();
+  // The page behind an open overlay takes no pointer, so the overlay's own options are hovered.
+  const controls = OPEN_OVERLAY_STORIES.has(id)
+    ? await page.getByRole('option').all()
+    : await visibleControls(page);
+  for (const control of controls) {
+    // A clipped control (the file input behind its label) cannot be hovered: its label can.
+    const clipped = await control.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return box.width <= 1 && box.height <= 1;
+    });
+    await (clipped ? control.locator('xpath=ancestor::label[1]') : control).hover();
     const running = await page.evaluate(() =>
       document.getAnimations().map((animation) => ({
         property: (animation as CSSTransition).transitionProperty ?? 'animation',
@@ -161,7 +206,7 @@ async function checkReducedMotion(page: Page, id: string): Promise<void> {
       })),
     );
     for (const item of running) {
-      expect(COLOUR_PROPERTIES.has(item.property), `animates ${item.property}`).toBe(true);
+      expect(isColourProperty(item.property), `animates ${item.property}`).toBe(true);
       expect(item.duration).toBeLessThanOrEqual(200);
     }
   }
@@ -289,30 +334,4 @@ test.describe('a dialog moves focus in and gives it back to its opener', () => {
       });
     }
   }
-});
-
-test.describe('hover changes a button only where a pointer can hover', () => {
-  const storyId = 'components-button--default';
-  const background = (page: Page): Promise<string> =>
-    page.getByRole('button').evaluate((node) => getComputedStyle(node).backgroundColor);
-
-  test('a mouse hover changes the background', async ({ page }) => {
-    await openStory(page, storyId);
-    const rest = await background(page);
-    await page.getByRole('button').hover();
-    await page.waitForTimeout(250);
-    expect(await background(page)).not.toBe(rest);
-  });
-
-  test.describe('on a touch screen', () => {
-    test.use({ hasTouch: true, isMobile: true, viewport: VIEWPORTS.mobile });
-    test('a tap leaves no hover colour behind', async ({ page }) => {
-      await openStory(page, storyId);
-      expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(false);
-      const rest = await background(page);
-      await page.getByRole('button').tap();
-      await page.waitForTimeout(250);
-      expect(await background(page)).toBe(rest);
-    });
-  });
 });

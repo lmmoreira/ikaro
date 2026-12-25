@@ -1,6 +1,6 @@
 'use client';
 
-import { Checkbox } from '@/shared/components/ui/checkbox';
+import { CheckboxField } from '@/shared/components/ui/checkbox-field';
 import { NumberInput } from '@/shared/components/ui/number-input';
 import { Label } from '@/shared/components/ui/label';
 import { useTranslations } from 'next-intl';
@@ -38,14 +38,12 @@ export function PolicyWhoHowCard({
     <Card>
       <CardContent className="space-y-2 p-5">
         <h2 className="text-sm font-semibold text-gray-900">{t('politicasWhoHowCardTitle')}</h2>
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            data-testid="policy-recurrence-eligible"
-            checked={policy.recurrenceEligible}
-            onChange={(event) => onPatch({ recurrenceEligible: event.target.checked })}
-          />
-          {t('politicasRecurrenceLabel')}
-        </label>
+        <CheckboxField
+          label={t('politicasRecurrenceLabel')}
+          data-testid="policy-recurrence-eligible"
+          checked={policy.recurrenceEligible}
+          onChange={(event) => onPatch({ recurrenceEligible: event.target.checked })}
+        />
         {recurrenceBlockers.length > 0 && (
           <p
             role="note"
@@ -82,7 +80,7 @@ export function PolicyWhoHowCard({
             onChange={(event) =>
               onPatch({ recurringHorizonDays: parseNullableNumber(event.target.value) })
             }
-            className="w-40 disabled:bg-gray-50 disabled:text-gray-400"
+            wrapperClassName="w-40"
           />
           <p id="policy-recurring-horizon-hint" className="mt-1 text-xs text-gray-500">
             {t('politicasHorizonHint')}
@@ -99,14 +97,12 @@ export function PolicyWhoHowCard({
             </FieldFeedback>
           )}
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            data-testid="policy-availability-alert-eligible"
-            checked={policy.availabilityAlertEligible}
-            onChange={(event) => onPatch({ availabilityAlertEligible: event.target.checked })}
-          />
-          {t('politicasAlertLabel')}
-        </label>
+        <CheckboxField
+          label={t('politicasAlertLabel')}
+          data-testid="policy-availability-alert-eligible"
+          checked={policy.availabilityAlertEligible}
+          onChange={(event) => onPatch({ availabilityAlertEligible: event.target.checked })}
+        />
       </CardContent>
     </Card>
   );

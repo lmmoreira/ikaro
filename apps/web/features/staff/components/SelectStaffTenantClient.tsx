@@ -37,7 +37,7 @@ export function SelectStaffTenantClient({
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6">
+    <main className="flex min-h-screen items-center justify-center bg-surface-app px-6">
       <div className="w-full max-w-md rounded-xl bg-white p-9 shadow-sm">
         <h1 className="mb-1.5 text-xl font-bold text-gray-900">{t('selectTenantHeading')}</h1>
         <p className="mb-6 text-sm text-gray-500">{t('selectTenantSubtitle')}</p>
@@ -66,7 +66,7 @@ export function SelectStaffTenantClient({
                   onClick={() => void select(opt.staffId)}
                   disabled={selecting !== null}
                   className={`flex w-full items-center justify-between rounded-lg border border-gray-200 px-5 py-4 text-left transition-colors ${
-                    selecting === opt.staffId ? 'bg-gray-100' : 'bg-white hover:bg-gray-50'
+                    selecting === opt.staffId ? 'bg-gray-100' : 'bg-white hover:bg-surface-app'
                   } ${selecting === null ? 'cursor-pointer' : 'cursor-wait'}`}
                 >
                   <span className="font-medium text-gray-900">{opt.tenantName}</span>

@@ -2,11 +2,10 @@
 
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
-import { cn } from '@/shared/utils/cn';
 
 // The backend's label limit (`ResourceRequirementSchema`).
 const LABEL_MAX_LENGTH = 80;
@@ -63,7 +62,6 @@ export function RequirementLabelField({
         ref={mergeRefs(fieldProps.ref, inputRef)}
         aria-invalid={message ? true : undefined}
         aria-describedby={message ? feedback.fieldErrorId(path) : `${idBase}-label-hint`}
-        className={cn(message && FIELD_INVALID_CLASS)}
       />
       {message ? (
         <FieldFeedback id={feedback.fieldErrorId(path)} testId="requirement-label-error">

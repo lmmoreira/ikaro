@@ -65,14 +65,23 @@ describe('Input', () => {
     expect(input).toHaveAccessibleDescription('Required');
   });
 
-  it('styles aria-invalid with the red border and background', () => {
+  it('styles aria-invalid with the destructive border, tint and ring', () => {
     render(<Input value="" onChange={vi.fn()} aria-invalid aria-label="Name" />);
 
     const input = screen.getByRole('textbox', { name: 'Name' });
     expect(input).toHaveClass(
       'aria-[invalid=true]:border-destructive',
       'aria-[invalid=true]:bg-destructive-tint',
+      'aria-[invalid=true]:ring-destructive',
     );
+  });
+
+  it('keeps a focus indicator that survives forced colors (a transparent outline, not none)', () => {
+    render(<Input value="" onChange={vi.fn()} aria-label="Name" />);
+
+    const input = screen.getByRole('textbox', { name: 'Name' });
+    expect(input).toHaveClass('focus:outline-hidden', 'focus:ring-ring');
+    expect(input).not.toHaveClass('outline-none');
   });
 
   it('has no accessibility violations', async () => {

@@ -1,10 +1,10 @@
 'use client';
 
-import { Checkbox } from '@/shared/components/ui/checkbox';
+import { CheckboxField } from '@/shared/components/ui/checkbox-field';
 import { Input } from '@/shared/components/ui/input';
 import { NumberInput } from '@/shared/components/ui/number-input';
 import { Label } from '@/shared/components/ui/label';
-import { Radio } from '@/shared/components/ui/radio';
+import { RadioField } from '@/shared/components/ui/radio-field';
 import { Textarea } from '@/shared/components/ui/textarea';
 import { useTranslations } from 'next-intl';
 import type { ServiceIntakeQuestionItem, ServiceIntakeSchemaVersion } from '@ikaro/types';
@@ -50,31 +50,30 @@ function QuestionField({
       >
         <legend className={LEGEND_CLASS}>{question.label}</legend>
         {([true, false] as const).map((answer) => (
-          <label key={String(answer)} className="mr-5 inline-flex items-center gap-1.5 text-sm">
-            <Radio
-              name={`intake-${question.fieldKey}`}
-              data-testid="intake-bool-option"
-              data-answer={String(answer)}
-              checked={value === answer}
-              onChange={() => onChange(answer)}
-            />
-            {answer ? t('yes') : t('no')}
-          </label>
+          <RadioField
+            key={String(answer)}
+            rowClassName="mr-5 inline-flex"
+            label={answer ? t('yes') : t('no')}
+            name={`intake-${question.fieldKey}`}
+            data-testid="intake-bool-option"
+            data-answer={String(answer)}
+            checked={value === answer}
+            onChange={() => onChange(answer)}
+          />
         ))}
       </fieldset>
     );
   }
   if (question.type === 'BOOLEAN') {
     return (
-      <label className="flex items-start gap-2.5 text-sm text-gray-900">
-        <Checkbox
-          data-testid="intake-bool-checkbox"
-          data-field-key={question.fieldKey}
-          checked={value === true}
-          onChange={(event) => onChange(event.target.checked)}
-        />
-        <span>{question.label}</span>
-      </label>
+      <CheckboxField
+        rowClassName="items-start gap-2.5"
+        label={question.label}
+        data-testid="intake-bool-checkbox"
+        data-field-key={question.fieldKey}
+        checked={value === true}
+        onChange={(event) => onChange(event.target.checked)}
+      />
     );
   }
   return (
@@ -118,13 +117,12 @@ function AttendeesList({
             value={row.name}
             onChange={(event) => update(index, { name: event.target.value })}
           />
-          <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm">
-            <Checkbox
-              checked={row.isMinor}
-              onChange={(event) => update(index, { isMinor: event.target.checked })}
-            />
-            {t('attendeeMinor')}
-          </label>
+          <CheckboxField
+            rowClassName="inline-flex whitespace-nowrap"
+            label={t('attendeeMinor')}
+            checked={row.isMinor}
+            onChange={(event) => update(index, { isMinor: event.target.checked })}
+          />
           <Button
             type="button"
             variant="outline"
@@ -208,14 +206,13 @@ export function NewBookingIntakeStep({
         />
       )}
 
-      <label className="flex items-start gap-2.5 text-sm text-gray-900">
-        <Checkbox
-          data-testid="intake-consent"
-          checked={value.consentAccepted}
-          onChange={(event) => onChange({ ...value, consentAccepted: event.target.checked })}
-        />
-        <span>{schema.consentText}</span>
-      </label>
+      <CheckboxField
+        rowClassName="items-start gap-2.5"
+        label={schema.consentText}
+        data-testid="intake-consent"
+        checked={value.consentAccepted}
+        onChange={(event) => onChange({ ...value, consentAccepted: event.target.checked })}
+      />
     </NewBookingStepLayout>
   );
 }

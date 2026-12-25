@@ -65,7 +65,7 @@ describe('NewRecurringScheduleDateField', () => {
   it('paints the shared red outline on the control and describes it by the message', () => {
     renderField({ error: 'Escolha a data em que a recorrência termina.' });
 
-    expect(screen.getByTestId('f').className).toContain('ring-red-600');
+    expect(screen.getByTestId('f').className).toContain('ring-destructive');
     expect(screen.getByTestId('f')).toHaveAccessibleDescription(
       'Escolha a data em que a recorrência termina.',
     );
@@ -74,7 +74,7 @@ describe('NewRecurringScheduleDateField', () => {
   it('has no outline and no message while valid', () => {
     renderField({});
 
-    expect(screen.getByTestId('f').className).not.toContain('ring-red-600');
+    expect(screen.getByTestId('f').className).not.toContain('ring-destructive');
     expect(screen.queryByTestId('f-error')).not.toBeInTheDocument();
   });
 

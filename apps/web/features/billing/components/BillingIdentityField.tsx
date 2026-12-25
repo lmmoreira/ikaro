@@ -1,7 +1,6 @@
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
-import { cn } from '@/shared/utils/cn';
 import type { IdentityFieldWiring } from '../hooks/useBillingIdentityForm';
 import type { IdentityField } from '../model/identity-form';
 
@@ -56,7 +55,6 @@ export function BillingIdentityField({
         onChange={(event) => onChange(event.target.value)}
         {...props}
         aria-describedby={props['aria-describedby'] ?? (hint ? hintId : undefined)}
-        className={cn(error && FIELD_INVALID_CLASS)}
       />
       {hint && !error && (
         <p id={hintId} data-testid={hintTestId} className="mt-1.5 text-[0.8125rem] text-gray-500">

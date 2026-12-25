@@ -37,6 +37,27 @@ function serialise(container: HTMLElement): string {
   }
   // Radix's focus guards are scaffolding of the live page; they carry inline styles of their own.
   for (const guard of copy.querySelectorAll('[data-radix-focus-guard]')) guard.remove();
+  // The popper layer positions an open list (`position: fixed`, a transform, `--radix-*` variables)
+  // and Radix sets `pointer-events` on parts it manages: both describe the moment and the place of
+  // the capture, not the component, so only these styles are removed. Any other `style` stays and
+  // fails the generated-HTML spec.
+  for (const wrapper of copy.querySelectorAll('[data-radix-popper-content-wrapper]')) {
+    wrapper.removeAttribute('style');
+    for (const inner of wrapper.querySelectorAll('[style]')) {
+      if (
+        /^(?:--radix-[a-z-]+:[^;]+;\s*|[a-z-]+:\s*[^;]+;\s*)+$/.test(
+          inner.getAttribute('style') ?? '',
+        )
+      ) {
+        inner.removeAttribute('style');
+      }
+    }
+  }
+  for (const managed of copy.querySelectorAll('[style]')) {
+    if (/^pointer-events:\s*(?:none|auto);?$/.test(managed.getAttribute('style') ?? '')) {
+      managed.removeAttribute('style');
+    }
+  }
   // The container itself is the test renderer's wrapper, not part of the component.
   const parts = [
     ...(copy.firstElementChild?.childNodes ?? []),

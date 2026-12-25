@@ -22,7 +22,7 @@ export function ScheduleRemovalSummary({
   resourceLabel,
 }: ScheduleRemovalSummaryProps): React.JSX.Element {
   return (
-    <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+    <div className="rounded-xl border border-gray-200 bg-surface-panel p-3">
       {title ? <p className="text-sm font-semibold text-gray-900">{title}</p> : null}
       <p
         className={
