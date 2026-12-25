@@ -43,14 +43,31 @@ describe('catalog entries', () => {
     expect(missing).toEqual([]);
   });
 
-  it('names a different generated folder per entry', () => {
-    const folders = entries.map(([, entry]) => entry.htmlEquivalent);
+  it('names a different generated folder per entry that has one', () => {
+    const folders = entries.flatMap(([, entry]) =>
+      entry.htmlEquivalent === undefined ? [] : [entry.htmlEquivalent],
+    );
     expect(new Set(folders).size).toBe(folders.length);
+  });
+
+  it('gives every foundation entry no generated folder', () => {
+    const foundations = entries.filter(([file]) => file.startsWith('./entries/foundation-'));
+    expect(foundations.length).toBeGreaterThanOrEqual(8);
+    expect(foundations.filter(([, entry]) => entry.htmlEquivalent !== undefined)).toEqual([]);
   });
 
   describe('missingEntryFields', () => {
     it('accepts a complete entry', () => {
       expect(missingEntryFields(COMPLETE)).toEqual([]);
+    });
+
+    it('accepts an entry without htmlEquivalent as complete', () => {
+      const foundation: CatalogEntry = { ...COMPLETE, htmlEquivalent: undefined };
+      expect(missingEntryFields(foundation)).toEqual([]);
+    });
+
+    it('flags an htmlEquivalent that names nothing', () => {
+      expect(missingEntryFields({ ...COMPLETE, htmlEquivalent: ' ' })).toContain('htmlEquivalent');
     });
 
     it.each([

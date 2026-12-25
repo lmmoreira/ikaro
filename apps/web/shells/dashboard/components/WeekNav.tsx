@@ -20,16 +20,20 @@ export interface WeekNavProps {
   readonly dimmedDates?: ReadonlySet<string>;
 }
 
-function getDayButtonClass(isSelected: boolean, isToday: boolean): string {
-  if (isSelected) return 'bg-gray-950 text-white ring-2 ring-blue-200';
-  if (isToday) return 'bg-blue-600 text-white';
-  return 'text-gray-800 hover:bg-gray-100';
+function getDayButtonClass(isSelected: boolean, isToday: boolean, isDimmed: boolean): string {
+  if (isSelected) {
+    return isDimmed
+      ? 'bg-gray-600 text-white ring-2 ring-blue-200'
+      : 'bg-gray-950 text-white ring-2 ring-blue-200';
+  }
+  if (isToday) return isDimmed ? 'bg-blue-800 text-white' : 'bg-blue-600 text-white';
+  return isDimmed ? 'text-gray-600 hover:bg-gray-100' : 'text-gray-800 hover:bg-gray-100';
 }
 
 function getWeekdayClass(isSelected: boolean, isToday: boolean): string {
   if (isSelected) return 'text-gray-200';
   if (isToday) return 'text-blue-100';
-  return 'text-gray-400';
+  return 'text-gray-500';
 }
 
 function getActivityDotClass(hasActivity: boolean, isHighlighted: boolean): string {
@@ -108,10 +112,10 @@ export function WeekNav({
               data-date={dateKey}
               data-today={isToday ? 'true' : undefined}
               data-selected={isSelected ? 'true' : undefined}
+              data-closed={isDimmed ? 'true' : undefined}
               className={[
                 'flex min-w-[2.5rem] flex-col items-center gap-0.5 rounded-[0.625rem] px-1.5 py-2 transition-colors',
-                isDimmed ? 'opacity-40' : '',
-                getDayButtonClass(isSelected, isToday),
+                getDayButtonClass(isSelected, isToday, isDimmed),
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -127,10 +131,11 @@ export function WeekNav({
               <span
                 className={`text-base font-bold leading-none ${
                   isSelected || isToday ? 'text-white' : ''
-                }`}
+                } ${isDimmed ? 'line-through' : ''}`}
               >
                 {day.getDate()}
               </span>
+              {isDimmed ? <span className="sr-only">{t('closedDay')}</span> : null}
               <span
                 className={`h-1.5 w-1.5 rounded-full ${getActivityDotClass(
                   hasActivity,

@@ -65,6 +65,11 @@ describe('StaffDetailPage', () => {
     expect(screen.getByTestId('staff-detail-name-input')).toHaveValue('Bruno Costa');
     expect(screen.getByTestId('staff-detail-email-input')).toHaveValue('bruno@lavacar.com.br');
     expect(screen.getByTestId('staff-detail-email-input')).toBeDisabled();
+    expect(screen.getByTestId('staff-detail-email-input')).toHaveClass(
+      'bg-gray-100',
+      'text-muted-foreground',
+    );
+    expect(screen.getByTestId('staff-detail-email-input')).not.toHaveClass('text-gray-500');
     expect(getRoleOption('STAFF')).toHaveAttribute('aria-pressed', 'true');
     expect(getRoleOption('MANAGER')).toHaveAttribute('aria-pressed', 'false');
     expectTopbarBadge(badgeSlot, 'Equipe', 'slate');

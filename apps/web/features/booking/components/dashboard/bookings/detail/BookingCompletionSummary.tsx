@@ -56,8 +56,10 @@ export function BookingCompletionSummary({
             <span className="min-w-0 truncate font-medium">{line.serviceName}</span>
             <span className="text-right">
               {t('quotedPriceLabel', { price: formatMoney(line.quotedPrice) })}{' '}
-              <span className="opacity-70">→</span> {t('chargedPriceLabel')}{' '}
-              {formatMoney(line.chargedPrice)}
+              <span aria-hidden="true" className="opacity-70">
+                →
+              </span>{' '}
+              {t('chargedPriceLabel')} {formatMoney(line.chargedPrice)}
             </span>
           </div>
         ))}

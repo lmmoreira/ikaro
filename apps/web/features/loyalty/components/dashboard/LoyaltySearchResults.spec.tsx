@@ -116,6 +116,51 @@ describe('LoyaltySearchResults', () => {
     expect(screen.getByRole('link')).toHaveAttribute('href', '/dashboard/loyalty/c-42');
   });
 
+  it('draws the zero-points badge in the muted foreground token and a positive one in blue', () => {
+    render(
+      <LoyaltySearchResults
+        customers={[
+          makeCustomer({ customerId: 'c-1', currentPoints: 0 }),
+          makeCustomer({ customerId: 'c-2', name: 'Maria Souza', currentPoints: 40 }),
+        ]}
+        isLoading={false}
+        isError={false}
+        errorMessage={null}
+        onRetry={vi.fn()}
+        retryLabel="Tentar novamente"
+        isRecent={false}
+        pointsBadge={pointsBadge}
+        t={fakeT}
+      />,
+    );
+
+    expect(screen.getByText('0 pts')).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(screen.getByText('0 pts')).not.toHaveClass('text-gray-400');
+    expect(screen.getByText('40 pts')).toHaveClass('bg-blue-100', 'text-blue-700');
+  });
+
+  it('draws the empty-state icon circle in the muted foreground token', () => {
+    render(
+      <LoyaltySearchResults
+        customers={[]}
+        isLoading={false}
+        isError={false}
+        errorMessage={null}
+        onRetry={vi.fn()}
+        retryLabel="Tentar novamente"
+        isRecent={false}
+        pointsBadge={pointsBadge}
+        t={fakeT}
+      />,
+    );
+
+    const circle = screen
+      .getByText('noResultsTitle')
+      .parentElement?.querySelector('svg')?.parentElement;
+    expect(circle).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(circle).not.toHaveClass('text-gray-400');
+  });
+
   it('renders the recent-empty state when no customers and isRecent is true', () => {
     render(
       <LoyaltySearchResults

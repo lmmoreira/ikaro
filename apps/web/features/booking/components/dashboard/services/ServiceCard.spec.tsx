@@ -79,12 +79,35 @@ describe('ServiceCard', () => {
     expect(screen.getByText('Ativo')).toBeInTheDocument();
   });
 
-  it('renders inactive services with the inactive badge and reduced opacity', () => {
-    renderWithIntl(<ServiceCard service={makeService({ isActive: false })} />);
+  it('renders inactive services with the inactive badge and dimmed text, never faded by opacity', () => {
+    const { container } = renderWithIntl(
+      <ServiceCard service={makeService({ isActive: false })} />,
+    );
 
-    const link = screen.getByRole('link');
-    expect(link.className).toContain('opacity-[0.55]');
+    // opacity on the link would fade the text below 4.5:1 (the badge to about 2.5:1)
+    expect(container.querySelector('[class*="opacity-"]')).toBeNull();
+    expect(screen.getByRole('heading', { level: 3 })).toHaveClass('text-gray-600');
     expect(screen.getByText('Inativo')).toBeInTheDocument();
+  });
+
+  it('keeps the active title in gray-900', () => {
+    renderWithIntl(<ServiceCard service={makeService({ isActive: true })} />);
+
+    expect(screen.getByRole('heading', { level: 3 })).toHaveClass('text-gray-900');
+  });
+
+  it('draws the icon tile in slate-600 when inactive and keeps the blue tile when active', () => {
+    const inactive = renderWithIntl(<ServiceCard service={makeService({ isActive: false })} />);
+    const inactiveTile = inactive.container.querySelector('svg')?.parentElement;
+    expect(inactiveTile).toHaveClass('bg-slate-100', 'text-slate-600');
+    expect(inactiveTile).not.toHaveClass('text-slate-400');
+    inactive.unmount();
+
+    const active = renderWithIntl(<ServiceCard service={makeService({ isActive: true })} />);
+    expect(active.container.querySelector('svg')?.parentElement).toHaveClass(
+      'bg-blue-50',
+      'text-blue-600',
+    );
   });
 
   it('renders the Turma badge iff bookingModel is SESSION', () => {

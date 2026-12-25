@@ -73,7 +73,7 @@ export function CustomerLoyaltyEntriesTab({
                     'ml-2 rounded-full px-2 py-0.5 text-[0.7rem] font-semibold',
                     entry.isActive
                       ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-gray-100 text-gray-500',
+                      : 'bg-gray-100 text-muted-foreground',
                   )}
                 >
                   {entry.isActive ? t('entryActiveBadge') : t('entryExpiredBadge')}

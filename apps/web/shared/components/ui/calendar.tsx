@@ -19,11 +19,11 @@ function getModifiersClassName(): Record<string, string> {
     caption_label: 'text-sm font-semibold text-foreground',
     button_previous: cn(
       buttonVariants({ variant: 'outline' }),
-      'absolute left-0 top-0 z-10 h-11 w-11 bg-transparent p-0 opacity-70 hover:opacity-100',
+      'absolute left-0 top-0 z-10 h-11 w-11 bg-transparent p-0',
     ),
     button_next: cn(
       buttonVariants({ variant: 'outline' }),
-      'absolute right-0 top-0 z-10 h-11 w-11 bg-transparent p-0 opacity-70 hover:opacity-100',
+      'absolute right-0 top-0 z-10 h-11 w-11 bg-transparent p-0',
     ),
     chevron: 'h-4 w-4',
     // `weekdays` (the header <tr> containing every `weekday` <th>) needs the same explicit flex
@@ -63,7 +63,7 @@ function getModifiersClassName(): Record<string, string> {
     ),
     today: 'ring-1 ring-inset ring-ring',
     selected: 'bg-primary !text-primary-foreground hover:bg-primary hover:!text-primary-foreground',
-    outside: 'text-subtle-foreground opacity-50',
+    outside: 'text-subtle-foreground',
     disabled: 'text-subtle-foreground opacity-50',
     hidden: 'invisible',
   };

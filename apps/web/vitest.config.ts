@@ -11,6 +11,10 @@ export default defineConfig({
     testTimeout: 10_000,
     setupFiles: ['./vitest.setup.ts'],
     include: ['**/*.spec.{ts,tsx}'],
+    // Vitest swaps a stylesheet for an empty string unless it is listed here. The catalog's
+    // foundation entries import `app/globals.css` and Tailwind's `theme.css` as text (`?raw`), the
+    // same way Storybook does, and read their tokens from it.
+    css: { include: [/\.css\?raw$/] },
     exclude: ['**/node_modules/**', '**/.next/**', '**/e2e/**'],
     // components/hotsite specs run in jsdom — each spec file declares:
     //   // @vitest-environment jsdom

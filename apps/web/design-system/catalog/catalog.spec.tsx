@@ -24,7 +24,7 @@ function story(id: string): (typeof stories)[number] {
   return found;
 }
 
-const entryModules = import.meta.glob<{ entry: { htmlEquivalent: string } }>(
+const entryModules = import.meta.glob<{ entry: { htmlEquivalent?: string } }>(
   './entries/*.entry.ts',
   { eager: true },
 );
@@ -63,10 +63,30 @@ describe('the component catalog', () => {
     },
   );
 
+  it('has stories for the eight foundation entries, none with a generated folder', () => {
+    const foundations = stories.filter((story) => story.id.startsWith('foundations-'));
+    const groups = new Set(foundations.map((story) => story.id.split('--')[0]));
+    expect([...groups].sort()).toEqual([
+      'foundations-colour',
+      'foundations-hotsite-colour',
+      'foundations-iconography',
+      'foundations-layering',
+      'foundations-motion',
+      'foundations-shape-and-elevation',
+      'foundations-spacing-and-layout',
+      'foundations-typography',
+    ]);
+    expect(foundations.filter((story) => story.folder !== undefined)).toEqual([]);
+  });
+
   it('keeps one generated HTML folder per entry, named by the entry', () => {
-    const folders = [...new Set(stories.map((story) => story.folder))].sort();
+    const folders = [
+      ...new Set(stories.flatMap((story) => (story.folder === undefined ? [] : [story.folder]))),
+    ].sort();
     const declared = Object.values(entryModules)
-      .map((module) => module.entry.htmlEquivalent)
+      .flatMap((module) =>
+        module.entry.htmlEquivalent === undefined ? [] : [module.entry.htmlEquivalent],
+      )
       .sort();
     expect(folders).toEqual(declared);
   });

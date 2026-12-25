@@ -3150,7 +3150,8 @@
     },
     "weekNav": {
       "previousPeriod": "Período anterior",
-      "nextPeriod": "Próximo período"
+      "nextPeriod": "Próximo período",
+      "closedDay": "Fechado"
     },
     "topbar": {
       "openMenu": "Abrir menu",

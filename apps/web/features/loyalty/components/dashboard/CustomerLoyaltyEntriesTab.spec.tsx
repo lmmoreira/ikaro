@@ -80,6 +80,25 @@ describe('CustomerLoyaltyEntriesTab', () => {
     expect(screen.getByText('entryExpiredBadge')).toBeInTheDocument();
   });
 
+  it('draws the expired badge in the muted foreground token and the active one in emerald', () => {
+    render(
+      <CustomerLoyaltyEntriesTab
+        {...baseProps}
+        entries={makeEntries([
+          makeEntry({ id: 'e-1', isActive: true }),
+          makeEntry({ id: 'e-2', isActive: false }),
+        ])}
+      />,
+    );
+
+    expect(screen.getByText('entryExpiredBadge')).toHaveClass(
+      'bg-gray-100',
+      'text-muted-foreground',
+    );
+    expect(screen.getByText('entryExpiredBadge')).not.toHaveClass('text-gray-500');
+    expect(screen.getByText('entryActiveBadge')).toHaveClass('bg-emerald-100', 'text-emerald-700');
+  });
+
   it('renders a booking link when bookingId is present', () => {
     render(
       <CustomerLoyaltyEntriesTab

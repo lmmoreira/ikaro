@@ -22,14 +22,14 @@ export function ServiceCard({ service }: ServiceCardProps): React.JSX.Element {
     <Link
       href={`/dashboard/services/${service.serviceId}/edit`}
       className={cn(
-        'flex items-start gap-4 px-4 py-4 text-left text-gray-900 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200',
-        !isActive && 'opacity-[0.55]',
+        'flex items-start gap-4 px-4 py-4 text-left transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200',
+        isActive ? 'text-gray-900' : 'text-gray-600',
       )}
     >
       <div
         className={cn(
           'flex h-10 w-10 shrink-0 items-center justify-center rounded-md',
-          isActive ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-400',
+          isActive ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-600',
         )}
         aria-hidden="true"
       >
@@ -37,7 +37,14 @@ export function ServiceCard({ service }: ServiceCardProps): React.JSX.Element {
       </div>
 
       <div className="min-w-0 flex-1">
-        <h3 className="truncate text-[0.9375rem] font-bold text-gray-900">{service.name}</h3>
+        <h3
+          className={cn(
+            'truncate text-[0.9375rem] font-bold',
+            isActive ? 'text-gray-900' : 'text-gray-600',
+          )}
+        >
+          {service.name}
+        </h3>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.8125rem] text-gray-600">
           <span>{formatDuration(service.durationMinutes)}</span>
           {service.requiresPickupAddress && (
@@ -66,7 +73,9 @@ export function ServiceCard({ service }: ServiceCardProps): React.JSX.Element {
       </div>
 
       <div className="flex shrink-0 flex-col items-end gap-1.5">
-        <span className="text-[0.9375rem] font-bold text-gray-900">
+        <span
+          className={cn('text-[0.9375rem] font-bold', isActive ? 'text-gray-900' : 'text-gray-600')}
+        >
           {formatMoney(service.price.amount)}
         </span>
         <Badge

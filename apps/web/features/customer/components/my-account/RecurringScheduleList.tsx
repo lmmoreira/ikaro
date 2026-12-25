@@ -80,7 +80,7 @@ function ScheduleSection({
                 <div
                   className={cn(
                     'flex h-[2.125rem] w-[2.125rem] shrink-0 items-center justify-center rounded-lg',
-                    terminal ? 'bg-gray-100 text-gray-400' : 'bg-blue-50 text-blue-600',
+                    terminal ? 'bg-gray-100 text-muted-foreground' : 'bg-blue-50 text-blue-600',
                   )}
                 >
                   <Repeat className="h-4 w-4" aria-hidden="true" />

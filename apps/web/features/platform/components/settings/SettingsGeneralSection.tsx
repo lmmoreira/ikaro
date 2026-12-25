@@ -42,7 +42,7 @@ export function SettingsGeneralSection({
           type="text"
           value={slug}
           disabled
-          className="bg-gray-100 text-gray-500"
+          className="bg-gray-100 text-muted-foreground"
         />
         <p className="mt-1.5 text-sm text-gray-500">{t('slugHint')}</p>
       </div>

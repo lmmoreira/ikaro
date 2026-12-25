@@ -53,6 +53,27 @@ describe('AvailabilityAlertList', () => {
     ).toEqual(['statusNotified', 'statusExpired']);
   });
 
+  it('draws the icon tile of a finished alert in the muted foreground token, the active one in blue', () => {
+    render(
+      <AvailabilityAlertList
+        tenantSlug="vitta"
+        alerts={[
+          makeAlert({ id: 'a', status: 'ACTIVE' }),
+          makeAlert({ id: 'x', status: 'EXPIRED' }),
+        ]}
+      />,
+    );
+    const activeTile = within(screen.getByTestId('section-active'))
+      .getAllByRole('listitem')[0]
+      .querySelector('svg')?.parentElement;
+    const historyTile = within(screen.getByTestId('section-history'))
+      .getAllByRole('listitem')[0]
+      .querySelector('svg')?.parentElement;
+    expect(activeTile).toHaveClass('bg-blue-50', 'text-blue-600');
+    expect(historyTile).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(historyTile).not.toHaveClass('text-gray-400');
+  });
+
   it('offers "Cancelar aviso" on an active row only, and never on a history row', () => {
     render(
       <AvailabilityAlertList

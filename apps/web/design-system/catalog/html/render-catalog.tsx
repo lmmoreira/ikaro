@@ -56,6 +56,8 @@ function serialise(container: HTMLElement): string {
 export function renderCatalogFiles(): CatalogHtmlFile[] {
   const files: CatalogHtmlFile[] = [];
   for (const story of catalogStories()) {
+    // A foundation story has no HTML equivalent (the entry omits `htmlEquivalent`).
+    if (story.folder === undefined) continue;
     const { container } = render(<story.Story />);
     files.push({
       path: `${story.folder}/${story.file}.html`,

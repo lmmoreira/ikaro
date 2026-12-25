@@ -44,7 +44,7 @@ export function EntryIcon({ expired }: { readonly expired: boolean }): React.JSX
     <div
       className={cn(
         'flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
-        expired ? 'bg-gray-100 text-gray-400' : 'bg-emerald-100 text-emerald-700',
+        expired ? 'bg-gray-100 text-muted-foreground' : 'bg-emerald-100 text-emerald-700',
       )}
       aria-hidden="true"
     >
@@ -92,7 +92,7 @@ export function EmptyState({
 }): React.JSX.Element {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-muted-foreground">
         {icon}
       </div>
       <p className="text-sm font-semibold text-gray-900">{title}</p>

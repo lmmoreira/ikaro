@@ -197,6 +197,14 @@ describe('HotsiteSharingPreview', () => {
     expect(screen.queryByTestId('visual-sharing-google-image')).not.toBeInTheDocument();
   });
 
+  it('draws the placeholder text in gray-600, which reads on its gray-200 box', () => {
+    renderPreview(seo({ title: 'T', description: 'D' }));
+
+    const placeholder = screen.getByTestId('visual-sharing-no-image');
+    expect(placeholder).toHaveClass('bg-gray-200', 'text-gray-600');
+    expect(placeholder).not.toHaveClass('text-gray-500');
+  });
+
   it.each([
     ['an absolute URL', 'https://cdn.example.com/og.png', 'https://cdn.example.com/og.png'],
     [

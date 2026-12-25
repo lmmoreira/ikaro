@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
@@ -209,5 +209,56 @@ describe('WeekNav — day strip', () => {
     expect(pills[0]).toHaveAttribute('data-date', '2026-06-16');
     expect(pills[1]).toHaveAttribute('data-date', '2026-06-17');
     expect(pills[2]).toHaveAttribute('data-date', '2026-06-18');
+  });
+});
+
+describe('WeekNav — closed days', () => {
+  function pill(date: string): HTMLElement {
+    const found = screen.getAllByTestId('week-day').find((el) => el.dataset.date === date);
+    if (!found) throw new Error(`no pill for ${date}`);
+    return found;
+  }
+
+  it('keeps a closed day distinct in every state, without fading it', () => {
+    renderWithIntl(
+      <WeekNav
+        windowStart={windowStart}
+        windowDays={4}
+        today={today}
+        selectedDate="2026-06-17"
+        dimmedDates={new Set(['2026-06-16', '2026-06-17', '2026-06-18'])}
+        onPrev={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    );
+    expect(pill('2026-06-16')).toHaveClass('bg-blue-800');
+    expect(pill('2026-06-16')).toHaveAttribute('data-closed', 'true');
+    expect(pill('2026-06-17')).toHaveClass('bg-gray-600');
+    expect(pill('2026-06-17')).toHaveAttribute('data-closed', 'true');
+    expect(pill('2026-06-18')).toHaveClass('text-gray-600');
+    expect(pill('2026-06-19')).not.toHaveAttribute('data-closed');
+    for (const date of ['2026-06-16', '2026-06-17', '2026-06-18']) {
+      expect(within(pill(date)).getByText('Fechado')).toHaveClass('sr-only');
+      expect(within(pill(date)).getByText(/^\d+$/)).toHaveClass('line-through');
+    }
+    expect(within(pill('2026-06-19')).queryByText('Fechado')).toBeNull();
+    for (const el of screen.getAllByTestId('week-day')) {
+      expect(el.className).not.toMatch(/opacity-/);
+    }
+  });
+
+  it('draws an open selected or current day as before', () => {
+    renderWithIntl(
+      <WeekNav
+        windowStart={windowStart}
+        windowDays={3}
+        today={today}
+        selectedDate="2026-06-17"
+        onPrev={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    );
+    expect(pill('2026-06-16')).toHaveClass('bg-blue-600');
+    expect(pill('2026-06-17')).toHaveClass('bg-gray-950');
   });
 });

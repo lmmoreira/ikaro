@@ -87,6 +87,22 @@ describe('RecurringScheduleList', () => {
     expect(endedBadges).toEqual(['statusEnded', 'statusCancelled']);
   });
 
+  it('draws the icon tile of an ended schedule in the muted foreground token, the active one in blue', () => {
+    render(
+      <RecurringScheduleList
+        tenantSlug="lavacar"
+        schedules={[
+          makeSchedule({ id: 'a', status: 'ACTIVE' }),
+          makeSchedule({ id: 'e', status: 'ENDED' }),
+        ]}
+      />,
+    );
+    const tile = (testId: string) => screen.getByTestId(testId).querySelector('svg')?.parentElement;
+    expect(tile('section-active')).toHaveClass('bg-blue-50', 'text-blue-600');
+    expect(tile('section-ended')).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(tile('section-ended')).not.toHaveClass('text-gray-400');
+  });
+
   it('titles each row with the service name and links it to its detail page', () => {
     render(
       <RecurringScheduleList tenantSlug="lavacar" schedules={[makeSchedule({ id: 'abc' })]} />,

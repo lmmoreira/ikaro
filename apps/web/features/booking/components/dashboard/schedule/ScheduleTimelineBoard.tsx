@@ -67,7 +67,7 @@ function TimelineEmptyState({
       <div className="space-y-2">
         <div
           className={cn(
-            'mx-auto flex items-center justify-center rounded-full bg-gray-100 text-gray-500',
+            'mx-auto flex items-center justify-center rounded-full bg-gray-100 text-muted-foreground',
             compact ? 'h-8 w-8' : 'mb-3 h-11 w-11',
           )}
         >
