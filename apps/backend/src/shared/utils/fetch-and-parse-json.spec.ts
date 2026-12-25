@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // The retry/connect-timeout mechanics now live inside undici's own Agent + retry interceptor
-// (GET_RESILIENT_DISPATCHER / POST_RESILIENT_DISPATCHER in fetch-and-parse-json.ts) — a
+// (DEFAULT_RESILIENT_DISPATCHERS, built by createResilientDispatchers in resilient-dispatchers.ts) — a
 // well-tested third-party primitive, not something this suite re-verifies. These tests cover what
 // our own code is responsible for: that fetchAndParseJson wires up those dispatchers with the
 // intended configuration (including that GET and POST get deliberately different error-code

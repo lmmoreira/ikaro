@@ -1,12 +1,15 @@
 import { Response as UndiciResponse } from 'undici';
-import { createResilientDispatchers } from '../../../../shared/utils/resilient-dispatchers';
+import * as resilientDispatchers from '../../../../shared/utils/resilient-dispatchers';
 import { ProviderRequestError } from '../../domain/errors/billing-provider.errors';
 import { AsaasStub } from './asaas-recorded-fixtures';
 import {
+  ASAAS_MAX_CONNECTIONS,
   ASAAS_REQUEST_TIMEOUT_MS,
   ASAAS_SANDBOX_BASE_URL,
   AsaasHttpClient,
 } from './asaas-http.client';
+
+const { createResilientDispatchers } = resilientDispatchers;
 
 const API_KEY = 'secret-api-key-value';
 const SECRET_PATH = '/customers/cus_with_tax_id_11222333000181';
@@ -94,7 +97,16 @@ describe('AsaasHttpClient', () => {
     ]);
   });
 
-  it('builds its own capped dispatchers when none are injected, never sharing another client’s', async () => {
+  it('caps its own connections at ASAAS_MAX_CONNECTIONS when no dispatchers are injected', () => {
+    const create = jest.spyOn(resilientDispatchers, 'createResilientDispatchers');
+
+    new AsaasHttpClient({ apiKey: API_KEY, baseUrl: ASAAS_SANDBOX_BASE_URL });
+
+    expect(create).toHaveBeenCalledWith({ maxConnections: ASAAS_MAX_CONNECTIONS });
+    create.mockRestore();
+  });
+
+  it('builds its own dispatchers when none are injected, never sharing another client’s', async () => {
     const stub = new AsaasStub().on('GET', '/payments/p1', { status: 200, body: {} });
     const first = new AsaasHttpClient(
       { apiKey: API_KEY, baseUrl: ASAAS_SANDBOX_BASE_URL },
