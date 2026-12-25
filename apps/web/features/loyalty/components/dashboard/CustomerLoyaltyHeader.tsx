@@ -56,7 +56,10 @@ export function CustomerLoyaltyHeader({
               </p>
               <p
                 data-testid="loyalty-balance-label"
-                className="mt-1 text-xs font-medium uppercase tracking-[0.06em] opacity-80"
+                className={cn(
+                  'mt-1 text-xs font-medium uppercase tracking-[0.06em]',
+                  hasPoints ? 'text-blue-100' : 'text-gray-700',
+                )}
               >
                 {hasPoints ? t('balanceLabelActive') : t('balanceLabelEmpty')}
               </p>
@@ -76,7 +79,12 @@ export function CustomerLoyaltyHeader({
               )}
 
               {hasPoints && balance.conversionRate > 0 && (
-                <p className="text-xs font-medium opacity-90 sm:text-sm">
+                <p
+                  className={cn(
+                    'text-xs font-medium sm:text-sm',
+                    hasPoints ? 'text-blue-50' : 'text-gray-800',
+                  )}
+                >
                   {t('balanceRateLine', {
                     pointsPerCurrencyUnit: balance.conversionRate,
                     price: formatMoney(1),

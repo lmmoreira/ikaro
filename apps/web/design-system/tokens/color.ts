@@ -4,7 +4,7 @@
 export type LinearRgb = readonly [number, number, number];
 
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
-const OKLCH = /^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/i;
+const OKLCH = /^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+|none)\s*\)$/i;
 
 function decode(channel: number): number {
   return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -45,7 +45,12 @@ export function parseColor(value: string): LinearRgb {
   const text = value.trim();
   if (HEX.test(text)) return parseHex(text);
   const oklch = OKLCH.exec(text);
-  if (oklch) return parseOklch(Number(oklch[1]), Number(oklch[2]), Number(oklch[3]));
+  if (oklch)
+    return parseOklch(
+      Number(oklch[1]),
+      Number(oklch[2]),
+      oklch[3] === 'none' ? 0 : Number(oklch[3]),
+    );
   throw new Error(`Unsupported colour "${value}": the contrast spec reads hex and oklch only.`);
 }
 

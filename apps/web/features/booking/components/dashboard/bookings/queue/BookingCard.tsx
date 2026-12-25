@@ -115,7 +115,7 @@ function BookingCardInner(props: BookingCardProps): React.JSX.Element {
         'mb-3 transition-shadow',
         booking.status === 'INFO_REQUESTED' ? 'border-l-[3px] border-l-blue-600' : '',
         emphasized ? 'border-blue-500 bg-blue-50/60 shadow-sm' : '',
-        variant === 'upcoming' && !emphasized ? 'opacity-70' : 'hover:shadow-md',
+        variant === 'upcoming' && !emphasized ? 'bg-gray-50' : 'hover:shadow-md',
       ]
         .filter(Boolean)
         .join(' ')}

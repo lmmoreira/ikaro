@@ -213,3 +213,104 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
     usedBy: ['Sidebar.tsx'],
   },
 ];
+
+// Files whose colours the tenant configures (the hotsite, the public booking and lead-form flows, the
+// Ikaro trial pages that draw `--ba-*`): a class reader cannot know their colours, and this story
+// does not change them.
+export const TENANT_BRANDED_PATHS: readonly string[] = [
+  'app/[slug]/',
+  'shells/hotsite/',
+  'features/platform/hotsite/',
+  'features/platform/components/public/',
+  'features/booking/components/public/',
+  'features/billing/components/public/',
+  'features/customer/components/SwitchTenantClient.tsx',
+  'features/customer/components/TenantOptionRow.tsx',
+  'features/customer/components/InformationCompletion',
+];
+
+export type OpacityKind = 'graphic' | 'drag' | 'disabled' | 'image' | 'measured';
+
+export interface ReviewedOpacity {
+  readonly file: string;
+  /** `60` for `opacity-60`. */
+  readonly opacity: string;
+  readonly kind: OpacityKind;
+  readonly reason: string;
+}
+
+const REDUNDANT_GRAPHIC =
+  'a glyph the control or its visible label already conveys (WCAG 1.4.11 asks 3:1 only for a graphic needed to understand the content)';
+const DRAG = 'the dragged copy of a row while it moves, never a resting state';
+const DARK_TEXT_ON_TINT =
+  "text of a 900 or 950 step on its own family's 50 or 100 tint at 80% opacity; `contrast.spec.ts` measures every family of the palette above 4.5:1";
+
+// Every `opacity-*` under 100 at rest in a dashboard or account file that is not a disabled control
+// (those carry `cursor-not-allowed` or `pointer-events-none`). A new one fails `contrast.spec.ts`
+// until it is fixed or added here with its reason.
+export const REVIEWED_OPACITY: readonly ReviewedOpacity[] = [
+  {
+    file: 'features/booking/components/dashboard/FloatingFilterDock.tsx',
+    opacity: '90',
+    kind: 'drag',
+    reason: DRAG,
+  },
+  {
+    file: 'features/platform/components/hotsite/LayoutTab.tsx',
+    opacity: '50',
+    kind: 'drag',
+    reason: DRAG,
+  },
+  {
+    file: 'features/platform/components/hotsite/modules/NavigationItemRow.tsx',
+    opacity: '50',
+    kind: 'drag',
+    reason: DRAG,
+  },
+  {
+    file: 'features/booking/components/dashboard/bookings/detail/BookingCompletionSummary.tsx',
+    opacity: '70',
+    kind: 'graphic',
+    reason: 'an aria-hidden arrow between two prices that are both written out',
+  },
+  {
+    file: 'features/booking/components/dashboard/services/ServicePublicPageImages.tsx',
+    opacity: '70',
+    kind: 'image',
+    reason: 'a photograph, not text or a control glyph',
+  },
+  ...[
+    'features/booking/components/dashboard/schedule/ScheduleBufferBlock.tsx',
+    'features/booking/components/dashboard/schedule/TimelineBlockShell.tsx',
+    'features/booking/components/dashboard/schedule/ScheduleTimelineEventRenderer.tsx',
+    'features/booking/components/dashboard/schedule/BookingResourceSummaryLine.tsx',
+  ].map((file): ReviewedOpacity => ({
+    file,
+    opacity: '80',
+    kind: 'measured',
+    reason: DARK_TEXT_ON_TINT,
+  })),
+  ...[
+    ['features/booking/components/recurring/NewRecurringScheduleDateField.tsx', '60'],
+    ['features/platform/components/leads/LeadFormDateRangeControl.tsx', '60'],
+    ['features/billing/components/operator/OperatorDateField.tsx', '60'],
+    ['shells/dashboard/components/SchedulingExceptionsNavItem.tsx', '60'],
+    ['shells/dashboard/components/BottomNav.tsx', '60'],
+    ['shells/dashboard/components/Sidebar.tsx', '60'],
+    ['shells/dashboard/components/MoreSheet.tsx', '60'],
+    ['shared/components/ui/select.tsx', '50'],
+    ['shared/components/ui/font-picker.tsx', '50'],
+    ['shared/components/ui/command.tsx', '50'],
+  ].map(([file, opacity]): ReviewedOpacity => ({
+    file,
+    opacity,
+    kind: 'graphic',
+    reason: REDUNDANT_GRAPHIC,
+  })),
+  {
+    file: 'shared/components/ui/calendar.tsx',
+    opacity: '50',
+    kind: 'disabled',
+    reason: 'a day the calendar disables (`disabled`), an inactive control exempt from WCAG 1.4.3',
+  },
+];

@@ -107,3 +107,33 @@ export function sweepContrast(
   }
   return [...findings.values()];
 }
+
+// Text, an icon or a card faded by an `opacity-*` class is drawn lighter than any colour the sweep
+// above measures, and a class reader cannot know the colour it inherits. So every opacity under 100
+// at rest is listed here and must be fixed or reviewed with its reason (`REVIEWED_OPACITY` in
+// `token-pairs.ts`). A disabled control is exempt from WCAG 1.4.3 and is recognised by
+// `cursor-not-allowed` or `pointer-events-none` in the same class list.
+export interface OpacityHit {
+  readonly file: string;
+  /** The opacity as written: `60` for `opacity-60`, `[0.55]` for `opacity-[0.55]`. */
+  readonly opacity: string;
+}
+
+const OPACITY = /^opacity-(\d+|\[[\d.]+\])$/;
+
+export function sweepOpacity(files: readonly SweepFile[]): OpacityHit[] {
+  const hits = new Map<string, OpacityHit>();
+  for (const file of files) {
+    for (const list of classLists(file.source)) {
+      const names = list.split(/\s+/);
+      if (names.includes('cursor-not-allowed') || names.includes('pointer-events-none')) continue;
+      for (const name of names) {
+        const opacity = OPACITY.exec(name)?.[1];
+        // 100 is no fade, and 0 hides the element (a check mark that is not selected).
+        if (opacity === undefined || opacity === '100' || opacity === '0') continue;
+        hits.set(`${file.path}|${opacity}`, { file: file.path, opacity });
+      }
+    }
+  }
+  return [...hits.values()];
+}

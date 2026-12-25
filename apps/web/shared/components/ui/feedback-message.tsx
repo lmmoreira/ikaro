@@ -61,7 +61,7 @@ export function FeedbackMessage({
     <>
       <p className="font-bold">{title}</p>
       {children && <p>{children}</p>}
-      {hint && <p className="text-[0.8125rem] opacity-85">{hint}</p>}
+      {hint && <p className="text-[0.8125rem]">{hint}</p>}
       {onRetry && (
         <Button
           type="button"

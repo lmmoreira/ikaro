@@ -5,16 +5,21 @@
 
 const LITERAL = /'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g;
 
-// A template literal reads as its own text plus the literals inside its `${...}` expressions, so
-// `\`px-2 ${ok ? 'bg-a text-b' : 'bg-c text-d'}\`` yields the outer classes and both branches.
+// A template literal reads as every class list it can draw: its own text joined with each branch of
+// each `${...}` expression (the two branches of a ternary never coexist), so
+// `\`px-2 text-white ${ok ? 'bg-a' : 'bg-b'}\`` yields `px-2 text-white bg-a` and `px-2 text-white bg-b`.
+// The literals inside an expression are also kept on their own.
 function templateStrings(template: string): string[] {
+  let alternatives = [''];
   const inner: string[] = [];
-  let outside = '';
   let index = 0;
   while (index < template.length) {
     if (!template.startsWith('${', index)) {
-      outside += template[index];
-      index += 1;
+      const next = template.indexOf('${', index);
+      const end = next === -1 ? template.length : next;
+      const text = template.slice(index, end);
+      alternatives = alternatives.map((base) => base + text);
+      index = end;
       continue;
     }
     let depth = 1;
@@ -24,11 +29,18 @@ function templateStrings(template: string): string[] {
       if (template[end] === '}') depth -= 1;
       end += 1;
     }
-    inner.push(...strings(template.slice(index + 2, end - 1)));
-    outside += ' ';
+    const expression = template.slice(index + 2, end - 1);
+    const colon = ternaryColon(expression);
+    const branches = (
+      colon === -1 ? [expression] : [expression.slice(0, colon), expression.slice(colon + 1)]
+    ).map((branch) => strings(branch).join(' '));
+    inner.push(...strings(expression));
+    alternatives = alternatives
+      .flatMap((base) => branches.map((branch) => `${base} ${branch} `))
+      .slice(0, MAX_ALTERNATIVES);
     index = end;
   }
-  return [outside, ...inner];
+  return [...alternatives, ...inner];
 }
 
 function strings(text: string): string[] {

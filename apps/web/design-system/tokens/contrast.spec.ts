@@ -4,11 +4,13 @@ import { readSourceFiles } from '../catalog/foundations/source-scans';
 import { readPalette } from '../catalog/foundations/colour';
 import { type LinearRgb, compositeOver, contrastRatio, parseColor } from './color';
 import { classLists } from './class-lists';
-import { colourLookup, sweepContrast } from './contrast-sweep';
+import { colourLookup, sweepContrast, sweepOpacity } from './contrast-sweep';
 import { readSemanticTokens } from './read-semantic-tokens';
 import {
   REVIEWED_NOT_PAIRS,
+  REVIEWED_OPACITY,
   REVIEWED_SWEEP_PAIRS,
+  TENANT_BRANDED_PATHS,
   REQUIRED_RATIO,
   TOKEN_PAIRS,
   type PairColor,
@@ -205,5 +207,71 @@ describe('the sidebar pairs match the sidebar source', () => {
     const blue = readPalette(themeCss).get('blue-600');
     const pair = TOKEN_PAIRS.find((p) => p.state.startsWith('active nav item'));
     expect(pair?.background.token).toBe(blue);
+  });
+});
+
+// Opacity: text faded by an `opacity-*` class is lighter than any colour a class pair names, so every
+// resting opacity under 100 is fixed or reviewed (a disabled control is recognised by its classes).
+describe('opacity over text and graphics', () => {
+  const inScope = () =>
+    readSourceFiles(webRoot).filter(
+      (file) => !TENANT_BRANDED_PATHS.some((path) => file.path.startsWith(path)),
+    );
+  const hitKey = (hit: { file: string; opacity: string }) => `${hit.file}|${hit.opacity}`;
+  const reviewedKeys = REVIEWED_OPACITY.map(hitKey);
+
+  it('has no opacity under 100 at rest that is not a disabled control or on the reviewed list', () => {
+    expect(
+      sweepOpacity(inScope())
+        .map(hitKey)
+        .filter((key) => !reviewedKeys.includes(key)),
+    ).toEqual([]);
+  });
+
+  it('has no reviewed opacity entry whose class no longer exists', () => {
+    const found = new Set(sweepOpacity(inScope()).map(hitKey));
+    expect(reviewedKeys.filter((key) => !found.has(key))).toEqual([]);
+  });
+
+  it('gives every reviewed opacity entry a reason', () => {
+    expect(REVIEWED_OPACITY.filter((entry) => entry.reason.trim() === '')).toEqual([]);
+  });
+
+  it('fails an unreviewed fade (negative control: the inactive card that sat at 55%)', () => {
+    const source = "const a = cn('flex', !isActive && 'opacity-[0.55]');";
+    expect(sweepOpacity([{ path: 'probe.tsx', source }])).toEqual([
+      { file: 'probe.tsx', opacity: '[0.55]' },
+    ]);
+  });
+
+  it('leaves a disabled control, a variant and a full opacity alone', () => {
+    const source =
+      "const a = 'cursor-not-allowed opacity-50'; const b = 'hover:opacity-80 aria-selected:opacity-100 opacity-100';";
+    expect(sweepOpacity([{ path: 'probe.tsx', source }])).toEqual([]);
+  });
+
+  it('keeps dark text on its own tint above 4.5:1 at 80% opacity, for every palette family', () => {
+    const palette = readPalette(themeCss);
+    const families = [...palette.keys()]
+      .filter((step) => step.endsWith('-950'))
+      .map((step) => step.slice(0, -4));
+    expect(families.length).toBeGreaterThan(10);
+    const worst = families.flatMap((family) =>
+      ['900', '950'].flatMap((text) =>
+        ['50', '100'].map((tint) => {
+          const background = parseColor(palette.get(`${family}-${tint}`) as string);
+          const foreground = compositeOver(
+            parseColor(palette.get(`${family}-${text}`) as string),
+            0.8,
+            background,
+          );
+          return {
+            pair: `${family}-${text} on ${family}-${tint}`,
+            ratio: contrastRatio(foreground, background),
+          };
+        }),
+      ),
+    );
+    expect(worst.filter((item) => item.ratio < 4.5)).toEqual([]);
   });
 });

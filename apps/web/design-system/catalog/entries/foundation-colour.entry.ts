@@ -25,7 +25,7 @@ export const entry: CatalogEntry = {
     {
       check: 'colour contrast of the pairs the system draws',
       result:
-        '`tokens/contrast.spec.ts` measures each inventoried pair, and sweeps every component source file for a text colour and an opaque background in the same class list; a pair under 4.5:1 (3:1 for graphics) fails unless it is on the reviewed list. The sweep does not see a background inherited from an ancestor, a state variant (`hover:`) or a translucent background (the sidebar role badge, `bg-blue-600/25`), so a passing sweep is not complete contrast verification',
+        '`tokens/contrast.spec.ts` measures each inventoried pair, and sweeps every component source file for a text colour and an opaque background in the same class list; a pair under 4.5:1 (3:1 for graphics) fails unless it is on the reviewed list. The sweep does not see a background inherited from an ancestor, a state variant (`hover:`) or a translucent background (the sidebar role badge, `bg-blue-600/25`), so a passing sweep is not complete contrast verification. A second sweep fails any `opacity-*` under 100 over text, an icon or a card unless the element is a disabled control (`cursor-not-allowed` or `pointer-events-none`) or sits on the reviewed opacity list with its reason',
     },
     {
       check: 'axe with colour contrast, at 390 and 1280',

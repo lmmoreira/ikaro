@@ -60,8 +60,10 @@ export function LoyaltyPage({
       )}
 
       <div
-        className={`mt-4 flex items-center gap-4 rounded-xl p-4 text-white ${
-          isEmpty ? 'bg-gray-300' : 'bg-gradient-to-br from-blue-600 to-blue-700'
+        className={`mt-4 flex items-center gap-4 rounded-xl p-4 ${
+          isEmpty
+            ? 'bg-gray-300 text-gray-900'
+            : 'bg-gradient-to-br from-blue-600 to-blue-700 text-white'
         }`}
       >
         <p data-testid="loyalty-balance-points" className="text-3xl font-extrabold leading-none">
@@ -69,10 +71,10 @@ export function LoyaltyPage({
         </p>
 
         <div className="min-w-0 flex-1 border-l border-white/20 pl-4">
-          <p className="text-xs font-medium opacity-90">{t('pointsActiveLabel')}</p>
+          <p className="text-xs font-medium">{t('pointsActiveLabel')}</p>
 
           {!isEmpty && balance.nextExpiryDate !== null && balance.nextExpiryPoints !== null && (
-            <p className="mt-1 text-xs opacity-80">
+            <p className={`mt-1 text-xs ${isEmpty ? 'text-gray-800' : 'text-blue-100'}`}>
               {t('expiryWarning', {
                 points: balance.nextExpiryPoints,
                 date: formatDate(new Date(balance.nextExpiryDate)),
@@ -81,7 +83,7 @@ export function LoyaltyPage({
           )}
 
           {!isEmpty && balance.conversionRate > 0 && (
-            <p className="mt-1 text-xs opacity-80">
+            <p className={`mt-1 text-xs ${isEmpty ? 'text-gray-800' : 'text-blue-100'}`}>
               {t('conversionRow', {
                 rate: balance.conversionRate,
                 unit: formatMoney(1),

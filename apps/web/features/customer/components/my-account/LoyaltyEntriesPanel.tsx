@@ -32,19 +32,23 @@ export function LoyaltyEntriesPanel({
               `/${tenantSlug}/my-account/loyalty`,
             )}
             data-testid="loyalty-entry-row"
-            className={`flex items-center justify-between rounded-xl border border-gray-100 bg-white p-4 transition-colors hover:bg-gray-50 ${
-              entry.expired ? 'opacity-40' : ''
+            className={`flex items-center justify-between rounded-xl border border-gray-100 p-4 transition-colors ${
+              entry.expired ? 'bg-gray-50 hover:bg-gray-100' : 'bg-white hover:bg-gray-50'
             }`}
           >
             <div>
-              <p className="text-sm font-semibold text-gray-900">{entry.serviceName}</p>
-              <div className="mt-0.5 flex items-center gap-2 text-xs text-gray-500">
+              <p
+                className={`text-sm font-semibold ${entry.expired ? 'text-gray-600' : 'text-gray-900'}`}
+              >
+                {entry.serviceName}
+              </p>
+              <div className="mt-0.5 flex items-center gap-2 text-xs text-gray-600">
                 <span>{formatDate(new Date(entry.earnedAt))}</span>
                 {entry.expired && <Badge variant="neutral">{t('expiredBadge')}</Badge>}
               </div>
             </div>
             <span
-              className={`text-sm font-bold ${entry.expired ? 'text-gray-400' : 'text-green-600'}`}
+              className={`text-sm font-bold ${entry.expired ? 'text-gray-600' : 'text-green-700'}`}
             >
               +{entry.pointsEarned} pts
             </span>

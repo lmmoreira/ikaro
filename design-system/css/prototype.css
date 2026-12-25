@@ -2593,6 +2593,9 @@
       color: color-mix(in oklab, var(--color-amber-900) 90%, transparent);
     }
   }
+  .text-blue-50 {
+    color: var(--color-blue-50);
+  }
   .text-blue-100 {
     color: var(--color-blue-100);
   }
