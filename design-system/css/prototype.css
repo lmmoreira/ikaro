@@ -1848,6 +1848,9 @@
       background-color: color-mix(in oklab, var(--color-blue-600) 25%, transparent);
     }
   }
+  .bg-blue-800 {
+    background-color: var(--color-blue-800);
+  }
   .bg-border {
     background-color: var(--border);
   }
@@ -1889,6 +1892,9 @@
   }
   .bg-gray-300 {
     background-color: var(--color-gray-300);
+  }
+  .bg-gray-600 {
+    background-color: var(--color-gray-600);
   }
   .bg-gray-900 {
     background-color: var(--color-gray-900);

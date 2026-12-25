@@ -9,6 +9,26 @@ const LITERAL = /'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g;
 // each `${...}` expression (the two branches of a ternary never coexist), so
 // `\`px-2 text-white ${ok ? 'bg-a' : 'bg-b'}\`` yields `px-2 text-white bg-a` and `px-2 text-white bg-b`.
 // The literals inside an expression are also kept on their own.
+// The index just past the `}` that closes the `${` found at `open`.
+function expressionEnd(template: string, open: number): number {
+  let depth = 1;
+  let end = open + 2;
+  while (depth > 0 && end < template.length) {
+    if (template[end] === '{') depth += 1;
+    if (template[end] === '}') depth -= 1;
+    end += 1;
+  }
+  return end;
+}
+
+// The class text of each branch of one `${...}` expression (one for a plain expression, two for a ternary).
+function expressionBranches(expression: string): string[] {
+  const colon = ternaryColon(expression);
+  const parts =
+    colon === -1 ? [expression] : [expression.slice(0, colon), expression.slice(colon + 1)];
+  return parts.map((branch) => strings(branch).join(' '));
+}
+
 function templateStrings(template: string): string[] {
   let alternatives = [''];
   const inner: string[] = [];
@@ -22,18 +42,9 @@ function templateStrings(template: string): string[] {
       index = end;
       continue;
     }
-    let depth = 1;
-    let end = index + 2;
-    while (depth > 0 && end < template.length) {
-      if (template[end] === '{') depth += 1;
-      if (template[end] === '}') depth -= 1;
-      end += 1;
-    }
+    const end = expressionEnd(template, index);
     const expression = template.slice(index + 2, end - 1);
-    const colon = ternaryColon(expression);
-    const branches = (
-      colon === -1 ? [expression] : [expression.slice(0, colon), expression.slice(colon + 1)]
-    ).map((branch) => strings(branch).join(' '));
+    const branches = expressionBranches(expression);
     inner.push(...strings(expression));
     alternatives = alternatives
       .flatMap((base) => branches.map((branch) => `${base} ${branch} `))

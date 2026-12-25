@@ -21,8 +21,12 @@ export interface WeekNavProps {
 }
 
 function getDayButtonClass(isSelected: boolean, isToday: boolean, isDimmed: boolean): string {
-  if (isSelected) return 'bg-gray-950 text-white ring-2 ring-blue-200';
-  if (isToday) return 'bg-blue-600 text-white';
+  if (isSelected) {
+    return isDimmed
+      ? 'bg-gray-600 text-white ring-2 ring-blue-200'
+      : 'bg-gray-950 text-white ring-2 ring-blue-200';
+  }
+  if (isToday) return isDimmed ? 'bg-blue-800 text-white' : 'bg-blue-600 text-white';
   return isDimmed ? 'text-gray-600 hover:bg-gray-100' : 'text-gray-800 hover:bg-gray-100';
 }
 
@@ -108,6 +112,7 @@ export function WeekNav({
               data-date={dateKey}
               data-today={isToday ? 'true' : undefined}
               data-selected={isSelected ? 'true' : undefined}
+              data-closed={isDimmed ? 'true' : undefined}
               className={[
                 'flex min-w-[2.5rem] flex-col items-center gap-0.5 rounded-[0.625rem] px-1.5 py-2 transition-colors',
                 getDayButtonClass(isSelected, isToday, isDimmed),

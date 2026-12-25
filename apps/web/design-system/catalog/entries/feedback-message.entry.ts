@@ -5,7 +5,7 @@ export const entry: CatalogEntry = {
   intent: 'Tells the user the outcome of what they just did, in the place they are looking.',
   usage: [
     'An error is announced (`role="alert"`) and states what could not be done; a success is a status (`<output>`) and states what was done.',
-    'Opens with the outcome in the title; a body and a hint are optional and short.',
+    'Opens with the outcome in the title; a body and a hint are optional and short. The hint is drawn at full strength in the message colour, never faded with opacity.',
     'A retry button only where retrying can help; its label is the pt-BR "Tentar novamente".',
     '`size="inline"` is for a row action, one line beside the control; the default size is for a form or a pane.',
     "Inside an `ActionPane` give it as the pane's `feedback`, never as a second message box. A field message is not this component.",
