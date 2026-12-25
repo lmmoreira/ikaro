@@ -1338,7 +1338,7 @@ NOTIFICATION erases `notification_logs` (recipient e-mail addresses, subjects, d
 
 ---
 
-### M27-S11 — PROVIDER participant: cancel open charges at the payment provider, keep the provider customer (UC-132)
+### M27-S11 — PROVIDER participant: cancel open charges at the payment provider, keep the provider customer (UC-132) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
