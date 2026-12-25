@@ -510,7 +510,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Independent review:** Codex, 1 round, `VERDICT: BLOCKED_NEEDS_DECISION` (0 Critical, 2 Important, both accepted: the digest option did not meet the criterion, and a working-tree baseline cannot prove it never grew). The reviewer reported its own claim-by-claim check as not exhaustive; no second round ran because the user confirmed the recommendation. The review script rejected the id `TD78-S06b` (its TD pattern has no letter suffix), so it was dispatched as `TD78`.
 - **Not verified:** `codePaths` parsing across all four entries (read, not run); the baseline run time; `git merge-base HEAD origin/main` on the PR merge ref in the real `pr-quality` job.
 
-### Story 7 — Catalog: form controls
+### Story 7 — Catalog: form controls ✅ Done
 **Agent:** frontend-ts
 **Complexity:** L (raised from M at discovery, 2026-12-25: 14 entries, two new row components, a token migration of seven primitives, one invalid-look mechanism and a gray-50 sweep)
 **Docs to load:** `docs/DESIGN_SYSTEM.md` (§ 9, § 11, § 12, § 14, § 15); Story 6 entry format (`apps/web/design-system/catalog/catalog-entry.ts`, `entries/button.entry.ts` and `button.stories.tsx` as the sibling); `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § Reuse the repo's UI primitives, § A form's error or success message lives in the action pane.
