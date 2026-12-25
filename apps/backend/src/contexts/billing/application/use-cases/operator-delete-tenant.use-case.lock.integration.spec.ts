@@ -226,10 +226,21 @@ describe('OperatorDeleteTenantUseCase (integration): lock B-R1 against the write
       const job = await jobs().findOneByOrFail({ tenantId: tenant.tenantId });
       expect(await jobs().countBy({ tenantId: tenant.tenantId })).toBe(1);
       const auditRows = await audits().countBy({ tenantId: tenant.tenantId });
+      // One job's worth of events, whichever side won: the loser is refused before it publishes.
+      const requested = world.outbox.published.filter(
+        (event) => event.tenantId === tenant.tenantId && event.eventName === 'TenantPurgeRequested',
+      );
+      expect(requested).toHaveLength(1);
+      expect(requested[0]?.data).toEqual({ purgeJobId: job.id, reason: job.reason });
       if (job.reason === 'OPERATOR_REQUEST') {
         expect(operator.status).toBe('fulfilled');
         expect(auditRows).toBe(1);
-        expect(swept).toMatchObject({ status: 'fulfilled', value: { outcome: 'NOT_ADMITTED' } });
+        // The sweep either read the tenant before the commit and was refused under the lock
+        // (NOT_ADMITTED), or read it after and saw the purge already requested (UNCHANGED).
+        expect(swept.status).toBe('fulfilled');
+        expect(['NOT_ADMITTED', 'UNCHANGED']).toContain(
+          (swept as PromiseFulfilledResult<{ outcome: string }>).value.outcome,
+        );
       } else {
         // The sweep won: the operator is refused by the purge guard, no deadlock, no audit row.
         expect(job.reason).toBe('SELF_SERVICE_DISCARD');

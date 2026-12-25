@@ -330,12 +330,15 @@ describe('InternalBillingOperatorController (integration)', () => {
         action: 'RETRY_PURGE',
         payload: {},
       });
-      const outboxText = JSON.stringify(
-        await ds.query(`SELECT "payload" FROM "shared"."outbox" WHERE "tenant_id" = $1`, [
-          tenantId,
-        ]),
-      );
-      expect(outboxText).not.toContain('maria@example.com');
+      // This app routes publishes to the in-memory bus, so that is the sink to read.
+      const purgeEvents = eventBus.published.filter((event) => event.tenantId === tenantId);
+      expect(purgeEvents).toHaveLength(1);
+      expect(purgeEvents[0]).toMatchObject({
+        eventName: 'TenantPurgeRequested',
+        correlationId: CORRELATION_ID,
+        data: { purgeJobId: body.purgeJobId, reason: 'OPERATOR_REQUEST' },
+      });
+      expect(JSON.stringify(purgeEvents)).not.toContain('maria@example.com');
     });
 
     it('refuses without both keys (401), and a tenant with no job is 409', async () => {
@@ -380,12 +383,15 @@ describe('InternalBillingOperatorController (integration)', () => {
         payload: { reason: 'OPERATOR_REQUEST' },
       });
       expect((await subscriptionOf(tenantId)).purgeRequestedAt).not.toBeNull();
-      const outboxText = JSON.stringify(
-        await ds.query(`SELECT "payload" FROM "shared"."outbox" WHERE "tenant_id" = $1`, [
-          tenantId,
-        ]),
-      );
-      expect(outboxText).not.toContain('maria@example.com');
+      // This app routes publishes to the in-memory bus, so that is the sink to read.
+      const purgeEvents = eventBus.published.filter((event) => event.tenantId === tenantId);
+      expect(purgeEvents).toHaveLength(1);
+      expect(purgeEvents[0]).toMatchObject({
+        eventName: 'TenantPurgeRequested',
+        correlationId: CORRELATION_ID,
+        data: { purgeJobId: body.purgeJobId, reason: 'OPERATOR_REQUEST' },
+      });
+      expect(JSON.stringify(purgeEvents)).not.toContain('maria@example.com');
     });
 
     it('answers each refusal with its documented status and writes nothing', async () => {

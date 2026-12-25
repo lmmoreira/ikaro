@@ -16,10 +16,12 @@
 @actorId       = 00000000-0000-0000-0000-0000000000a1
 @otherTenantId = 00000000-0000-0000-0000-000000000005
 @accountId     = 00000000-0000-0000-0000-000000000000
+@internalKey   = {{$dotenv INTERNAL_API_KEY}}
 
 ### Is this tenant the platform owner? (the owner: true; any other manager: false, still 200)
 GET {{baseUrl}}/billing/operator/context
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -27,6 +29,7 @@ x-actor-role: MANAGER
 ### Accounts (UC-111) with each tenant's name and slug
 GET {{baseUrl}}/billing/operator/accounts?limit=25&offset=0
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -34,6 +37,7 @@ x-actor-role: MANAGER
 ### The same route as any other tenant's manager: 404
 GET {{baseUrl}}/billing/operator/accounts
 x-tenant-id: {{otherTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -41,6 +45,7 @@ x-actor-role: MANAGER
 ### One account by its tenant id (what an action page reads)
 GET {{baseUrl}}/billing/operator/accounts?tenantId={{accountId}}&limit=1
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -48,6 +53,7 @@ x-actor-role: MANAGER
 ### Suspend (the audit row's actor is {{actorId}}, whatever the body says)
 POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/suspend
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -59,6 +65,7 @@ Content-Type: application/json
 ### Unsuspend
 POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/unsuspend
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -70,6 +77,7 @@ Content-Type: application/json
 ### Extend grace
 POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/grace
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -77,9 +85,10 @@ Content-Type: application/json
 
 { "reason": "paying on Friday", "graceUntil": "2030-01-01T00:00:00Z" }
 
-### Delete a tenant (UC-147). 202 { purgeJobId, status }; 409 BILLING_PURGE_NOT_ALLOWED (params.availableAt) unless the tenant has been SUSPENDED for 24 hours; 403 for Ikaro's own tenant; 400 for a mistyped slug. The reason is validated (1-500 chars) and never stored, sent or logged: only the fixed code OPERATOR_REQUEST is audited
+### Delete a tenant (UC-147). 202 { purgeJobId, status }; 409 BILLING_PURGE_NOT_ALLOWED unless the tenant has been SUSPENDED for 24 hours (params.availableAt only when the suspension is younger than that; an active or exempt tenant has no params); 403 for Ikaro's own tenant; 400 for a mistyped slug. The reason is validated (1-500 chars) and never stored, sent or logged: only the fixed code OPERATOR_REQUEST is audited
 POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/delete
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -91,6 +100,7 @@ Content-Type: application/json
 ### Retry a failed or stalled purge (UC-149). 202; 409 unless the latest purge is FAILED or has made no progress for 60 minutes. No body: a retry records no reason
 POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/purge/retry
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -99,6 +109,7 @@ x-correlation-id: 01980000-0000-7000-8000-0000000000c2
 ### Set free access
 PUT {{baseUrl}}/billing/operator/accounts/{{accountId}}/exempt
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -110,6 +121,7 @@ Content-Type: application/json
 ### Prices of a country (UC-112): offered or not, with the pending version
 GET {{baseUrl}}/billing/operator/prices?countryCode=BR
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -117,6 +129,7 @@ x-actor-role: MANAGER
 ### Adjust by percent, dry run
 POST {{baseUrl}}/billing/operator/prices/adjust?dryRun=true
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -128,6 +141,7 @@ Content-Type: application/json
 ### Schedule one exact price, dry run
 POST {{baseUrl}}/billing/operator/prices/HOTSITE/BR/STANDARD/versions?dryRun=true
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
@@ -139,6 +153,7 @@ Content-Type: application/json
 ### Hide a price from new subscribers
 PUT {{baseUrl}}/billing/operator/prices
 x-tenant-id: {{ownerTenantId}}
+X-Internal-Key: {{internalKey}}
 x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER

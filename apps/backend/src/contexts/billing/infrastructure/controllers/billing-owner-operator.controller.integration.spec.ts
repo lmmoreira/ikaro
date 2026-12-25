@@ -11,6 +11,7 @@ import {
 } from '../../../../test/builders/billing';
 import { TenantEntityBuilder } from '../../../../test/builders/platform';
 import { actorHeaders } from '../../../../test/utils/actor-headers';
+import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
 import { createSuspendedExperienceApp } from '../../../../test/utils/suspended-experience-integration-app';
 import { TenantEntity } from '../../../platform/infrastructure/entities/tenant.entity';
 import { OperatorAuditEntity } from '../entities/operator-audit.entity';
@@ -26,6 +27,7 @@ const BODY = { reason: 'abuse report #42' };
 describe('BillingOwnerOperatorController (integration)', () => {
   let app: INestApplication;
   let ds: DataSource;
+  let transport: RoutingInMemoryEventBus;
   let ownerTenantId: string;
   let otherManagerTenantId: string;
   const tenantIds: string[] = [];
@@ -45,8 +47,8 @@ describe('BillingOwnerOperatorController (integration)', () => {
     await ds.getRepository(SubscriptionEntity).insert(builder.build());
   };
 
-  const asOwner = (role: 'MANAGER' | 'STAFF' = 'MANAGER') =>
-    actorHeaders(ownerTenantId, ACTOR_ID, role);
+  const asOwner = (role: 'MANAGER' | 'STAFF' | 'CUSTOMER' = 'MANAGER', correlationId?: string) =>
+    actorHeaders(ownerTenantId, ACTOR_ID, role, correlationId);
   const asOtherManager = () => actorHeaders(otherManagerTenantId, uuidv7(), 'MANAGER');
 
   const subscriptionOf = (tenantId: string) =>
@@ -56,7 +58,7 @@ describe('BillingOwnerOperatorController (integration)', () => {
 
   beforeAll(async () => {
     process.env['PLATFORM_OWNER_TENANT_SLUG'] = OWNER_SLUG;
-    ({ app, ds } = await createSuspendedExperienceApp([
+    ({ app, ds, transport } = await createSuspendedExperienceApp([
       { provide: APP_FILTER, useClass: ErrorFilter },
       { provide: APP_GUARD, useClass: TenantAccessGuard },
     ]));
@@ -304,6 +306,26 @@ describe('BillingOwnerOperatorController (integration)', () => {
       expect((await subscriptionOf(target.id)).purgeRequestedAt).not.toBeNull();
     });
 
+    it('carries the request correlation header into the TenantPurgeRequested event, one row for the job', async () => {
+      const target = await seedSuspendedTenant(48);
+      const correlationId = uuidv7();
+
+      const { body } = await request(app.getHttpServer())
+        .post(`/billing/operator/accounts/${target.id}/delete`)
+        .set(asOwner('MANAGER', correlationId))
+        .send({ reason: 'r', confirmSlug: target.slug })
+        .expect(202);
+
+      // This app routes publishes to the in-memory transport, so that is the sink to read.
+      const events = transport.published.filter((event) => event.tenantId === target.id);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        eventName: 'TenantPurgeRequested',
+        correlationId,
+        data: { purgeJobId: body.purgeJobId, reason: 'OPERATOR_REQUEST' },
+      });
+    });
+
     it('answers each refusal with its documented status and writes nothing', async () => {
       const young = await seedSuspendedTenant(10);
       const mistyped = await seedSuspendedTenant(48);
@@ -354,12 +376,21 @@ describe('BillingOwnerOperatorController (integration)', () => {
       expect(protectedOwner.body).toMatchObject({ code: 'BILLING_PURGE_PROTECTED' });
     });
 
-    it('a STAFF caller of the owner tenant is refused (403)', async () => {
-      await request(app.getHttpServer())
-        .post(`/billing/operator/accounts/${uuidv7()}/delete`)
-        .set(asOwner('STAFF'))
-        .send({ reason: 'r', confirmSlug: 'x' })
-        .expect(403);
+    it('a STAFF caller, a CUSTOMER caller and a request carrying no actor are all refused (403) and write nothing', async () => {
+      const target = await seedSuspendedTenant(48);
+      const send = () =>
+        request(app.getHttpServer())
+          .post(`/billing/operator/accounts/${target.id}/delete`)
+          .send({ reason: 'r', confirmSlug: target.slug });
+
+      await send().set(asOwner('STAFF')).expect(403);
+      await send().set(asOwner('CUSTOMER')).expect(403);
+      // The 401 for a missing session or key is the global InternalApiGuard's, which this app does not
+      // register; without an actor id the class guards answer 403.
+      await send().expect(403);
+
+      expect(await auditRowsOf(target.id)).toHaveLength(0);
+      expect((await subscriptionOf(target.id)).purgeRequestedAt).toBeNull();
     });
   });
 
