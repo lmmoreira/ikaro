@@ -81,11 +81,11 @@ function seed(answer: unknown) {
 const topbarStatus = () => screen.getByTestId('topbar-billing-status');
 
 const TONE_CLASS = {
-  info: 'bg-blue-100',
-  success: 'bg-green-100',
-  warning: 'bg-orange-100',
+  info: 'bg-tone-blue-tint',
+  success: 'bg-tone-green-tint',
+  warning: 'bg-tone-orange-tint',
   destructive: 'bg-destructive',
-  neutral: 'bg-gray-100',
+  neutral: 'bg-muted',
 } as const;
 
 // The badge the page drew into the topbar: its label, and the tone it is painted in.

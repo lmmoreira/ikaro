@@ -16,7 +16,7 @@ describe('SectionLabel', () => {
       'font-bold',
       'uppercase',
       'tracking-[0.07em]',
-      'text-gray-500',
+      'text-muted-foreground',
     );
   });
 
@@ -53,8 +53,8 @@ describe('SectionLabel', () => {
     render(<SectionLabel tone="info">Customer</SectionLabel>);
 
     const label = screen.getByText('Customer');
-    expect(label).toHaveClass('text-blue-700', 'uppercase', 'tracking-[0.07em]');
-    expect(label).not.toHaveClass('text-gray-500');
+    expect(label).toHaveClass('text-accent-foreground', 'uppercase', 'tracking-[0.07em]');
+    expect(label).not.toHaveClass('text-muted-foreground');
   });
 
   it('merges a custom className and lets it override the tone colour', () => {
@@ -66,7 +66,7 @@ describe('SectionLabel', () => {
 
     const label = screen.getByTestId('label');
     expect(label).toHaveClass('mb-2', 'text-red-700', 'font-bold');
-    expect(label).not.toHaveClass('text-gray-500');
+    expect(label).not.toHaveClass('text-muted-foreground');
   });
 
   it('forwards a ref to the rendered element', () => {

@@ -13,8 +13,8 @@ export interface SectionLabelProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 const TONE_CLASSES: Record<SectionLabelTone, string> = {
-  default: 'text-gray-500',
-  info: 'text-blue-700',
+  default: 'text-muted-foreground',
+  info: 'text-accent-foreground',
 };
 
 // The uppercase section eyebrow of the dashboard screens. Margins and layout stay with the

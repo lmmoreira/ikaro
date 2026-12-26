@@ -218,7 +218,9 @@ describe('CustomerTopbar', () => {
       </CustomerTopbarStatusProvider>,
     );
 
-    expect(screen.getByTestId('topbar-booking-status-badge')).toHaveTextContent('Aprovado');
+    const badge = screen.getByTestId('topbar-booking-status-badge');
+    expect(badge).toHaveTextContent('Aprovado');
+    expect(badge).toHaveClass('bg-tone-green-tint', 'text-tone-green-ink', 'rounded-full');
   });
 });
 

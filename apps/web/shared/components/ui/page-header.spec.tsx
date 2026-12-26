@@ -9,7 +9,7 @@ describe('PageHeader', () => {
     render(<PageHeader title="My bookings" />);
 
     const heading = screen.getByRole('heading', { level: 1, name: 'My bookings' });
-    expect(heading).toHaveClass('text-lg', 'font-bold', 'text-gray-900');
+    expect(heading).toHaveClass('text-lg', 'font-bold', 'text-foreground');
     expect(heading).not.toHaveClass('mt-1');
   });
 
@@ -17,7 +17,7 @@ describe('PageHeader', () => {
     render(<PageHeader eyebrow="Step 1" title="Pattern" />);
 
     const eyebrow = screen.getByText('Step 1');
-    expect(eyebrow).toHaveClass('uppercase', 'tracking-[0.07em]', 'text-gray-500');
+    expect(eyebrow).toHaveClass('uppercase', 'tracking-[0.07em]', 'text-muted-foreground');
     expect(screen.getByRole('heading', { level: 1 })).toHaveClass('mt-1');
     expect(
       eyebrow.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) &
@@ -28,7 +28,7 @@ describe('PageHeader', () => {
   it('renders the description under the title only when given one', () => {
     const { rerender } = render(<PageHeader title="Weekly" description="Every Monday" />);
 
-    expect(screen.getByText('Every Monday')).toHaveClass('text-sm', 'text-gray-500');
+    expect(screen.getByText('Every Monday')).toHaveClass('text-sm', 'text-muted-foreground');
 
     rerender(<PageHeader title="Weekly" />);
 

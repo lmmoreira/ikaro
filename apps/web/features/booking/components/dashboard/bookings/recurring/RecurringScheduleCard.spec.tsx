@@ -43,8 +43,8 @@ describe('RecurringScheduleCard', () => {
     renderWithIntl(<RecurringScheduleCard schedule={schedule()} />);
 
     expect(screen.getByText('Ana Costa')).toBeInTheDocument();
-    expect(screen.getByText('Recorrência')).toBeInTheDocument();
-    expect(screen.getByText('Cliente')).toBeInTheDocument();
+    expect(screen.getByText('Recorrência')).toHaveClass('bg-tone-teal-tint', 'text-tone-teal-ink');
+    expect(screen.getByText('Cliente')).toHaveClass('bg-tone-blue-tint');
     expect(screen.getByText(/Sala Aurora · Toda terça · 10:00–12:00/)).toBeInTheDocument();
     // 18 Aug … 10 Nov 2026: 13 Tuesdays.
     expect(screen.getByText(/18\/08\/2026 → 10\/11\/2026 · 13 reservas/)).toBeInTheDocument();

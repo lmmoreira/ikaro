@@ -9,7 +9,7 @@ import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { useBookingWhenLabel } from '@/features/booking/hooks/useBookingWhenLabel';
 import {
-  BOOKING_STATUS_CLASSES,
+  BOOKING_STATUS_TONE,
   buildBookingStatusLabels,
 } from '@/features/booking/model/booking-status';
 import {
@@ -60,16 +60,12 @@ function RowPills({ booking, resolved }: RowPillsProps): React.JSX.Element {
   const t = useTranslations('dashboard.schedulingExceptionsPage');
   const cardT = useTranslations('dashboard.bookingCard');
   const statusLabel = buildBookingStatusLabels(cardT);
-  const typeClass = booking.isCustomer
-    ? 'bg-blue-100 text-blue-800'
-    : 'bg-amber-100 text-amber-800';
-  const statusClass =
-    BOOKING_STATUS_CLASSES[booking.status as keyof typeof BOOKING_STATUS_CLASSES] ??
-    'bg-gray-100 text-gray-600';
+  const statusTone =
+    BOOKING_STATUS_TONE[booking.status as keyof typeof BOOKING_STATUS_TONE] ?? 'neutral';
 
   return (
     <>
-      <Badge className={`shrink-0 border-0 text-xs ${typeClass}`}>
+      <Badge variant={booking.isCustomer ? 'info' : 'amber'} className="shrink-0">
         {booking.isCustomer ? cardT('customerType') : cardT('guestType')}
       </Badge>
       {resolved ? (
@@ -77,7 +73,7 @@ function RowPills({ booking, resolved }: RowPillsProps): React.JSX.Element {
           {t('resolvedBadge')}
         </Badge>
       ) : (
-        <Badge className={`shrink-0 text-xs ${statusClass}`}>
+        <Badge variant={statusTone} className="shrink-0">
           {statusLabel[booking.status as keyof typeof statusLabel] ?? booking.status}
         </Badge>
       )}

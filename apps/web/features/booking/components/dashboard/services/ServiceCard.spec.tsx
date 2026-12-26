@@ -112,7 +112,24 @@ describe('ServiceCard', () => {
 
   it('renders the Turma badge iff bookingModel is SESSION', () => {
     renderWithIntl(<ServiceCard service={makeService({ bookingModel: 'SESSION' })} />);
-    expect(screen.getByText('Turma')).toBeInTheDocument();
+    expect(screen.getByText('Turma')).toHaveClass('border-tone-blue-edge', 'bg-tone-blue-wash');
+  });
+
+  it('names a tone for every chip instead of passing a colour', () => {
+    renderWithIntl(<ServiceCard service={makeService({ requiresPickupAddress: true })} />);
+
+    expect(screen.getByText('🚗 Coleta')).toHaveClass(
+      'border-tone-violet-edge',
+      'bg-tone-violet-wash',
+    );
+    expect(screen.getByText('20 pts')).toHaveClass('border-tone-amber-edge', 'bg-tone-amber-wash');
+    expect(screen.getByText('Ativo')).toHaveClass('bg-tone-green-tint', 'text-tone-green-ink');
+  });
+
+  it('draws the inactive chip in the slate tone', () => {
+    renderWithIntl(<ServiceCard service={makeService({ isActive: false })} />);
+
+    expect(screen.getByText('Inativo')).toHaveClass('bg-tone-slate-tint', 'text-tone-slate-ink');
   });
 
   it('does not render the Turma badge for APPOINTMENT services', () => {
