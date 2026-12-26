@@ -260,6 +260,25 @@ describe('BillingOperatorController (component)', () => {
       expect(res.text).not.toContain('pay_secret');
     });
 
+    it('a backend from before the purge fields still answers a page: no job, no delete offered', async () => {
+      const auth = asManager();
+      const { purgeJob, canDelete, deleteAvailableAt, providerCancellationPending, ...older } = ROW;
+      void [purgeJob, canDelete, deleteAvailableAt, providerCancellationPending];
+      backendHttpService.get.mockResolvedValueOnce({ ...PAGE, items: [older] });
+
+      const res = await request(app.getHttpServer())
+        .get('/v1/billing/operator/accounts')
+        .set('Authorization', auth);
+
+      expect(res.status).toBe(200);
+      expect(res.body.items[0]).toMatchObject({
+        purgeJob: null,
+        canDelete: false,
+        deleteAvailableAt: null,
+        providerCancellationPending: false,
+      });
+    });
+
     it('NEGATIVE: a malformed purgeJob is not passed on', async () => {
       const auth = asManager();
       backendHttpService.get.mockResolvedValueOnce({

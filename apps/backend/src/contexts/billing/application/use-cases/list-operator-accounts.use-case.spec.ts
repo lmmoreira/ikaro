@@ -307,6 +307,8 @@ describe('ListOperatorAccountsUseCase', () => {
         .build();
       await subscriptions.save(ready);
       await subscriptions.save(young);
+      seedTenant(platform, ready.tenantId, 'ready-wash');
+      seedTenant(platform, young.tenantId, 'young-wash');
 
       const page = await useCase.execute({ limit: 25, offset: 0 });
       const byTenant = new Map(page.items.map((item) => [item.tenantId, item]));
@@ -335,6 +337,22 @@ describe('ListOperatorAccountsUseCase', () => {
 
       expect(page.items[0]).toMatchObject({ canDelete: false, deleteAvailableAt: null });
       expect(platform.identityReads).toHaveLength(1);
+    });
+
+    it('offers_no_delete_for_a_subscription_whose_tenant_identity_is_missing', async () => {
+      const orphan = new SubscriptionBuilder()
+        .withSuspension('OPERATOR', new Date(NOW.getTime() - 48 * HOUR))
+        .build();
+      await subscriptions.save(orphan);
+
+      const page = await useCase.execute({ limit: 25, offset: 0 });
+
+      expect(page.items[0]).toMatchObject({
+        name: null,
+        slug: null,
+        canDelete: false,
+        deleteAvailableAt: null,
+      });
     });
 
     it('refuses_a_tenant_whose_purge_is_already_requested', async () => {

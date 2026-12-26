@@ -175,8 +175,11 @@ function toAccountItem(
     name: identity?.name ?? null,
     slug: identity?.slug ?? null,
     purgeJob,
-    canDelete: availability.canDelete,
-    deleteAvailableAt: availability.availableAt?.toISOString() ?? null,
+    // The delete reads the tenant first and refuses one that no longer exists, so a row with no
+    // identity (an orphan subscription) never offers it.
+    canDelete: identity !== undefined && availability.canDelete,
+    deleteAvailableAt:
+      identity === undefined ? null : (availability.availableAt?.toISOString() ?? null),
     providerCancellationPending: charges?.providerCancellationPending ?? false,
   };
 }

@@ -5,6 +5,7 @@ import { CountryCode } from '../../../../shared/value-objects/country-code.vo';
 import {
   SubscriptionBuilder,
   SubscriptionItemEntityBuilder,
+  TenantPurgeJobEntityBuilder,
 } from '../../../../test/builders/billing';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { waitForBlockedRowLock } from '../../../../test/utils/wait-for-blocked-row-lock';
@@ -15,6 +16,8 @@ import {
 import { Subscription } from '../../domain/subscription.aggregate';
 import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
+import { TenantPurgeJobEntity } from '../entities/tenant-purge-job.entity';
+import type { PurgeJobStatus } from '../../domain/tenant-purge-job.types';
 import { TypeOrmSubscriptionRepository } from './typeorm-subscription.repository';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 
@@ -341,11 +344,14 @@ describe('TypeOrmSubscriptionRepository (integration)', () => {
   });
 
   describe('listSummaries (operator list, M27-S18)', () => {
-    const insertJob = (tenantId: string, status: string, requestedAt: Date) =>
-      dataSource.query(
-        `INSERT INTO "billing"."tenant_purge_jobs" ("id","tenant_id","status","reason","requested_at","completed_at")
-         VALUES ($1,$2,$3,'OPERATOR_REQUEST',$4,$5)`,
-        [uuidv7(), tenantId, status, requestedAt, status === 'COMPLETED' ? requestedAt : null],
+    const insertJob = (tenantId: string, status: PurgeJobStatus, requestedAt: Date) =>
+      dataSource.getRepository(TenantPurgeJobEntity).insert(
+        new TenantPurgeJobEntityBuilder()
+          .withTenantId(tenantId)
+          .withStatus(status)
+          .withRequestedAt(requestedAt)
+          .withCompletedAt(status === 'COMPLETED' ? requestedAt : null)
+          .build(),
       );
 
     afterEach(async () => {

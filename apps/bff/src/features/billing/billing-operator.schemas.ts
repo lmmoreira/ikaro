@@ -138,10 +138,12 @@ export const BackendOperatorAccountsSchema = z.object({
       overdueDays: z.number().int().nullable(),
       lastCharge: ChargeFactSchema.nullable(),
       openRecovery: ChargeFactSchema.nullable(),
-      purgeJob: PurgeJobSchema.nullable(),
-      canDelete: z.boolean(),
-      deleteAvailableAt: z.string().nullable(),
-      providerCancellationPending: z.boolean(),
+      // Defaults so a backend rolled back to the version before these fields (a per-service rollback)
+      // still answers a page the BFF can parse: no purge job, and no delete offered.
+      purgeJob: PurgeJobSchema.nullable().default(null),
+      canDelete: z.boolean().default(false),
+      deleteAvailableAt: z.string().nullable().default(null),
+      providerCancellationPending: z.boolean().default(false),
     }),
   ),
   pagination: z.object({

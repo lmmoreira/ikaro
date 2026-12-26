@@ -107,4 +107,50 @@ describe('TypeOrmTenantPurgeWorkRepository', () => {
     expect(params).toHaveLength(11);
     expect(params[10]).toBe(now);
   });
+  describe('latestUpdatedAtByJobs (operator list, M27-S18)', () => {
+    const queryBuilderReturning = (rows: unknown[]) => {
+      const qb = {
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        groupBy: jest.fn().mockReturnThis(),
+        addGroupBy: jest.fn().mockReturnThis(),
+        getRawMany: jest.fn().mockResolvedValue(rows),
+      };
+      return qb;
+    };
+
+    it('answers [] for no jobs without reading', async () => {
+      await expect(repo.latestUpdatedAtByJobs([])).resolves.toEqual([]);
+    });
+
+    it('groups per (tenant, job) and keeps only the asked pairs, not a cross-tenant combination', async () => {
+      const latest = new Date('2026-12-01T09:00:00.000Z');
+      const qb = queryBuilderReturning([
+        { tenantId: 'tenant-a', jobId: 'job-a', latest },
+        // The two IN lists also match tenant A with tenant B's job: never asked, must be dropped.
+        { tenantId: 'tenant-a', jobId: 'job-b', latest },
+      ]);
+      const manager = {
+        createQueryBuilder: jest.fn().mockReturnValue(qb),
+      } as unknown as EntityManager;
+
+      const rows = await runWithEntityManager(manager, () =>
+        repo.latestUpdatedAtByJobs([
+          { tenantId: 'tenant-a', jobId: 'job-a' },
+          { tenantId: 'tenant-b', jobId: 'job-b' },
+        ]),
+      );
+
+      expect(rows).toEqual([{ tenantId: 'tenant-a', jobId: 'job-a', latest }]);
+      expect(qb.where).toHaveBeenCalledWith('work.tenant_id IN (:...tenantIds)', {
+        tenantIds: ['tenant-a', 'tenant-b'],
+      });
+      expect(qb.andWhere).toHaveBeenCalledWith('work.job_id IN (:...jobIds)', {
+        jobIds: ['job-a', 'job-b'],
+      });
+      expect(qb.groupBy).toHaveBeenCalledWith('work.tenant_id');
+    });
+  });
 });
