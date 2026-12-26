@@ -1731,7 +1731,7 @@ Platform is the ninth participant and runs only on `TenantPurgeRootRequested` (n
 
 ---
 
-### M27-S18 — BFF operator routes, the `purgeJob` list field, internal routes and CLI parity (UC-147, 149)
+### M27-S18 — BFF operator routes, the `purgeJob` list field, internal routes and CLI parity (UC-147, 149) ✅ Done
 
 **Agent:** `backend-ts + bff-ts`
 **Complexity:** M
@@ -1765,31 +1765,31 @@ Extend `ListOperatorAccountsUseCase` per `docs/API_CONTRACTS.md` § Billing — 
 - Not in S18: the web screens, hooks and fetchers (S19), the internal list (unchanged)
 
 **Acceptance criteria — product:**
-- [ ] The operator accounts list shows, per tenant, whether a purge is requested, running (`n/9`), failed (which participant, short code and constraint name), stalled (no committed progress for an hour) or provider-incomplete; a completed purge's row is gone from the ordinary list and still answers an exact lookup as COMPLETED.
-- [ ] The operator can delete and retry from the dashboard routes and from the shell with the same results and audit rows.
+- [x] The operator accounts list shows, per tenant, whether a purge is requested, running (`n/9`), failed (which participant, short code and constraint name), stalled (no committed progress for an hour) or provider-incomplete; a completed purge's row is gone from the ordinary list and still answers an exact lookup as COMPLETED.
+- [x] The operator can delete and retry from the dashboard routes and from the shell with the same results and audit rows.
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] `list-operator-accounts.use-case.spec.ts`: `purgeJob` null with no job; the latest of two jobs by `(requested_at, id)`; `steps`, `completedParticipants`, `totalParticipants = 9`; `failedParticipant`, `failureCode`, `failureConstraint` parsed from `last_error`; `stalled` from `isStalled` with the work rows' latest activity; `providerIncomplete` from the PROVIDER step's `warning` metadata (present and absent, kept after completion); `providerCancellationPending` only for the matching tenant's pending charge
-  - [ ] `purge-admission.spec.ts`: `canDelete` and `deleteAvailableAt` for suspended 23 h 59, exactly 24 h, exempt, active, own tenant, purge already requested; a **parity test** runs the same state matrix through `Subscription.assertPurgeAdmissible` and the summary path and requires the same answer and the same refusal order (one implementation, never a copy)
-  - [ ] `purge-failure.spec.ts`: `[BOOKING] FK_VIOLATION fk_x`, without a constraint, and a malformed or empty string (never throws, returns no failure fields)
-  - [ ] `billing-platform.adapter.spec.ts`: `isPlatformOwner` per identity from the owner policy in one batch
-  - [ ] BFF `billing-operator.controller.spec.ts`: `BackendOperatorAccountsSchema` accepts the extended shape and rejects a malformed `purgeJob`; delete and retry forward to the backend routes; the schemas reject a reason over 500 characters and a missing `confirmSlug` before any hop; a body `operator` is stripped
+  - [x] `list-operator-accounts.use-case.spec.ts`: `purgeJob` null with no job; the latest of two jobs by `(requested_at, id)`; `steps`, `completedParticipants`, `totalParticipants = 9`; `failedParticipant`, `failureCode`, `failureConstraint` parsed from `last_error`; `stalled` from `isStalled` with the work rows' latest activity; `providerIncomplete` from the PROVIDER step's `warning` metadata (present and absent, kept after completion); `providerCancellationPending` only for the matching tenant's pending charge
+  - [x] `purge-admission.spec.ts`: `canDelete` and `deleteAvailableAt` for suspended 23 h 59, exactly 24 h, exempt, active, own tenant, purge already requested; a **parity test** runs the same state matrix through `Subscription.assertPurgeAdmissible` and the summary path and requires the same answer and the same refusal order (one implementation, never a copy)
+  - [x] `purge-failure.spec.ts`: `[BOOKING] FK_VIOLATION fk_x`, without a constraint, and a malformed or empty string (never throws, returns no failure fields)
+  - [x] `billing-platform.adapter.spec.ts`: `isPlatformOwner` per identity from the owner policy in one batch
+  - [x] BFF `billing-operator.controller.spec.ts`: `BackendOperatorAccountsSchema` accepts the extended shape and rejects a malformed `purgeJob`; delete and retry forward to the backend routes; the schemas reject a reason over 500 characters and a missing `confirmSlug` before any hop; a body `operator` is stripped
 - Integration (real DB, own tenants):
-  - [ ] `list-operator-accounts.use-case.integration.spec.ts`: a full page of tenants with jobs issues a bounded number of queries (asserted with the query count, no N+1); the ordinary list excludes a tenant whose latest job is `COMPLETED` **before** pagination and `total`, and keeps one whose latest job is newer and in flight; an exact `tenantId` returns the completed tenant with `name`/`slug` null (Platform row removed) and a real retained provider warning; a missing tenant returns nothing
-  - [ ] `typeorm-tenant-purge-job.repository.integration.spec.ts`: `findLatestByTenantIds` with equal `requested_at` (the id tie-break), an older `COMPLETED` job followed by a newer one, steps and metadata mapped as in `findLatestByTenant`, and tenant A's ids never return tenant B's job
-  - [ ] work repository integration: the batched latest `updated_at` is the maximum per job and `null` for none or for another tenant's job; charge operator-summary integration: the cancel flag set only for a pending charge of that tenant, kept after completion
-  - [ ] the internal `GET /internal/billing/tenants` answer is unchanged in shape and still lists a tenant with a `COMPLETED` job
+  - [x] `list-operator-accounts.use-case.integration.spec.ts`: a full page of tenants with jobs issues a bounded number of queries (asserted with the query count, no N+1); the ordinary list excludes a tenant whose latest job is `COMPLETED` **before** pagination and `total`, and keeps one whose latest job is newer and in flight; an exact `tenantId` returns the completed tenant with `name`/`slug` null (Platform row removed) and a real retained provider warning; a missing tenant returns nothing
+  - [x] `typeorm-tenant-purge-job.repository.integration.spec.ts`: `findLatestByTenantIds` with equal `requested_at` (the id tie-break), an older `COMPLETED` job followed by a newer one, steps and metadata mapped as in `findLatestByTenant`, and tenant A's ids never return tenant B's job
+  - [x] work repository integration: the batched latest `updated_at` is the maximum per job and `null` for none or for another tenant's job; charge operator-summary integration: the cancel flag set only for a pending charge of that tenant, kept after completion
+  - [x] the internal `GET /internal/billing/tenants` answer is unchanged in shape and still lists a tenant with a `COMPLETED` job
 - Controllers / BFF component (`billing-operator.controller.component.spec.ts`):
-  - [ ] the two new routes: `401` without a token, `403` for `STAFF` and `CUSTOMER` with the backend never called, `@Roles('MANAGER')`; the backend's `404` (a manager of another tenant), `400 BILLING_SLUG_CONFIRMATION_MISMATCH`, `403 BILLING_PURGE_PROTECTED`, `409 BILLING_PURGE_NOT_ALLOWED` (with `params.availableAt`), `409 BILLING_PURGE_IN_PROGRESS` and `409 BILLING_CONCURRENT_MODIFICATION` are forwarded unchanged; delete answers `202 { purgeJobId, status }` and retry `202 { purgeJobId, phase }`
+  - [x] the two new routes: `401` without a token, `403` for `STAFF` and `CUSTOMER` with the backend never called, `@Roles('MANAGER')`; the backend's `404` (a manager of another tenant), `400 BILLING_SLUG_CONFIRMATION_MISMATCH`, `403 BILLING_PURGE_PROTECTED`, `409 BILLING_PURGE_NOT_ALLOWED` (with `params.availableAt`), `409 BILLING_PURGE_IN_PROGRESS` and `409 BILLING_CONCURRENT_MODIFICATION` are forwarded unchanged; delete answers `202 { purgeJobId, status }` and retry `202 { purgeJobId, phase }`
 - Tenant isolation:
-  - [ ] the list never exposes a job to a non-operator (the owner guard, covered by the backend controller spec: `404` non-owner manager, `403` `STAFF`/`CUSTOMER`); every batched read filters `tenant_id` (the integration rows above)
+  - [x] the list never exposes a job to a non-operator (the owner guard, covered by the backend controller spec: `404` non-owner manager, `403` `STAFF`/`CUSTOMER`); every batched read filters `tenant_id` (the integration rows above)
 - E2E: none — the page E2E is S19/S24
 - [x] `billing-operator.sh delete` and `retry` run against the local stack (`BACKEND_URL` and `INTERNAL_KEY` exported): correct endpoint, payload, `202` answer and the audit actor (the typed operator) read back, plus argument validation (missing `--confirm-slug`, a bad UUID, `--confirm-slug` on `retry`); the result is recorded in the story
   - *Result (2026-12-26, local E2E stack, backend started alone):* the script is the unmodified `scripts/billing-operator.sh`; only `lib/relay-auth.sh` was replaced by a throwaway stand-in (same headers, the local backend's keys, no metadata or Secret Manager calls), because the real one reads the GCP metadata server. On the seeded `equipe-e2e` tenant: `exempt --clear` 200 and `suspend` 200; `delete` 409 `BILLING_PURGE_NOT_ALLOWED` with `params.availableAt` while suspended for under 24 h; after backdating `suspended_at` by 25 h, `delete --confirm-slug wrong-slug` 400 `BILLING_SLUG_CONFIRMATION_MISMATCH` and `delete --confirm-slug equipe-e2e` **202** `{ purgeJobId, status: 'REQUESTED' }` with a `DELETE_TENANT` audit row (actor = the typed `--operator`, payload `{"reason":"OPERATOR_REQUEST"}`, the free-text reason absent); `retry` on an `IN_PROGRESS` job 409 `BILLING_CONCURRENT_MODIFICATION`, and after forcing the job `FAILED`, **202** `{ purgeJobId, phase: 'ROOT' }` with a `RETRY_PURGE` audit row (actor = the typed operator, empty payload) and the job back to `IN_PROGRESS`. Argument validation: missing `--confirm-slug`, `--confirm-slug` on `retry` and a bad UUID are refused before any network call. A run on the relay VM against a disposable staging tenant stays with the staging check (`docs/RUNBOOKS.md`).
-- [ ] `ikaro-types-drift` passes (no duplicate interface in `apps/web`)
-- [ ] Coverage ≥80% on changed code
-- [ ] `tsc --noEmit` clean, lint clean, `pnpm dep-cruise` clean
+- [x] `ikaro-types-drift` passes (no duplicate interface in `apps/web`)
+- [x] Coverage ≥80% on changed code
+- [x] `tsc --noEmit` clean, lint clean, `pnpm dep-cruise` clean
 
 **Resolved during story-discovery (2026-12-25):**
 - **Pattern:** plain composition: BFF forwarding methods plus one extended read use case; one pure admission predicate shared by the aggregate and the list. Force: `canDelete` must never drift from what the delete itself enforces, and the BFF may not re-decide it.
