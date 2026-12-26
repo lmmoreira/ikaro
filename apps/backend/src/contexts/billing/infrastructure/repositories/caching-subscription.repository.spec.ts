@@ -346,4 +346,25 @@ describe('CachingSubscriptionRepository', () => {
       expect(cache.getCalls).toHaveLength(0);
     });
   });
+  describe('listSummaries (operator list, M27-S18)', () => {
+    it('forwards the completed-purge exclusion to the repository and never reads the cache', async () => {
+      const kept = new SubscriptionBuilder().withStatus('SUSPENDED').build();
+      const erased = new SubscriptionBuilder().withStatus('SUSPENDED').build();
+      await inner.save(kept);
+      await inner.save(erased);
+      inner.completedPurgeTenantIds.add(erased.tenantId);
+
+      const all = await repo.listSummaries({ limit: 10, offset: 0 });
+      const listed = await repo.listSummaries({
+        limit: 10,
+        offset: 0,
+        excludeCompletedPurge: true,
+      });
+
+      expect(all.total).toBe(2);
+      expect(listed.items.map((item) => item.tenantId)).toEqual([kept.tenantId]);
+      expect(listed.total).toBe(1);
+      expect(cache.getCalls).toHaveLength(0);
+    });
+  });
 });

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Billing operator cases (UC-111, UC-137): suspend, unsuspend, extend grace, set or clear exempt,
-# and the read-only investigation list. The production path for the operator routes: the backend is
+# Billing operator cases (UC-111, UC-137, UC-147, UC-149): suspend, unsuspend, extend grace, set or
+# clear exempt, delete a tenant, retry its purge, and the read-only investigation list. The production path for the operator routes: the backend is
 # on internal ingress, so this runs ONLY from the relay VM's own SSH shell
 # (scripts/relay-vm-up.sh ... scripts/relay-vm-down.sh; docs/RUNBOOKS.md § Staging). The relay VM
 # service account supplies the project, the backend URL, the identity token and both keys.
@@ -12,6 +12,8 @@ set -euo pipefail
 #   billing-operator.sh unsuspend <tenantId> --reason "<why>" --operator "<your name>"
 #   billing-operator.sh grace     <tenantId> --until <ISO-8601 UTC> --reason "<why>" --operator "<your name>"
 #   billing-operator.sh exempt    <tenantId> --set|--clear --reason "<why>" --operator "<your name>"
+#   billing-operator.sh delete    <tenantId> --confirm-slug "<slug>" --reason "<why>" --operator "<your name>"
+#   billing-operator.sh retry     <tenantId> --reason "<why>" --operator "<your name>"
 #   billing-operator.sh list      [--status TRIALING|ACTIVE|PAST_DUE|SUSPENDED] [--limit N] [--offset N]
 #
 #   suspend    Abuse / takedown suspension (reason OPERATOR). Payment does not lift it. An exempt
@@ -22,6 +24,11 @@ set -euo pipefail
 #              after the tenant went past due and never earlier than a grace already set.
 #   exempt     --set gives free access (a suspended tenant is reactivated without payment);
 #              --clear starts a fresh 14-day trial. Clearing it on Ikaro's own tenant is refused.
+#   delete     Requests the erasure of a tenant suspended for at least 24 hours (UC-147): type its slug
+#              with --confirm-slug. Refused for Ikaro's own tenant (403), an active or exempt tenant or
+#              a suspension younger than 24 h (409, with the instant it becomes available) and a tenant
+#              that already has a purge (409). The reason is checked and never stored.
+#   retry      Resumes a FAILED or stalled purge (UC-149); 409 when it is neither. The reason is not stored.
 #   list       Read-only lookup of subscription status per tenant (newest first, 25 per page by
 #              default, at most 100). A lookup, not a worklist.
 #
@@ -32,10 +39,10 @@ set -euo pipefail
 # Env (optional): BACKEND_URL and INTERNAL_KEY may be exported for emergency or local acceptance
 # use; otherwise both come from the relay VM.
 
-USAGE="Usage: $0 {suspend|unsuspend|grace|exempt|list} ... (see --help)"
+USAGE="Usage: $0 {suspend|unsuspend|grace|exempt|delete|retry|list} ... (see --help)"
 
 usage() {
-  sed -n '4,29p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '4,38p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -57,7 +64,7 @@ COMMAND="$1"
 shift
 case "$COMMAND" in
   --help|-h) usage; exit 0 ;;
-  suspend|unsuspend|grace|exempt|list) ;;
+  suspend|unsuspend|grace|exempt|delete|retry|list) ;;
   *) die "unknown subcommand '$COMMAND'." ;;
 esac
 
@@ -66,6 +73,7 @@ REASON=""
 OPERATOR=""
 UNTIL=""
 EXEMPT_MODE=""
+CONFIRM_SLUG=""
 STATUS=""
 LIMIT=""
 OFFSET=""
@@ -81,7 +89,7 @@ fi
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --help|-h) usage; exit 0 ;;
-    --reason|--operator|--until|--status|--limit|--offset)
+    --reason|--operator|--until|--status|--limit|--offset|--confirm-slug)
       if [ "$#" -lt 2 ] || [ -z "$2" ]; then
         die "$1 needs a value."
       fi
@@ -92,6 +100,7 @@ while [ "$#" -gt 0 ]; do
         --status) STATUS="$2" ;;
         --limit) LIMIT="$2" ;;
         --offset) OFFSET="$2" ;;
+        --confirm-slug) CONFIRM_SLUG="$2" ;;
       esac
       shift 2
       ;;
@@ -109,14 +118,14 @@ done
 # Everything is validated here, before any network call.
 UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
-for value in "$TENANT_ID" "$REASON" "$OPERATOR" "$UNTIL" "$STATUS" "$LIMIT" "$OFFSET"; do
+for value in "$TENANT_ID" "$REASON" "$OPERATOR" "$UNTIL" "$STATUS" "$LIMIT" "$OFFSET" "$CONFIRM_SLUG"; do
   if [[ "$value" =~ [[:cntrl:]] ]]; then
     die "arguments must not contain control characters (newlines, tabs)."
   fi
 done
 
 if [ "$COMMAND" = "list" ]; then
-  [ -z "$REASON" ] && [ -z "$OPERATOR" ] && [ -z "$UNTIL" ] && [ -z "$EXEMPT_MODE" ] \
+  [ -z "$REASON" ] && [ -z "$OPERATOR" ] && [ -z "$UNTIL" ] && [ -z "$EXEMPT_MODE" ] && [ -z "$CONFIRM_SLUG" ] \
     || die "list takes only --status, --limit and --offset."
   case "$STATUS" in ''|TRIALING|ACTIVE|PAST_DUE|SUSPENDED) ;; *) die "--status must be TRIALING, ACTIVE, PAST_DUE or SUSPENDED." ;; esac
   [[ -z "$LIMIT" || "$LIMIT" =~ ^[0-9]+$ ]] || die "--limit must be a whole number (1-100)."
@@ -133,6 +142,11 @@ else
       || die "grace needs --until as an ISO-8601 UTC instant (YYYY-MM-DDTHH:MM:SSZ)."
   elif [ -n "$UNTIL" ]; then
     die "--until belongs to grace."
+  fi
+  if [ "$COMMAND" = "delete" ]; then
+    [ -n "$CONFIRM_SLUG" ] || die "delete needs --confirm-slug (the tenant's slug, typed)."
+  elif [ -n "$CONFIRM_SLUG" ]; then
+    die "--confirm-slug belongs to delete."
   fi
   if [ "$COMMAND" = "exempt" ]; then
     [ -n "$EXEMPT_MODE" ] || die "exempt needs --set or --clear."
@@ -162,6 +176,13 @@ case "$COMMAND" in
     if [ "$EXEMPT_MODE" = "set" ]; then EXEMPT_JSON=true; else EXEMPT_JSON=false; fi
     relay_curl -X PUT "$BASE/tenants/$TENANT_ID/billing/exempt" \
       -d "{$FIELDS,\"exempt\":$EXEMPT_JSON}"
+    ;;
+  delete)
+    relay_curl -X POST "$BASE/tenants/$TENANT_ID/billing/delete" \
+      -d "{$FIELDS,\"confirmSlug\":\"$(json_escape "$CONFIRM_SLUG")\"}"
+    ;;
+  retry)
+    relay_curl -X POST "$BASE/tenants/$TENANT_ID/billing/purge/retry" -d "{$FIELDS}"
     ;;
   list)
     QUERY=""

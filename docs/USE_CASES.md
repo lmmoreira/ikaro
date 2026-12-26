@@ -3446,7 +3446,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ---
 
-### **UC-147: Operator Deletes a Tenant** — *slice G (M27; backend built in M27-S17, the BFF route is S18 and the screen S19)*
+### **UC-147: Operator Deletes a Tenant** — *slice G (M27; backend built in M27-S17, the BFF route and the CLI verb in M27-S18, the screen is S19)*
 
 - **Actor:** Platform operator (the signed-in manager of Ikaro's own tenant, `ManagerRoleGuard` + `PlatformOwnerGuard`, as for UC-111)
 - **Preconditions:** The target tenant is `SUSPENDED` (any reason) and **has been for at least 24 hours** (`suspended_at <= now - 24 h`, `PURGE_MIN_SUSPENSION_HOURS`, a code constant), is not Ikaro's own tenant (`PLATFORM_OWNER_TENANT_SLUG`), has `purge_requested_at` unset (no job in flight). The wait lets every write, signed upload and copy that began before the suspension finish, so no write lock is needed. An active, non-exempt paying tenant must be suspended first (UC-111) and an `exempt` tenant must have its exemption removed and be suspended (UC-137, UC-111); both then wait the 24 hours.
@@ -3475,7 +3475,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ---
 
-### **UC-149: Operator Sees Purge Progress and Retries a Failed or Stalled Purge** — *slice G (M27; the failure recording, the stall predicate and the retry use case with both backend routes are built, M27-S15; the BFF route, the grid and the CLI verb are M27-S18/S19, planned)*
+### **UC-149: Operator Sees Purge Progress and Retries a Failed or Stalled Purge** — *slice G (M27; the failure recording, the stall predicate and the retry use case with both backend routes are built, M27-S15; the BFF route and the CLI verb are built, M27-S18; the grid is M27-S19, planned)*
 
 - **Actor:** Platform operator (the signed-in manager of Ikaro's own tenant, `ManagerRoleGuard` + `PlatformOwnerGuard`, as for UC-111)
 - **Preconditions:** A purge job exists for the tenant (any reason, UC-132, UC-141 or UC-147).
@@ -3652,9 +3652,9 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-140 | System heals itself (provisioning repair, provider health, suspension freeze) *(built, M26-S08)* | System | Missing trial created; webhook re-enabled, with the alert kept until a delivery succeeds; sweep frozen while the provider is unhealthy |
 | UC-141 | Manager discards a never-paid tenant *(M27, slice G; the discard is built in M27-S16b)* | Manager | Type-the-slug confirmation; the discard suspends the tenant (`SELF_DISCARD`, `200`) and the sweep erases it 24 hours later (`SELF_SERVICE_DISCARD`); slug and trial eligibility freed after the erase |
 | UC-142 | ~~A deactivated tenant stops being billed~~ *(dropped 2026-12-19)* | — | Not built: the operator suspends the tenant instead (UC-111) |
-| UC-147 | Operator deletes a tenant *(M27, slice G; backend built, M27-S17)* | Platform operator | Typed-slug confirmation on a tenant `SUSPENDED` for at least 24 hours (an exempt or active one is refused until its exemption is removed and it is suspended; never Ikaro's own); asynchronous purge (`OPERATOR_REQUEST`, `202`); `operator_audit` `DELETE_TENANT` |
+| UC-147 | Operator deletes a tenant *(M27, slice G; backend built, M27-S17; BFF route and CLI verb, M27-S18)* | Platform operator | Typed-slug confirmation on a tenant `SUSPENDED` for at least 24 hours (an exempt or active one is refused until its exemption is removed and it is suspended; never Ikaro's own); asynchronous purge (`OPERATOR_REQUEST`, `202`); `operator_audit` `DELETE_TENANT` |
 | UC-148 | ~~Operator deactivates a tenant~~ *(dropped 2026-12-19)* | — | Not built: the operator suspends (UC-111), then deletes after 24 hours (UC-147) |
-| UC-149 | Operator sees purge progress and retries a failed or stalled purge *(M27, slice G: failure recording, stall predicate and the retry use case with both backend routes built in M27-S15; BFF route, grid and CLI verb planned, M27-S18/S19)* | Platform operator | Per-row job status `n/9` on the accounts page; "Tentar novamente" re-publishes the pending phase of a `FAILED` or stalled job |
+| UC-149 | Operator sees purge progress and retries a failed or stalled purge *(M27, slice G: failure recording, stall predicate and the retry use case with both backend routes built in M27-S15; BFF route and CLI verb built in M27-S18; grid planned, M27-S19)* | Platform operator | Per-row job status `n/9` on the accounts page; "Tentar novamente" re-publishes the pending phase of a `FAILED` or stalled job |
 | UC-150 | ~~Operator re-purges a tenant after a database restore~~ *(dropped 2026-12-19)* | — | Not built: after a restore the operator runs the ordinary delete (UC-147) again |
 
 > **Milestone owners (UC-110 to UC-145, from the M25 plan's coverage check):** M25 builds UC-110, UC-111, UC-120 to UC-123, UC-125, UC-126, UC-137 and the clock part of UC-138; M26 builds UC-112 (operator price changes), UC-113 to UC-119, UC-121 (the suspended-manager redirect repoint, M26-S32), UC-124, UC-127, UC-128, UC-130, UC-131, UC-133, UC-134, UC-136, UC-138 (simulate), UC-139 and UC-140; M27 builds UC-132, UC-141, UC-147 and UC-149 (UC-142, UC-148 and UC-150 were dropped); M29 builds UC-135 and UC-143; M30 builds UC-144 and UC-145. UC-129 is not scheduled (an M24 follow-up). The rows and sections of UC-143 to UC-145 sit beside UC-135 on purpose (see the ordering note in the detail section), not in numeric order.

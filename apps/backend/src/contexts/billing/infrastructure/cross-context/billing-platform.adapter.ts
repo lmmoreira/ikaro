@@ -38,7 +38,12 @@ export class BillingPlatformAdapter implements IBillingPlatformPort {
   async getTenantIdentities(tenantIds: readonly string[]): Promise<BillingTenantIdentity[]> {
     if (tenantIds.length === 0) return [];
     const { items } = await this.getTenants.execute({ ids: [...tenantIds] });
-    return items.map((t) => ({ tenantId: t.id, name: t.name, slug: t.slug }));
+    return items.map((t) => ({
+      tenantId: t.id,
+      name: t.name,
+      slug: t.slug,
+      isPlatformOwner: this.ownerPolicy.isOwner(t.slug),
+    }));
   }
 
   listTenantsCreatedBefore(

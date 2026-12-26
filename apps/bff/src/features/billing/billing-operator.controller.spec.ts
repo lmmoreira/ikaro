@@ -31,6 +31,39 @@ describe('BillingOperatorController', () => {
     expect(result).toEqual(STATE);
   });
 
+  it('deleteTenant forwards the reason and slug to the backend delete route and returns the job', async () => {
+    http.post.mockResolvedValue({ purgeJobId: 'job-1', status: 'REQUESTED', extra: 'dropped' });
+
+    const result = await controller.deleteTenant(TENANT, {
+      reason: 'closing',
+      confirmSlug: 'lava',
+    });
+
+    expect(http.post).toHaveBeenCalledWith(`/billing/operator/accounts/${TENANT}/delete`, {
+      reason: 'closing',
+      confirmSlug: 'lava',
+    });
+    expect(result).toEqual({ purgeJobId: 'job-1', status: 'REQUESTED' });
+  });
+
+  it('retryPurge posts an empty body to the backend retry route and returns the phase', async () => {
+    http.post.mockResolvedValue({ purgeJobId: 'job-1', phase: 'REQUESTED' });
+
+    const result = await controller.retryPurge(TENANT);
+
+    expect(http.post).toHaveBeenCalledWith(`/billing/operator/accounts/${TENANT}/purge/retry`, {});
+    expect(result).toEqual({ purgeJobId: 'job-1', phase: 'REQUESTED' });
+  });
+
+  it('NEGATIVE: a delete or retry answer without the declared shape is not passed on', async () => {
+    http.post.mockResolvedValue({ unexpected: true });
+
+    await expect(
+      controller.deleteTenant(TENANT, { reason: 'x', confirmSlug: 'y' }),
+    ).rejects.toBeDefined();
+    await expect(controller.retryPurge(TENANT)).rejects.toBeDefined();
+  });
+
   it('exempt uses PUT, the others POST', async () => {
     http.put.mockResolvedValue({ ...STATE, exempt: true });
 

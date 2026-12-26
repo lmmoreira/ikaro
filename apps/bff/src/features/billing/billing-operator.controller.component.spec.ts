@@ -116,6 +116,10 @@ describe('BillingOperatorController (component)', () => {
             overdueDays: null,
             lastCharge: null,
             openRecovery: null,
+            purgeJob: null,
+            canDelete: true,
+            deleteAvailableAt: null,
+            providerCancellationPending: false,
             providerCustomerId: 'cus_secret',
           },
         ],
@@ -193,6 +197,208 @@ describe('BillingOperatorController (component)', () => {
         countryCode: 'BR',
       });
     });
+  });
+
+  describe('the purge job on the list row (UC-149)', () => {
+    const JOB = {
+      id: '40000000-0000-4000-8000-0000000000b1',
+      status: 'FAILED',
+      reason: 'OPERATOR_REQUEST',
+      requestedAt: '2026-12-20T10:00:00.000Z',
+      completedParticipants: 3,
+      totalParticipants: 9,
+      steps: [{ participant: 'BOOKING', completedAt: '2026-12-20T10:01:00.000Z' }],
+      failedParticipant: 'LOYALTY',
+      failureCode: 'FK_VIOLATION',
+      failureConstraint: 'fk_loyalty_entry_customer',
+      stalled: false,
+      providerIncomplete: true,
+    };
+    const ROW = {
+      tenantId: TARGET,
+      name: null,
+      slug: null,
+      status: 'SUSPENDED',
+      suspensionReason: 'OPERATOR',
+      exempt: false,
+      trialEndsAt: null,
+      graceUntil: null,
+      pastDueSince: null,
+      suspendedAt: '2026-12-10T10:00:00.000Z',
+      hasEverPaid: false,
+      overdueDays: null,
+      lastCharge: null,
+      openRecovery: null,
+      purgeJob: JOB,
+      canDelete: false,
+      deleteAvailableAt: null,
+      providerCancellationPending: true,
+    };
+    const PAGE = { pagination: { limit: 25, offset: 0, total: 1, hasMore: false } };
+
+    it('forwards purgeJob, canDelete and the flags, and drops a field it does not declare', async () => {
+      const auth = asManager();
+      backendHttpService.get.mockResolvedValueOnce({
+        ...PAGE,
+        items: [{ ...ROW, purgeJob: { ...JOB, providerPaymentId: 'pay_secret' } }],
+      });
+
+      const res = await request(app.getHttpServer())
+        .get('/v1/billing/operator/accounts')
+        .set('Authorization', auth);
+
+      expect(res.status).toBe(200);
+      expect(res.body.items[0]).toMatchObject({
+        canDelete: false,
+        providerCancellationPending: true,
+        purgeJob: {
+          status: 'FAILED',
+          failureCode: 'FK_VIOLATION',
+          failureConstraint: 'fk_loyalty_entry_customer',
+        },
+      });
+      expect(res.text).not.toContain('pay_secret');
+    });
+
+    it('NEGATIVE: a malformed purgeJob is not passed on', async () => {
+      const auth = asManager();
+      backendHttpService.get.mockResolvedValueOnce({
+        ...PAGE,
+        items: [{ ...ROW, purgeJob: { ...JOB, status: 'EXPLODED' } }],
+      });
+
+      const res = await request(app.getHttpServer())
+        .get('/v1/billing/operator/accounts')
+        .set('Authorization', auth);
+
+      expect(res.status).toBeGreaterThanOrEqual(500);
+    });
+  });
+
+  describe('delete and retry a purge (UC-147, UC-149)', () => {
+    const DELETE = { reason: 'closing the account', confirmSlug: 'lava-rapido' };
+    const deletePath = `/v1/billing/operator/accounts/${TARGET}/delete`;
+    const retryPath = `/v1/billing/operator/accounts/${TARGET}/purge/retry`;
+
+    it('delete forwards reason and confirmSlug only and answers 202 with the job', async () => {
+      const auth = asManager();
+      backendHttpService.post.mockResolvedValueOnce({
+        purgeJobId: '40000000-0000-4000-8000-0000000000b1',
+        status: 'REQUESTED',
+        internal: 'x',
+      });
+
+      const res = await request(app.getHttpServer())
+        .post(deletePath)
+        .set('Authorization', auth)
+        .send({ ...DELETE, operator: 'Mallory' });
+
+      expect(res.status).toBe(202);
+      expect(res.body).toEqual({
+        purgeJobId: '40000000-0000-4000-8000-0000000000b1',
+        status: 'REQUESTED',
+      });
+      expect(backendHttpService.post).toHaveBeenCalledWith(
+        `/billing/operator/accounts/${TARGET}/delete`,
+        DELETE,
+      );
+    });
+
+    it.each([
+      ['a missing confirmSlug', { reason: 'closing' }],
+      ['a blank reason', { reason: '   ', confirmSlug: 'lava-rapido' }],
+      ['a reason over 500 characters', { reason: 'x'.repeat(501), confirmSlug: 'lava-rapido' }],
+    ])('delete → 400 for %s, and nothing is forwarded', async (_name, body) => {
+      const auth = asManager();
+
+      const res = await request(app.getHttpServer())
+        .post(deletePath)
+        .set('Authorization', auth)
+        .send(body);
+
+      expect(res.status).toBe(400);
+      expect(backendHttpService.post).not.toHaveBeenCalled();
+    });
+
+    it('retry sends no body, answers 202 and keeps only the declared fields', async () => {
+      const auth = asManager();
+      backendHttpService.post.mockResolvedValueOnce({
+        purgeJobId: '40000000-0000-4000-8000-0000000000b1',
+        phase: 'ROOT',
+        extra: 'x',
+      });
+
+      const res = await request(app.getHttpServer()).post(retryPath).set('Authorization', auth);
+
+      expect(res.status).toBe(202);
+      expect(res.body).toEqual({
+        purgeJobId: '40000000-0000-4000-8000-0000000000b1',
+        phase: 'ROOT',
+      });
+      expect(backendHttpService.post).toHaveBeenCalledWith(
+        `/billing/operator/accounts/${TARGET}/purge/retry`,
+        {},
+      );
+    });
+
+    it.each([
+      ['delete', deletePath, DELETE],
+      ['retry', retryPath, undefined],
+    ])(
+      '%s: 401 without a token, 403 for STAFF and CUSTOMER, the backend never called',
+      async (_name, path, body) => {
+        const server = app.getHttpServer();
+        expect((await request(server).post(path).send(body)).status).toBe(401);
+        setupActiveGuardMock(httpService);
+        const staff = `Bearer ${makeStaffJwt(jwtService)}`;
+        const customer = `Bearer ${makeCustomerJwt(jwtService)}`;
+
+        const [asStaff, asCustomer] = await Promise.all([
+          request(server).post(path).set('Authorization', staff).send(body),
+          request(server).post(path).set('Authorization', customer).send(body),
+        ]);
+
+        expect([asStaff.status, asCustomer.status]).toEqual([403, 403]);
+        expect(backendHttpService.post).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [404, 'BILLING_NOT_FOUND', 'a manager of another tenant (the section is not revealed)'],
+      [400, 'BILLING_SLUG_CONFIRMATION_MISMATCH', 'a typed slug that does not match'],
+      [403, 'BILLING_PURGE_PROTECTED', "Ikaro's own tenant"],
+      [409, 'BILLING_PURGE_NOT_ALLOWED', 'a suspension younger than 24 hours'],
+      [409, 'BILLING_PURGE_IN_PROGRESS', 'a job already in flight'],
+      [409, 'BILLING_CONCURRENT_MODIFICATION', 'a retry another operator already made'],
+    ])(
+      'forwards the backend %i (%s, %s) as the same status, with no BFF rule of its own, for delete and for retry',
+      async (status, code) => {
+        const auth = asManager();
+        const problem = {
+          status,
+          code,
+          detail: 'refused',
+          params: { availableAt: '2026-12-26T10:00:00.000Z' },
+        };
+        backendHttpService.post
+          .mockRejectedValueOnce(new HttpException(problem, status))
+          .mockRejectedValueOnce(new HttpException(problem, status));
+
+        const deleted = await request(app.getHttpServer())
+          .post(deletePath)
+          .set('Authorization', auth)
+          .send(DELETE);
+        // The active-staff guard read is mocked once per call: arm it for the second request.
+        const retried = await request(app.getHttpServer())
+          .post(retryPath)
+          .set('Authorization', asManager());
+
+        for (const res of [deleted, retried]) {
+          expect(res.status).toBe(status);
+          expect(res.body.status).toBe(status);
+        }
+      },
+    );
   });
 
   describe('account writes', () => {

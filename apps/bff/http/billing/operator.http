@@ -37,13 +37,26 @@ GET {{bffUrl}}/v1/billing/operator/context
 X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
-### Accounts: newest first, 25 per page, optional status filter
+### Accounts: newest first, 25 per page, optional status filter. Each row has purgeJob, canDelete, deleteAvailableAt; a completed purge is left out (ask for it by tenantId)
 GET {{bffUrl}}/v1/billing/operator/accounts?status=ACTIVE&limit=25&offset=0
 X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ### One account by its tenant id (what an action page reads)
 GET {{bffUrl}}/v1/billing/operator/accounts?tenantId={{accountId}}&limit=1
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+
+### Delete a tenant (UC-147): suspended 24 h or more, never Ikaro's own. The typed slug must match; the reason is validated and never stored. 202 { purgeJobId, status }
+POST {{bffUrl}}/v1/billing/operator/accounts/{{accountId}}/delete
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "reason": "closing the account", "confirmSlug": "the-tenant-slug" }
+
+### Retry a failed or stalled purge (UC-149): no body. 202 { purgeJobId, phase }; 409 BILLING_CONCURRENT_MODIFICATION when it is neither
+POST {{bffUrl}}/v1/billing/operator/accounts/{{accountId}}/purge/retry
 X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 

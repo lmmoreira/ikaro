@@ -52,7 +52,16 @@ export class InMemoryBillingPlatformPort implements IBillingPlatformPort {
     this.identityReads.push([...tenantIds]);
     return tenantIds.flatMap((id) => {
       const info = this.tenants.get(id);
-      return info ? [{ tenantId: id, name: this.names.get(id) ?? info.slug, slug: info.slug }] : [];
+      return info
+        ? [
+            {
+              tenantId: id,
+              name: this.names.get(id) ?? info.slug,
+              slug: info.slug,
+              isPlatformOwner: this.ownerSlugs.has(info.slug),
+            },
+          ]
+        : [];
     });
   }
 

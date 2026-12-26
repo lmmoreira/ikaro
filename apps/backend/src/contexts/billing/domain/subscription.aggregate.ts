@@ -30,11 +30,7 @@ import {
   CancelNotAllowedError,
   ReactivateNotAllowedError,
 } from './errors/subscription-lifecycle.errors';
-import {
-  DiscardNotAllowedError,
-  PurgeInProgressError,
-  PurgeProtectedError,
-} from './errors/purge.errors';
+import { DiscardNotAllowedError, PurgeInProgressError } from './errors/purge.errors';
 import { PlanChanged } from './events/plan-changed.event';
 import { SubscriptionPriceChangeAnnounced } from './events/subscription-price-change-announced.event';
 import { SubscriptionCancelled } from './events/subscription-cancelled.event';
@@ -42,7 +38,7 @@ import { SubscriptionPastDue } from './events/subscription-past-due.event';
 import { SubscriptionReactivated } from './events/subscription-reactivated.event';
 import { SubscriptionSuspended } from './events/subscription-suspended.event';
 import { TenantPurgeWarning } from './events/tenant-purge-warning.event';
-import { assertPurgeReasonAdmissible } from './purge-admission';
+import { assertPurgeRequestable } from './purge-admission';
 import { defaultSelection, type SelectionEntry, validateSelection } from './plan-selection';
 import {
   previewPriceChange as buildPriceChangePreview,
@@ -651,9 +647,7 @@ export class Subscription extends AggregateRoot {
    * subscription it locked under B-R1, before `requestPurge`.
    */
   assertPurgeAdmissible(reason: PurgeReason, now: Date, isPlatformOwner: boolean): void {
-    if (isPlatformOwner) throw new PurgeProtectedError();
-    if (this._purgeRequestedAt !== null) throw new PurgeInProgressError();
-    assertPurgeReasonAdmissible(
+    assertPurgeRequestable(
       reason,
       {
         status: this._status,
@@ -663,6 +657,8 @@ export class Subscription extends AggregateRoot {
         hasEverPaid: this._hasEverPaid,
         nominalPurgeAt: this.nominalPurgeAt,
         purgeWarnedAt: this._purgeWarning7SentAt,
+        purgeRequestedAt: this._purgeRequestedAt,
+        isPlatformOwner,
       },
       now,
     );

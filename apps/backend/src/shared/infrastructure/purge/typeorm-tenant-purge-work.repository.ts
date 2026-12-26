@@ -74,6 +74,26 @@ export class TypeOrmTenantPurgeWorkRepository implements ITenantPurgeWorkReposit
     return row?.latest ?? null;
   }
 
+  async latestUpdatedAtByJobs(
+    jobs: readonly { tenantId: string; jobId: string }[],
+  ): Promise<{ tenantId: string; jobId: string; latest: Date }[]> {
+    if (jobs.length === 0) return [];
+    const manager = getActiveEntityManager() ?? this.repo.manager;
+    const rows = await manager
+      .createQueryBuilder(TenantPurgeWorkEntity, 'work')
+      .select('work.tenant_id', 'tenantId')
+      .addSelect('work.job_id', 'jobId')
+      .addSelect('MAX(work.updated_at)', 'latest')
+      .where('work.tenant_id IN (:...tenantIds)', { tenantIds: jobs.map((j) => j.tenantId) })
+      .andWhere('work.job_id IN (:...jobIds)', { jobIds: jobs.map((j) => j.jobId) })
+      .groupBy('work.tenant_id')
+      .addGroupBy('work.job_id')
+      .getRawMany<{ tenantId: string; jobId: string; latest: Date }>();
+    // The two IN lists could pair tenant A with tenant B's job id: keep only the asked pairs.
+    const asked = new Set(jobs.map((j) => `${j.tenantId}|${j.jobId}`));
+    return rows.filter((r) => asked.has(`${r.tenantId}|${r.jobId}`));
+  }
+
   async save(record: TenantPurgeWorkRecord, now: Date): Promise<void> {
     const manager = getActiveEntityManager() ?? this.repo.manager;
     await manager.query(SAVE_SQL, [

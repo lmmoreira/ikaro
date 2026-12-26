@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, In, QueryFailedError, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { runInNewTransaction } from '../../../../shared/infrastructure/run-in-new-transaction';
 import { CLOCK, IClock } from '../../../../shared/ports/clock.port';
@@ -34,6 +34,32 @@ export class TypeOrmTenantPurgeJobRepository implements ITenantPurgeJobRepositor
       order: { requestedAt: 'DESC', id: 'DESC' },
     });
     return entity ? this.hydrate(manager, entity) : null;
+  }
+
+  // One page of the owner's list: the newest job per tenant (DISTINCT ON, ordered like
+  // `findLatestByTenant`), then every step of those jobs in one more read, paired by (tenant, job).
+  async findLatestByTenantIds(tenantIds: readonly string[]): Promise<TenantPurgeJob[]> {
+    if (tenantIds.length === 0) return [];
+    const manager = getActiveEntityManager() ?? this.repo.manager;
+    const jobs = await manager
+      .createQueryBuilder(TenantPurgeJobEntity, 'job')
+      .distinctOn(['job.tenantId'])
+      .where('job.tenantId IN (:...tenantIds)', { tenantIds })
+      .orderBy('job.tenantId')
+      .addOrderBy('job.requestedAt', 'DESC')
+      .addOrderBy('job.id', 'DESC')
+      .getMany();
+    if (jobs.length === 0) return [];
+    const steps = await manager.find(TenantPurgeStepEntity, {
+      where: { tenantId: In(jobs.map((j) => j.tenantId)), jobId: In(jobs.map((j) => j.id)) },
+      order: { completedAt: 'ASC', participant: 'ASC' },
+    });
+    return jobs.map((job) =>
+      tenantPurgeJobToDomain(
+        job,
+        steps.filter((s) => s.tenantId === job.tenantId && s.jobId === job.id),
+      ),
+    );
   }
 
   // No lock: the participant admission (M27-S04) reads status and steps and takes lock P-K1 on its

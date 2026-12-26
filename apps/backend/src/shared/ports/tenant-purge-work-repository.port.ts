@@ -28,6 +28,15 @@ export interface ITenantPurgeWorkRepository {
    */
   latestUpdatedAt(tenantId: string, jobId: string): Promise<Date | null>;
 
+  /**
+   * `latestUpdatedAt` for several jobs in one read (the owner's list, M27-S18). A job with no work
+   * rows is absent from the answer; each pair carries its tenant, so another tenant's job id never
+   * matches.
+   */
+  latestUpdatedAtByJobs(
+    jobs: readonly { tenantId: string; jobId: string }[],
+  ): Promise<{ tenantId: string; jobId: string; latest: Date }[]>;
+
   /** Writes every mutable field of a record loaded with `findForUpdate`, in the same transaction. */
   save(record: TenantPurgeWorkRecord, now: Date): Promise<void>;
 }

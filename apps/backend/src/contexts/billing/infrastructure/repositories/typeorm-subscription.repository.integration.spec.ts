@@ -340,6 +340,60 @@ describe('TypeOrmSubscriptionRepository (integration)', () => {
     });
   });
 
+  describe('listSummaries (operator list, M27-S18)', () => {
+    const insertJob = (tenantId: string, status: string, requestedAt: Date) =>
+      dataSource.query(
+        `INSERT INTO "billing"."tenant_purge_jobs" ("id","tenant_id","status","reason","requested_at","completed_at")
+         VALUES ($1,$2,$3,'OPERATOR_REQUEST',$4,$5)`,
+        [uuidv7(), tenantId, status, requestedAt, status === 'COMPLETED' ? requestedAt : null],
+      );
+
+    afterEach(async () => {
+      await dataSource.query(
+        `DELETE FROM "billing"."tenant_purge_jobs" WHERE "tenant_id" = ANY($1::uuid[])`,
+        [tenants],
+      );
+    });
+
+    it('leaves out only a tenant whose newest job is COMPLETED, in the page and in the total, when asked', async () => {
+      const done = newTenant();
+      const reopened = newTenant();
+      const never = newTenant();
+      const other = newTenant();
+      for (const tenantId of [done, reopened, never, other]) await save(trialFor(tenantId));
+      const t = new Date('2026-12-01T10:00:00Z');
+      await insertJob(done, 'COMPLETED', t);
+      await insertJob(reopened, 'COMPLETED', new Date(t.getTime() - 86_400_000));
+      await insertJob(reopened, 'IN_PROGRESS', t);
+
+      const wide = { limit: 100, offset: 0 };
+      const excluded = await repo.listSummaries({ ...wide, excludeCompletedPurge: true });
+      const everything = await repo.listSummaries(wide);
+      const ids = (page: typeof excluded) => page.items.map((item) => item.tenantId);
+
+      expect(ids(excluded)).not.toContain(done);
+      expect(ids(excluded)).toEqual(expect.arrayContaining([reopened, never, other]));
+      expect(excluded.total).toBe(everything.total - 1);
+      expect(ids(everything)).toContain(done);
+    });
+
+    it('answers the purge mark on the summary and null for a tenant that never asked', async () => {
+      const marked = newTenant();
+      const plain = newTenant();
+      await save(new SubscriptionBuilder().withTenantId(marked).withVersion(undefined).build());
+      await save(new SubscriptionBuilder().withTenantId(plain).withVersion(undefined).build());
+      const subscription = await reload(marked);
+      subscription.requestPurge(new Date('2026-12-14T10:00:00Z'));
+      await save(subscription);
+
+      const page = await repo.listSummaries({ limit: 100, offset: 0 });
+      const byTenant = new Map(page.items.map((item) => [item.tenantId, item]));
+
+      expect(byTenant.get(marked)?.purgeRequestedAt).toEqual(new Date('2026-12-14T10:00:00Z'));
+      expect(byTenant.get(plain)?.purgeRequestedAt).toBeNull();
+    });
+  });
+
   describe('findByTenantIdForUpdate (B-R1)', () => {
     it('refuses to run outside a transaction', async () => {
       await expect(repo.findByTenantIdForUpdate(uuidv7())).rejects.toThrow('active transaction');

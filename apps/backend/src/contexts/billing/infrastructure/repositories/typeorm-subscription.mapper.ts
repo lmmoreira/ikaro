@@ -148,5 +148,6 @@ export function subscriptionToOperatorSummary(
     pastDueSince: row.pastDueSince,
     suspendedAt: row.suspendedAt,
     hasEverPaid: row.hasEverPaid,
+    purgeRequestedAt: row.purgeRequestedAt,
   };
 }

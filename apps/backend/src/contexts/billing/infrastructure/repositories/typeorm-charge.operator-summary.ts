@@ -4,8 +4,8 @@ import type {
 } from '../../application/ports/charge-repository.port';
 import type { ChargeKind, ChargeStatus } from '../../domain/charge.types';
 
-// The operator list's three facts for one page of tenants (UC-111, M26-S14) in ONE statement: the
-// latest non-cancelled charge, the oldest overdue one and the open recovery one, each a
+// The operator list's four facts for one page of tenants (UC-111, M26-S14, M27-S18) in ONE statement: the
+// latest non-cancelled charge, the oldest overdue one, the open recovery one and one with a pending provider cancel, each a
 // `DISTINCT ON (tenant_id)` over `tenant_id = ANY($1)`. `$1` is the page's own tenant ids, so no
 // other tenant can appear. All three read `IDX_billing_charges_history (tenant_id, due_date DESC)`.
 // `due_date` is cast to text so the driver's `date` handling never shifts the day.
@@ -26,10 +26,15 @@ export const OPERATOR_CHARGE_SUMMARY_SQL = `
      FROM "billing"."charges" c
      WHERE c.tenant_id = ANY($1::uuid[]) AND c.kind = 'RECOVERY' AND c.status IN ('PENDING', 'OVERDUE')
      ORDER BY c.tenant_id, c.due_date DESC, c.id DESC)
+  UNION ALL
+  (SELECT DISTINCT ON (c.tenant_id) 'CANCEL' AS role, ${COLUMNS}
+     FROM "billing"."charges" c
+     WHERE c.tenant_id = ANY($1::uuid[]) AND c.provider_cancel_pending = true
+     ORDER BY c.tenant_id, c.id)
 `;
 
 interface SummaryRow {
-  role: 'LAST' | 'OVERDUE' | 'RECOVERY';
+  role: 'LAST' | 'OVERDUE' | 'RECOVERY' | 'CANCEL';
   tenant_id: string;
   id: string;
   kind: string;
@@ -57,9 +62,11 @@ export function summarizeOperatorRows(rows: readonly SummaryRow[]): OperatorChar
       lastCharge: null,
       oldestOverdueDueDate: null,
       openRecovery: null,
+      providerCancellationPending: false,
     };
     if (row.role === 'LAST') summary.lastCharge = toFact(row);
     else if (row.role === 'OVERDUE') summary.oldestOverdueDueDate = row.due_date;
+    else if (row.role === 'CANCEL') summary.providerCancellationPending = true;
     else summary.openRecovery = toFact(row);
     byTenant.set(row.tenant_id, summary);
   }

@@ -38,6 +38,7 @@ describe('subscriptionToOperatorSummary', () => {
     const pastDueSince = new Date('2026-11-01T03:00:00Z');
     const graceUntil = new Date('2026-11-20T03:00:00Z');
     const suspendedAt = new Date('2026-11-25T03:00:00Z');
+    const purgeRequestedAt = new Date('2026-12-10T03:00:00Z');
     const entity = new SubscriptionEntityBuilder()
       .withStatus('SUSPENDED')
       .withSuspension('NON_PAYMENT', suspendedAt)
@@ -47,6 +48,7 @@ describe('subscriptionToOperatorSummary', () => {
       .withGraceUntil(graceUntil)
       .withExempt(true)
       .withHasEverPaid(true)
+      .withPurgeRequestedAt(purgeRequestedAt)
       .build();
 
     expect(subscriptionToOperatorSummary(entity)).toEqual({
@@ -60,6 +62,7 @@ describe('subscriptionToOperatorSummary', () => {
       pastDueSince,
       suspendedAt,
       hasEverPaid: true,
+      purgeRequestedAt,
     });
   });
 
@@ -75,6 +78,7 @@ describe('subscriptionToOperatorSummary', () => {
       suspendedAt: null,
       exempt: false,
       hasEverPaid: false,
+      purgeRequestedAt: null,
     });
   });
 });

@@ -16,6 +16,8 @@ import type {
   BillingOperatorAdjustPreviewResponse,
   BillingOperatorContextResponse,
   BillingOperatorPricesResponse,
+  BillingOperatorPurgeRequestedResponse,
+  BillingOperatorPurgeRetryResponse,
   BillingOperatorPutPriceResponse,
   BillingOperatorScheduleAppliedResponse,
   BillingOperatorSchedulePreviewResponse,
@@ -29,6 +31,8 @@ import {
   BackendOperatorAdjustPreviewSchema,
   BackendOperatorContextSchema,
   BackendOperatorPricesSchema,
+  BackendOperatorPurgeRequestedSchema,
+  BackendOperatorPurgeRetrySchema,
   BackendOperatorPutPriceSchema,
   BackendOperatorScheduleAppliedSchema,
   BackendOperatorSchedulePreviewSchema,
@@ -41,6 +45,8 @@ import {
   OperatorDryRunQuerySchema,
   type OperatorActionBody,
   OperatorActionBodySchema,
+  type OperatorDeleteBody,
+  OperatorDeleteBodySchema,
   type OperatorExemptBody,
   OperatorExemptBodySchema,
   type OperatorGraceBody,
@@ -126,6 +132,36 @@ export class BillingOperatorController {
     @Body(new ZodValidationPipe(OperatorExemptBodySchema)) body: OperatorExemptBody,
   ): Promise<BillingOperatorStateResponse> {
     return this.write('put', `/billing/operator/accounts/${tenantId}/exempt`, body);
+  }
+
+  // UC-147: the backend owns every rule (the slug check, 24 h of suspension, the owner tenant, a job
+  // in flight) and answers its typed 400 / 403 / 409; this forward carries none of them.
+  @Post('accounts/:tenantId/delete')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Roles('MANAGER')
+  async deleteTenant(
+    @Param('tenantId', CanonicalParseUUIDPipe) tenantId: string,
+    @Body(new ZodValidationPipe(OperatorDeleteBodySchema)) body: OperatorDeleteBody,
+  ): Promise<BillingOperatorPurgeRequestedResponse> {
+    const raw = await this.backendHttp.post<unknown>(
+      `/billing/operator/accounts/${tenantId}/delete`,
+      body,
+    );
+    return BackendOperatorPurgeRequestedSchema.parse(raw);
+  }
+
+  // UC-149: no body; the backend re-checks "FAILED or stalled" under the job row lock.
+  @Post('accounts/:tenantId/purge/retry')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Roles('MANAGER')
+  async retryPurge(
+    @Param('tenantId', CanonicalParseUUIDPipe) tenantId: string,
+  ): Promise<BillingOperatorPurgeRetryResponse> {
+    const raw = await this.backendHttp.post<unknown>(
+      `/billing/operator/accounts/${tenantId}/purge/retry`,
+      {},
+    );
+    return BackendOperatorPurgeRetrySchema.parse(raw);
   }
 
   @Get('prices')

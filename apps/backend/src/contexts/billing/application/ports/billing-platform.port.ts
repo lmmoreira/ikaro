@@ -14,6 +14,8 @@ export interface BillingTenantIdentity {
   tenantId: string;
   name: string;
   slug: string;
+  /** Ikaro's own tenant: `PlatformOwnerPolicy` applied to the slug, read with the identity so a page of rows needs no read per row. */
+  isPlatformOwner: boolean;
 }
 
 /** The keyset position of the last tenant of a page: the next page starts after it. */

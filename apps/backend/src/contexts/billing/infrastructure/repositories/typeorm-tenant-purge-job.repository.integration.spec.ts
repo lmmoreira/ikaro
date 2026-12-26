@@ -214,6 +214,86 @@ describe('TypeOrmTenantPurgeJobRepository (integration)', () => {
     });
   });
 
+  describe('findLatestByTenantIds (the owner list, M27-S18)', () => {
+    const insertJob = (tenantId: string, id: string, requestedAt: Date, status = 'COMPLETED') =>
+      ds.getRepository(TenantPurgeJobEntity).insert(
+        new TenantPurgeJobEntityBuilder()
+          .withId(id)
+          .withTenantId(tenantId)
+          .withStatus(status)
+          .withCompletedAt(status === 'COMPLETED' ? requestedAt : null)
+          .withRequestedAt(requestedAt)
+          .build(),
+      );
+
+    it('returns the newest job of each tenant: the id breaks a tie, and an older COMPLETED job loses to a newer in-flight one', async () => {
+      const tied = newTenant();
+      const reopened = newTenant();
+      await insertJob(tied, '00000000-0000-7000-8000-000000000001', T0);
+      await insertJob(tied, '00000000-0000-7000-8000-000000000002', T0);
+      await insertJob(
+        reopened,
+        '00000000-0000-7000-8000-000000000003',
+        new Date(T0.getTime() - 86_400_000),
+      );
+      await insertJob(reopened, '00000000-0000-7000-8000-000000000004', T0, 'IN_PROGRESS');
+
+      const jobs = await repo.findLatestByTenantIds([tied, reopened]);
+      const byTenant = new Map(jobs.map((job) => [job.tenantId, job]));
+
+      expect(jobs).toHaveLength(2);
+      expect(byTenant.get(tied)?.id).toBe('00000000-0000-7000-8000-000000000002');
+      expect(byTenant.get(reopened)?.id).toBe('00000000-0000-7000-8000-000000000004');
+      expect(byTenant.get(reopened)?.status).toBe('IN_PROGRESS');
+    });
+
+    it('maps each job its own steps and metadata, and leaves a tenant with no job out', async () => {
+      const withSteps = newTenant();
+      const other = newTenant();
+      const none = newTenant();
+      const jobA = '00000000-0000-7000-8000-0000000000a1';
+      const jobB = '00000000-0000-7000-8000-0000000000b1';
+      await insertJob(withSteps, jobA, T0, 'IN_PROGRESS');
+      await insertJob(other, jobB, T0, 'IN_PROGRESS');
+      await insertStep(
+        new TenantPurgeStepEntityBuilder()
+          .withTenantId(withSteps)
+          .withJobId(jobA)
+          .withParticipant('PROVIDER')
+          .withCompletedAt(T0)
+          .withMetadata({ counts: {}, metadata: { warning: 'OPEN_CHARGES_NOT_CANCELLED' } })
+          .build(),
+      );
+      await insertStep(
+        new TenantPurgeStepEntityBuilder()
+          .withTenantId(other)
+          .withJobId(jobB)
+          .withParticipant('BOOKING')
+          .withCompletedAt(T0)
+          .build(),
+      );
+
+      const jobs = await repo.findLatestByTenantIds([withSteps, other, none]);
+      const byTenant = new Map(jobs.map((job) => [job.tenantId, job]));
+
+      expect(jobs).toHaveLength(2);
+      expect(byTenant.get(withSteps)?.steps.map((s) => s.participant)).toEqual(['PROVIDER']);
+      expect(byTenant.get(withSteps)?.steps[0]?.metadata).toEqual({
+        warning: 'OPEN_CHARGES_NOT_CANCELLED',
+      });
+      expect(byTenant.get(other)?.steps.map((s) => s.participant)).toEqual(['BOOKING']);
+    });
+
+    it("tenant isolation: another tenant's id never returns this tenant's job, and no ids read nothing", async () => {
+      const tenantA = newTenant();
+      const tenantB = newTenant();
+      await repo.save(newJob(tenantA));
+
+      expect(await repo.findLatestByTenantIds([tenantB])).toEqual([]);
+      expect(await repo.findLatestByTenantIds([])).toEqual([]);
+    });
+  });
+
   describe('closed value sets', () => {
     it.each(PURGE_REASONS)('persists and reloads the reason %s', async (reason) => {
       const tenantId = newTenant();

@@ -212,6 +212,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
           lastCharge: last ? fact(last) : null,
           oldestOverdueDueDate: overdue?.dueDate.value ?? null,
           openRecovery: recovery ? fact(recovery) : null,
+          providerCancellationPending: own.some((c) => c.providerCancelPending),
         },
       ];
     });

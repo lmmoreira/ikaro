@@ -52,6 +52,17 @@ export class InMemoryTenantPurgeWorkRepository implements ITenantPurgeWorkReposi
     return latest ? new Date(latest) : null;
   }
 
+  async latestUpdatedAtByJobs(
+    jobs: readonly { tenantId: string; jobId: string }[],
+  ): Promise<{ tenantId: string; jobId: string; latest: Date }[]> {
+    const found: { tenantId: string; jobId: string; latest: Date }[] = [];
+    for (const { tenantId, jobId } of jobs) {
+      const latest = await this.latestUpdatedAt(tenantId, jobId);
+      if (latest) found.push({ tenantId, jobId, latest });
+    }
+    return found;
+  }
+
   async save(record: TenantPurgeWorkRecord, now: Date): Promise<void> {
     this.rows.set(keyOf(record), clone(record));
     this.updatedAt.set(keyOf(record), new Date(now));

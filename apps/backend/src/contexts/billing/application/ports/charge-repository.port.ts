@@ -282,6 +282,8 @@ export interface OperatorChargeSummary {
   oldestOverdueDueDate: string | null;
   /** The open `RECOVERY` charge, or `null`. */
   openRecovery: OperatorChargeFact | null;
+  /** True when any of the tenant's charges still has `provider_cancel_pending` (a cancel the provider has not confirmed, M27-S11). */
+  providerCancellationPending: boolean;
 }
 
 /** A job selects ids and reads each charge through its own tenant-scoped, locked path. */
