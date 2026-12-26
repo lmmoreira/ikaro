@@ -48,11 +48,13 @@ flowchart TD
     Delete -->|"validation / submitting / error"| DeleteStates["09b / 09c / 09d"]:::gap
     Delete -->|"exempt, or suspended under 24 h (UC-147 A3, A6)"| DeleteExempt["refused: exempt, remove the exemption and wait 24 h (09e); suspended under 24 h, with the date it becomes available (09j)"]:::gap
     Delete -->|"own tenant 403 / active 409 / in flight 409"| DeleteRefused["09f / 09g / 09h"]:::gap
-    Delete -->|"confirm → 202"| DeleteDone["List + 'Excluindo… n/9' (09i, 01e)"]:::gap
-    DeleteDone --> Progress["Andamento n/9 (10) — UC-149"]:::gap
+    Delete -->|"confirm → 202"| DeleteDone["List + 'Exclusão solicitada' banner (09i), row 'Excluindo… n/9' + Ver andamento (01e, 01f)"]:::gap
+    DeleteDone -->|"Ver andamento → purge?job=<id>"| Progress["Andamento n/9 (10) — UC-149"]:::gap
+    Progress -->|"no progress for over an hour"| Stalled["Sem progresso — Tentar novamente (10f)"]:::gap
+    Progress -->|"?job missing, different or no result"| Unavailable["Indisponível (10g)"]:::gap
     Progress -->|"a participant failed"| Failed["Falhou — Tentar novamente (10b)"]:::gap
     Failed -->|"retry 202 / 409"| Retried["10c / 10d"]:::gap
-    Progress -->|"all nine steps done"| PurgeDone["Concluída — the row leaves the list (10e)"]:::gap
+    Progress -->|"all nine steps done"| PurgeDone["One terminal card (10e); provider warning (10h)"]:::gap
 
     Suspend -.->|"another writer won the race → 409 BILLING_CONCURRENT_MODIFICATION"| Concurrent["Reload and retry (06)"]
     Concurrent -.-> List
@@ -83,7 +85,7 @@ flowchart TD
 - [ ] **UC text.** UC-111 and UC-137 name only "Operator" and `scripts/billing-operator.sh` as the way in. M26-S42 adds the "owner's manager from the dashboard" alternative to `docs/USE_CASES.md` (`docs/USE_CASES.md` is not edited by this journey).
 - [ ] **No free-text search.** The read is offset-paginated and filterable by `status` only. The prototype draws a status filter and paging, not a search box; searching by name is a separate decision.
 - [ ] **The owner's own tenant.** Its row is never given a suspend or exempt action (clearing `exempt` on it is refused by the backend, `BILLING_EXEMPT_PROTECTED`; the screen hides every action on it).
-- [ ] **M27 screens (UC-147 to UC-149) are drawn, not built.** The rows of `01e` use the discovery's `member-row` layout; the built list uses the `.acc-cols` grid. Reconcile at M27 story discovery. The new screens also carry a short sidebar and no mobile bottom-nav, and `01e` omits the filter chips, pagination and charge second line of the built list: copy the shipped shell and redraw `01e` on `.acc-cols` then. The three list-state variants of the discovery were not duplicated (`01b`, `01c`, `01d` cover them).
+- [ ] **M27 screens (UC-147 to UC-149) are drawn, not built (M27-S19).** Redrawn on the shipped shell and the built list row (flex `li`, chips in the card header, pagination, topbar badge on the one-account pages); retry lives on the purge page only; the purge page is `…/purge?job=<purgeJobId>`. The three list-state variants of the discovery were not duplicated (`01b`, `01c`, `01d`).
 - [x] Progress uses the exact tenant filter and requires explicit completion.
 - [ ] **The data-subject erasure response time** the runbook promises is an open owner decision (M17-S51).
 - [ ] **Relay VM carry in M26-S39.** The criteria that run `provision-tenant.sh` and validate the relay VM boot stay (they are staging verification), but "operator path through the relay VM" stops being a production requirement once this ships; `billing-operator.sh` is marked obsolete for production in `docs/RUNBOOKS.md`, not deleted.
