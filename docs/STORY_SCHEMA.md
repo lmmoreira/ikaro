@@ -39,9 +39,18 @@ bash scripts/external-review.sh dispatch --kind story-discovery-review --id <TD<
      --cwd "$(git rev-parse --show-toplevel)" --draft <draft.md> --out <review.md> --wait --round 1
 ```
 
-Run it in the background; without `--cwd` it reads the main checkout, not your worktree. The report counts only if it ends in a `VERDICT:` line, and its human decisions join step 3. Re-verify each finding before accepting or rejecting it. The requester may waive the review; record that. A second round runs only when the rework changed scope, design or the file list.
+Run it in the background; without `--cwd` it reads the main checkout, not your worktree. Re-verify each finding before accepting or rejecting it. The verdict decides what happens next:
 
-**3. Ask once.** Put every product and scope choice, from the author and from the review, in one numbered message with a recommended answer each, together with the request to write. A scope or product choice is never settled by the author. After the answers, redo the rows they touch (a recommendation added after the review gets its Claims row before it is asked), then apply them all in one commit and one push. Ask again only about something an answer itself opened.
+- `APPROVE`: go to step 3.
+- `CHANGES_REQUESTED`: before step 3, fix every confirmed Critical and Important finding in the draft, or reject it with evidence.
+- `BLOCKED_NEEDS_DECISION`: its decisions join step 3, and the draft is not written until they are answered.
+- No `VERDICT:` line, or a report saying the draft could not be reviewed: the review did not happen. Follow `/external-review`'s fallback; if none works, tell the requester and do not present the draft as reviewed.
+
+The requester may waive the review; record that. A second round runs only when the rework changed scope, design or the file list.
+
+**3. Ask once.** Put every product and scope choice, from the author and from the review, in one numbered message with a recommended answer each, together with the request to write. A scope or product choice is never settled by the author. After the answers, redo the rows they touch (a recommendation added after the review gets its Claims row before it is asked), then apply them all in one change. Ask again only about something an answer itself opened.
+
+This gate grants no permission to commit or push: the doc gate and the branch-or-`main` choice for doc-only changes (`CLAUDE.md` §0) still apply. Where committing and pushing are authorized, make one commit and one push per batch of answers.
 
 This lowers the number of late findings; it cannot promise that none will appear.
 
