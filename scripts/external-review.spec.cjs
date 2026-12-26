@@ -21,12 +21,20 @@ function sandbox() {
   return { dir, logs, fake };
 }
 
+const markerDirs = new Map();
+function markerDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'external-review-marker-'));
+  markerDirs.set(dir, true);
+  return dir;
+}
+
 function run(args, env = {}, { cwd } = {}) {
   const result = spawnSync('bash', [script, ...args], {
     encoding: 'utf8',
     cwd,
     timeout: 60_000,
-    env: { ...process.env, CLAUDECODE: '', ...env },
+    // The script records an open PR round in a marker file; a spec must never write the real one.
+    env: { ...process.env, CLAUDECODE: '', PR_ROUND_MARKER_DIR: markerDir(), ...env },
   });
   const parse = (line) =>
     Object.fromEntries([...(line || '').matchAll(/(\w+)=(\S*)/g)].map((m) => [m[1], m[2]]));
@@ -742,4 +750,23 @@ test('cleanup is skipped while a reviewer for that PR is still running', () => {
       /* gone */
     }
   }
+});
+
+test('a PR review dispatch records the open round in the marker, a dry run and a story review do not', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'external-review-marker-'));
+  const dry = run(['dispatch', '--kind', 'pr-review', '--id', '987', '--dry-run'], {
+    PR_ROUND_MARKER_DIR: dir,
+  });
+  assert.equal(dry.code, 0);
+  assert.equal(fs.existsSync(path.join(dir, 'pr-round')), false);
+
+  const sb = sandbox();
+  const codex = sb.fake('codex', 'exit 0');
+  const live = run(['dispatch', '--kind', 'pr-review', '--id', '987', '--wait'], {
+    PR_ROUND_MARKER_DIR: dir,
+    EXTERNAL_REVIEW_CODEX_BIN: codex,
+    EXTERNAL_REVIEW_LOG_DIR: sb.logs,
+  });
+  assert.notEqual(live.code, 2, live.err);
+  assert.equal(fs.readFileSync(path.join(dir, 'pr-round'), 'utf8').trim(), '987');
 });
