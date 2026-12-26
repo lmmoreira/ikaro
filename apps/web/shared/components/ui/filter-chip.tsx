@@ -11,9 +11,8 @@ type FilterChipProps = Readonly<
 // A rounded toggle chip for a list's filter row ("Todos (12)", "Ativos (8)"). One chip is
 // `aria-pressed`, so it reads as a toggle button, not a radio. A choice inside a form is
 // `ui/pill-select` / `ui/pill-multi-select`, which carry a label and group semantics.
-// Extracted from three identical per-file `buildFilterClass` copies (TD58-S12); the text colour
-// and hover stay on the raw palette because the tokens differ by a shade and the screens must
-// render unchanged.
+// Extracted from three identical per-file `buildFilterClass` copies (TD58-S12); the text is
+// `--foreground` and the hover is `--surface-panel` (TD78 Story 8: they were gray-900 and slate-50).
 export const FilterChip = React.forwardRef<HTMLButtonElement, FilterChipProps>(
   ({ selected, className, ...props }, ref) => (
     <button
@@ -24,7 +23,7 @@ export const FilterChip = React.forwardRef<HTMLButtonElement, FilterChipProps>(
         'rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-semibold transition-colors',
         selected
           ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-background text-gray-900 hover:bg-slate-50',
+          : 'border-border bg-background text-foreground hover:bg-surface-panel',
         className,
       )}
       {...props}

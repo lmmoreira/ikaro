@@ -11,9 +11,8 @@ type ChoiceCardProps = Readonly<
 // A selectable card: a title and a hint inside a bordered button, one of a few mutually
 // exclusive options laid out in a grid ("Hora marcada" / "Sessão", "Fixo" / "Por etapas", a role).
 // It is a toggle button (`aria-pressed`), not a radio, so a spec finds it by `getByRole('button')`
-// and its test id. The shades that no token matches exactly (`blue-500`, `slate-200`) stay on the
-// palette so the four cards this was extracted from render unchanged; a wrapping `<label>` radio
-// drawn as a card is `ui/radio`.
+// and its test id. The chosen edge is `--ring` (blue-500) and the resting edge `--border`; a
+// wrapping `<label>` radio drawn as a card is `ui/radio`.
 export const ChoiceCard = React.forwardRef<HTMLButtonElement, ChoiceCardProps>(
   ({ selected, className, ...props }, ref) => (
     <button
@@ -22,7 +21,7 @@ export const ChoiceCard = React.forwardRef<HTMLButtonElement, ChoiceCardProps>(
       aria-pressed={selected}
       className={cn(
         'rounded-2xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-        selected ? 'border-blue-500 bg-accent' : 'border-slate-200 hover:bg-slate-50',
+        selected ? 'border-ring bg-accent' : 'border-border hover:bg-surface-panel',
         className,
       )}
       {...props}

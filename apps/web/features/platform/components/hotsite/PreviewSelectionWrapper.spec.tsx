@@ -68,7 +68,9 @@ describe('PreviewSelectionWrapper', () => {
     renderWrapper({ selected: true });
 
     expect(screen.getByTestId('preview-section-select')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('preview-section-badge')).toHaveTextContent('Selecionado · Hero');
+    const badge = screen.getByTestId('preview-section-badge');
+    expect(badge).toHaveTextContent('Selecionado · Hero');
+    expect(badge).toHaveClass('bg-primary', 'text-primary-foreground');
   });
 
   it('leaves an unselected section unpressed and without a badge', () => {

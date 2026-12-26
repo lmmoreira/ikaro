@@ -35,7 +35,7 @@ The prototype uses plain HTML + `tokens.css`. Production uses shadcn/ui componen
 | Prototype pattern | shadcn/ui component | Notes |
 |---|---|---|
 | Bottom sheet (rejeitar / pedir info) | `Sheet` with `side="bottom"` | Use `side="right"` on desktop (`md:` breakpoint) |
-| Status badge (`.status-badge.status-approved`) | `Badge` with custom `variant` | Map: `PENDING` → yellow, `APPROVED` → green, `REJECTED` → red, `INFO_REQUESTED` → blue, `CANCELLED` → gray, `COMPLETED` → slate, `NO_SHOW` → violet (`BOOKING_STATUS_CLASSES`, `booking-status.ts`) |
+| Status badge (`.status-badge.status-approved`) | `Badge` with custom `variant` | Map: `PENDING` → yellow, `APPROVED` → green, `REJECTED` → red, `INFO_REQUESTED` → blue, `CANCELLED` → gray, `COMPLETED` → slate, `NO_SHOW` → violet (`BOOKING_STATUS_TONE`, `booking-status.ts`) |
 | Card sections (`.card`) | `Card`, `CardContent` | |
 | Primary/secondary buttons (`.btn-primary`, `.btn-secondary`) | `Button variant="default"` / `variant="outline"` | |
 | Sidebar nav items (`.sidebar-nav-item`) | custom — no direct shadcn equivalent | Use `cn()` for active state |

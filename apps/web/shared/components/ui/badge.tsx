@@ -10,17 +10,24 @@ export const badgeVariants = cva(
         secondary: 'border-transparent bg-secondary text-secondary-foreground',
         destructive: 'border-transparent bg-destructive text-destructive-foreground',
         outline: 'text-foreground',
-        // Borderless tinted chips. The first four carry a fixed meaning; `yellow`, `red`, `slate`
-        // and `violet` are the colours of a status map (a booking's status) that no meaning above
-        // covers. A status chip names its tone (`BadgeTone`) instead of passing its own `className`.
-        neutral: 'border-0 bg-gray-100 text-gray-600',
-        info: 'border-0 bg-blue-100 text-blue-800',
-        success: 'border-0 bg-green-100 text-green-800',
-        warning: 'border-0 bg-orange-100 text-orange-800',
-        yellow: 'border-0 bg-yellow-100 text-yellow-800',
-        red: 'border-0 bg-red-100 text-red-800',
-        slate: 'border-0 bg-slate-100 text-slate-600',
-        violet: 'border-0 bg-violet-100 text-violet-800',
+        // Borderless tinted chips. The first four carry a fixed meaning; `yellow`, `red`, `slate`,
+        // `violet`, `teal` and `amber` are the colours of a status or kind map (a booking's status,
+        // a recurrence, a guest) that no meaning above covers. A chip names its tone (`BadgeTone`)
+        // instead of passing its own `className`; the colours are the `--tone-*` tokens.
+        neutral: 'border-0 bg-muted text-muted-foreground',
+        info: 'border-0 bg-tone-blue-tint text-tone-blue-ink',
+        success: 'border-0 bg-tone-green-tint text-tone-green-ink',
+        warning: 'border-0 bg-tone-orange-tint text-tone-orange-ink',
+        yellow: 'border-0 bg-tone-yellow-tint text-tone-yellow-ink',
+        red: 'border-0 bg-tone-red-tint text-tone-red-ink',
+        slate: 'border-0 bg-tone-slate-tint text-tone-slate-ink',
+        violet: 'border-0 bg-tone-violet-tint text-tone-violet-ink',
+        teal: 'border-0 bg-tone-teal-tint text-tone-teal-ink',
+        amber: 'border-0 bg-tone-amber-tint text-tone-amber-ink',
+        // Bordered soft chips (a service card's flags): a wash fill, an edge and the tone's ink.
+        'soft-violet': 'border-tone-violet-edge bg-tone-violet-wash text-tone-violet-ink',
+        'soft-blue': 'border-tone-blue-edge bg-tone-blue-wash text-tone-blue-ink',
+        'soft-amber': 'border-tone-amber-edge bg-tone-amber-wash text-tone-amber-ink',
       },
       size: {
         default: '',
@@ -41,6 +48,8 @@ export type BadgeTone =
   | 'red'
   | 'slate'
   | 'violet'
+  | 'teal'
+  | 'amber'
   | 'destructive';
 
 export type BadgeProps = Readonly<

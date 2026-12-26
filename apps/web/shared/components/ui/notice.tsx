@@ -7,9 +7,9 @@ import { cn } from '@/shared/utils/cn';
 export type NoticeVariant = 'info' | 'warning' | 'neutral';
 
 const VARIANT_CLASS: Record<NoticeVariant, string> = {
-  info: 'border-blue-200 bg-blue-50 text-blue-900',
-  warning: 'border-amber-300 bg-amber-50 text-amber-900',
-  neutral: 'border-gray-200 bg-surface-panel text-gray-800',
+  info: 'border-tone-blue-edge bg-tone-blue-wash text-tone-blue-ink',
+  warning: 'border-tone-amber-edge bg-tone-amber-wash text-tone-amber-ink',
+  neutral: 'border-border bg-surface-panel text-foreground',
 };
 
 interface NoticeProps {

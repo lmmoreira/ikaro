@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import { addDays, futureDate, pastDate } from '../../../../test/utils/date-helpers';
+import { futureDate, pastDate } from '../../../../test/utils/date-helpers';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryScheduleClosureRepository } from '../../../../test/repositories/booking/in-memory-schedule-closure.repository';
@@ -154,10 +154,10 @@ describe('ScheduleClosureController', () => {
 
   describe('list()', () => {
     it('returns items in the requested range', async () => {
-      const date = futureDate(10);
+      const date = futureDate(5);
       await repo.save(new ScheduleClosureBuilder().withTenantId(TENANT_ID).withDate(date).build());
 
-      const result = await controller.list({ from: addDays(date, -5), to: addDays(date, 5) });
+      const result = await controller.list({ from: futureDate(1), to: futureDate(10) });
       expect(result.items).toHaveLength(1);
       expect(result.items[0].date).toBe(date);
     });

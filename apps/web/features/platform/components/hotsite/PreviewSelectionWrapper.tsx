@@ -77,7 +77,7 @@ export function PreviewSelectionWrapper({
         <Badge
           aria-hidden="true"
           data-testid="preview-section-badge"
-          className="pointer-events-none absolute left-2 top-2 z-10 bg-blue-600 text-white"
+          className="pointer-events-none absolute left-2 top-2 z-10"
         >
           {t('visual.selectedBadge')} · {label}
         </Badge>

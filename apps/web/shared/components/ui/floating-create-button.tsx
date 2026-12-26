@@ -18,7 +18,7 @@ export function FloatingCreateButton({
     <Button
       asChild
       size="icon"
-      className="fixed bottom-20 right-6 z-20 h-14 w-14 rounded-full shadow-lg shadow-blue-600/35 lg:hidden"
+      className="fixed bottom-20 right-6 z-20 h-14 w-14 rounded-full shadow-lg shadow-primary/35 lg:hidden"
     >
       <Link href={href} aria-label={label}>
         <Plus className="h-6 w-6" aria-hidden="true" />

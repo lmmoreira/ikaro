@@ -47,26 +47,11 @@ export function ServiceCard({ service }: ServiceCardProps): React.JSX.Element {
         </h3>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.8125rem] text-gray-600">
           <span>{formatDuration(service.durationMinutes)}</span>
-          {service.requiresPickupAddress && (
-            <Badge
-              variant="outline"
-              className="border-violet-200 bg-violet-50 text-violet-700 shadow-none"
-            >
-              {t('pickupBadge')}
-            </Badge>
-          )}
+          {service.requiresPickupAddress && <Badge variant="soft-violet">{t('pickupBadge')}</Badge>}
           {service.bookingModel === 'SESSION' && (
-            <Badge
-              variant="outline"
-              className="border-blue-200 bg-blue-50 text-blue-700 shadow-none"
-            >
-              {t('turmaBadge')}
-            </Badge>
+            <Badge variant="soft-blue">{t('turmaBadge')}</Badge>
           )}
-          <Badge
-            variant="outline"
-            className="border-amber-200 bg-amber-50 text-amber-800 shadow-none"
-          >
+          <Badge variant="soft-amber">
             {t('pointsBadge', { count: service.loyaltyPointsValue })}
           </Badge>
         </div>
@@ -78,13 +63,7 @@ export function ServiceCard({ service }: ServiceCardProps): React.JSX.Element {
         >
           {formatMoney(service.price.amount)}
         </span>
-        <Badge
-          variant="outline"
-          className={cn(
-            'border-0 shadow-none',
-            isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600',
-          )}
-        >
+        <Badge variant={isActive ? 'success' : 'slate'}>
           {isActive ? t('statusActive') : t('statusInactive')}
         </Badge>
       </div>

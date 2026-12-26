@@ -15,6 +15,41 @@ export interface ColourRole {
 
 const SAAS = 'dashboard, customer account and feature screens';
 
+const TONE_HUES: Readonly<Record<string, string>> = {
+  blue: 'an information chip, a customer or a "Turma" flag, an information Notice',
+  green: 'a success chip, an approved booking',
+  orange: 'a warning chip',
+  yellow: 'a pending booking',
+  red: 'a rejected booking',
+  violet: 'a no-show booking, a pickup flag',
+  teal: 'a recurrence chip',
+  amber: 'a guest chip, a points flag, a warning Notice',
+  emerald: 'the fifth avatar tone',
+  rose: 'the sixth avatar tone',
+  slate: 'a completed booking, an inactive chip',
+};
+const TONE_ROLE_TEXT: Readonly<Record<string, string>> = {
+  tint: 'the step-100 fill of a chip or avatar',
+  ink: 'the text drawn on the tint (step 800; slate 600)',
+  wash: 'the step-50 fill of a bordered chip or a Notice',
+  edge: 'the step-200 border of a bordered chip or a Notice',
+};
+
+// The `--tone-<hue>-<role>` family, read from `app/globals.css`: the categorical colours of the
+// soft chips, Notices and avatars. Only the hue's use is written here.
+function toneRoles(): Record<string, ColourRole> {
+  const roles: Record<string, ColourRole> = {};
+  for (const [hue, used] of Object.entries(TONE_HUES)) {
+    for (const [role, what] of Object.entries(TONE_ROLE_TEXT)) {
+      if (role === 'wash' || role === 'edge') {
+        if (!['blue', 'amber', 'violet'].includes(hue)) continue;
+      }
+      roles[`--tone-${hue}-${role}`] = { group: 'semantic', use: `${hue}: ${what}. For ${used}.` };
+    }
+  }
+  return roles;
+}
+
 export const COLOUR_ROLES: Readonly<Record<string, ColourRole>> = {
   '--primary': {
     group: 'brand',
@@ -78,6 +113,7 @@ export const COLOUR_ROLES: Readonly<Record<string, ColourRole>> = {
   '--success-tint': { group: 'semantic', use: 'The fill of a success message.' },
   '--success-border': { group: 'semantic', use: 'The edge of a success message.' },
   '--success-text': { group: 'semantic', use: 'Success message text.' },
+  ...toneRoles(),
   '--sidebar': {
     group: 'sidebar',
     use: 'The dark dashboard navigation rail; its text is white at a stated opacity.',
@@ -86,8 +122,8 @@ export const COLOUR_ROLES: Readonly<Record<string, ColourRole>> = {
 
 /** Colours that do not exist as tokens, so a screen must not invent them. */
 export const ABSENT_COLOUR_ROLES: readonly string[] = [
-  'warning: no token; a warning message uses a destructive or neutral message until one is designed',
-  'info: no token; an informational message uses a neutral surface',
+  'warning: no message token; a warning Notice and chip draw the amber and orange tone tokens, a message uses a destructive or neutral message until one is designed',
+  'info: no message token; an information Notice and chip draw the blue tone tokens, a message uses a neutral surface',
   'chart: no token and no chart library; a chart colour waits for the first chart',
 ];
 

@@ -1,4 +1,6 @@
 import { memo } from 'react';
+import { Button } from './button';
+import { CheckboxField } from './checkbox-field';
 import { TimePicker } from './time-picker';
 
 // Generic day-of-week key — any 7-day open/close editor (tenant business hours, a Resource's
@@ -12,7 +14,7 @@ export interface DayHoursValue {
   readonly closed: boolean;
 }
 
-interface WeekDayRowProps {
+export interface WeekDayRowProps {
   readonly day: WeekDay;
   readonly label: string;
   readonly value: DayHoursValue;
@@ -52,8 +54,8 @@ export const WeekDayRow = memo(function WeekDayRow({
   onCopyToWeekdays,
 }: WeekDayRowProps): React.JSX.Element {
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 py-3 last:border-b-0">
-      <span className="w-24 shrink-0 text-sm font-semibold text-gray-900">{label}</span>
+    <div className="flex flex-wrap items-center gap-3 border-b border-muted py-3 last:border-b-0">
+      <span className="w-24 shrink-0 text-sm font-semibold text-foreground">{label}</span>
 
       <TimePicker
         value={value.open}
@@ -68,7 +70,7 @@ export const WeekDayRow = memo(function WeekDayRow({
         periodTestId="settings-day-open-period"
         dataRowKey={day}
       />
-      <span aria-hidden="true" className="text-sm text-gray-400">
+      <span aria-hidden="true" className="text-sm text-subtle-foreground">
         –
       </span>
       <TimePicker
@@ -85,26 +87,24 @@ export const WeekDayRow = memo(function WeekDayRow({
         dataRowKey={day}
       />
 
-      <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-600">
-        <input
-          type="checkbox"
-          aria-label={`${closedLabel} — ${label}`}
-          checked={value.closed}
-          onChange={(event) => onChange(day, { closed: event.target.checked })}
-          className="h-4 w-4 rounded border-gray-300"
-        />
-        {closedLabel}
-      </label>
+      <CheckboxField
+        label={closedLabel}
+        aria-label={`${closedLabel} — ${label}`}
+        checked={value.closed}
+        onChange={(event) => onChange(day, { closed: event.target.checked })}
+      />
 
       {onCopyToWeekdays && copyToWeekdaysLabel && (
-        <button
+        <Button
           type="button"
+          variant="link"
+          size="inline"
           data-testid="day-copy-monday"
           onClick={onCopyToWeekdays}
-          className="ml-auto text-sm font-semibold text-blue-600 hover:underline"
+          className="ml-auto min-h-6"
         >
           {copyToWeekdaysLabel}
-        </button>
+        </Button>
       )}
     </div>
   );

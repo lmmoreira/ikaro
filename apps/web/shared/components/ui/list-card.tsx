@@ -49,6 +49,9 @@ export function ListCardMessage({
   ...props
 }: Readonly<React.HTMLAttributes<HTMLDivElement>>): React.JSX.Element {
   return (
-    <div className={cn('px-4 py-10 text-center text-sm text-gray-500', className)} {...props} />
+    <div
+      className={cn('px-4 py-10 text-center text-sm text-muted-foreground', className)}
+      {...props}
+    />
   );
 }

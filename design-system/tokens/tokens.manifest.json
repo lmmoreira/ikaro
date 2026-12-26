@@ -182,6 +182,174 @@
     },
     {
       "file": "semantic.css",
+      "name": "--tone-blue-tint",
+      "value": "oklch(93.2% 0.032 255.585)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-blue-ink",
+      "value": "oklch(42.4% 0.199 265.638)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-blue-wash",
+      "value": "oklch(97% 0.014 254.604)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-blue-edge",
+      "value": "oklch(88.2% 0.059 254.128)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-green-tint",
+      "value": "oklch(96.2% 0.044 156.743)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-green-ink",
+      "value": "oklch(44.8% 0.119 151.328)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-orange-tint",
+      "value": "oklch(95.4% 0.038 75.164)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-orange-ink",
+      "value": "oklch(47% 0.157 37.304)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-yellow-tint",
+      "value": "oklch(97.3% 0.071 103.193)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-yellow-ink",
+      "value": "oklch(47.6% 0.114 61.907)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-red-tint",
+      "value": "oklch(93.6% 0.032 17.717)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-red-ink",
+      "value": "oklch(44.4% 0.177 26.899)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-violet-tint",
+      "value": "oklch(94.3% 0.029 294.588)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-violet-ink",
+      "value": "oklch(43.2% 0.232 292.759)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-violet-wash",
+      "value": "oklch(96.9% 0.016 293.756)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-violet-edge",
+      "value": "oklch(89.4% 0.057 293.283)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-teal-tint",
+      "value": "oklch(95.3% 0.051 180.801)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-teal-ink",
+      "value": "oklch(43.7% 0.078 188.216)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-amber-tint",
+      "value": "oklch(96.2% 0.059 95.617)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-amber-ink",
+      "value": "oklch(47.3% 0.137 46.201)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-amber-wash",
+      "value": "oklch(98.7% 0.022 95.277)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-amber-edge",
+      "value": "oklch(92.4% 0.12 95.746)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-emerald-tint",
+      "value": "oklch(95% 0.052 163.051)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-emerald-ink",
+      "value": "oklch(43.2% 0.095 166.913)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-rose-tint",
+      "value": "oklch(94.1% 0.03 12.58)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-rose-ink",
+      "value": "oklch(45.5% 0.188 13.697)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-slate-tint",
+      "value": "oklch(96.8% 0.007 247.896)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--tone-slate-ink",
+      "value": "oklch(44.6% 0.043 257.281)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
       "name": "--color-background",
       "value": "var(--background)",
       "origin": "apps/web/app/globals.css (:root and @theme inline)"
@@ -358,6 +526,174 @@
       "file": "semantic.css",
       "name": "--color-success-text",
       "value": "var(--success-text)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-blue-tint",
+      "value": "var(--tone-blue-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-blue-ink",
+      "value": "var(--tone-blue-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-blue-wash",
+      "value": "var(--tone-blue-wash)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-blue-edge",
+      "value": "var(--tone-blue-edge)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-green-tint",
+      "value": "var(--tone-green-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-green-ink",
+      "value": "var(--tone-green-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-orange-tint",
+      "value": "var(--tone-orange-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-orange-ink",
+      "value": "var(--tone-orange-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-yellow-tint",
+      "value": "var(--tone-yellow-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-yellow-ink",
+      "value": "var(--tone-yellow-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-red-tint",
+      "value": "var(--tone-red-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-red-ink",
+      "value": "var(--tone-red-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-violet-tint",
+      "value": "var(--tone-violet-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-violet-ink",
+      "value": "var(--tone-violet-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-violet-wash",
+      "value": "var(--tone-violet-wash)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-violet-edge",
+      "value": "var(--tone-violet-edge)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-teal-tint",
+      "value": "var(--tone-teal-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-teal-ink",
+      "value": "var(--tone-teal-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-amber-tint",
+      "value": "var(--tone-amber-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-amber-ink",
+      "value": "var(--tone-amber-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-amber-wash",
+      "value": "var(--tone-amber-wash)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-amber-edge",
+      "value": "var(--tone-amber-edge)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-emerald-tint",
+      "value": "var(--tone-emerald-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-emerald-ink",
+      "value": "var(--tone-emerald-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-rose-tint",
+      "value": "var(--tone-rose-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-rose-ink",
+      "value": "var(--tone-rose-ink)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-slate-tint",
+      "value": "var(--tone-slate-tint)",
+      "origin": "apps/web/app/globals.css (:root and @theme inline)"
+    },
+    {
+      "file": "semantic.css",
+      "name": "--color-tone-slate-ink",
+      "value": "var(--tone-slate-ink)",
       "origin": "apps/web/app/globals.css (:root and @theme inline)"
     },
     {

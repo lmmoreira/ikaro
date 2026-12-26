@@ -49,14 +49,14 @@ describe('TopbarStatusBadge', () => {
   });
 
   it.each([
-    ['neutral', 'bg-gray-100'],
-    ['info', 'bg-blue-100'],
-    ['success', 'bg-green-100'],
-    ['warning', 'bg-orange-100'],
-    ['yellow', 'bg-yellow-100'],
-    ['red', 'bg-red-100'],
-    ['slate', 'bg-slate-100'],
-    ['violet', 'bg-violet-100'],
+    ['neutral', 'bg-muted'],
+    ['info', 'bg-tone-blue-tint'],
+    ['success', 'bg-tone-green-tint'],
+    ['warning', 'bg-tone-orange-tint'],
+    ['yellow', 'bg-tone-yellow-tint'],
+    ['red', 'bg-tone-red-tint'],
+    ['slate', 'bg-tone-slate-tint'],
+    ['violet', 'bg-tone-violet-tint'],
     ['destructive', 'bg-destructive'],
   ] as const)('paints the %s tone', (tone, colourClass) => {
     render(withTopbar(<TopbarStatusBadge label="Status" tone={tone} />));

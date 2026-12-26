@@ -6,7 +6,14 @@ import { STORIES, VIEWPORTS, openStory } from './catalog-helpers';
 
 // Controls whose rest and hover colours differ: a mouse changes them, a tap on a touch screen
 // leaves nothing behind.
-const HOVER_CASES: { name: string; storyId: string; pick: (page: Page) => Locator }[] = [
+// A toggle that a tap selects (`selectedPick`) is compared with the selected look it already has on
+// another instance, so a tap that left a hover colour behind still fails.
+const HOVER_CASES: {
+  name: string;
+  storyId: string;
+  pick: (page: Page) => Locator;
+  selectedPick?: (page: Page) => Locator;
+}[] = [
   {
     name: 'Button',
     storyId: 'components-button--default',
@@ -23,13 +30,25 @@ const HOVER_CASES: { name: string; storyId: string; pick: (page: Page) => Locato
     pick: (page) => page.locator('label'),
   },
   {
+    name: 'FilterChip',
+    storyId: 'components-filter-chip--row',
+    pick: (page) => page.getByRole('button', { name: /Ativos/ }),
+    selectedPick: (page) => page.getByRole('button', { name: /Todos/ }),
+  },
+  {
+    name: 'ChoiceCard',
+    storyId: 'components-choice-card--group',
+    pick: (page) => page.getByRole('button', { name: /Sessão/ }),
+    selectedPick: (page) => page.getByRole('button', { name: /Hora marcada/ }),
+  },
+  {
     name: 'CheckboxField menu row',
     storyId: 'components-checkbox-field--menu',
     pick: (page) => page.locator('label').first(),
   },
 ];
 
-for (const { name, storyId, pick } of HOVER_CASES) {
+for (const { name, storyId, pick, selectedPick } of HOVER_CASES) {
   test.describe(`hover changes ${name} only where a pointer can hover`, () => {
     const background = (page: Page): Promise<string> =>
       pick(page).evaluate((node) => getComputedStyle(node).backgroundColor);
@@ -47,10 +66,12 @@ for (const { name, storyId, pick } of HOVER_CASES) {
       test('a tap leaves no hover colour behind', async ({ page }) => {
         await openStory(page, storyId);
         expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(false);
-        const rest = await background(page);
+        const expected = selectedPick
+          ? await selectedPick(page).evaluate((node) => getComputedStyle(node).backgroundColor)
+          : await background(page);
         await pick(page).tap();
         await page.waitForTimeout(250);
-        expect(await background(page)).toBe(rest);
+        expect(await background(page)).toBe(expected);
       });
     });
   });

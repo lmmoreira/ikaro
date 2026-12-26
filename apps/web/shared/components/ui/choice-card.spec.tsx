@@ -17,7 +17,7 @@ describe('ChoiceCard', () => {
     const chosen = screen.getByRole('button', { name: 'Hora marcada' });
     const other = screen.getByRole('button', { name: 'Sessão' });
     expect(chosen).toHaveAttribute('aria-pressed', 'true');
-    expect(chosen).toHaveClass('border-blue-500', 'bg-accent');
+    expect(chosen).toHaveClass('border-ring', 'bg-accent');
     expect(other).toHaveAttribute('aria-pressed', 'false');
     expect(other).not.toHaveClass('bg-accent');
   });

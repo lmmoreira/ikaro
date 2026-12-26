@@ -84,7 +84,16 @@ test.describe('service management flows', () => {
       await page.getByTestId('service-points-input').fill('12');
       await page.getByTestId('service-pickup-switch').click();
 
+      // The page stays on the edit URL and the name input already holds the typed text, so neither
+      // proves the save: wait for the PATCH itself before leaving the page.
+      const saved = page.waitForResponse(
+        (res) =>
+          res.request().method() === 'PATCH' &&
+          new URL(res.url()).pathname.endsWith(`/services/${service.serviceId}`) &&
+          res.ok(),
+      );
       await page.getByRole('button', { name: 'Salvar alterações' }).click();
+      await saved;
 
       // M22-S04: each tab now saves in place — no redirect to the list.
       await expect(page).toHaveURL(`/dashboard/services/${service.serviceId}/edit`);

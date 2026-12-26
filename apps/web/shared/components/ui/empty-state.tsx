@@ -6,7 +6,7 @@ export interface EmptyStateProps extends Omit<
   'title' | 'children'
 > {
   // The icon is passed already sized and hidden from assistive tech, for example
-  // `<Repeat className="h-10 w-10 text-gray-300" aria-hidden="true" />`.
+  // `<Repeat className="h-10 w-10 text-subtle-foreground" aria-hidden="true" />`.
   readonly icon: React.ReactNode;
   readonly title: string;
   readonly body: string;
@@ -27,14 +27,14 @@ export function EmptyState({
   return (
     <section
       className={cn(
-        'flex flex-col items-center rounded-2xl border border-gray-100 bg-white px-6 py-12 text-center shadow-sm',
+        'flex flex-col items-center rounded-2xl border border-muted bg-card px-6 py-12 text-center shadow-sm',
         className,
       )}
       {...props}
     >
       {icon}
-      <p className="mt-4 text-base font-semibold text-gray-900">{title}</p>
-      <p className="mt-1 max-w-sm text-sm text-gray-500">{body}</p>
+      <p className="mt-4 text-base font-semibold text-foreground">{title}</p>
+      <p className="mt-1 max-w-sm text-sm text-muted-foreground">{body}</p>
       {action}
     </section>
   );

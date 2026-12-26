@@ -14,6 +14,8 @@ describe('DragHandle', () => {
     expect(handle).toHaveAttribute('type', 'button');
     expect(handle.querySelector('svg')).not.toBeNull();
     expect(handle).toHaveClass('cursor-grab', 'touch-none');
+    // The button is a 24 px target (WCAG 2.5.8) around the 20 px grip.
+    expect(handle).toHaveClass('size-6', 'inline-flex', 'items-center', 'justify-center');
   });
 
   it('forwards the dnd-kit attributes and listeners, a test id and a ref to the button', async () => {
