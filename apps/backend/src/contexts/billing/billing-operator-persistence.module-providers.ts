@@ -3,6 +3,7 @@ import { TENANT_PURGE_DISPATCH_VALIDATOR } from '../../shared/ports/tenant-purge
 import { TENANT_PURGE_FAILURE_RECORDER } from '../../shared/ports/tenant-purge-failure-recorder.port';
 import { OPERATOR_AUDIT_REPOSITORY } from './application/ports/operator-audit-repository.port';
 import { TENANT_PURGE_JOB_REPOSITORY } from './application/ports/tenant-purge-job-repository.port';
+import { ListOperatorAccountsUseCase } from './application/use-cases/list-operator-accounts.use-case';
 import { RecordTenantPurgeFailureUseCase } from './application/use-cases/record-tenant-purge-failure.use-case';
 import { RecordTenantPurgeStepUseCase } from './application/use-cases/record-tenant-purge-step.use-case';
 import { OperatorDeleteTenantUseCase } from './application/use-cases/operator-delete-tenant.use-case';
@@ -41,6 +42,9 @@ const providers: Provider[] = [
   { provide: TENANT_PURGE_FAILURE_RECORDER, useClass: BillingTenantPurgeFailureRecorder },
   RecordTenantPurgeFailureUseCase,
   RetryTenantPurgeUseCase,
+  // The owner's list reads the latest job and its work rows (M27-S18): provided here, beside the
+  // two repositories it reads, and exported for the owner controller's own module.
+  ListOperatorAccountsUseCase,
   TenantPurgeContextCompletedHandler,
   BillingAuditLogHandler,
   TenantPurgeRequesterService,
@@ -48,14 +52,15 @@ const providers: Provider[] = [
 
 // What `BillingModule` exports of this persistence to the rest of the app (the purge kit reads the
 // dispatch validator through its token, M27-S04; every participant handler reads the failure
-// recorder through its token, M27-S15). `RetryTenantPurgeUseCase` and `OperatorDeleteTenantUseCase`
-// are exported for the owner operator controller, which lives in its own module
+// recorder through its token, M27-S15). `RetryTenantPurgeUseCase`, `OperatorDeleteTenantUseCase`
+// and `ListOperatorAccountsUseCase` are exported for the owner operator controller, which lives in its own module
 // (`BillingOwnerOperatorModule`).
 const moduleExports: (symbol | Type<unknown>)[] = [
   TENANT_PURGE_DISPATCH_VALIDATOR,
   TENANT_PURGE_FAILURE_RECORDER,
   RetryTenantPurgeUseCase,
   OperatorDeleteTenantUseCase,
+  ListOperatorAccountsUseCase,
 ];
 
 export const billingOperatorPersistence = { entities, providers, exports: moduleExports };

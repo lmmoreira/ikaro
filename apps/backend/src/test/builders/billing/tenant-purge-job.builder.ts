@@ -71,6 +71,12 @@ export class TenantPurgeJobBuilder {
     return this;
   }
 
+  /** Recorded steps with their own completion time, counts and metadata (a PROVIDER step with its warning). */
+  withStepProps(steps: readonly TenantPurgeStepProps[]): this {
+    this.steps = [...steps];
+    return this;
+  }
+
   /**
    * An unsaved job (`create`, `isNew = true`): `save()` inserts it and its recorded steps. Takes
    * the tenant, reason and `requestedAt`; the id is generated, and a status, steps or error are

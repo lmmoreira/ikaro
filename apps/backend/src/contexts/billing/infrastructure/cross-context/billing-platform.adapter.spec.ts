@@ -110,10 +110,21 @@ describe('BillingPlatformAdapter', () => {
       expect(identities).toHaveLength(2);
       expect(identities).toEqual(
         expect.arrayContaining([
-          { tenantId: one.id, name: one.name, slug: 'one-wash' },
-          { tenantId: two.id, name: two.name, slug: 'two-wash' },
+          { tenantId: one.id, name: one.name, slug: 'one-wash', isPlatformOwner: false },
+          { tenantId: two.id, name: two.name, slug: 'two-wash', isPlatformOwner: false },
         ]),
       );
+    });
+
+    it("marks Ikaro's own tenant from the one owner policy, and only that one (the delete's refusal reads it)", async () => {
+      const owner = new TenantBuilder().withSlug('ikaro').build();
+      const other = new TenantBuilder().withSlug('ikaro-lookalike').build();
+      await Promise.all([owner, other].map((t) => tenants.save(t)));
+
+      const identities = await adapter.getTenantIdentities([owner.id, other.id]);
+
+      expect(identities.find((i) => i.tenantId === owner.id)?.isPlatformOwner).toBe(true);
+      expect(identities.find((i) => i.tenantId === other.id)?.isPlatformOwner).toBe(false);
     });
 
     it('leaves an unknown id out of the answer instead of failing the page', async () => {

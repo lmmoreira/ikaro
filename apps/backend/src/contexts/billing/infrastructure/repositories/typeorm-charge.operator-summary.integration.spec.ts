@@ -130,6 +130,23 @@ describe('TypeOrmChargeRepository.summarizeForOperator (integration)', () => {
     spy.mockRestore();
   });
 
+  it('flags providerCancellationPending only for the tenant whose charge still awaits a provider cancel', async () => {
+    const waiting = await newTenant();
+    const clean = await newTenant();
+    await seed(waiting, (b) => b.withStatus('CANCELED').withProviderCancelPending());
+    await seed(clean, (b) => b);
+
+    const byTenant = new Map(
+      (await repo.summarizeForOperator([waiting.tenantId, clean.tenantId])).map((s) => [
+        s.tenantId,
+        s,
+      ]),
+    );
+
+    expect(byTenant.get(waiting.tenantId)?.providerCancellationPending).toBe(true);
+    expect(byTenant.get(clean.tenantId)?.providerCancellationPending).toBe(false);
+  });
+
   it('serves all three facts from IDX_billing_charges_history (EXPLAIN asserted)', async () => {
     const t = await newTenant();
     await seed(t, (b) => b);

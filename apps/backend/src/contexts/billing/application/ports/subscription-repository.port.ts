@@ -20,6 +20,8 @@ export interface OperatorSubscriptionSummary {
   pastDueSince: Date | null;
   suspendedAt: Date | null;
   hasEverPaid: boolean;
+  /** `purge_requested_at`: set for good by the first purge request (M27); the delete's `canDelete` reads it. */
+  purgeRequestedAt: Date | null;
 }
 
 /** A subscription the issue job may be due to invoice, and its place in the selection order. */
@@ -58,6 +60,12 @@ export interface ListOperatorSubscriptionsQuery {
   status?: SubscriptionStatus;
   /** Narrows the page to one tenant's subscription (`UNIQUE (tenant_id)`). */
   tenantId?: string;
+  /**
+   * Leaves out a tenant whose newest purge job is `COMPLETED`, before the page and the total are
+   * cut (the owner's ordinary list, M27-S18). Off by default: the key-guarded internal list and an
+   * exact `tenantId` lookup still see it.
+   */
+  excludeCompletedPurge?: boolean;
   limit: number;
   offset: number;
 }

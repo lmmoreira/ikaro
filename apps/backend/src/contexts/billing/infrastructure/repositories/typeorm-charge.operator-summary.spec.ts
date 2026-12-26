@@ -71,6 +71,7 @@ describe('summarizeOperatorRows', () => {
           currency: 'BRL',
           dueDate: '2026-11-20',
         },
+        providerCancellationPending: false,
       },
     ]);
   });
@@ -93,7 +94,21 @@ describe('summarizeOperatorRows', () => {
       lastCharge: null,
       oldestOverdueDueDate: '2026-09-15',
       openRecovery: null,
+      providerCancellationPending: false,
     });
+  });
+
+  it('flags a pending provider cancel from the CANCEL role only, and keeps tenants apart', () => {
+    const summaries = summarizeOperatorRows([
+      row({ role: 'LAST', tenant_id: TENANT_A }),
+      row({ role: 'CANCEL', tenant_id: TENANT_A, status: 'CANCELED' }),
+      row({ role: 'LAST', tenant_id: TENANT_B }),
+    ]);
+
+    expect(summaries.map((s) => [s.tenantId, s.providerCancellationPending])).toEqual([
+      [TENANT_A, true],
+      [TENANT_B, false],
+    ]);
   });
 
   it('keeps tenants apart, in the order their rows first appear', () => {
@@ -145,6 +160,6 @@ describe('queryOperatorChargeSummaries', () => {
   it('scopes every branch of the statement to the page ids', () => {
     const scoped = OPERATOR_CHARGE_SUMMARY_SQL.match(/tenant_id = ANY\(\$1::uuid\[\]\)/g);
 
-    expect(scoped).toHaveLength(3);
+    expect(scoped).toHaveLength(4);
   });
 });

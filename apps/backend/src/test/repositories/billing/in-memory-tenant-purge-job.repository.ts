@@ -22,6 +22,11 @@ export class InMemoryTenantPurgeJobRepository implements ITenantPurgeJobReposito
     return jobs[0] ?? null;
   }
 
+  async findLatestByTenantIds(tenantIds: readonly string[]): Promise<TenantPurgeJob[]> {
+    const latest = await Promise.all(tenantIds.map((id) => this.findLatestByTenant(id)));
+    return latest.filter((job): job is TenantPurgeJob => job !== null);
+  }
+
   async findById(tenantId: string, id: string): Promise<TenantPurgeJob | null> {
     return this.saved.find((job) => job.tenantId === tenantId && job.id === id) ?? null;
   }

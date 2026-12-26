@@ -1,6 +1,10 @@
 import type { PurgeReason } from '../../../shared/purge/purge-reason';
 import { PURGE_MIN_SUSPENSION_HOURS, PURGE_WARNING_DAYS } from './billing-constants';
-import { PurgeNotAllowedError } from './errors/purge.errors';
+import {
+  PurgeInProgressError,
+  PurgeNotAllowedError,
+  PurgeProtectedError,
+} from './errors/purge.errors';
 import type { SubscriptionStatus, SuspensionReason } from './subscription.types';
 
 /** The subscription facts an admission rule reads; the aggregate hands them over, never itself. */
@@ -116,4 +120,70 @@ export function assertPurgeReasonAdmissible(
     throw new PurgeNotAllowedError(`No admission rule is registered for "${reason}"`);
   }
   rule(facts, now);
+}
+
+/** The facts the whole admission needs: the reason's facts plus the two checks that precede its rule. */
+export interface PurgeRequestFacts extends PurgeAdmissionFacts {
+  /** `subscriptions.purge_requested_at`: set for good by the first request, whatever became of its job. */
+  purgeRequestedAt: Date | null;
+  /** Ikaro's own tenant (resolved by the caller from `PlatformOwnerPolicy`; this module never reads configuration). */
+  isPlatformOwner: boolean;
+}
+
+/**
+ * The one admission sequence (UC-132, UC-147): Ikaro's own tenant (`PurgeProtectedError`), then a
+ * purge already requested, whatever became of its job (`PurgeInProgressError`), then the reason's
+ * own rule (`PurgeNotAllowedError`). `Subscription.assertPurgeAdmissible` (the request, under B-R1)
+ * and `operatorDeleteAvailability` (the operator list's `canDelete`) both call it, so the button
+ * and the refusal can never disagree.
+ */
+export function assertPurgeRequestable(
+  reason: PurgeReason,
+  facts: PurgeRequestFacts,
+  now: Date,
+): void {
+  if (facts.isPlatformOwner) throw new PurgeProtectedError();
+  if (facts.purgeRequestedAt !== null) throw new PurgeInProgressError();
+  assertPurgeReasonAdmissible(reason, facts, now);
+}
+
+/** What `OPERATOR_REQUEST` reads: the other reasons' facts (`nominalPurgeAt`, `purgeWarnedAt`) are not needed. */
+export type OperatorDeleteFacts = Pick<
+  PurgeRequestFacts,
+  | 'status'
+  | 'suspendedAt'
+  | 'exempt'
+  | 'suspensionReason'
+  | 'hasEverPaid'
+  | 'purgeRequestedAt'
+  | 'isPlatformOwner'
+>;
+
+export interface OperatorDeleteAvailability {
+  canDelete: boolean;
+  /** The instant a too-young suspension becomes eligible; `null` when waiting does not help or it is allowed now. */
+  availableAt: Date | null;
+}
+
+/** The operator list's answer to "may this tenant be deleted now?": `assertPurgeRequestable('OPERATOR_REQUEST')` without throwing. */
+export function operatorDeleteAvailability(
+  facts: OperatorDeleteFacts,
+  now: Date,
+): OperatorDeleteAvailability {
+  try {
+    assertPurgeRequestable(
+      'OPERATOR_REQUEST',
+      { ...facts, nominalPurgeAt: null, purgeWarnedAt: null },
+      now,
+    );
+    return { canDelete: true, availableAt: null };
+  } catch (err: unknown) {
+    if (err instanceof PurgeNotAllowedError) {
+      return { canDelete: false, availableAt: err.availableAt };
+    }
+    if (err instanceof PurgeProtectedError || err instanceof PurgeInProgressError) {
+      return { canDelete: false, availableAt: null };
+    }
+    throw err;
+  }
 }

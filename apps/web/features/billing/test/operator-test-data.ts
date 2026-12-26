@@ -31,6 +31,10 @@ export function makeOperatorAccount(
       dueDate: '2026-12-12',
     },
     openRecovery: null,
+    purgeJob: null,
+    canDelete: false,
+    deleteAvailableAt: null,
+    providerCancellationPending: false,
     ...overrides,
   };
 }

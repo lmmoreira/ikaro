@@ -424,6 +424,32 @@ export interface BillingOperatorChargeFactDto {
   dueDate: string;
 }
 
+/** The states of a tenant purge job (`billing.tenant_purge_jobs.status`, UC-132, UC-149). */
+export type BillingPurgeJobStatus = 'REQUESTED' | 'IN_PROGRESS' | 'FAILED' | 'COMPLETED';
+
+/**
+ * A tenant's latest purge job on the owner's row (UC-149). `participant`, `reason` and
+ * `failureCode` are plain strings: the BFF forwards the backend's closed sets without a second copy
+ * to keep in step, and the screen maps the ones it knows and shows the raw code for any other.
+ * Never raw exception text or personal data: `failureConstraint` is a PostgreSQL constraint name.
+ */
+export interface BillingOperatorPurgeJobDto {
+  id: string;
+  status: BillingPurgeJobStatus;
+  reason: string;
+  requestedAt: string;
+  completedParticipants: number;
+  totalParticipants: number;
+  steps: { participant: string; completedAt: string }[];
+  failedParticipant?: string;
+  failureCode?: string;
+  failureConstraint?: string;
+  /** In flight with no committed progress for an hour: "Tentar novamente" is accepted. */
+  stalled: boolean;
+  /** The PROVIDER step left open charges it could not cancel. */
+  providerIncomplete: boolean;
+}
+
 export interface BillingOperatorAccountDto {
   tenantId: string;
   /** `null` when the tenant row is gone (an orphan subscription). */
@@ -440,12 +466,32 @@ export interface BillingOperatorAccountDto {
   overdueDays: number | null;
   lastCharge: BillingOperatorChargeFactDto | null;
   openRecovery: BillingOperatorChargeFactDto | null;
+  /** The latest purge job, or `null` when the tenant never had one. A completed tenant is on this list only for an exact `tenantId` lookup. */
+  purgeJob: BillingOperatorPurgeJobDto | null;
+  /** The delete is offered now: the same rule the delete enforces. */
+  canDelete: boolean;
+  /** When the delete becomes available (a suspension younger than 24 h); `null` otherwise. */
+  deleteAvailableAt: string | null;
+  /** A charge still waits for the payment provider to confirm its cancel. */
+  providerCancellationPending: boolean;
 }
 
 /** `GET /v1/billing/operator/accounts`. */
 export interface BillingOperatorAccountsResponse {
   items: BillingOperatorAccountDto[];
   pagination: Pagination;
+}
+
+/** `POST /v1/billing/operator/accounts/{tenantId}/delete` (202): the purge job was requested. */
+export interface BillingOperatorPurgeRequestedResponse {
+  purgeJobId: string;
+  status: 'REQUESTED';
+}
+
+/** `POST /v1/billing/operator/accounts/{tenantId}/purge/retry` (202): which phase was published again. */
+export interface BillingOperatorPurgeRetryResponse {
+  purgeJobId: string;
+  phase: 'REQUESTED' | 'ROOT';
 }
 
 /** The answer of every account write: the subscription state after it. */

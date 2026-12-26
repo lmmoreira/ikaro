@@ -14,6 +14,13 @@ export interface ITenantPurgeJobRepository {
   findLatestByTenant(tenantId: string): Promise<TenantPurgeJob | null>;
 
   /**
+   * The newest job (`(requested_at, id)`, with its steps) of each given tenant, one batched read for
+   * a page of the owner's list (M27-S18). A tenant with no job is simply absent; every row filters
+   * the given tenant ids, so no other tenant can appear.
+   */
+  findLatestByTenantIds(tenantIds: readonly string[]): Promise<TenantPurgeJob[]>;
+
+  /**
    * The tenant's own job by id, with its steps, read without a lock (M27-S04 admission of a
    * participant delivery, which only needs the job's status and recorded steps). `null` when the
    * tenant has no such job (another tenant's id answers `null`).

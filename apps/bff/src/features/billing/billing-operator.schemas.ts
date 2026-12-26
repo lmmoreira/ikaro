@@ -2,6 +2,7 @@ import {
   CHATBOT_TIERS,
   FEATURE_KEYS,
   OperatorAccountsQuerySchema,
+  OwnerDeleteTenantSchema,
   OwnerExtendGraceSchema,
   OwnerOperatorActionSchema,
   OwnerSetExemptSchema,
@@ -26,7 +27,9 @@ const CALENDAR_DAY = z.iso.date();
 export const OperatorActionBodySchema = OwnerOperatorActionSchema;
 export const OperatorGraceBodySchema = OwnerExtendGraceSchema;
 export const OperatorExemptBodySchema = OwnerSetExemptSchema;
+export const OperatorDeleteBodySchema = OwnerDeleteTenantSchema;
 export type OperatorActionBody = z.infer<typeof OperatorActionBodySchema>;
+export type OperatorDeleteBody = z.infer<typeof OperatorDeleteBodySchema>;
 export type OperatorGraceBody = z.infer<typeof OperatorGraceBodySchema>;
 export type OperatorExemptBody = z.infer<typeof OperatorExemptBodySchema>;
 
@@ -103,6 +106,21 @@ const ChargeFactSchema = z.object({
   dueDate: z.string(),
 });
 
+const PurgeJobSchema = z.object({
+  id: z.string(),
+  status: z.enum(['REQUESTED', 'IN_PROGRESS', 'FAILED', 'COMPLETED']),
+  reason: z.string(),
+  requestedAt: z.string(),
+  completedParticipants: z.number().int(),
+  totalParticipants: z.number().int(),
+  steps: z.array(z.object({ participant: z.string(), completedAt: z.string() })),
+  failedParticipant: z.string().optional(),
+  failureCode: z.string().optional(),
+  failureConstraint: z.string().optional(),
+  stalled: z.boolean(),
+  providerIncomplete: z.boolean(),
+});
+
 export const BackendOperatorAccountsSchema = z.object({
   items: z.array(
     z.object({
@@ -120,6 +138,12 @@ export const BackendOperatorAccountsSchema = z.object({
       overdueDays: z.number().int().nullable(),
       lastCharge: ChargeFactSchema.nullable(),
       openRecovery: ChargeFactSchema.nullable(),
+      // Defaults so a backend rolled back to the version before these fields (a per-service rollback)
+      // still answers a page the BFF can parse: no purge job, and no delete offered.
+      purgeJob: PurgeJobSchema.nullable().default(null),
+      canDelete: z.boolean().default(false),
+      deleteAvailableAt: z.string().nullable().default(null),
+      providerCancellationPending: z.boolean().default(false),
     }),
   ),
   pagination: z.object({
@@ -128,6 +152,16 @@ export const BackendOperatorAccountsSchema = z.object({
     total: z.number().int(),
     hasMore: z.boolean(),
   }),
+});
+
+export const BackendOperatorPurgeRequestedSchema = z.object({
+  purgeJobId: z.string(),
+  status: z.literal('REQUESTED'),
+});
+
+export const BackendOperatorPurgeRetrySchema = z.object({
+  purgeJobId: z.string(),
+  phase: z.enum(['REQUESTED', 'ROOT']),
 });
 
 export const BackendOperatorStateSchema = z.object({

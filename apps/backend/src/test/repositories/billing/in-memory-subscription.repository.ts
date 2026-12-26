@@ -270,6 +270,9 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
     );
   }
 
+  /** Tenants whose newest purge job is COMPLETED: `excludeCompletedPurge` leaves them out (the SQL's NOT EXISTS). */
+  readonly completedPurgeTenantIds = new Set<string>();
+
   // Newest first = reverse insertion order (the double has no `created_at`).
   async listSummaries(
     query: ListOperatorSubscriptionsQuery,
@@ -279,6 +282,10 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
       .filter((subscription) => query.status === undefined || subscription.status === query.status)
       .filter(
         (subscription) => query.tenantId === undefined || subscription.tenantId === query.tenantId,
+      )
+      .filter(
+        (subscription) =>
+          !query.excludeCompletedPurge || !this.completedPurgeTenantIds.has(subscription.tenantId),
       );
     return {
       items: matching.slice(query.offset, query.offset + query.limit).map((subscription) => ({
@@ -292,6 +299,7 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
         pastDueSince: subscription.pastDueSince,
         suspendedAt: subscription.suspendedAt,
         hasEverPaid: subscription.hasEverPaid,
+        purgeRequestedAt: subscription.purgeRequestedAt,
       })),
       total: matching.length,
     };

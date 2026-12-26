@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { RequestModule } from '../../shared/request/request.module';
 import { GetOperatorContextUseCase } from './application/use-cases/get-operator-context.use-case';
-import { ListOperatorAccountsUseCase } from './application/use-cases/list-operator-accounts.use-case';
 import { ListOperatorPricesUseCase } from './application/use-cases/list-operator-prices.use-case';
 import { BillingOperatorContextController } from './infrastructure/controllers/billing-operator-context.controller';
 import { BillingOwnerOperatorController } from './infrastructure/controllers/billing-owner-operator.controller';
@@ -15,6 +14,6 @@ import { BillingOwnerOperatorController } from './infrastructure/controllers/bil
 @Module({
   imports: [RequestModule],
   controllers: [BillingOwnerOperatorController, BillingOperatorContextController],
-  providers: [GetOperatorContextUseCase, ListOperatorAccountsUseCase, ListOperatorPricesUseCase],
+  providers: [GetOperatorContextUseCase, ListOperatorPricesUseCase],
 })
 export class BillingOwnerOperatorModule {}

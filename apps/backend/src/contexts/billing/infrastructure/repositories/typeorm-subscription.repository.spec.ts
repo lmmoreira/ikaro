@@ -375,4 +375,64 @@ describe('TypeOrmSubscriptionRepository', () => {
       expect(inserted.every((row) => row.tenantId === TENANT && row.endsAt === null)).toBe(true);
     });
   });
+  describe('listSummaries (operator list, M27-S18)', () => {
+    const buildRepo = (rows: SubscriptionEntity[]) => {
+      const builder = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([rows, rows.length]),
+      };
+      const listRepo = new TypeOrmSubscriptionRepository(
+        {
+          createQueryBuilder: jest.fn().mockReturnValue(builder),
+        } as unknown as Repository<SubscriptionEntity>,
+        new InMemoryOutboxPublisher(),
+      );
+      return { builder, listRepo };
+    };
+
+    it('adds the newest-job-COMPLETED exclusion only when asked', async () => {
+      const { builder, listRepo } = buildRepo([]);
+
+      await listRepo.listSummaries({ limit: 10, offset: 0 });
+      expect(builder.andWhere).not.toHaveBeenCalled();
+
+      await listRepo.listSummaries({ limit: 10, offset: 0, excludeCompletedPurge: true });
+      expect(builder.andWhere).toHaveBeenCalledTimes(1);
+      const clause = String(builder.andWhere.mock.calls[0][0]);
+      expect(clause).toContain('NOT EXISTS');
+      expect(clause).toContain("done.status = 'COMPLETED'");
+      expect(clause).toContain('newer.tenant_id = done.tenant_id');
+    });
+
+    it('filters by status and tenant, pages the answer and maps each row to a summary with the purge mark', async () => {
+      const marked = new SubscriptionEntityBuilder()
+        .withPurgeRequestedAt(new Date('2026-12-10T03:00:00Z'))
+        .build();
+      const { builder, listRepo } = buildRepo([marked]);
+
+      const page = await listRepo.listSummaries({
+        status: 'SUSPENDED',
+        tenantId: marked.tenantId,
+        limit: 5,
+        offset: 10,
+      });
+
+      expect(builder.where).toHaveBeenCalledWith('s.status = :status', { status: 'SUSPENDED' });
+      expect(builder.andWhere).toHaveBeenCalledWith('s.tenantId = :tenantId', {
+        tenantId: marked.tenantId,
+      });
+      expect(builder.take).toHaveBeenCalledWith(5);
+      expect(builder.skip).toHaveBeenCalledWith(10);
+      expect(page.total).toBe(1);
+      expect(page.items[0]).toMatchObject({
+        tenantId: marked.tenantId,
+        purgeRequestedAt: new Date('2026-12-10T03:00:00Z'),
+      });
+    });
+  });
 });

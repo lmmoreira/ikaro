@@ -149,6 +149,18 @@ export class TypeOrmSubscriptionRepository
     const builder = this.repo.createQueryBuilder('s');
     if (query.status) builder.where('s.status = :status', { status: query.status });
     if (query.tenantId) builder.andWhere('s.tenantId = :tenantId', { tenantId: query.tenantId });
+    // Excluded when the tenant's NEWEST job is COMPLETED (a later job, should one ever exist, keeps it listed).
+    if (query.excludeCompletedPurge) {
+      builder.andWhere(
+        `NOT EXISTS (
+          SELECT 1 FROM billing.tenant_purge_jobs done
+          WHERE done.tenant_id = s.tenant_id AND done.status = 'COMPLETED'
+            AND NOT EXISTS (
+              SELECT 1 FROM billing.tenant_purge_jobs newer
+              WHERE newer.tenant_id = done.tenant_id
+                AND (newer.requested_at, newer.id) > (done.requested_at, done.id)))`,
+      );
+    }
     const [rows, total] = await builder
       .orderBy('s.createdAt', 'DESC')
       .addOrderBy('s.id', 'DESC')

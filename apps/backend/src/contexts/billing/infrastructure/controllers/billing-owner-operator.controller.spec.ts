@@ -73,6 +73,8 @@ describe('BillingOwnerOperatorController', () => {
         subscriptions,
         new InMemoryChargeRepository(),
         platform,
+        purgeJobs,
+        new InMemoryTenantPurgeWorkRepository(),
         clock,
       ),
       new SuspendTenantByOperatorUseCase(

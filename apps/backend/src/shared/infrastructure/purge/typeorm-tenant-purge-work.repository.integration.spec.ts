@@ -54,6 +54,34 @@ describe('TypeOrmTenantPurgeWorkRepository (integration)', () => {
     expect(await world.workRepo.latestUpdatedAt(key.tenantId, stranger.jobId)).toBeNull();
   });
 
+  it('latestUpdatedAtByJobs answers the maximum per asked job, omits a job with no work and never pairs a tenant with another tenant job', async () => {
+    const first = await world.seedJob('BOOKING');
+    const second = await world.seedJob('BOOKING');
+    const idle = await world.seedJob('BOOKING');
+    const early = new Date('2026-12-01T10:00:00.000Z');
+    const late = new Date('2026-12-01T11:30:00.000Z');
+    await world.workRepo.createIfAbsent(first, early);
+    await world.workRepo.createIfAbsent({ ...first, participant: 'STAFF' }, late);
+    await world.workRepo.createIfAbsent(second, early);
+
+    const answer = await world.workRepo.latestUpdatedAtByJobs([
+      { tenantId: first.tenantId, jobId: first.jobId },
+      { tenantId: second.tenantId, jobId: second.jobId },
+      { tenantId: idle.tenantId, jobId: idle.jobId },
+      // the first tenant asked about the second tenant's job: no such job of its own
+      { tenantId: first.tenantId, jobId: second.jobId },
+    ]);
+
+    expect(answer).toHaveLength(2);
+    expect(answer).toEqual(
+      expect.arrayContaining([
+        { tenantId: first.tenantId, jobId: first.jobId, latest: late },
+        { tenantId: second.tenantId, jobId: second.jobId, latest: early },
+      ]),
+    );
+    expect(await world.workRepo.latestUpdatedAtByJobs([])).toEqual([]);
+  });
+
   it('the table no longer has next_due_at or its two partial indexes (migration 1748500000061)', async () => {
     const columns = (await world.ds.query(
       `SELECT 1 FROM information_schema.columns WHERE table_schema = 'shared' AND table_name = 'tenant_purge_work' AND column_name = 'next_due_at'`,

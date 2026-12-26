@@ -48,16 +48,50 @@ export async function loadTenantBillingStatusPage(
   now: Date,
   input: ListTenantBillingStatusUseCaseInput,
 ): Promise<ListTenantBillingStatusUseCaseResult> {
+  const { entries, pagination } = await loadTenantBillingStatusEntries(
+    subscriptions,
+    charges,
+    now,
+    input,
+  );
+  return { items: entries.map((entry) => entry.item), pagination };
+}
+
+/** One row of the page with the raw facts it was built from, for a caller that derives more (the owner's list). */
+export interface TenantBillingStatusEntry {
+  summary: OperatorSubscriptionSummary;
+  charges: OperatorChargeSummary | undefined;
+  item: TenantBillingStatusItem;
+}
+
+/**
+ * The page with each row's source facts. `excludeCompletedPurge` is opt-in: only the owner's
+ * ordinary list asks for it; the key-guarded internal list never does, so its answer is unchanged.
+ */
+export async function loadTenantBillingStatusEntries(
+  subscriptions: ISubscriptionRepository,
+  charges: IChargeRepository,
+  now: Date,
+  input: ListTenantBillingStatusUseCaseInput,
+  options: { excludeCompletedPurge?: boolean } = {},
+): Promise<{
+  entries: TenantBillingStatusEntry[];
+  pagination: ListTenantBillingStatusUseCaseResult['pagination'];
+}> {
   const { items, total } = await subscriptions.listSummaries({
     status: input.status,
     tenantId: input.tenantId,
+    ...(options.excludeCompletedPurge ? { excludeCompletedPurge: true } : {}),
     limit: input.limit,
     offset: input.offset,
   });
   const facts = await charges.summarizeForOperator(items.map((row) => row.tenantId));
   const factsByTenant = new Map(facts.map((summary) => [summary.tenantId, summary]));
   return {
-    items: items.map((row) => toItem(row, factsByTenant.get(row.tenantId), now)),
+    entries: items.map((row) => {
+      const rowCharges = factsByTenant.get(row.tenantId);
+      return { summary: row, charges: rowCharges, item: toItem(row, rowCharges, now) };
+    }),
     pagination: {
       limit: input.limit,
       offset: input.offset,
