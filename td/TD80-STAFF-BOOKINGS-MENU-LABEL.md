@@ -38,6 +38,8 @@ In `journeys/**`, change only text that names this menu item or page: sidebar, b
 - `packages/i18n/locales/pt-BR/web.json`
 - `apps/web/e2e/scheduling-exceptions.spec.ts` (lines 305, 425, 457)
 - `apps/web/shells/dashboard/components/{Sidebar,BottomNav,Topbar}.spec.tsx` (mock labels)
+- `apps/web/shared/lib/i18n/dashboard-nav-labels.spec.ts` (new)
+- `apps/web/features/booking/components/dashboard/bookings/queue/AgendaFilterMenu.spec.tsx`
 - `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`
 - `journeys/**` (HTML, `ikaro-shell.js`, journey and dev-notes `.md`)
 
@@ -50,8 +52,11 @@ In `journeys/**`, change only text that names this menu item or page: sidebar, b
 **Acceptance criteria — technical:**
 - Unit:
   - [ ] Sidebar, BottomNav and Topbar specs pass with the new mock label
+  - [ ] New `dashboard-nav-labels.spec.ts` reads the real locale files and pins `dashboard.nav.bookings`: "Agendamentos" in pt-BR, "Bookings" in en (the shell specs mock translations, so they prove neither)
+  - [ ] `AgendaFilterMenu.spec.tsx` (real pt-BR messages): the existing closed-menu test still finds the "Filtrar agenda" button, and an open-menu assertion that "Mostrar na agenda" is shown is added
 - E2E:
   - [ ] `scheduling-exceptions.spec.ts` selects the link by "Agendamentos" and passes
+- [ ] Excluded wordings unchanged: `git grep -n -E "Agenda de turmas|Agenda lotada" -- journeys/` returns the same hits before and after; `git diff --exit-code origin/main -- packages/i18n/locales/pt-BR/notifications.json` is clean ("Agenda do dia")
 - [ ] Bottom tab label fits at mobile width (screenshot check)
 - [ ] Design-system inventory spec still passes after the prototype edit
 - [ ] Coverage ≥80% on changed code
