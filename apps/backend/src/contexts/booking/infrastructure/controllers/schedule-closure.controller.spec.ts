@@ -154,13 +154,12 @@ describe('ScheduleClosureController', () => {
 
   describe('list()', () => {
     it('returns items in the requested range', async () => {
-      await repo.save(
-        new ScheduleClosureBuilder().withTenantId(TENANT_ID).withDate('2026-12-25').build(),
-      );
+      const date = futureDate(5);
+      await repo.save(new ScheduleClosureBuilder().withTenantId(TENANT_ID).withDate(date).build());
 
-      const result = await controller.list({ from: '2026-12-01', to: '2026-12-31' });
+      const result = await controller.list({ from: futureDate(1), to: futureDate(10) });
       expect(result.items).toHaveLength(1);
-      expect(result.items[0].date).toBe('2026-12-25');
+      expect(result.items[0].date).toBe(date);
     });
 
     it('returns empty list when no closures in range', async () => {
