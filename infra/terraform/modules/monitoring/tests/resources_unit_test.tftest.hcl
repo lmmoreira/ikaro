@@ -905,7 +905,8 @@ run "purge_dead_letters_page_through_the_shared_dlq_alert_with_a_no_replay_runbo
   assert {
     condition = (
       strcontains(google_monitoring_alert_policy.dlq_undelivered.documentation[0].content, "${var.runbook_base_url}#purge-job-failed-or-stalled") &&
-      strcontains(google_monitoring_alert_policy.dlq_undelivered.documentation[0].content, "do NOT replay")
+      strcontains(google_monitoring_alert_policy.dlq_undelivered.documentation[0].content, "do NOT replay") &&
+      strcontains(google_monitoring_alert_policy.dlq_undelivered.documentation[0].content, "TenantPurgeWarning-*` dead letter is the seven-day warning e-mail")
     )
     error_message = "The shared DLQ alert's documentation must link the purge runbook and say a purge dead letter is not replayed."
   }
