@@ -616,7 +616,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Independent review:** Codex, 2 rounds (round 1 `BLOCKED_NEEDS_DECISION`, partial; round 2 on the delta `CHANGES_REQUESTED`, 0 Critical, 4 Important, all re-verified and accepted: the two extra Badge overrides, the closed token list in `contrast.spec.ts:63`, the exact value of each new token, the non-tautological status test); both reviews partial, nothing was run.
 - **Not verified:** every predicted defect (the browser check was not run); the exact token names and values and their 4.5:1 pairs; pixel equivalence; whether `fixed` can be contained in a story frame; whether Radix `Avatar` serialises deterministically in the HTML generator; the full multi-line Badge inventory (re-grep first).
 
-### Story 9 — Catalog: navigation, overlays and pickers
+### Story 9 — Catalog: navigation, overlays and pickers ✅ Done
 **Agent:** frontend-ts
 **Complexity:** L (raised from M at discovery, 2026-12-26: 13 entries, six primitives to tokens, two new pure views, a capture strip for two data-driven pickers, open-overlay HTML)
 **Docs to load:** `docs/DESIGN_SYSTEM.md` (§ 6, § 9, § 11, § 14, § 15); Story 8's entry format (`apps/web/design-system/catalog/entries/dialog-family.entry.ts` for an overlay entry, `select.entry.ts` for an open-list entry); `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § Reuse the repo's UI primitives.
