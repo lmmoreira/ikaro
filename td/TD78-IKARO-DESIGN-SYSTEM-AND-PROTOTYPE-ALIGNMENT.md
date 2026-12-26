@@ -569,26 +569,52 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ### Story 8 — Catalog: display primitives
 **Agent:** frontend-ts
-**Complexity:** M
-**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 6 entry format; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
-**Dependencies:** TD78-S06, TD78-S06a
-**Pattern:** state-matrix catalog entry.
+**Complexity:** L (raised from M at discovery, 2026-12-26: 16 entries, a token family for every raw palette colour, Badge convergence over about ten call sites, five predicted accessibility fixes)
+**Docs to load:** `docs/DESIGN_SYSTEM.md` (§ 6, § 9, § 11, § 14, § 15); Story 7's entry format (`apps/web/design-system/catalog/entries/switch-field.entry.ts` and `.stories.tsx` as the sibling, `dialog-family.entry.ts` for an entry that covers several exports); `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § Reuse the repo's UI primitives.
+**Dependencies:** TD78-S06, TD78-S06a, TD78-S06b, TD78-S07 (all Done). `WeekDayRow` renders `TimePicker` (Story 9's component): stories use the real one, no Story 9 entry is needed.
+**Pattern:** state-matrix catalog entry (one entry per component, `Components/<Name>` stories), as Story 7.
 
-**Description:** Catalog `ui/badge` (tones, sizes), `card`, `section-card`, `notice`, `empty-state`, `avatar`, `initials-avatar`, `list-card` (header slot, rows, message), `labeled-section`, `section-label`, `page-header`, `filter-chip`, `choice-card`, `drag-handle`, `floating-create-button`, `week-day-row`. Any `ui/` file not named in Stories 6–9 is assigned here or registered as a tracked exemption in Story 6b's baseline. Fix proven defects in the same story.
+**Description:** Catalog `ui/badge`, `card`, `section-card`, `notice`, `empty-state`, `avatar`, `initials-avatar`, `list-card`, `labeled-section`, `section-label`, `page-header`, `filter-chip`, `choice-card`, `drag-handle`, `floating-create-button` and `week-day-row`: 16 entries (sub-exports such as `CardHeader`, `AvatarFallback`, `ListCardRows` live in the main component's entry), from the real components, with generated HTML. Defects found are fixed in the same story: every raw palette class of the 13 primitives that have one moves to a token, `Badge` stops being bypassed, and the accessibility defects the browser check proves are fixed.
 
-**Prototype references:** list and detail screens across `journeys/manager/prototypes/` and `journeys/staff/prototypes/`.
-**New migration / i18n keys / env vars / feature flags:** none anticipated.
+**Prototype references:** list and detail screens across `journeys/manager/prototypes/` and `journeys/staff/prototypes/` (shipped, frozen history: the code wins, no acceptance criterion is derived from them).
+**New migration / i18n keys / env vars / feature flags:** none. Story sample copy is pt-BR text inside stories. New design tokens in `app/globals.css` (see decisions).
 **Files to create/modify:**
-- Delete the rows of the components this story catalogues from `packages/architecture-check/catalog-coverage-baseline.json` (Story 6b; one path per line, so parallel stories merge cleanly).
-- `apps/web/design-system/catalog/` entries; `apps/web/shared/components/ui/` files and specs only where a defect is proven.
+- Create in `apps/web/design-system/catalog/entries/` (`.entry.ts` + `.stories.tsx` each, 32 files): `badge`, `card`, `section-card`, `notice`, `empty-state`, `avatar`, `initials-avatar`, `list-card`, `labeled-section`, `section-label`, `page-header`, `filter-chip`, `choice-card`, `drag-handle`, `floating-create-button`, `week-day-row`.
+- Generated: `design-system/catalog/<entry>/*.html`, `catalog.manifest.json` (`pnpm design-system:catalog-html`), `design-system/css/prototype.css` (`pnpm design-system:css`), `design-system/tokens/*` (`pnpm design-system:tokens`).
+- Modify `apps/web/shared/components/ui/`: `badge`, `notice`, `empty-state`, `initials-avatar`, `week-day-row`, `section-label`, `page-header`, `section-card`, `list-card`, `filter-chip`, `choice-card`, `drag-handle`, `floating-create-button` (+ their specs): raw palette to tokens; `Badge` gains a `teal` tone and bordered-tint variants; `DragHandle` and `WeekDayRow` fixes if the browser check proves them (24 px target; `WeekDayRow` uses `CheckboxField` and `Button variant="link"`). Verify only: `card`, `avatar`, `labeled-section` (no palette; no spec exists for `card` and `avatar`, none is required unless they change).
+- Modify `apps/web/app/globals.css` (+ `@theme inline` aliases) and the generated tokens: new tokens, each equal to today's palette step (pixel-identical by construction), named by role where a role exists (`info`, `warning`, booking status) and neutrally where categorical (avatar tones). Modify `design-system/catalog/foundations/colour.ts` entry rows (a token with no role fails `colour.spec.ts`), `design-system/tokens/token-pairs.ts` and `contrast.spec.ts` (its token list at line 63 is a closed list: add the new tokens and a negative control that uses one).
+- Modify call sites that pass their own colour to `Badge` (re-grep every `<Badge`, multi-line, before starting): `BookingCard.tsx` (status and `typeBadgeClass`), `BookingDetailPage.tsx`, `CustomerTopbar.tsx`, `SchedulingExceptionRow.tsx` (status and type chip, line 63), `BookingListItem.tsx` (a `span` today, becomes `Badge`), `RecurringScheduleCard.tsx` (teal), `ServiceCard.tsx` (three bordered chips and the active/inactive chip, line 81), `PreviewSelectionWrapper.tsx` (`bg-blue-600 text-white`), with their specs. Delete `BOOKING_STATUS_CLASSES` in `features/booking/model/booking-status.ts`; replace the equality pin in `booking-status.spec.ts` with independent status-to-tone expectations. `SCHEDULE_BOOKING_TIMELINE_CLASSES` (not a Badge) stays.
+- Modify the harness: `catalog/catalog.spec.tsx` (state map, Badge tone list against the cva keys, `AVATAR_TONES` keys, raw-palette guard `files`), `browser/catalog.pw.ts` (mobile-only set; hover table rows), create `browser/display-primitives.pw.ts` (sibling `form-controls.pw.ts`).
+- Modify (explicit yes at discovery) `packages/architecture-check/catalog-coverage-baseline.json` (delete the 16 rows; 19 remain) and docs: `docs/DESIGN_SYSTEM.md` (§ 14 baseline, § 15 display primitives and the token rules), `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives, `docs/TESTING_STRATEGY.md` (the local browser checks).
+- Verify only: `shared/lib/design-tokens/hotsite-token-isolation.spec.ts`, `globals-css-tokens.spec.ts`; the tenant hotsite tree imports none of the 16 (grep at discovery).
 
 **Acceptance criteria — product:**
-- [ ] Every listed primitive has an entry with variants, states, usage guidance and generated HTML classes.
+- [ ] Every listed primitive has an entry with variants, states, usage guidance and the generated HTML classes; every visible shift is listed in its entry `deviations` with its reason.
+- [ ] The 13 primitives draw no raw palette class; `Badge` is no longer given its own colour by any call site.
+- [ ] Targets are at least 24 px (`DragHandle`, `WeekDayRow`'s closed checkbox and copy action); the mobile-only `FloatingCreateButton` is hidden from `lg` up.
+- [ ] The tenant hotsite is unchanged.
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] Entry smoke + axe for each primitive; specs for any modified primitive.
-- E2E: none.
-- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+- Unit (Vitest):
+  - [ ] `catalog/catalog.spec.tsx`: every entry's stories render and pass jest-axe; each state has a story (Badge: 4 variants, every tone incl. `teal`, 2 sizes, the bordered variants; Notice: 3 variants, title only, body only; EmptyState: with and without action; InitialsAvatar: 6 tones, null name, two-letter cut; ListCard: header and rows, no header, message, `ul`; SectionLabel: both tones and the 7 `as` elements; PageHeader: eyebrow, description, actions; FilterChip and ChoiceCard: selected, unselected, disabled; DragHandle: grip, disabled; WeekDayRow: open, closed, with copy action, 12h; Card; SectionCard: default and compact; LabeledSection; Avatar: fallback and sizes; FloatingCreateButton); Badge tones equal the cva keys and `AVATAR_TONES` its keys (negative controls); the 13 files draw no palette class (negative control).
+  - [ ] `html/generate-catalog-html.spec.tsx`: committed HTML equals generated, three runs identical, no `style="`, every class resolves in `prototype.css`.
+  - [ ] Token specs: each new token's value equals its intended palette step (a test per token); `contrast.spec.ts` sees a new token in the shared-UI sweep (negative control) and every text and surface pair is at least 4.5:1; `css.spec.ts`, `colour.spec.ts`, `globals-css-tokens.spec.ts`, `hotsite-token-isolation.spec.ts` pass.
+  - [ ] `badge.spec.tsx`: each tone and bordered variant composes with `border-0` correctly; `booking-status.spec.ts`: independent status-to-tone expectations (not a comparison with another map); `BookingListItem.spec.tsx`: status text, accessible name and unchanged size and spacing as a `Badge`.
+  - [ ] Modified primitives: `drag-handle.spec.tsx` (the 24 px class, fails if reverted), `week-day-row.spec.tsx` (uses `CheckboxField` and `Button`, closing disables both pickers, copy calls `onCopyToWeekdays`); call-site specs of every changed Badge consumer and of the ListCard, DragHandle and WeekDayRow importers still pass.
+- Integration: none. Tenant isolation: not applicable, no backend or tenant data.
+- Browser (`catalog.pw.ts`, `display-primitives.pw.ts`, local, run before the PR; CI does not enforce):
+  - [ ] Every new story at 390 and 1280: axe with `color-contrast`, tab order, focus indicator in normal and forced colors, target size, reduced motion, reflow at 320 and 640; hover and touch table rows for FilterChip and ChoiceCard.
+  - [ ] FilterChip and ChoiceCard toggle `aria-pressed` on click and Space/Enter; DragHandle target at least 24 px at both widths; WeekDayRow closing disables both pickers.
+  - [ ] FloatingCreateButton is visible just below `lg`, hidden at `lg` and at 1280; its link target at least 24 px.
+- E2E: none; no production journey changes. One-off, nothing committed: [ ] threshold-0 before and after on the local E2E stack, method and result in the PR body: a booking card and the booking detail, the customer topbar and bookings list, a service card, a ListCard page, settings working hours, a hotsite-editor drag row and the preview selection wrapper, and a public hotsite page.
+- [ ] `pnpm architecture-check` exits 0 and the baseline holds 19 rows; coverage at least 80% on changed code; `tsc --noEmit`, lint and `pnpm dep-cruise` clean.
+
+**Resolved during story-discovery (2026-12-26):**
+- **Pattern:** state-matrix catalog entries — force: the primitives' states are enumerated once from the real components and checked mechanically, and the baseline only shrinks.
+- **Decisions:** 1. Every raw palette class of the 13 primitives moves to a token, including the hue maps (user, overriding the TD's "no production visual change" line as Story 7 did; the reviewer preferred catalog-only: reviewer disagrees, user decided). Design locked by the author: each new token equals today's palette step, so hues are pixel-identical; neutrals move to the existing tokens with small shifts listed in `deviations`; no shade convergence between Notice and Badge. 2. Badge is converged everywhere (user): the booking status call sites use `BOOKING_STATUS_TONE`, `BOOKING_STATUS_CLASSES` is deleted, a `teal` tone and bordered-tint variants are added, the four extra overrides the reviewer found (`SchedulingExceptionRow` type chip, `ServiceCard` active chip, `PreviewSelectionWrapper`, `BookingCard` type) are included (reviewer-accepted). 3. Complexity L; `FloatingCreateButton` is a mobile-only story (user). 4. `pnpm design-system:catalog:check` may be run locally without asking (user). 5. Entries are one per component, sub-exports in the main entry (author, as `dialog-family`). 6. The image-loaded `Avatar` state is not a story (Radix swaps in the image after a network load); stated in `usage`.
+- **Design review:** no I/O, so no port; likely next changes: a new Badge tone is `badge.tsx` + its entry + one generated file; a new avatar tone is `initials-avatar.tsx` + entry + token. Not a hot path.
+- **Out of scope / Non-goals:** Stories 9 to 12 components, the branded hotsite set, `SCHEDULE_BOOKING_TIMELINE_CLASSES`, slate-50 elsewhere, dark mode, a committed visual harness, a CI job for the browser checks.
+- **Independent review:** Codex, 2 rounds (round 1 `BLOCKED_NEEDS_DECISION`, partial; round 2 on the delta `CHANGES_REQUESTED`, 0 Critical, 4 Important, all re-verified and accepted: the two extra Badge overrides, the closed token list in `contrast.spec.ts:63`, the exact value of each new token, the non-tautological status test); both reviews partial, nothing was run.
+- **Not verified:** every predicted defect (the browser check was not run); the exact token names and values and their 4.5:1 pairs; pixel equivalence; whether `fixed` can be contained in a story frame; whether Radix `Avatar` serialises deterministically in the HTML generator; the full multi-line Badge inventory (re-grep first).
 
 ### Story 9 — Catalog: navigation, overlays and pickers
 **Agent:** frontend-ts
