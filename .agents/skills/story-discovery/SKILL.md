@@ -322,10 +322,11 @@ For every interactive control the story's UI needs (a calendar, a date or time p
 The story's "Files to create/modify" is a claim, not a fact. Derive the real set yourself and put the result in the draft as a **Related files** list (each entry: `path` · create | modify | verify-only · why · evidence), then compare it with the story's list:
 
 1. **Callers and importers.** For every existing symbol the story modifies (a method signature, a port, a schema, an event payload, a component prop), `grep -rn` its importers and callers across `apps/` and `packages/`. Each caller is either updated, unaffected (say why) or a **RISK**.
-2. **Existing tests of the touched files.** `ls` the sibling `.spec.ts` / `.integration.spec.ts` / `.spec.tsx` and the E2E specs that walk the route (`grep -rn <route-or-testid> apps/web/e2e`). A modified file with a spec the story does not touch is either still correct (verify-only) or stale.
-3. **Docs that describe the behaviour.** `grep` the symbol, route, field and error-code names in `docs/*.md` (above all `docs/API_CONTRACTS.md`, `docs/DOMAIN_MODEL.md`, `docs/DOMAIN_EVENTS.md`, `docs/DATABASE_SCHEMA.md`), `journeys/**` and the done milestones' `_IMPLEMENTATION_DETAILS_IA.md`. A doc that will go stale is in the story's scope (see 4p).
-4. **The nearest shipped analog.** Find the most similar already-merged story (`git log --oneline -- <the sibling's folder>`, or the plan file's Done stories of the same shape), open its commit or PR file list, and diff it against the story's list. What it touched and this story omits is the usual set of forgotten items: i18n keys in both locales, test builders and `integration-global-setup.ts`, harness registration, `architecture-policy.json`, the `.env.example`, `docs/DATABASE_SCHEMA.md`, an error-code entry, an audit-log line, the dashboard route registries (4j).
-5. **Generated or registered artifacts.** A new domain event regenerates `pubsub-catalog.json`; a new migration needs the next global timestamp (4n); a new route needs its tenant-access policy (4h); a new `@ikaro/types` export may need a `paths` entry (Step 3).
+2. **Siblings with the same construct.** When the story fixes or changes a behaviour, search for the construct that produces it (the call, the state pattern), not the component's name. Each other place is in scope, or out with the reason (a **RISK** for Step 6).
+3. **Existing tests of the touched files.** `ls` the sibling `.spec.ts` / `.integration.spec.ts` / `.spec.tsx` and the E2E specs that walk the route (`grep -rn <route-or-testid> apps/web/e2e`). A modified file with a spec the story does not touch is either still correct (verify-only) or stale.
+4. **Docs that describe the behaviour.** `grep` the symbol, route, field and error-code names in `docs/*.md` (above all `docs/API_CONTRACTS.md`, `docs/DOMAIN_MODEL.md`, `docs/DOMAIN_EVENTS.md`, `docs/DATABASE_SCHEMA.md`), `journeys/**` and the done milestones' `_IMPLEMENTATION_DETAILS_IA.md`. A doc that will go stale is in the story's scope (see 4p).
+5. **The nearest shipped analog.** Find the most similar already-merged story (`git log --oneline -- <the sibling's folder>`, or the plan file's Done stories of the same shape), open its commit or PR file list, and diff it against the story's list. What it touched and this story omits is the usual set of forgotten items: i18n keys in both locales, test builders and `integration-global-setup.ts`, harness registration, `architecture-policy.json`, the `.env.example`, `docs/DATABASE_SCHEMA.md`, an error-code entry, an audit-log line, the dashboard route registries (4j).
+6. **Generated or registered artifacts.** A new domain event regenerates `pubsub-catalog.json`; a new migration needs the next global timestamp (4n); a new route needs its tenant-access policy (4h); a new `@ikaro/types` export may need a `paths` entry (Step 3).
 
 An entry the story needs and its list omits is a **RISK** with the corrected list as the proposed fix; a listed file that is already correct is marked verify-only, never silently dropped. Do not invent a file: every entry carries the evidence that it exists or that its folder has a sibling of that kind.
 
@@ -358,7 +359,7 @@ Walk `CLAUDE.md` §2 (multi-tenancy invariants 1–11), §5 (state machine) and 
 
 ## Step 5 — Build the draft
 
-Compile everything Steps 0–4 found into one **draft**, written to a file in the session scratchpad (`<scratchpad>/story-discovery/<story-id>/draft.md`; `mktemp -d` when no scratchpad is named). **Do not print it to the user yet**: Step 5b sends it to the independent reviewer first, and Step 5d prints the version that survives. The draft has these parts, in this order:
+Compile everything Steps 0–4 found into one **draft**, written to a file in the session scratchpad (`<scratchpad>/story-discovery/<story-id>/draft.md`; `mktemp -d` when no scratchpad is named). **Do not print it to the user yet**: Step 5b sends it to the independent reviewer first, and Step 5d prints the version that survives. Before writing it, walk the rows of `docs/STORY_SCHEMA.md` § Draft readiness gate: the Claims row covers every recommendation, and the Existing data row covers already-open pages and old clients. The draft has these parts, in this order:
 
 Start with a **Story scope summary** — a quick mental model for the agent before listing findings:
 
@@ -444,6 +445,7 @@ Dispatch the independent review of the draft: `/story-discovery-review`, run thr
 
 ```bash
 bash scripts/external-review.sh dispatch --kind story-discovery-review --id <story-id> \
+     --cwd "$(git rev-parse --show-toplevel)" \
      --draft <scratchpad>/story-discovery/<story-id>/draft.md \
      --out <scratchpad>/story-discovery/<story-id>/review-r1.md --wait --round 1
 ```

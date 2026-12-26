@@ -239,6 +239,10 @@ Fix anything catchable now. This is the same "shift left" principle applied thro
 
 Once every story in this milestone-shape unit is drafted and 5a's self-dry-run is clean, dispatch `/docs-audit M<N>` — its 3c active-milestone self-consistency check (forward-referencing dependencies, duplicate story headers, canonical-file uniqueness) is a genuinely independent pass over exactly this file, the same "don't self-grade" discipline Phase A's Step 2d already applies. Mentally self-checking 4a–4w (5a above) is appropriate for per-story qualitative judgment, but it's still the same session that just wrote the stories — this dispatch is what catches what that session's own blind spots can't. For a split (multi-milestone) shape, run this once per milestone file once its own stories are drafted, not only at the end of the whole sequence.
 
+### 5b2. Draft readiness gate
+
+5b checks that the file agrees with itself, not that it covers the code. Apply `docs/STORY_SCHEMA.md` § Draft readiness gate, before 5b: the milestone draft is in the session scratchpad at that point. Flows, Siblings and Claims rows are per story; Existing data, Sequencing, Tests and Docs once per milestone. Dispatch one independent review per wave, with `--id` set to the wave's first story. The questions join Step 6's message. Run 5b's `/docs-audit` once the file is written, before it is committed.
+
 ### 5c. Surface likely-independent stories (preview only, not authoritative)
 
 **This is a mechanical computation, not a judgment call — do not eyeball it.** Now that every story has real `Dependencies` and `Files to create/modify` (Step 4): for every pair of stories in the same wave, (1) confirm no `Dependencies:` edge exists between them in either direction, then (2) take the literal, as-written `Files to create/modify` list of each and check for a non-empty intersection — treat any shared path as a disqualifying overlap, including a path one story marks "modify" that the other marks "new" (exactly the shape `class-session.controller.ts` and `class-sessions.ts` took in the M20 test slice — S02 "creates," S03 "modifies," same file, same wave, no `Dependencies:` edge between them, and it was still a real overlap). Only a pair that survives both checks gets listed as a "likely `/run-batch` candidate." "They look unrelated" or "they're for different actors" is not the check — the literal list intersection is.
@@ -269,6 +273,12 @@ If any PRODUCT-DECISION items exist (Step 1 or 3b), give them a standard, guaran
 
 ### Milestone-level design & test strategy
 <shared patterns decided, aggregate/database consistency findings, performance risks + mitigations, spanning E2E test ownership — from Step 3b>
+
+### Readiness gate
+<the evidence rows; reviewer and verdict per wave, or "waived"; what was fixed>
+
+### Questions
+<every product and scope choice still open, numbered, each with a recommended answer>
 
 ### Self-dry-run findings
 <anything Step 5 caught and fixed, or flagged as a known open item for that story's own /story-discovery pass>

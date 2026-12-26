@@ -51,9 +51,11 @@ Also check whether this is already tracked: grep the target file itself, `td/*.m
 
 ---
 
-## Step 3 — Self-dry-run `/story-discovery`'s checklist
+## Step 3 — Draft readiness gate
 
-Mentally run `/story-discovery`'s Step 4 checklist (4a–4w, the sections that apply) against the drafted story before presenting it — same "shift left" principle as `/create-td` Step 6 and `/discovery-to-milestone` Step 5a. Pay particular attention to 4o (no workarounds/improvisation/mounting complexity) and 4q (pattern & test-strategy lock-in — this story needs the same upfront pattern/test-plan decision any other story now gets).
+Apply `docs/STORY_SCHEMA.md` § Draft readiness gate. Cover the drafted story: the evidence rows, the independent review (`--id` is the new story's ID; the draft goes to the session scratchpad), then one batch of questions.
+
+Also check `/story-discovery`'s 4o (no workarounds, no mounting complexity) and 4q (pattern and test plan) for each story.
 
 ---
 
@@ -64,8 +66,11 @@ Mentally run `/story-discovery`'s Step 4 checklist (4a–4w, the sections that a
 
 <full story block, per docs/STORY_SCHEMA.md>
 
-### Self-dry-run findings
-<anything Step 3 caught and fixed, or flagged as an open item for /story-discovery to resolve>
+### Readiness gate
+<the evidence rows; reviewer and verdict, or "waived"; what was fixed>
+
+### Questions
+<every product and scope choice, numbered, each with a recommended answer>
 ```
 
 Apply the doc/config gate: summarise, ask *"May I now append `<ID>` to `<target file>`?"*, write only after an explicit yes. Insert the new story block immediately before the file's closing section (a milestone's `## Definition of Done (applies to every story above)`, or a TD's final section/end of file), matching the existing `---` separator convention between stories.

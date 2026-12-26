@@ -1,11 +1,11 @@
 ---
 name: external-review
-description: The single place that explains how to dispatch an independent reviewer (Codex first, always; Claude only as the fallback), prove it started, read how it ended and fall back. Used by /pre-pr and /pr-land for PR reviews and by /story-discovery for its story-discovery-review. Wraps scripts/external-review.sh.
+description: The single place that explains how to dispatch an independent reviewer (Codex first, always; Claude only as the fallback), prove it started, read how it ended and fall back. Used by /pre-pr and /pr-land for PR reviews, and by /story-discovery and the story drafting commands for story-discovery-review. Wraps scripts/external-review.sh.
 metadata:
   short-description: Dispatch an independent reviewer and handle every way it can fail
 ---
 
-Dispatch an independent reviewer, prove it started, read how it ended, and fall back when it could not run. `/pre-pr`, `/pr-land` and `/story-discovery` call this instead of each carrying their own copy of the launch, verification, error and cleanup rules. The mechanics live in `scripts/external-review.sh`; this file says when to call it and what each outcome means. Its tests are `scripts/external-review.spec.cjs`.
+Dispatch an independent reviewer, prove it started, read how it ended, and fall back when it could not run. `/pre-pr`, `/pr-land`, `/story-discovery` and the story drafting commands call this instead of each carrying their own copy of the launch, verification, error and cleanup rules. The mechanics live in `scripts/external-review.sh`; this file says when to call it and what each outcome means. Its tests are `scripts/external-review.spec.cjs`.
 
 **Scope:** it dispatches a reviewer and reports how that reviewer ended. It does not decide what a review means (`/pr-review` and `/story-discovery-review` do) and never merges or edits code.
 

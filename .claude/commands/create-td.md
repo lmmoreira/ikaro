@@ -117,9 +117,11 @@ New TDs standardize on three `#` for `Story N —` headings going forward (match
 
 ---
 
-## Step 6 — Self-dry-run `/story-discovery`'s checklist
+## Step 6 — Draft readiness gate
 
-For each drafted story, mentally run `/story-discovery`'s Step 4 checklist (4a–4w, the sections that apply) against it before presenting to the user — same "shift left" principle as `/discovery-to-milestone` Step 5. Pay particular attention to 4o (no workarounds/improvisation/mounting complexity — a TD fixing a root-cause problem must not itself bake in a workaround) and 4q (pattern & test-strategy lock-in — a TD story needs the same upfront pattern/test-plan decision a milestone story now gets, per the 2026-08-21 process redesign).
+Apply `docs/STORY_SCHEMA.md` § Draft readiness gate. Cover the whole TD: the evidence rows, the independent review, then one batch of questions. The review's `--id` is `TD<N>` and its draft is the full TD, written to the session scratchpad, not to `td/`.
+
+Also check `/story-discovery`'s 4o (no workarounds, no mounting complexity) and 4q (pattern and test plan) for each story.
 
 ---
 
@@ -137,11 +139,14 @@ For each drafted story, mentally run `/story-discovery`'s Step 4 checklist (4a�
 ### Stories (or single Acceptance Criteria block, if single-scope)
 <full draft>
 
-### Self-dry-run findings
-<anything Step 6 caught and fixed, or flagged as an open item for /story-discovery to resolve>
+### Readiness gate
+<the evidence rows; reviewer and verdict, or "waived"; what was fixed>
+
+### Questions
+<every product and scope choice, numbered, each with a recommended answer>
 ```
 
-Apply the doc/config gate: summarise, ask *"May I now create `td/TD<N>-<NAME>.md`?"*, write only after an explicit yes.
+Apply the doc/config gate: summarise, put the questions above in the same message as the ask *"May I now create `td/TD<N>-<NAME>.md`?"*, write only after an explicit yes.
 
 ---
 

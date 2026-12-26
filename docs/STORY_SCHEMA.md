@@ -1,7 +1,7 @@
 # Ikaro — Canonical Story Schema
 
-> **When to load:** drafting a story (`/create-td`, `/discovery-to-milestone`), consuming a story (`/story-discovery`, `/run-batch`), or writing/reviewing any `plan/M0X-*.md` or `td/TDNN-*.md` file.
-> This is the single source of truth for "what fields does a story have." Producers (`/create-td`, `/discovery-to-milestone`) draft to this shape; consumers (`/story-discovery`, `/run-batch`) parse this shape. Neither restates the field list itself — both reference this file.
+> **When to load:** drafting a story (`/create-td`, `/create-story`, `/discovery-to-milestone`), consuming a story (`/story-discovery`, `/run-batch`), or writing/reviewing any `plan/M0X-*.md` or `td/TDNN-*.md` file.
+> This is the single source of truth for "what fields does a story have." Producers (`/create-td`, `/create-story`, `/discovery-to-milestone`) draft to this shape; consumers (`/story-discovery`, `/run-batch`) parse this shape. Neither restates the field list itself — both reference this file.
 > **Tags:** agent-process
 
 ---
@@ -11,6 +11,39 @@
 `/create-td` and `/discovery-to-milestone` both draft stories, in two different document types (`td/TDNN-*.md` vs `plan/M0X-*.md`), and independently used to define the same field set in prose. That produced real drift: the field name itself disagreed (`Agent:` in every real file vs. `Agent target:` in one skill's template), fields grew over time without being backfilled (`Files to create/modify` doesn't exist in early-milestone stories like M12), and pre-standardization TDs (e.g. TD08 and TD25 today) have no structured fields at all — just prose and acceptance criteria. A new rule discovered mid-story (e.g. the `.http` file convention, or the PR-sequencing playbook) had to be manually copy-pasted into every place that drafts or consumes a story, with no guarantee it actually was.
 
 This file is the fix: one schema, referenced everywhere. A new rule gets added once, here.
+
+---
+
+## Draft readiness gate (every producer, before a draft is written)
+
+It governs the story text and every choice still open. A producer's early direction sign-off (need check, sequencing, milestone shape) stays where it is. It also applies to any later change of a story's scope, criteria, design or file list, by any path: redo the rows the change touches, and review again when scope, design or files changed.
+
+Story text goes to the requester, and is then written, committed or pushed, only after these steps. The pull request review is not where a missing flow should first be looked for: it checks the text it is given, and each finding there costs a push and a CI run.
+
+**1. Check the draft against the current code.** Report one line per row: what was read (`path:line`), what it showed, or `n/a` with the reason. A row without evidence is not done.
+
+| Row | What to check |
+|---|---|
+| Flows | Every actor and entry point that reaches the behaviour, through every layer it crosses, including unhappy paths: going back, a second action while the first is pending, failure, retry, an already-open page |
+| Siblings | Every other place with the same construct, found by searching for the construct and not for the component's name; each is in scope, or out with the reason |
+| Claims | Every "already does X", "same as Y" and "not affected", in the draft **and in a recommendation put to the requester**, checked by reading the body of that code |
+| Existing data | Defaults, migration and backfill, what existing tenants lose or gain on the day it ships, old clients and open pages |
+| Sequencing | Each story can ship alone in the stated order; none depends on a later one |
+| Tests | Each product criterion, negative guarantees included, has a named test |
+| Docs | Canonical docs, journeys and prototypes that describe the changed behaviour, found by search |
+
+**2. Get an independent review of the draft**, before the requester sees it: `/story-discovery-review` in its draft mode, dispatched through `/external-review`. The draft file, in the session scratchpad, holds the story text, the evidence rows and the questions with their recommendations. From a repository root:
+
+```bash
+bash scripts/external-review.sh dispatch --kind story-discovery-review --id <TD<N> | first new story id> \
+     --cwd "$(git rev-parse --show-toplevel)" --draft <draft.md> --out <review.md> --wait --round 1
+```
+
+Run it in the background; without `--cwd` it reads the main checkout, not your worktree. The report counts only if it ends in a `VERDICT:` line, and its human decisions join step 3. Re-verify each finding before accepting or rejecting it. The requester may waive the review; record that. A second round runs only when the rework changed scope, design or the file list.
+
+**3. Ask once.** Put every product and scope choice, from the author and from the review, in one numbered message with a recommended answer each, together with the request to write. A scope or product choice is never settled by the author. After the answers, redo the rows they touch (a recommendation added after the review gets its Claims row before it is asked), then apply them all in one commit and one push. Ask again only about something an answer itself opened.
+
+This lowers the number of late findings; it cannot promise that none will appear.
 
 ---
 
