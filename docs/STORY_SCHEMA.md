@@ -26,6 +26,7 @@ Story text goes to the requester, and is then written, committed or pushed, only
 |---|---|
 | Flows | Every actor and entry point that reaches the behaviour, through every layer it crosses, including unhappy paths: going back, a second action while the first is pending, failure, retry, an already-open page |
 | Siblings | Every other place with the same construct, found by searching for the construct and not for the component's name; each is in scope, or out with the reason |
+| Files | The files the change needs, derived as `/story-discovery` Step 4u does (callers, existing tests, docs, the nearest shipped story, generated artifacts) and compared with each story's list |
 | Claims | Every "already does X", "same as Y" and "not affected", in the draft **and in a recommendation put to the requester**, checked by reading the body of that code |
 | Existing data | Defaults, migration and backfill, what existing tenants lose or gain on the day it ships, old clients and open pages |
 | Sequencing | Each story can ship alone in the stated order; none depends on a later one |
@@ -35,7 +36,7 @@ Story text goes to the requester, and is then written, committed or pushed, only
 **2. Get an independent review of the draft**, before the requester sees it: `/story-discovery-review` in its draft mode, dispatched through `/external-review`. The draft file, in the session scratchpad, holds the story text, the evidence rows and the questions with their recommendations. From a repository root:
 
 ```bash
-bash scripts/external-review.sh dispatch --kind story-discovery-review --id <TD<N> | first new story id> \
+bash scripts/external-review.sh dispatch --kind story-discovery-review --id <TD<N> | story id | M<N>> --draft-mode \
      --cwd "$(git rev-parse --show-toplevel)" --draft <draft.md> --out <review.md> --wait --round 1
 ```
 

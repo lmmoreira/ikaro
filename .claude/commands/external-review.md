@@ -25,6 +25,10 @@ bash scripts/external-review.sh dispatch --kind pr-review --id <PR> --round <K> 
 bash scripts/external-review.sh dispatch --kind story-discovery-review --id <M26-S05|TD13> \
      --draft <draft.md> --out <review.md> --wait
 
+# a TD, story or milestone draft that is not written yet (--id M<N> = the whole-milestone review)
+bash scripts/external-review.sh dispatch --kind story-discovery-review --id <TD<N>|M<N>-S<NN>|M<N>> --draft-mode \
+     --draft <draft.md> --out <review.md> --wait
+
 bash scripts/external-review.sh classify <log>      # why did a run that already started die?
 bash scripts/external-review.sh cleanup --id <PR>   # a PR's logs, scratch and review worktrees
 bash scripts/external-review.sh dispatch ... --dry-run   # print the prompt and command, run nothing
@@ -59,7 +63,7 @@ An update notice on a healthy run (`Update available!`) is printed as a `note:` 
 ## The fallback, per kind
 
 - **`pr-review`:** in a **Claude session**, run `/pr-review <N>` yourself in the same turn (Single-pass in round 1, Delta after, `.claude/commands/pr-review.md` Step 0b) and post it as the round's review comment. In a **Codex session** never review your own PR as the fallback: dispatch the headless Claude reviewer (`--reviewer claude`, it needs a token, see Known limits) and verify its posted comment the same way as above; if Claude cannot run either, ask the user. Either way, then run `scripts/pr-round-status.sh` **without `--wait-codex`** (its Codex marker never matches a Claude comment). Never run Codex's Full mode as seven Claude agents for this. The user settled this on PR #855: "if we don't have Codex you dispatch Claude". Full details stay in `/pr-land`.
-- **`story-discovery-review`:** in a Claude session, a **fresh subagent** (`Agent`, `general-purpose`), never your own session: the author reviewing its own draft in its own context rubber-stamps it. Give it the story ID, the draft path, the `out` path and the instruction to run `.claude/commands/story-discovery-review.md`, and nothing about your conclusions beyond the draft. In a Codex session, dispatch the headless Claude reviewer instead (`--reviewer claude`; it needs a token, see Known limits). Either way, record in the contract that the review was a **Claude fallback** and why (the status line).
+- **`story-discovery-review`:** in a Claude session, a **fresh subagent** (`Agent`, `general-purpose`), never your own session: the author reviewing its own draft in its own context rubber-stamps it. Give it the story or milestone ID, whether this is draft mode, the draft path, the `out` path and the instruction to run `.claude/commands/story-discovery-review.md`, and nothing about your conclusions beyond the draft. In a Codex session, dispatch the headless Claude reviewer instead (`--reviewer claude`; it needs a token, see Known limits). Either way, record in the contract that the review was a **Claude fallback** and why (the status line).
 
 ## Cleanup
 

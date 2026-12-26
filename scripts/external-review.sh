@@ -10,6 +10,8 @@
 #   bash scripts/external-review.sh dispatch --kind pr-review --id 855 --round 1
 #   bash scripts/external-review.sh dispatch --kind story-discovery-review --id M26-S05 \
 #        --draft /tmp/x/draft.md --out /tmp/x/review.md --wait
+#   bash scripts/external-review.sh dispatch --kind story-discovery-review --id M27 --draft-mode \
+#        --draft /tmp/x/milestone.md --out /tmp/x/review.md --wait
 #   bash scripts/external-review.sh classify /tmp/pr-855-codex-review-r2.log
 #   bash scripts/external-review.sh cleanup --id 855
 #
@@ -240,7 +242,7 @@ cmd_classify() {
 
 # ---------------------------------------------------------------- dispatch
 cmd_dispatch() {
-  local kind="" id="" round=1 reviewer="auto" cwd="" draft="" out="" extra_file="" wait=0 dry=0
+  local kind="" id="" round=1 reviewer="auto" cwd="" draft="" out="" extra_file="" wait=0 dry=0 draft_mode=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --kind) kind="${2:-}"; shift 2 ;;
@@ -251,16 +253,21 @@ cmd_dispatch() {
       --draft) draft="${2:-}"; shift 2 ;;
       --out) out="${2:-}"; shift 2 ;;
       --extra-file) extra_file="${2:-}"; shift 2 ;;
+      --draft-mode) draft_mode=1; shift ;;
       --wait) wait=1; shift ;;
       --dry-run) dry=1; shift ;;
       *) die_usage "dispatch: unknown option $1" ;;
     esac
   done
 
+  if [ "$draft_mode" = 1 ] && [ "$kind" != story-discovery-review ]; then
+    die_usage "dispatch: --draft-mode is only for story-discovery-review"
+  fi
   case "$kind" in
     pr-review) [[ "$id" =~ ^[0-9]+$ ]] || die_usage "dispatch: --id must be a PR number for pr-review" ;;
     story-discovery-review)
-      [[ "$id" =~ ^(M[0-9]+-S[0-9]+[a-z]?|TD[0-9]+(-S[0-9]+[a-z]?)?)$ ]] || die_usage "dispatch: --id must be a story or TD id (M26-S05, M26-S19b, TD13, TD51-S06, TD78-S06b) for story-discovery-review"
+      # A bare milestone id is the whole-milestone review of a milestone draft (draft mode only).
+      [[ "$id" =~ ^(M[0-9]+-S[0-9]+[a-z]?|TD[0-9]+(-S[0-9]+[a-z]?)?)$ ]] || { [ "$draft_mode" = 1 ] && [[ "$id" =~ ^M[0-9]+$ ]]; } || die_usage "dispatch: --id must be a story or TD id (M26-S05, M26-S19b, TD13, TD51-S06, TD78-S06b) for story-discovery-review, or M<N> with --draft-mode"
       [ -n "$draft" ] && [ -n "$out" ] || die_usage "dispatch: story-discovery-review needs --draft and --out"
       ;;
     *) die_usage "dispatch: --kind must be pr-review or story-discovery-review" ;;
@@ -283,7 +290,12 @@ cmd_dispatch() {
   if [ "$kind" = pr-review ]; then
     prompt="Run the pr-review skill (${skill_path}) against GitHub PR #${id} on ${REPO}. Create any review worktree only under .claude/worktrees/review-pr-${id}, keep scratch files in one mktemp -d directory, and remove both before you exit, including when the review fails or you stop early. Write the report file with its own plain command and post it with one plain gh pr comment <N> --body-file <file> call: never build and post it in one compound command (mktemp, heredoc, gh and trap together), because the approval review rejects that and the finished review is never posted."
   else
-    prompt="Run the story-discovery-review skill (${skill_path}) for story ${id}. The draft to review is ${draft}. Write your complete report to ${out} and edit no other file. Keep scratch files in one mktemp -d directory and remove it before you exit, including when the review fails or you stop early."
+    local subject="story"
+    [[ "$id" =~ ^M[0-9]+$ ]] && subject="milestone"
+    prompt="Run the story-discovery-review skill (${skill_path}) for ${subject} ${id}. The draft to review is ${draft}. Write your complete report to ${out} and edit no other file. Keep scratch files in one mktemp -d directory and remove it before you exit, including when the review fails or you stop early."
+  fi
+  if [ "$draft_mode" = 1 ]; then
+    prompt="${prompt} This is draft mode: the draft is not written into the repository yet. Follow the skill's Draft mode section."
   fi
   if [ -n "$extra_file" ]; then
     [ -f "$extra_file" ] || die_usage "dispatch: --extra-file ${extra_file} does not exist"
