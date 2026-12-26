@@ -1803,7 +1803,7 @@ Extend `ListOperatorAccountsUseCase` per `docs/API_CONTRACTS.md` § Billing — 
 
 ## Wave 5 — Frontend and automatic selection
 
-### M27-S19 — Operator screens: row actions, delete, purge progress and retry
+### M27-S19 — Operator screens: row actions, delete, purge progress and retry ✅ Done
 
 **Agent:** `frontend-ts`
 **Complexity:** L
