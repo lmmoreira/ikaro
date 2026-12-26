@@ -26,6 +26,8 @@ interface FontPickerProps {
   readonly onChange: (value: string) => void;
   readonly searchPlaceholder?: string;
   readonly emptyLabel?: string;
+  /** Starts with the list open: the catalog shows the open state without a click. */
+  readonly defaultOpen?: boolean;
 }
 
 // Searchable combobox — options are passed in by the caller rather than hardcoded, so this
@@ -42,13 +44,14 @@ export function FontPicker({
   onChange,
   searchPlaceholder,
   emptyLabel,
+  defaultOpen = false,
 }: FontPickerProps): React.JSX.Element {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const selected = options.find((option) => option.name === value);
 
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-gray-900">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-foreground">
         {label}
       </label>
       <Popover open={open} onOpenChange={setOpen}>
@@ -58,16 +61,15 @@ export function FontPicker({
           role="combobox"
           aria-expanded={open}
           data-testid={id}
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-950 shadow-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-hidden focus:border-ring focus:ring-1 focus:ring-ring"
         >
           <span style={{ fontFamily: selected?.cssValue }}>{value}</span>
           <ChevronDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-64 p-0">
+        <PopoverContent align="start" className="w-64 p-0" aria-label={label}>
           <Command>
             <CommandInput placeholder={searchPlaceholder} />
             <CommandList>
-              <CommandEmpty>{emptyLabel}</CommandEmpty>
               <CommandGroup>
                 {options.map((option) => (
                   <CommandItem
@@ -91,6 +93,8 @@ export function FontPicker({
                 ))}
               </CommandGroup>
             </CommandList>
+            {/* After the list, never inside it: a `listbox` may hold only options and groups. */}
+            <CommandEmpty>{emptyLabel}</CommandEmpty>
           </Command>
         </PopoverContent>
       </Popover>

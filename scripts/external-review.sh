@@ -267,6 +267,15 @@ cmd_dispatch() {
   esac
   [[ "$round" =~ ^[0-9]+[a-z]?$ ]] || die_usage "dispatch: --round must look like 1, 2 or 4b"
 
+  # A PR review round is the autonomous loop's heartbeat: record that this worktree's PR has an open
+  # round, so the Stop hook (.claude/hooks/pr-round-open.sh) keeps the agent working until the round
+  # is terminal. The marker sits in this worktree's git dir, so it is never committed.
+  if [ "$kind" = pr-review ] && [ "$dry" != 1 ]; then
+    local marker_dir
+    marker_dir="${PR_ROUND_MARKER_DIR:-$(git rev-parse --git-dir 2>/dev/null || true)}"
+    if [ -n "$marker_dir" ] && [ -d "$marker_dir" ]; then printf '%s\n' "$id" > "${marker_dir}/pr-round"; fi
+  fi
+
   # Codex first, always. Claude is chosen explicitly by a caller that is running the fallback.
   [ "$reviewer" = auto ] && reviewer=codex
   [ "$reviewer" = codex ] || [ "$reviewer" = claude ] || die_usage "dispatch: --reviewer must be auto, codex or claude"

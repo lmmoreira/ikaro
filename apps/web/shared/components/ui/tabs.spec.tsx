@@ -128,8 +128,16 @@ describe('Tabs', () => {
     unmount();
 
     renderTabs({ variant: 'segmented' });
-    expect(screen.getByRole('tablist')).toHaveClass('bg-gray-100');
+    expect(screen.getByRole('tablist')).toHaveClass('bg-muted');
     expect(screen.getByRole('tab', { name: 'Um' })).toHaveClass('flex-1');
+  });
+
+  it('draws its focus ring with outline-hidden so forced colors still paints it', () => {
+    renderTabs();
+    const trigger = screen.getByRole('tab', { name: 'Um' });
+    expect(trigger).toHaveClass('focus-visible:outline-hidden');
+    expect(trigger.className).not.toContain('outline-none');
+    expect(trigger.className).not.toMatch(/(?:gray|blue)-\d/);
   });
 
   it('lets a caller override the look through className', () => {

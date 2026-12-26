@@ -141,7 +141,8 @@ describe('LeadFormSubmissionsList', () => {
     expect(screen.getByText('2')).toHaveAttribute('href', '/dashboard/leads?page=2');
     expect(screen.getByText('3')).toHaveAttribute('href', '/dashboard/leads?page=3');
     expect(screen.getByLabelText('Página anterior')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByLabelText('Próxima página')).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByLabelText('Próxima página')).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByLabelText('Página anterior')).not.toHaveAttribute('href');
   });
 
   it('links page 1 without a query string', () => {

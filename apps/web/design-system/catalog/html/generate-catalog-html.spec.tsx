@@ -3,7 +3,12 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { classesInStylesheet, unresolvedClasses } from '../../css/stylesheet-classes';
-import { normaliseIds, renderCatalogFiles, serialise } from './render-catalog';
+import {
+  normaliseIds,
+  renderCatalogFiles,
+  serialise,
+  stripDataDrivenStyles,
+} from './render-catalog';
 
 vi.mock(
   'next/navigation',
@@ -34,6 +39,14 @@ function committedFiles(directory: string): string[] {
   );
 }
 
+const HEX_COLOUR = /#[0-9a-f]{3,8}\b/i;
+
+// What a user types into a field is data, not styling: the colour field holds `#2563eb` as its
+// value and placeholder. A hex anywhere else (a class, a style, text) is still a hard-coded colour.
+function withoutFieldText(html: string): string {
+  return html.replace(/\s(?:value|placeholder)="[^"]*"/g, '');
+}
+
 // The drift guard for the catalog's HTML equivalents: the committed files are what the real
 // components render now. A component, a token or a story changed without
 // `pnpm design-system:catalog-html` fails here.
@@ -59,7 +72,43 @@ describe('generated catalog HTML', () => {
     expect(committedFiles(OUTPUT_DIRECTORY).sort()).toEqual(files.map((file) => file.path).sort());
   });
 
-  it('is byte-identical on three consecutive runs', () => {
+  it('ignores a hex in a field value but not a hex anywhere else (negative control)', () => {
+    expect(withoutFieldText('<input value="#2563eb" placeholder="#fff">')).not.toMatch(HEX_COLOUR);
+    expect(withoutFieldText('<p class="text-[#2563eb]">x</p>')).toMatch(HEX_COLOUR);
+    expect(withoutFieldText('<p>#2563eb</p>')).toMatch(HEX_COLOUR);
+  });
+
+  it('strips a data-driven style only on its own element, and nothing else (negative control)', () => {
+    const page = document.createElement('div');
+    page.innerHTML = [
+      '<button data-testid="color-picker-swatch" style="background-color: red;"></button>',
+      '<button data-testid="color-picker-swatch" style="background-color: red; width: 4px;"></button>',
+      '<div data-testid="other" style="background-color: red;"></div>',
+      '<div role="combobox" aria-haspopup="dialog"><span style="font-family: Lora;">Lora</span></div>',
+      '<div role="combobox" aria-haspopup="listbox"><span style="font-family: Lora;">Lora</span></div>',
+      '<p style="font-family: Lora;">stray</p>',
+      '<label cmdk-label="" style="position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"></label>',
+      '<label cmdk-label="" style="color: red;"></label>',
+      '<div role="tablist" style="outline: none;"></div>',
+      '<div role="tabpanel" style="animation-duration: 0s;"></div>',
+      '<div role="tabpanel" style="outline: none;"></div>',
+    ].join('');
+    stripDataDrivenStyles(page);
+    const styles = [...page.querySelectorAll('[style]')].map((element) => element.outerHTML);
+    expect(styles).toEqual([
+      '<button data-testid="color-picker-swatch" style="width: 4px;"></button>',
+      '<div data-testid="other" style="background-color: red;"></div>',
+      '<span style="font-family: Lora;">Lora</span>',
+      '<p style="font-family: Lora;">stray</p>',
+      '<label cmdk-label="" style="color: red;"></label>',
+      '<div role="tabpanel" style="outline: none;"></div>',
+    ]);
+    expect(page.querySelector('label.sr-only')).not.toBeNull();
+  });
+
+  // Three full renders of every story: about 10 s on a CI runner under coverage, so the default
+  // 10 s ceiling is the wrong bound for this one test.
+  it('is byte-identical on three consecutive runs', { timeout: 60_000 }, () => {
     const runs = [renderCatalogFiles(), renderCatalogFiles(), renderCatalogFiles()];
     expect(runs[1]).toEqual(runs[0]);
     expect(runs[2]).toEqual(runs[0]);
@@ -71,7 +120,9 @@ describe('generated catalog HTML', () => {
     for (const file of files) {
       expect(file.content.trim().length, `${file.path} is empty`).toBeGreaterThan(0);
       expect(file.content, `${file.path} has a style attribute`).not.toMatch(/\sstyle="/);
-      expect(file.content, `${file.path} has a hex colour`).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+      expect(withoutFieldText(file.content), `${file.path} has a hex colour`).not.toMatch(
+        HEX_COLOUR,
+      );
     }
   });
 

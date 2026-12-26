@@ -14,15 +14,15 @@ export type TabsVariant = 'underline' | 'segmented';
 const TabsVariantContext = React.createContext<TabsVariant>('underline');
 
 const LIST_CLASSES: Record<TabsVariant, string> = {
-  underline: 'flex gap-1 border-b border-gray-200',
-  segmented: 'flex gap-1 rounded-lg bg-gray-100 p-1',
+  underline: 'flex gap-1 border-b border-border',
+  segmented: 'flex gap-1 rounded-lg bg-muted p-1',
 };
 
 const TRIGGER_CLASSES: Record<TabsVariant, string> = {
   underline:
-    'relative shrink-0 rounded-t-md border-b-2 border-transparent px-4 py-2.5 text-sm font-semibold text-gray-500 transition-colors hover:text-gray-900 data-[state=active]:border-blue-600 data-[state=active]:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:-ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+    'relative shrink-0 rounded-t-md border-b-2 border-transparent px-4 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
   segmented:
-    'flex-1 rounded-md px-3 py-2 text-sm font-semibold text-gray-600 transition-colors hover:text-gray-900 data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50',
+    'flex-1 rounded-md px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
 };
 
 const Tabs = TabsPrimitive.Root;
@@ -64,7 +64,7 @@ const TabsContent = React.forwardRef<
     className={cn(
       // `forceMount` keeps an inactive panel in the DOM and Radix then leaves it visible, so the
       // inactive state is hidden here; a caller that needs the `hidden` attribute adds it too.
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=inactive]:hidden',
+      'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring data-[state=inactive]:hidden',
       className,
     )}
     {...props}

@@ -8,9 +8,18 @@ const Popover = PopoverPrimitive.Root;
 const PopoverTrigger = PopoverPrimitive.Trigger;
 const PopoverAnchor = PopoverPrimitive.Anchor;
 
-type PopoverContentProps = React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> & {
-  readonly container?: HTMLElement | null;
-};
+// A popover content is a dialog: axe fails one with no accessible name. The type makes the name
+// part of the contract: an `aria-label`, an `aria-labelledby`, or the `menu` role (a menu of links
+// is named by its trigger).
+type PopoverContentName =
+  | { readonly 'aria-label': string }
+  | { readonly 'aria-labelledby': string }
+  | { readonly role: 'menu' };
+
+type PopoverContentProps = React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> &
+  PopoverContentName & {
+    readonly container?: HTMLElement | null;
+  };
 
 const PopoverContent = React.forwardRef<
   React.ComponentRef<typeof PopoverPrimitive.Content>,
@@ -22,7 +31,7 @@ const PopoverContent = React.forwardRef<
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        'z-[70] rounded-md border border-gray-200 bg-white p-4 text-gray-950 shadow-lg outline-none',
+        'z-[70] rounded-md border border-border bg-popover p-4 text-popover-foreground shadow-lg outline-hidden',
         className,
       )}
       {...props}

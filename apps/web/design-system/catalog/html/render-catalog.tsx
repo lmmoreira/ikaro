@@ -69,6 +69,63 @@ function isPointerEventsStyle(style: string): boolean {
   );
 }
 
+// The inline styles a component sets from the user's own data, not from its design: the colour a
+// swatch shows and the font face a font option is drawn in. A static copy would restate the value
+// as an inline style, which the generated HTML forbids, so the one declaration is removed, on the
+// one element of the one component, and nothing else. Any other declaration, or the same one
+// anywhere else, still fails the generated-HTML spec. The entries say so in their `deviations`.
+export const DATA_DRIVEN_STYLES: readonly {
+  readonly selector: string;
+  readonly property: string;
+}[] = [
+  { selector: '[data-testid="color-picker-swatch"]', property: 'background-color' },
+  { selector: '[role="combobox"][aria-haspopup="dialog"] > span', property: 'font-family' },
+  { selector: '[data-testid="font-picker-option"] > span', property: 'font-family' },
+];
+
+// cmdk draws its hidden `<label>` (the name of the list) with the visually-hidden declarations
+// inline. It is the library's own `sr-only`, so the style becomes that class: the label stays
+// hidden in the static HTML, and a `cmdk-label` with any other declaration still fails.
+const SR_ONLY_DECLARATIONS = new Set([
+  'position',
+  'width',
+  'height',
+  'padding',
+  'margin',
+  'overflow',
+  'clip',
+  'white-space',
+  'border-width',
+]);
+
+// What Radix's roving-focus and presence layers set on the tab list and the tab panel: the group's
+// own `outline: none` (the focused tab draws the ring) and a zero animation duration on first
+// mount. Behaviour of the live page, not of the component.
+const SCAFFOLDING_STYLES: readonly { readonly selector: string; readonly property: string }[] = [
+  { selector: '[role="tablist"]', property: 'outline' },
+  { selector: '[role="tabpanel"]', property: 'animation-duration' },
+];
+
+export function stripDataDrivenStyles(root: ParentNode): void {
+  for (const label of root.querySelectorAll<HTMLElement>('[cmdk-label][style]')) {
+    const names = declarationNames(label.getAttribute('style') ?? '');
+    if (names.length > 0 && names.every((name) => SR_ONLY_DECLARATIONS.has(name))) {
+      label.removeAttribute('style');
+      label.classList.add('sr-only');
+    }
+  }
+  for (const { selector, property } of [...DATA_DRIVEN_STYLES, ...SCAFFOLDING_STYLES]) {
+    for (const element of root.querySelectorAll<HTMLElement>(`${selector}[style]`)) {
+      const kept = (element.getAttribute('style') ?? '')
+        .split(';')
+        .map((declaration) => declaration.trim())
+        .filter((declaration) => declaration !== '' && !declaration.startsWith(`${property}:`));
+      if (kept.length === 0) element.removeAttribute('style');
+      else element.setAttribute('style', `${kept.join('; ')};`);
+    }
+  }
+}
+
 // What the real component renders for one story: the container's markup plus every node a portal
 // added to <body> (an open dialog). The attributes the modal layer sets on the page behind it are
 // left out, they describe the moment of capture, not the component.
@@ -98,6 +155,7 @@ export function serialise(container: HTMLElement): string {
       }
     }
   }
+  stripDataDrivenStyles(copy);
   for (const managed of copy.querySelectorAll('[style]')) {
     if (isPointerEventsStyle(managed.getAttribute('style') ?? '')) {
       managed.removeAttribute('style');

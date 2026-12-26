@@ -207,7 +207,8 @@ describe('SlotPicker', () => {
     );
 
     const empty = (await screen.findByText('Nenhum horário disponível')).closest('output')!;
-    expect(empty.getAttribute('style')).not.toContain('--ba-');
+    expect(empty).not.toHaveAttribute('style');
+    expect(empty).toHaveClass('rounded-xl');
   });
 
   it('calls onSelectSlot when a slot button is clicked', async () => {
@@ -264,6 +265,53 @@ describe('SlotPicker', () => {
     expect(await screen.findByText('09:00–09:50')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('keeps the exact inline look of the hotsite slot buttons and empty state (the hotsite branch is untouched)', async () => {
+    const slot = {
+      startsAt: '2026-06-15T12:00:00.000Z',
+      appointmentEndsAt: '2026-06-15T12:50:00.000Z',
+      endsAt: '2026-06-15T13:00:00.000Z',
+    };
+    vi.mocked(fetchAvailability).mockResolvedValue({
+      date: '2026-06-15',
+      available: true,
+      slots: [slot],
+    });
+
+    const { unmount } = renderWithIntl(
+      <SlotPicker
+        slug="lavacar-beloauto"
+        serviceIds={['svc-1']}
+        date="2026-06-15"
+        selectedSlot={null}
+        onSelectSlot={vi.fn()}
+      />,
+    );
+
+    const button = await screen.findByText('09:00–09:50');
+    expect(button.getAttribute('style')).toBe('border-radius: var(--ba-radius);');
+    expect(button.className).toContain(
+      'border-[var(--ba-secondary,rgb(191,219,254))] bg-[var(--ba-secondary,rgb(239,246,255))] text-[var(--ba-primary,#1d4ed8)]',
+    );
+    unmount();
+
+    vi.mocked(fetchAvailability).mockResolvedValue({
+      date: '2026-06-15',
+      available: false,
+      slots: [],
+    });
+    renderWithIntl(
+      <SlotPicker
+        slug="lavacar-beloauto"
+        serviceIds={['svc-1']}
+        date="2026-06-15"
+        selectedSlot={null}
+        onSelectSlot={vi.fn()}
+      />,
+    );
+    const empty = (await screen.findByText('Nenhum horário disponível')).closest('output')!;
+    expect(empty.getAttribute('style')).toBe('border-radius: var(--ba-radius);');
+  });
+
   it('uses dashboard rounded button styling when requested', async () => {
     const slot = {
       startsAt: '2026-06-15T12:00:00.000Z',
@@ -287,7 +335,9 @@ describe('SlotPicker', () => {
       />,
     );
 
-    expect(await screen.findByText('09:00–09:50')).toHaveStyle({ borderRadius: '0.75rem' });
+    const button = await screen.findByText('09:00–09:50');
+    expect(button).toHaveClass('rounded-xl');
+    expect(button).not.toHaveAttribute('style');
   });
 
   it('shows an error message with a retry button when the fetch fails', async () => {

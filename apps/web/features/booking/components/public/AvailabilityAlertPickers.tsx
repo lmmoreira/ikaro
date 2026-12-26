@@ -72,7 +72,7 @@ function DatePopover({
             : t('availabilityAlert.date.placeholder')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent className="w-auto p-0" align="start" aria-labelledby={labelId}>
         <Calendar
           mode="single"
           numberOfMonths={2}

@@ -136,7 +136,12 @@ export function ScheduleDateTimeRangeSheet<TBody, TResponse>({
                 {formatCalendarDateLong(utcDateFromISO(date))}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start" container={portalContainer}>
+            <PopoverContent
+              className="w-auto p-0"
+              align="start"
+              container={portalContainer}
+              aria-label={dateLabel}
+            >
               <Calendar
                 mode="single"
                 month={calendarMonth}

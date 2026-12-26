@@ -107,7 +107,7 @@ export function TimePicker({
         </SelectContent>
       </Select>
 
-      <span aria-hidden="true" className="text-sm text-gray-400">
+      <span aria-hidden="true" className="text-sm text-subtle-foreground">
         :
       </span>
 

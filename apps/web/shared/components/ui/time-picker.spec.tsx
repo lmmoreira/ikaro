@@ -105,4 +105,14 @@ describe('TimePicker', () => {
     expect(screen.getByRole('combobox', { name: 'Minuto' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Período' })).toBeDisabled();
   });
+
+  it('draws the colon between hour and minute with the subtle token, not a raw grey', () => {
+    const { container } = renderWithIntl(
+      <TimePicker value="09:05" onChange={vi.fn()} timeFormat="24h" {...LABELS} />,
+    );
+
+    const colon = container.querySelector('span[aria-hidden="true"]');
+    expect(colon).toHaveClass('text-subtle-foreground');
+    expect(colon?.className).not.toMatch(/gray-\d/);
+  });
 });

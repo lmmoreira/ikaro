@@ -52,6 +52,8 @@ describe('Pagination', () => {
     expect(screen.getByText('1')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByText('2')).toHaveAttribute('href', '/list?page=2');
     expect(screen.getByLabelText('Previous')).toHaveAttribute('aria-disabled', 'true');
+    // No destination: Enter on a focused disabled link cannot reach `?page=0`.
+    expect(screen.getByLabelText('Previous')).not.toHaveAttribute('href');
     expect(screen.getByLabelText('Next')).toHaveAttribute('href', '/list?page=2');
   });
 

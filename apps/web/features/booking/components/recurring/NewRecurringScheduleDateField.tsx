@@ -68,7 +68,7 @@ export function NewRecurringScheduleDateField({
             {value === '' ? t('datePlaceholder') : formatDateKey(value)}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+        <PopoverContent className="w-auto p-0" align="start" aria-labelledby={labelId}>
           <Calendar
             mode="single"
             showOutsideDays={false}

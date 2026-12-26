@@ -2736,9 +2736,6 @@
       color: color-mix(in oklab, var(--color-gray-900) 65%, transparent);
     }
   }
-  .text-gray-950 {
-    color: var(--color-gray-950);
-  }
   .text-green-600 {
     color: var(--color-green-600);
   }
@@ -3023,6 +3020,10 @@
     --tw-shadow: 0 -2px 8px var(--tw-shadow-color, rgba(0,0,0,0.06));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
+  .shadow-\[0_1px_2px_rgba\(15\,23\,42\,0\.04\)\] {
+    --tw-shadow: 0 1px 2px var(--tw-shadow-color, rgba(15,23,42,0.04));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
   .shadow-\[0_1px_2px_rgba\(37\,99\,235\,0\.18\)\] {
     --tw-shadow: 0 1px 2px var(--tw-shadow-color, rgba(37,99,235,0.18));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -3085,6 +3086,14 @@
   }
   .ring-ring {
     --tw-ring-color: var(--ring);
+  }
+  .outline-hidden {
+    --tw-outline-style: none;
+    outline-style: none;
+    @media (forced-colors: active) {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
   }
   .outline {
     outline-style: var(--tw-outline-style);
@@ -3249,6 +3258,16 @@
       outline-offset: 2px;
     }
   }
+  .focus-within\:outline-2:focus-within {
+    outline-style: var(--tw-outline-style);
+    outline-width: 2px;
+  }
+  .focus-within\:-outline-offset-2:focus-within {
+    outline-offset: calc(2px * -1);
+  }
+  .focus-within\:outline-ring:focus-within {
+    outline-color: var(--ring);
+  }
   @media (hover: hover) {
     .hover\:border-border-strong:hover {
       border-color: var(--border-strong);
@@ -3373,9 +3392,6 @@
     .hover\:text-foreground:hover {
       color: var(--foreground);
     }
-    .hover\:text-gray-900:hover {
-      color: var(--color-gray-900);
-    }
     .hover\:text-gray-900\/40:hover {
       color: color-mix(in srgb, oklch(21% 0.034 264.665) 40%, transparent);
     }
@@ -3460,9 +3476,6 @@
   .focus\:ring-blue-100:focus {
     --tw-ring-color: var(--color-blue-100);
   }
-  .focus\:ring-blue-500:focus {
-    --tw-ring-color: var(--color-blue-500);
-  }
   .focus\:ring-ring:focus {
     --tw-ring-color: var(--ring);
   }
@@ -3491,9 +3504,6 @@
   }
   .focus-visible\:ring-blue-200:focus-visible {
     --tw-ring-color: var(--color-blue-200);
-  }
-  .focus-visible\:ring-blue-500:focus-visible {
-    --tw-ring-color: var(--color-blue-500);
   }
   .focus-visible\:ring-ring:focus-visible {
     --tw-ring-color: var(--ring);
@@ -3632,8 +3642,8 @@
   .data-\[disabled\=true\]\:opacity-50[data-disabled="true"] {
     opacity: 50%;
   }
-  .data-\[selected\=true\]\:bg-gray-100[data-selected="true"] {
-    background-color: var(--color-gray-100);
+  .data-\[selected\=true\]\:bg-muted[data-selected="true"] {
+    background-color: var(--muted);
   }
   .data-\[side\=bottom\]\:translate-y-1[data-side="bottom"] {
     --tw-translate-y: var(--spacing);
@@ -3643,17 +3653,17 @@
     --tw-translate-y: calc(var(--spacing) * -1);
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
-  .data-\[state\=active\]\:border-blue-600[data-state="active"] {
-    border-color: var(--color-blue-600);
+  .data-\[state\=active\]\:border-primary[data-state="active"] {
+    border-color: var(--primary);
   }
-  .data-\[state\=active\]\:bg-white[data-state="active"] {
-    background-color: var(--color-white);
+  .data-\[state\=active\]\:bg-background[data-state="active"] {
+    background-color: var(--background);
   }
-  .data-\[state\=active\]\:text-blue-600[data-state="active"] {
-    color: var(--color-blue-600);
+  .data-\[state\=active\]\:text-foreground[data-state="active"] {
+    color: var(--foreground);
   }
-  .data-\[state\=active\]\:text-gray-900[data-state="active"] {
-    color: var(--color-gray-900);
+  .data-\[state\=active\]\:text-primary[data-state="active"] {
+    color: var(--primary);
   }
   .data-\[state\=active\]\:shadow-sm[data-state="active"] {
     --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
@@ -4075,6 +4085,20 @@
     .xl\:grid-cols-\[minmax\(0\,1fr\)_26rem\] {
       grid-template-columns: minmax(0,1fr) 26rem;
     }
+  }
+  .\[\&_\[role\=slider\]\:focus-visible\]\:outline-2\! [role=slider]:focus-visible {
+    outline-style: var(--tw-outline-style) !important;
+    outline-width: 2px !important;
+  }
+  .\[\&_\[role\=slider\]\:focus-visible\]\:outline-offset-2\! [role=slider]:focus-visible {
+    outline-offset: 2px !important;
+  }
+  .\[\&_\[role\=slider\]\:focus-visible\]\:outline-ring\! [role=slider]:focus-visible {
+    outline-color: var(--ring) !important;
+  }
+  .\[\&_\[role\=slider\]\:focus-visible\]\:outline-solid\! [role=slider]:focus-visible {
+    --tw-outline-style: solid !important;
+    outline-style: solid !important;
   }
   .\[\&\:\:-webkit-details-marker\]\:hidden::-webkit-details-marker {
     display: none;

@@ -118,7 +118,8 @@ describe('AvailabilityCarousel', () => {
     renderCarousel({ selectedDate: '2026-06-15', variant: 'dashboard' });
 
     await screen.findAllByTestId('day-option');
-    expect(getDayOption('2026-06-15')).toHaveStyle({ borderRadius: '0.75rem' });
+    expect(getDayOption('2026-06-15')).toHaveClass('rounded-xl');
+    expect(getDayOption('2026-06-15')).not.toHaveAttribute('style');
   });
 
   it('centers the day strip in the dashboard variant and leaves the hotsite strip start-aligned', async () => {
@@ -142,9 +143,28 @@ describe('AvailabilityCarousel', () => {
     renderCarousel({ selectedDate: '2026-06-15', variant: 'dashboard' });
 
     await screen.findAllByTestId('day-option');
-    const style = getDayOption('2026-06-15').getAttribute('style') ?? '';
-    expect(style).not.toContain('--ba-');
-    expect(getDayOption('2026-06-15')).toHaveStyle({ backgroundColor: 'rgb(37, 99, 235)' });
+    const day = getDayOption('2026-06-15');
+    expect(day).not.toHaveAttribute('style');
+    expect(day.className).not.toContain('--ba-');
+    expect(day).toHaveClass('bg-blue-600', 'border-blue-600', 'text-white');
+  });
+
+  it('keeps the exact inline look of every hotsite day pill (the hotsite branch is untouched)', async () => {
+    const days: DaySummary[] = [
+      { date: '2026-06-15', available: true, slotCount: 5 },
+      { date: '2026-06-16', available: true, slotCount: 5 },
+    ];
+    vi.mocked(fetchAvailabilitySummary).mockResolvedValue(days);
+
+    renderCarousel({ selectedDate: '2026-06-15' });
+
+    await screen.findAllByTestId('day-option');
+    expect(getDayOption('2026-06-15').getAttribute('style')).toBe(
+      'border-radius: var(--ba-radius); background-color: var(--ba-primary, #2563eb); border-color: var(--ba-primary, #2563eb); color: var(--ba-btn-text, #ffffff); box-shadow: 0 1px 2px rgba(37, 99, 235, 0.18);',
+    );
+    expect(getDayOption('2026-06-16').getAttribute('style')).toBe(
+      'border-radius: var(--ba-radius); background-color: var(--ba-secondary, rgb(239 246 255)); border-color: var(--ba-secondary, rgb(191 219 254)); color: var(--ba-primary, #1d4ed8); box-shadow: none;',
+    );
   });
 
   it('keeps the tenant primary colour for the selected day in the hotsite variant', async () => {

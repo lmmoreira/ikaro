@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,28 @@ const OPTIONS = [
   { value: 'rounded', label: 'Arredondados' },
   { value: 'pill', label: 'Bem arredondados' },
 ] as const;
+
+// A controlled field: the choice follows what the arrow keys report, as in the app.
+function Controlled({
+  options,
+  onChange,
+}: {
+  readonly options: readonly { value: string; label: string; disabled?: boolean }[];
+  readonly onChange: (value: string) => void;
+}): React.JSX.Element {
+  const [value, setValue] = useState('sharp');
+  return (
+    <PillSelect
+      label="Cantos"
+      value={value}
+      options={options}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
+}
 
 describe('PillSelect', () => {
   it('renders the label and all options, marking the current value selected', () => {
@@ -168,5 +191,87 @@ describe('PillSelect', () => {
     const group = screen.getByRole('radiogroup', { name: 'Cantos' });
     expect(group).not.toHaveAttribute('aria-invalid');
     expect(group).not.toHaveAttribute('aria-describedby');
+  });
+
+  describe('keyboard', () => {
+    it('is one tab stop: the choice, or the first enabled option when it is disabled', () => {
+      const { rerender } = render(
+        <PillSelect label="Cantos" value="rounded" options={OPTIONS} onChange={vi.fn()} />,
+      );
+      const stops = () => screen.getAllByRole('radio').filter((radio) => radio.tabIndex === 0);
+      expect(stops().map((radio) => radio.textContent)).toEqual(['Arredondados']);
+
+      rerender(
+        <PillSelect
+          label="Cantos"
+          value="sharp"
+          options={[{ ...OPTIONS[0], disabled: true }, OPTIONS[1], OPTIONS[2]]}
+          onChange={vi.fn()}
+        />,
+      );
+      expect(stops().map((radio) => radio.textContent)).toEqual(['Arredondados']);
+    });
+
+    it('moves the choice with the arrow keys, skips a disabled option and wraps', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Controlled
+          options={[OPTIONS[0], { ...OPTIONS[1], disabled: true }, OPTIONS[2]]}
+          onChange={onChange}
+        />,
+      );
+
+      screen.getByRole('radio', { name: 'Retos' }).focus();
+      await user.keyboard('{ArrowRight}');
+      expect(onChange).toHaveBeenLastCalledWith('pill');
+      expect(screen.getByRole('radio', { name: 'Bem arredondados' })).toHaveFocus();
+
+      await user.keyboard('{ArrowDown}');
+      expect(onChange).toHaveBeenLastCalledWith('sharp');
+      await user.keyboard('{ArrowUp}');
+      expect(onChange).toHaveBeenLastCalledWith('pill');
+      await user.keyboard('{ArrowLeft}');
+      expect(onChange).toHaveBeenLastCalledWith('sharp');
+    });
+
+    it('reports no change when the arrow comes back to the only enabled option', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <PillSelect
+          label="Cantos"
+          value="sharp"
+          options={[
+            OPTIONS[0],
+            { ...OPTIONS[1], disabled: true },
+            { ...OPTIONS[2], disabled: true },
+          ]}
+          onChange={onChange}
+        />,
+      );
+      screen.getByRole('radio', { name: 'Retos' }).focus();
+      await user.keyboard('{ArrowRight}');
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('radio', { name: 'Retos' })).toHaveFocus();
+    });
+
+    it('leaves a shortcut with a modifier key alone', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<PillSelect label="Cantos" value="sharp" options={OPTIONS} onChange={onChange} />);
+      screen.getByRole('radio', { name: 'Retos' }).focus();
+      await user.keyboard('{Alt>}{ArrowRight}{/Alt}');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('ignores other keys', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<PillSelect label="Cantos" value="sharp" options={OPTIONS} onChange={onChange} />);
+      screen.getByRole('radio', { name: 'Retos' }).focus();
+      await user.keyboard('a');
+      expect(onChange).not.toHaveBeenCalled();
+    });
   });
 });

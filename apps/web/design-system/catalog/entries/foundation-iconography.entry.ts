@@ -148,6 +148,7 @@ export const INLINE_SVG_FILES: readonly string[] = [
   'features/booking/components/public/InvalidLinkView.tsx',
   'features/booking/components/public/PhotoUpload.tsx',
   'features/booking/components/public/SlotPicker.tsx',
+  'features/booking/components/public/SlotPickerView.tsx',
   'features/booking/components/public/SubmitInfoSuccessView.tsx',
   'features/customer/components/TenantOptionRow.tsx',
   'features/loyalty/components/dashboard/CustomerLoyaltyEntriesTab.tsx',

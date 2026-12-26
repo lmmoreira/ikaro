@@ -9,8 +9,14 @@ import { HEX_COLOR_REGEX } from '@/shared/utils/hex-color';
 // input the library parses as hex, not a styling colour (the swatch itself paints `bg-border`).
 const PICKER_START_COLOR = '#e5e7eb';
 
+// react-colorful's sliders are focusable `div`s (`role="slider"`) whose own stylesheet sets
+// `outline: none`. That sheet is injected unlayered, which beats every Tailwind layer whatever the
+// specificity, so only an important declaration restores the focus indicator.
+const PICKER_FOCUS_CLASS =
+  '[&_[role=slider]:focus-visible]:outline-2! [&_[role=slider]:focus-visible]:outline-offset-2! [&_[role=slider]:focus-visible]:outline-ring! [&_[role=slider]:focus-visible]:outline-solid!';
+
 const INPUT_CLASS =
-  'w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-subtle-foreground focus:border-ring focus:ring-1 focus:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:bg-destructive-tint';
+  'w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground outline-hidden transition-colors placeholder:text-subtle-foreground focus:border-ring focus:ring-1 focus:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:bg-destructive-tint';
 
 interface ColorPickerProps {
   readonly id: string;
@@ -21,6 +27,8 @@ interface ColorPickerProps {
   readonly error?: string;
   readonly hint?: string;
   readonly placeholder?: string;
+  /** Starts with the picker open: the catalog shows the open state without a click. */
+  readonly defaultOpen?: boolean;
 }
 
 // Popover-based swatch (click to pick visually via react-colorful's saturation/hue gradient)
@@ -37,6 +45,7 @@ export function ColorPicker({
   error,
   hint,
   placeholder,
+  defaultOpen = false,
 }: ColorPickerProps): React.JSX.Element {
   const validColor = HEX_COLOR_REGEX.test(value) ? value : undefined;
   const errorId = `${id}-error`;
@@ -47,7 +56,7 @@ export function ColorPicker({
         {label}
       </label>
       <div className="flex items-center gap-2">
-        <Popover>
+        <Popover defaultOpen={defaultOpen}>
           <PopoverTrigger
             type="button"
             data-testid="color-picker-swatch"
@@ -56,8 +65,12 @@ export function ColorPicker({
             className="h-9 w-9 shrink-0 rounded-md border border-border bg-border shadow-sm"
             style={validColor ? { backgroundColor: validColor } : undefined}
           />
-          <PopoverContent align="start" className="w-auto p-3">
-            <HexColorPicker color={validColor ?? PICKER_START_COLOR} onChange={onChange} />
+          <PopoverContent align="start" className="w-auto p-3" aria-label={label}>
+            <HexColorPicker
+              color={validColor ?? PICKER_START_COLOR}
+              onChange={onChange}
+              className={PICKER_FOCUS_CLASS}
+            />
           </PopoverContent>
         </Popover>
         <input

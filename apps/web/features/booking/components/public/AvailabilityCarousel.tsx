@@ -4,8 +4,12 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
-import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { PickerLoadError } from './PickerLoadError';
+import {
+  AvailabilityCarouselView,
+  type AvailabilityCarouselViewStatus,
+} from './AvailabilityCarouselView';
+import { isMonthStart } from '@/features/booking/model/day-strip';
 import type { DaySummary } from '@ikaro/types';
 import {
   fetchAvailabilitySummary,
@@ -34,8 +38,6 @@ interface AvailabilityCarouselProps {
 }
 
 const SCROLL_AMOUNT_PX = 240;
-const DASHBOARD_DAY_RADIUS = '0.75rem';
-const DASHBOARD_SELECTED_BLUE = '#2563eb';
 
 export function AvailabilityCarousel({
   slug,
@@ -103,6 +105,18 @@ export function AvailabilityCarousel({
     scrollRef.current?.scrollBy({ left: amount, behavior: 'smooth' });
   }
 
+  if (variant === 'dashboard') {
+    return (
+      <AvailabilityCarouselView
+        status={getViewStatus(error, days)}
+        days={days ?? []}
+        selectedDate={selectedDate}
+        onSelectDate={onSelectDate}
+        onRetry={handleRetry}
+      />
+    );
+  }
+
   if (error) {
     return (
       <PickerLoadError
@@ -119,16 +133,10 @@ export function AvailabilityCarousel({
   }
 
   const fullyBooked = days.every((d) => !d.available);
-  const isDashboardVariant = variant === 'dashboard';
 
   return (
     <div>
-      <div
-        data-testid="day-strip"
-        className={
-          isDashboardVariant ? 'flex items-center justify-center gap-2' : 'flex items-center gap-2'
-        }
-      >
+      <div data-testid="day-strip" className="flex items-center gap-2">
         <button
           type="button"
           aria-label={t('availability.previousDays')}
@@ -149,7 +157,6 @@ export function AvailabilityCarousel({
                     day.date.slice(0, 4) !== days[0].date.slice(0, 4),
                   )}
                   isFirst={index === 0}
-                  isDashboardVariant={isDashboardVariant}
                 />
               )}
               <button
@@ -161,14 +168,11 @@ export function AvailabilityCarousel({
                 aria-pressed={day.date === selectedDate}
                 className="flex shrink-0 flex-col items-center border px-4 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
-                  borderRadius: isDashboardVariant ? DASHBOARD_DAY_RADIUS : 'var(--ba-radius)',
-                  backgroundColor: getDayBackgroundColor(
-                    day.date === selectedDate,
-                    isDashboardVariant,
-                  ),
-                  borderColor: getDayBorderColor(day.date === selectedDate, isDashboardVariant),
-                  color: getDayTextColor(day.date === selectedDate, isDashboardVariant),
-                  boxShadow: getDayBoxShadow(day.date === selectedDate, isDashboardVariant),
+                  borderRadius: 'var(--ba-radius)',
+                  backgroundColor: getDayBackgroundColor(day.date === selectedDate),
+                  borderColor: getDayBorderColor(day.date === selectedDate),
+                  color: getDayTextColor(day.date === selectedDate),
+                  boxShadow: getDayBoxShadow(day.date === selectedDate),
                 }}
               >
                 <span className="text-xs">
@@ -195,36 +199,29 @@ export function AvailabilityCarousel({
 
       {fullyBooked && (
         <div className="mt-3" data-testid="fully-booked-message">
-          {variant === 'dashboard' ? (
-            <FeedbackMessage title={t('availability.noSlots')} />
-          ) : (
-            <BrandedFeedbackMessage title={t('availability.noSlots')} />
-          )}
+          <BrandedFeedbackMessage title={t('availability.noSlots')} />
         </div>
       )}
     </div>
   );
 }
 
-// A marker opens the strip and every month boundary; the comparison is on the ISO string, never a
-// Date round-trip, so it cannot shift with the runtime's offset.
-function isMonthStart(days: readonly DaySummary[], index: number): boolean {
-  return index === 0 || days[index].date.slice(0, 7) !== days[index - 1].date.slice(0, 7);
+function getViewStatus(error: boolean, days: DaySummary[] | null): AvailabilityCarouselViewStatus {
+  if (error) return 'error';
+  return days ? 'ready' : 'loading';
 }
 
-// Month context for a long strip. Hotsite: only existing tenant tokens (no opacity, so its
-// contrast is the tenant's own text contrast). Dashboard: Tailwind, never --ba-*.
+// Month context for a long strip: only existing tenant tokens (no opacity, so its contrast is the
+// tenant's own text contrast). The dashboard look is `AvailabilityCarouselView`.
 function MonthMarker({
   label,
   isFirst,
-  isDashboardVariant,
 }: {
   readonly label: string;
   readonly isFirst: boolean;
-  readonly isDashboardVariant: boolean;
 }): React.JSX.Element {
-  const textColor = isDashboardVariant ? 'text-gray-500' : 'text-[var(--ba-text)]';
-  const dividerColor = isDashboardVariant ? 'border-gray-200' : 'border-[var(--ba-secondary)]';
+  const textColor = 'text-[var(--ba-text)]';
+  const dividerColor = 'border-[var(--ba-secondary)]';
   return (
     <span
       data-testid="month-marker"
@@ -240,34 +237,18 @@ function MonthMarker({
   );
 }
 
-function getDayBackgroundColor(isSelected: boolean, isDashboardVariant: boolean): string {
-  if (isSelected) {
-    return isDashboardVariant ? DASHBOARD_SELECTED_BLUE : 'var(--ba-primary, #2563eb)';
-  }
-
-  return isDashboardVariant ? '#ffffff' : 'var(--ba-secondary, rgb(239 246 255))';
+function getDayBackgroundColor(isSelected: boolean): string {
+  return isSelected ? 'var(--ba-primary, #2563eb)' : 'var(--ba-secondary, rgb(239 246 255))';
 }
 
-function getDayBorderColor(isSelected: boolean, isDashboardVariant: boolean): string {
-  if (isSelected) {
-    return isDashboardVariant ? DASHBOARD_SELECTED_BLUE : 'var(--ba-primary, #2563eb)';
-  }
-
-  return isDashboardVariant ? 'rgb(191 219 254)' : 'var(--ba-secondary, rgb(191 219 254))';
+function getDayBorderColor(isSelected: boolean): string {
+  return isSelected ? 'var(--ba-primary, #2563eb)' : 'var(--ba-secondary, rgb(191 219 254))';
 }
 
-function getDayTextColor(isSelected: boolean, isDashboardVariant: boolean): string {
-  if (isSelected) {
-    return isDashboardVariant ? '#ffffff' : 'var(--ba-btn-text, #ffffff)';
-  }
-
-  return isDashboardVariant ? 'rgb(29 78 216)' : 'var(--ba-primary, #1d4ed8)';
+function getDayTextColor(isSelected: boolean): string {
+  return isSelected ? 'var(--ba-btn-text, #ffffff)' : 'var(--ba-primary, #1d4ed8)';
 }
 
-function getDayBoxShadow(isSelected: boolean, isDashboardVariant: boolean): string {
-  if (isSelected) {
-    return '0 1px 2px rgba(37, 99, 235, 0.18)';
-  }
-
-  return isDashboardVariant ? '0 1px 2px rgba(15, 23, 42, 0.04)' : 'none';
+function getDayBoxShadow(isSelected: boolean): string {
+  return isSelected ? '0 1px 2px rgba(37, 99, 235, 0.18)' : 'none';
 }
