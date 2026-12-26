@@ -1,8 +1,6 @@
 import { useTranslations } from 'next-intl';
-import { FieldFeedback } from '@/shared/components/ui/field-feedback';
-import { Input } from '@/shared/components/ui/input';
-import { Label } from '@/shared/components/ui/label';
 import { renderConfirmStrong } from './ConfirmBlock';
+import { TypedSlugField } from './TypedSlugField';
 
 interface DiscardSlugFieldProps {
   readonly tenantSlug: string;
@@ -14,62 +12,23 @@ interface DiscardSlugFieldProps {
   readonly mismatch: boolean;
 }
 
-const FIELD_ID = 'discard-slug';
-const HINT_ID = `${FIELD_ID}-hint`;
-const SUBMITTING_ID = `${FIELD_ID}-submitting`;
-const ERROR_ID = `${FIELD_ID}-error`;
-
-// The id of the one line that is on screen: the error, the pending notice or the hint.
-function describedByOf(mismatch: boolean, pending: boolean): string {
-  if (mismatch) return ERROR_ID;
-  return pending ? SUBMITTING_ID : HINT_ID;
-}
-
-// The typed confirmation of the discard: the manager types the tenant's own address. The message under
-// the field is a field message (no ARIA role); the failure of the call is the pane's.
+// The typed confirmation of the discard: the manager types the tenant's own address.
 export function DiscardSlugField({
   tenantSlug,
-  value,
-  onChange,
-  disabled,
-  mismatch,
+  ...field
 }: Readonly<DiscardSlugFieldProps>): React.JSX.Element {
   const t = useTranslations('dashboard.billing.discard');
   return (
-    <div className="space-y-1.5 border-t border-gray-100 pt-4">
-      <Label htmlFor={FIELD_ID}>{t('confirmTitle')}</Label>
-      <p className="mb-1.5 text-sm text-gray-700">
-        {t.rich('confirmPrompt', { strong: renderConfirmStrong, slug: tenantSlug })}
-      </p>
-      <Input
-        id={FIELD_ID}
-        data-testid={FIELD_ID}
-        value={value}
-        readOnly={disabled}
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        aria-invalid={mismatch ? true : undefined}
-        aria-describedby={describedByOf(mismatch, disabled)}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {disabled && (
-        <p
-          id={SUBMITTING_ID}
-          className="text-[0.8125rem] text-gray-500"
-          data-testid="discard-submitting-hint"
-        >
-          {t('submittingHint')}
-        </p>
-      )}
-      {!mismatch && !disabled && (
-        <p id={HINT_ID} className="text-[0.8125rem] text-gray-500">
-          {t('confirmHint')}
-        </p>
-      )}
-      <FieldFeedback id={ERROR_ID} testId="discard-slug-error">
-        {mismatch ? t('slugMismatch') : undefined}
-      </FieldFeedback>
-    </div>
+    <TypedSlugField
+      id="discard-slug"
+      submittingTestId="discard-submitting-hint"
+      errorTestId="discard-slug-error"
+      title={t('confirmTitle')}
+      prompt={t.rich('confirmPrompt', { strong: renderConfirmStrong, slug: tenantSlug })}
+      hint={t('confirmHint')}
+      mismatchText={t('slugMismatch')}
+      submittingText={t('submittingHint')}
+      {...field}
+    />
   );
 }

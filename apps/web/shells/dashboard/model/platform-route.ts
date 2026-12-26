@@ -3,12 +3,14 @@
 // create action. Whole path segments only.
 //
 //   /dashboard/platform/accounts                                  list (top level)
-//   /dashboard/platform/accounts/<tenantId>/<action>              suspend | unsuspend | grace | exempt
+//   /dashboard/platform/accounts/<tenantId>/<action>              suspend | unsuspend | grace | exempt | delete | purge
+//                                                                 (the purge page takes `?job=<id>`; the query is not part of the pathname)
 //   /dashboard/platform/prices                                    list (top level)
 //   /dashboard/platform/prices/adjust | new                       bulk adjust (and its preview), new price
 //   /dashboard/platform/prices/<feature>/<country>/<tier>/<act>   schedule | unselect
 
-export type PlatformAccountAction = 'suspend' | 'unsuspend' | 'grace' | 'exempt';
+export type PlatformAccountAction =
+  'suspend' | 'unsuspend' | 'grace' | 'exempt' | 'delete' | 'purge';
 export type PlatformPriceAction = 'adjust' | 'new' | 'schedule' | 'unselect';
 
 export type PlatformRouteMatch =
@@ -22,7 +24,7 @@ export type PlatformRouteMatch =
   | { readonly kind: 'priceAction'; readonly action: PlatformPriceAction };
 
 const ACCOUNT_ACTION =
-  /^\/dashboard\/platform\/accounts\/([^/]+)\/(suspend|unsuspend|grace|exempt)\/?$/;
+  /^\/dashboard\/platform\/accounts\/([^/]+)\/(suspend|unsuspend|grace|exempt|delete|purge)\/?$/;
 const PRICE_BULK_ACTION = /^\/dashboard\/platform\/prices\/(adjust|new)\/?$/;
 const PRICE_ROW_ACTION =
   /^\/dashboard\/platform\/prices\/[^/]+\/[^/]+\/[^/]+\/(schedule|unselect)\/?$/;

@@ -3889,7 +3889,8 @@
           "suspend": "Suspend",
           "unsuspend": "Reactivate",
           "exempt": "Make exempt",
-          "clearExempt": "Remove exemption"
+          "clearExempt": "Remove exemption",
+          "delete": "Delete"
         },
         "detail": {
           "own": "Platform account · no actions",
@@ -3937,6 +3938,10 @@
           "clearExempt": {
             "title": "Exemption removed",
             "body": "{name} is back on the paid plan, with a new 14-day trial."
+          },
+          "delete": {
+            "title": "Deletion requested",
+            "body": "The deletion of {name} was requested. Follow the progress on the list."
           }
         },
         "page": {
@@ -3992,6 +3997,59 @@
             "explain": "The account goes back to the paid plan and starts a new 14-day trial. The account's manager must pick and confirm the plan before the trial ends; nothing is charged before that.",
             "confirm": "Remove exemption",
             "failureTitle": "Could not remove the exemption"
+          },
+          "delete": {
+            "question": "Delete this account?",
+            "warning": "This action is final and cannot be undone.",
+            "erasedTitle": "Will be erased",
+            "erased": {
+              "operational": "Bookings, customers, team, loyalty and notifications",
+              "site": "Site, forms, assistant conversations and files",
+              "billing": "Personal data of the billing account"
+            },
+            "keptTitle": "Will be kept",
+            "kept": {
+              "fiscal": "Charges and invoices (tax obligation), without personal data",
+              "audit": "This deletion's record in the audit log",
+              "provider": "The customer's record at the payment provider (tax obligation)"
+            },
+            "release": "The address @{slug} is free for another sign-up as soon as the deletion finishes. Open charges at the provider will be canceled. Backups and files in storage trash may remain for up to 7 days.",
+            "slugLabel": "Confirm by typing the address",
+            "slugPrompt": "Type {slug} to confirm",
+            "slugHint": "The button unlocks when the text equals the account's address.",
+            "slugMismatch": "The text does not match the account's address.",
+            "submittingHint": "Sending the request… do not close the page.",
+            "confirm": "Delete permanently",
+            "confirming": "Deleting…",
+            "back": "Cancel",
+            "refusalBack": "Back",
+            "failureTitle": "Could not delete",
+            "refusal": {
+              "own": {
+                "title": "This account cannot be deleted",
+                "body": "Ikaro's own account is protected and is never deleted from this screen."
+              },
+              "inProgress": {
+                "title": "The deletion was already requested",
+                "body": "Another request already started the deletion of this account. Follow the progress."
+              },
+              "exempt": {
+                "title": "Remove the exemption before deleting",
+                "body": "An exempt account can be deleted only after it loses the exemption and has been suspended for 24 hours."
+              },
+              "notSuspended": {
+                "title": "Suspend the account before deleting",
+                "body": "An account can be deleted only after it is suspended and 24 hours have passed."
+              },
+              "tooSoon": {
+                "title": "Available for deletion on {date}",
+                "body": "An account can be deleted only after 24 hours of suspension. The deletion becomes available on {date}."
+              },
+              "unavailable": {
+                "title": "Deletion not available",
+                "body": "This account cannot be deleted right now."
+              }
+            }
           }
         },
         "suspend": {
@@ -4005,6 +4063,68 @@
         },
         "exempt": {
           "pageTitle": "Account exemption"
+        },
+        "row": {
+          "deleteAvailable": "Available on {date}",
+          "viewProgress": "View progress",
+          "providerIncomplete": "Provider incomplete"
+        },
+        "delete": {
+          "pageTitle": "Delete account"
+        },
+        "purge": {
+          "pageTitle": "Account deletion",
+          "inProgressTitle": "Deletion in progress",
+          "failedTitle": "The deletion failed",
+          "stalledTitle": "Deletion with no progress",
+          "completedTitle": "Deletion complete",
+          "stalledHint": "No step has advanced for over 1 hour. Try again: the steps already done are not repeated.",
+          "completedBody": "The account's data was erased. The tax records and the deletion history were kept. The address was released.",
+          "providerWarning": "Some open charges at the provider were not canceled. Cancel them in the payment provider's dashboard.",
+          "reasonLabel": "Reason",
+          "requestedAt": "Requested on",
+          "progressLabel": "Progress",
+          "progress": "{done} of {total} steps",
+          "stepsTitle": "Steps",
+          "rootNote": "Platform is the last (ninth) step: it starts only when the other eight finish. It erases the site and the account record and releases the address.",
+          "errorLabel": "Error",
+          "errorHint": "A short code and the name of the violated rule; never the exception text or account data.",
+          "stepDone": "done",
+          "stepFailed": "failed",
+          "stepPending": "waiting",
+          "reasons": {
+            "OPERATOR_REQUEST": "Operator request",
+            "SUSPENSION_AGE": "Long suspension",
+            "SELF_SERVICE_DISCARD": "Manager's discard"
+          },
+          "steps": {
+            "BOOKING": "Bookings",
+            "CUSTOMER": "Customers",
+            "STAFF": "Team",
+            "LOYALTY": "Loyalty",
+            "NOTIFICATION": "Notifications",
+            "BILLING": "Billing",
+            "STORAGE": "Files",
+            "PROVIDER": "Payment provider",
+            "PLATFORM": "Platform — final step"
+          },
+          "retry": "Try again",
+          "retrying": "Sending…",
+          "back": "Back",
+          "backToList": "Back to accounts",
+          "retrySuccessTitle": "New attempt sent",
+          "retrySuccessBody": "The steps already done are not repeated.",
+          "retryFailureTitle": "Could not try again",
+          "unavailableTitle": "Deletion not found",
+          "unavailableBody": "This deletion could not be confirmed: the result is unavailable or belongs to another request. Go back to the accounts and open the progress from the list.",
+          "state": {
+            "IN_PROGRESS": "Deleting… {done}/{total}",
+            "STALLED": "No progress",
+            "FAILED": "Failed",
+            "FAILED_AT": "Failed at {step}",
+            "COMPLETED": "Done"
+          },
+          "unavailableBadge": "Unavailable"
         }
       },
       "prices": {

@@ -11,7 +11,11 @@ import { makeOperatorAccount, makeOperatorAccountsPage } from '../../../test/ope
 import { AccountActionPage } from './AccountActionPage';
 import { pickOperatorDay } from '../pick-operator-day';
 
-const api = vi.hoisted(() => ({ getOperatorAccounts: vi.fn(), writeOperatorAccount: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getOperatorAccounts: vi.fn(),
+  writeOperatorAccount: vi.fn(),
+  deleteOperatorAccount: vi.fn(),
+}));
 vi.mock('@/features/billing/api/operator', () => api);
 
 vi.mock('@/providers/tenant-provider', () => ({
@@ -35,7 +39,7 @@ function Providers({ children }: Readonly<{ children: React.ReactNode }>): React
 }
 
 function renderPage(
-  action: 'suspend' | 'unsuspend' | 'grace' | 'exempt',
+  action: 'suspend' | 'unsuspend' | 'grace' | 'exempt' | 'delete',
   account = makeOperatorAccount(),
   locale = 'pt-BR',
 ) {
@@ -51,6 +55,7 @@ const problem = (code: string, status = 409) => new ApiError(status, 'Problem', 
 beforeEach(() => {
   api.getOperatorAccounts.mockReset();
   api.writeOperatorAccount.mockReset();
+  api.deleteOperatorAccount.mockReset();
   router.push.mockReset();
   api.writeOperatorAccount.mockResolvedValue({
     status: 'SUSPENDED',
@@ -310,5 +315,95 @@ describe('AccountActionPage', () => {
 
     expect(await screen.findByText('Suspend this account?')).toBeInTheDocument();
     expect(screen.getByTestId('registered-as')).toHaveTextContent('Recorded as Marina Costa');
+  });
+});
+
+describe('AccountActionPage, delete (UC-147)', () => {
+  const deletable = makeOperatorAccount({
+    status: 'SUSPENDED',
+    suspensionReason: 'OPERATOR',
+    canDelete: true,
+  });
+
+  it('shows the form and the account situation in the topbar when the backend allows it', async () => {
+    renderPage('delete', deletable);
+
+    expect(await screen.findByTestId('delete-form')).toBeInTheDocument();
+    expect(screen.getByTestId('topbar-badge')).toHaveTextContent('Suspensa');
+    expect(screen.queryByTestId('delete-refusal')).toBeNull();
+  });
+
+  it.each([
+    [
+      'a purge already requested',
+      {
+        canDelete: true,
+        purgeJob: {
+          id: 'j',
+          status: 'IN_PROGRESS',
+          reason: 'OPERATOR_REQUEST',
+          requestedAt: '2026-12-14T10:32:00.000Z',
+          completedParticipants: 1,
+          totalParticipants: 9,
+          steps: [],
+          stalled: false,
+          providerIncomplete: false,
+        },
+      },
+      'IN_PROGRESS',
+    ],
+    ['an exempt account', { exempt: true }, 'EXEMPT'],
+    ['an active account', {}, 'NOT_SUSPENDED'],
+    [
+      'an account suspended for less than 24 hours',
+      { status: 'SUSPENDED' as const, deleteAvailableAt: '2026-12-16T14:30:00.000Z' },
+      'TOO_SOON',
+    ],
+  ] as const)('shows the refusal, not the form, for %s', async (_l, over, refusal) => {
+    renderPage('delete', makeOperatorAccount(over as never));
+
+    expect(await screen.findByTestId('delete-refusal')).toHaveAttribute('data-refusal', refusal);
+    expect(screen.queryByTestId('delete-form')).toBeNull();
+    expect(screen.getByTestId('topbar-badge')).toBeInTheDocument();
+  });
+
+  it("NEGATIVE: Ikaro's own account is refused even if the list said canDelete", async () => {
+    api.getOperatorAccounts.mockResolvedValue(
+      makeOperatorAccountsPage([makeOperatorAccount({ tenantId: 'own-tenant', canDelete: true })]),
+    );
+    renderWithIntl(<AccountActionPage tenantId="own-tenant" action="delete" actorName="M" />, {
+      contextWrapper: Providers,
+    });
+
+    expect(await screen.findByTestId('delete-refusal')).toHaveAttribute('data-refusal', 'OWN');
+    expect(screen.queryByTestId('delete-form')).toBeNull();
+  });
+
+  it('flips to the refusal when the backend refuses a stale list (UC-147 A8)', async () => {
+    const user = userEvent.setup();
+    api.deleteOperatorAccount.mockRejectedValue(problem('BILLING_PURGE_NOT_ALLOWED'));
+    renderPage('delete', deletable);
+    await screen.findByTestId('delete-form');
+    await user.type(screen.getByTestId('delete-slug'), 'lavacar-beloauto');
+    await user.type(screen.getByTestId('operator-reason'), 'Pedido do cliente');
+
+    // The refetch that follows the refusal reads the account as it really is now.
+    api.getOperatorAccounts.mockResolvedValue(
+      makeOperatorAccountsPage([
+        makeOperatorAccount({ status: 'SUSPENDED', deleteAvailableAt: '2026-12-16T14:30:00.000Z' }),
+      ]),
+    );
+    await user.click(screen.getByTestId('delete-confirm'));
+
+    expect(await screen.findByTestId('delete-refusal')).toHaveAttribute('data-refusal', 'TOO_SOON');
+  });
+
+  it('shows the not-found state for an unknown account', async () => {
+    api.getOperatorAccounts.mockResolvedValue(makeOperatorAccountsPage([]));
+    renderWithIntl(<AccountActionPage tenantId={ID} action="delete" actorName="M" />, {
+      contextWrapper: Providers,
+    });
+
+    expect(await screen.findByTestId('account-action-not-found')).toBeInTheDocument();
   });
 });
