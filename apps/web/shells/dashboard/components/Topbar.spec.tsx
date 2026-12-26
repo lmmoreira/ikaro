@@ -541,11 +541,11 @@ describe('Topbar', () => {
 
   describe('billing status badge', () => {
     it.each([
-      ['Em teste', 'info', 'bg-blue-100'],
-      ['Ativa', 'success', 'bg-green-100'],
-      ['Em atraso', 'warning', 'bg-orange-100'],
+      ['Em teste', 'info', 'bg-tone-blue-tint'],
+      ['Ativa', 'success', 'bg-tone-green-tint'],
+      ['Em atraso', 'warning', 'bg-tone-orange-tint'],
       ['Suspensa', 'destructive', 'bg-destructive'],
-      ['Cancelando', 'neutral', 'bg-gray-100'],
+      ['Cancelando', 'neutral', 'bg-muted'],
     ] as const)(
       'shows %s in its tone on the billing page next to the title',
       (label, tone, colourClass) => {

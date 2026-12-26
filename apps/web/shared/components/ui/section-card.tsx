@@ -19,7 +19,7 @@ export function SectionCard({
       <CardContent className="space-y-5 p-5 lg:p-6">
         <h2
           className={cn(
-            'text-gray-900',
+            'text-foreground',
             size === 'compact' ? 'text-sm font-semibold' : 'text-base font-bold',
           )}
         >

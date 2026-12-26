@@ -37,8 +37,6 @@
     --color-amber-800: oklch(47.3% 0.137 46.201);
     --color-amber-900: oklch(41.4% 0.112 45.904);
     --color-yellow-50: oklch(98.7% 0.026 102.212);
-    --color-yellow-100: oklch(97.3% 0.071 103.193);
-    --color-yellow-800: oklch(47.6% 0.114 61.907);
     --color-yellow-950: oklch(28.6% 0.066 53.813);
     --color-green-50: oklch(98.2% 0.018 155.826);
     --color-green-100: oklch(96.2% 0.044 156.743);
@@ -55,9 +53,7 @@
     --color-emerald-300: oklch(84.5% 0.143 164.978);
     --color-emerald-700: oklch(50.8% 0.118 165.612);
     --color-emerald-950: oklch(26.2% 0.051 172.552);
-    --color-teal-100: oklch(95.3% 0.051 180.801);
     --color-teal-700: oklch(51.1% 0.096 186.391);
-    --color-teal-800: oklch(43.7% 0.078 188.216);
     --color-sky-50: oklch(97.7% 0.013 236.62);
     --color-sky-700: oklch(50% 0.134 242.749);
     --color-blue-50: oklch(97% 0.014 254.604);
@@ -1713,6 +1709,9 @@
   .border-input {
     border-color: var(--input);
   }
+  .border-muted {
+    border-color: var(--muted);
+  }
   .border-orange-200 {
     border-color: var(--color-orange-200);
   }
@@ -1731,6 +1730,9 @@
   .border-red-600 {
     border-color: var(--color-red-600);
   }
+  .border-ring {
+    border-color: var(--ring);
+  }
   .border-slate-100 {
     border-color: var(--color-slate-100);
   }
@@ -1742,6 +1744,15 @@
   }
   .border-success-border {
     border-color: var(--success-border);
+  }
+  .border-tone-amber-edge {
+    border-color: var(--tone-amber-edge);
+  }
+  .border-tone-blue-edge {
+    border-color: var(--tone-blue-edge);
+  }
+  .border-tone-violet-edge {
+    border-color: var(--tone-violet-edge);
   }
   .border-transparent {
     border-color: transparent;
@@ -1950,9 +1961,6 @@
       background-color: color-mix(in oklab, var(--color-orange-50) 80%, transparent);
     }
   }
-  .bg-orange-100 {
-    background-color: var(--color-orange-100);
-  }
   .bg-orange-600 {
     background-color: var(--color-orange-600);
   }
@@ -2019,11 +2027,50 @@
   .bg-surface-panel {
     background-color: var(--surface-panel);
   }
-  .bg-teal-100 {
-    background-color: var(--color-teal-100);
-  }
   .bg-teal-700 {
     background-color: var(--color-teal-700);
+  }
+  .bg-tone-amber-tint {
+    background-color: var(--tone-amber-tint);
+  }
+  .bg-tone-amber-wash {
+    background-color: var(--tone-amber-wash);
+  }
+  .bg-tone-blue-tint {
+    background-color: var(--tone-blue-tint);
+  }
+  .bg-tone-blue-wash {
+    background-color: var(--tone-blue-wash);
+  }
+  .bg-tone-emerald-tint {
+    background-color: var(--tone-emerald-tint);
+  }
+  .bg-tone-green-tint {
+    background-color: var(--tone-green-tint);
+  }
+  .bg-tone-orange-tint {
+    background-color: var(--tone-orange-tint);
+  }
+  .bg-tone-red-tint {
+    background-color: var(--tone-red-tint);
+  }
+  .bg-tone-rose-tint {
+    background-color: var(--tone-rose-tint);
+  }
+  .bg-tone-slate-tint {
+    background-color: var(--tone-slate-tint);
+  }
+  .bg-tone-teal-tint {
+    background-color: var(--tone-teal-tint);
+  }
+  .bg-tone-violet-tint {
+    background-color: var(--tone-violet-tint);
+  }
+  .bg-tone-violet-wash {
+    background-color: var(--tone-violet-wash);
+  }
+  .bg-tone-yellow-tint {
+    background-color: var(--tone-yellow-tint);
   }
   .bg-transparent {
     background-color: transparent;
@@ -2081,9 +2128,6 @@
   }
   .bg-yellow-50 {
     background-color: var(--color-yellow-50);
-  }
-  .bg-yellow-100 {
-    background-color: var(--color-yellow-100);
   }
   .bg-gradient-to-br {
     --tw-gradient-position: to bottom right in oklab;
@@ -2818,8 +2862,38 @@
   .text-success-text {
     color: var(--success-text);
   }
-  .text-teal-800 {
-    color: var(--color-teal-800);
+  .text-tone-amber-ink {
+    color: var(--tone-amber-ink);
+  }
+  .text-tone-blue-ink {
+    color: var(--tone-blue-ink);
+  }
+  .text-tone-emerald-ink {
+    color: var(--tone-emerald-ink);
+  }
+  .text-tone-green-ink {
+    color: var(--tone-green-ink);
+  }
+  .text-tone-orange-ink {
+    color: var(--tone-orange-ink);
+  }
+  .text-tone-red-ink {
+    color: var(--tone-red-ink);
+  }
+  .text-tone-rose-ink {
+    color: var(--tone-rose-ink);
+  }
+  .text-tone-slate-ink {
+    color: var(--tone-slate-ink);
+  }
+  .text-tone-teal-ink {
+    color: var(--tone-teal-ink);
+  }
+  .text-tone-violet-ink {
+    color: var(--tone-violet-ink);
+  }
+  .text-tone-yellow-ink {
+    color: var(--tone-yellow-ink);
   }
   .text-violet-600 {
     color: var(--color-violet-600);
@@ -2859,9 +2933,6 @@
     @supports (color: color-mix(in lab, red, red)) {
       color: color-mix(in oklab, var(--color-white) 80%, transparent);
     }
-  }
-  .text-yellow-800 {
-    color: var(--color-yellow-800);
   }
   .text-yellow-950 {
     color: var(--color-yellow-950);
@@ -2988,10 +3059,10 @@
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
-  .shadow-blue-600\/35 {
-    --tw-shadow-color: color-mix(in srgb, oklch(54.6% 0.245 262.881) 35%, transparent);
+  .shadow-primary\/35 {
+    --tw-shadow-color: var(--primary);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-shadow-color: color-mix(in oklab, color-mix(in oklab, var(--color-blue-600) 35%, transparent) var(--tw-shadow-alpha), transparent);
+      --tw-shadow-color: color-mix(in oklab, color-mix(in oklab, var(--primary) 35%, transparent) var(--tw-shadow-alpha), transparent);
     }
   }
   .ring-blue-100 {
@@ -3301,9 +3372,6 @@
     }
     .hover\:text-foreground:hover {
       color: var(--foreground);
-    }
-    .hover\:text-gray-600:hover {
-      color: var(--color-gray-600);
     }
     .hover\:text-gray-900:hover {
       color: var(--color-gray-900);
@@ -4066,6 +4134,34 @@
   --success-tint: oklch(98.2% 0.018 155.826);
   --success-border: oklch(87.1% 0.15 154.449);
   --success-text: oklch(44.8% 0.119 151.328);
+  --tone-blue-tint: oklch(93.2% 0.032 255.585);
+  --tone-blue-ink: oklch(42.4% 0.199 265.638);
+  --tone-blue-wash: oklch(97% 0.014 254.604);
+  --tone-blue-edge: oklch(88.2% 0.059 254.128);
+  --tone-green-tint: oklch(96.2% 0.044 156.743);
+  --tone-green-ink: oklch(44.8% 0.119 151.328);
+  --tone-orange-tint: oklch(95.4% 0.038 75.164);
+  --tone-orange-ink: oklch(47% 0.157 37.304);
+  --tone-yellow-tint: oklch(97.3% 0.071 103.193);
+  --tone-yellow-ink: oklch(47.6% 0.114 61.907);
+  --tone-red-tint: oklch(93.6% 0.032 17.717);
+  --tone-red-ink: oklch(44.4% 0.177 26.899);
+  --tone-violet-tint: oklch(94.3% 0.029 294.588);
+  --tone-violet-ink: oklch(43.2% 0.232 292.759);
+  --tone-violet-wash: oklch(96.9% 0.016 293.756);
+  --tone-violet-edge: oklch(89.4% 0.057 293.283);
+  --tone-teal-tint: oklch(95.3% 0.051 180.801);
+  --tone-teal-ink: oklch(43.7% 0.078 188.216);
+  --tone-amber-tint: oklch(96.2% 0.059 95.617);
+  --tone-amber-ink: oklch(47.3% 0.137 46.201);
+  --tone-amber-wash: oklch(98.7% 0.022 95.277);
+  --tone-amber-edge: oklch(92.4% 0.12 95.746);
+  --tone-emerald-tint: oklch(95% 0.052 163.051);
+  --tone-emerald-ink: oklch(43.2% 0.095 166.913);
+  --tone-rose-tint: oklch(94.1% 0.03 12.58);
+  --tone-rose-ink: oklch(45.5% 0.188 13.697);
+  --tone-slate-tint: oklch(96.8% 0.007 247.896);
+  --tone-slate-ink: oklch(44.6% 0.043 257.281);
 }
 @layer base {
   [data-slot='dashboard-shell'],

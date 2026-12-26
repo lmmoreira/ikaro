@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOOKING_STATUS } from '@ikaro/types';
-import { badgeVariants } from '@/shared/components/ui/badge';
 import {
-  BOOKING_STATUS_CLASSES,
   BOOKING_STATUS_TONE,
   SCHEDULE_BOOKING_STATUS_ALL,
   SCHEDULE_BOOKING_STATUS_DEFAULT,
@@ -16,23 +14,25 @@ describe('booking-status model', () => {
     const labels = buildBookingStatusLabels((key) => key);
 
     for (const status of Object.values(BOOKING_STATUS)) {
-      expect(BOOKING_STATUS_CLASSES[status]).toBeTruthy();
+      expect(BOOKING_STATUS_TONE[status]).toBeTruthy();
       expect(SCHEDULE_BOOKING_TIMELINE_CLASSES[status]).toBeTruthy();
       expect(labels[status]).toBeTruthy();
     }
     expect(labels[BOOKING_STATUS.NO_SHOW]).toBe('statusNoShow');
   });
 
-  it.each(Object.values(BOOKING_STATUS))(
-    'names a badge tone for %s that paints the same colours as BOOKING_STATUS_CLASSES',
-    (status) => {
-      const toneClasses = badgeVariants({ variant: BOOKING_STATUS_TONE[status] }).split(' ');
-
-      for (const colourClass of BOOKING_STATUS_CLASSES[status].split(' ')) {
-        expect(toneClasses).toContain(colourClass);
-      }
-    },
-  );
+  // Written out, not read from another map: a status that changes tone is a product decision.
+  it.each([
+    [BOOKING_STATUS.PENDING, 'yellow'],
+    [BOOKING_STATUS.INFO_REQUESTED, 'info'],
+    [BOOKING_STATUS.APPROVED, 'success'],
+    [BOOKING_STATUS.REJECTED, 'red'],
+    [BOOKING_STATUS.CANCELLED, 'neutral'],
+    [BOOKING_STATUS.COMPLETED, 'slate'],
+    [BOOKING_STATUS.NO_SHOW, 'violet'],
+  ] as const)('shows %s with the %s badge tone', (status, tone) => {
+    expect(BOOKING_STATUS_TONE[status]).toBe(tone);
+  });
 
   it('keeps NO_SHOW bookings visible in the default schedule status filter', () => {
     expect(SCHEDULE_BOOKING_STATUS_DEFAULT).toContain(BOOKING_STATUS.NO_SHOW);

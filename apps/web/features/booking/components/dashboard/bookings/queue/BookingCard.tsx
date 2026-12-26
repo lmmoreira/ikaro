@@ -11,7 +11,7 @@ import { BookingCardShell } from './BookingCardShell';
 import { formatDuration } from '@/shared/lib/formatting/format-duration';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import {
-  BOOKING_STATUS_CLASSES,
+  BOOKING_STATUS_TONE,
   buildBookingStatusLabels,
 } from '@/features/booking/model/booking-status';
 
@@ -76,9 +76,6 @@ function BookingCardInner(props: BookingCardProps): React.JSX.Element {
   const statusLabel = buildBookingStatusLabels(t);
   const approvalPending = variant === 'action-needed' ? (props.isApproving ?? false) : false;
   const typeLabel = booking.isCustomer ? t('customerType') : t('guestType');
-  const typeBadgeClass = booking.isCustomer
-    ? 'bg-blue-100 text-blue-800'
-    : 'bg-amber-100 text-amber-800';
 
   const timeLabel = variant === 'today' ? formatTime(scheduledAt) : whenLabel(scheduledAt);
 
@@ -89,10 +86,10 @@ function BookingCardInner(props: BookingCardProps): React.JSX.Element {
       name={booking.contactName}
       badges={
         <>
-          <Badge className={`shrink-0 border-0 text-xs ${typeBadgeClass}`}>{typeLabel}</Badge>
-          <Badge
-            className={`shrink-0 text-xs ${BOOKING_STATUS_CLASSES[booking.status] ?? 'bg-gray-100 text-gray-600'}`}
-          >
+          <Badge variant={booking.isCustomer ? 'info' : 'amber'} className="shrink-0">
+            {typeLabel}
+          </Badge>
+          <Badge variant={BOOKING_STATUS_TONE[booking.status] ?? 'neutral'} className="shrink-0">
             {statusLabel[booking.status] ?? booking.status}
           </Badge>
           {booking.hasOpenException ? (

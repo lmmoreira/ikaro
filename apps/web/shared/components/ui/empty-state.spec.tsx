@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { axe } from '@/axe-helper';
 import { EmptyState } from './empty-state';
 
-const icon = <CalendarDays className="h-10 w-10 text-gray-300" aria-hidden="true" />;
+const icon = <CalendarDays className="h-10 w-10 text-subtle-foreground" aria-hidden="true" />;
 
 describe('EmptyState', () => {
   it('renders the icon, title and body inside the card', () => {
@@ -17,8 +17,8 @@ describe('EmptyState', () => {
     expect(document.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByText('No bookings yet').closest('section')).toHaveClass(
       'rounded-2xl',
-      'border-gray-100',
-      'bg-white',
+      'border-muted',
+      'bg-card',
       'text-center',
     );
   });

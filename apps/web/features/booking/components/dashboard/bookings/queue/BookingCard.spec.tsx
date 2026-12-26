@@ -136,9 +136,9 @@ describe('BookingCard — action-needed variant', () => {
     const badges = screen.getAllByTestId('badge');
     expect(badges).toHaveLength(2);
     expect(badges[0]).toHaveTextContent('Cliente');
-    expect(badges[0].className).toContain('bg-blue-100');
+    expect(badges[0].className).toContain('bg-tone-blue-tint');
     expect(badges[1]).toHaveTextContent('Pendente');
-    expect(badges[1].className).toContain('bg-yellow-100');
+    expect(badges[1].className).toContain('bg-tone-yellow-tint');
   });
 
   it('renders the guest badge when the booking is from a visitor', () => {
@@ -152,7 +152,7 @@ describe('BookingCard — action-needed variant', () => {
     const badges = screen.getAllByTestId('badge');
     expect(badges).toHaveLength(2);
     expect(badges[0]).toHaveTextContent('Visitante');
-    expect(badges[0].className).toContain('bg-amber-100');
+    expect(badges[0].className).toContain('bg-tone-amber-tint');
   });
 
   it('renders the Aprovar button without a Ver detalhes action', () => {
@@ -240,8 +240,8 @@ describe('BookingCard — needs-a-decision marker (M23-S46)', () => {
       render(<BookingCard booking={makeBooking({ hasOpenException: true })} {...variantProps} />);
 
       const pill = screen.getByText('Precisa de decisão');
-      expect(pill.className).toContain('bg-orange-100');
-      expect(pill.className).toContain('text-orange-800');
+      expect(pill.className).toContain('bg-tone-orange-tint');
+      expect(pill.className).toContain('text-tone-orange-ink');
       expect(screen.getAllByRole('link')).toHaveLength(1);
       expect(screen.getAllByRole('link')[0]).toHaveAttribute('href', '/dashboard/bookings/b-001');
     },

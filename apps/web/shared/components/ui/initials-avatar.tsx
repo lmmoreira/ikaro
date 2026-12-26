@@ -3,12 +3,12 @@ import { getInitials } from '@/shared/utils/initials';
 
 // The soft avatar colours of the dashboard's row lists.
 export const AVATAR_TONES = {
-  blue: 'bg-blue-100 text-blue-700',
-  emerald: 'bg-emerald-100 text-emerald-700',
-  amber: 'bg-amber-100 text-amber-700',
-  violet: 'bg-violet-100 text-violet-700',
-  rose: 'bg-rose-100 text-rose-700',
-  slate: 'bg-slate-100 text-slate-600',
+  blue: 'bg-tone-blue-tint text-tone-blue-ink',
+  emerald: 'bg-tone-emerald-tint text-tone-emerald-ink',
+  amber: 'bg-tone-amber-tint text-tone-amber-ink',
+  violet: 'bg-tone-violet-tint text-tone-violet-ink',
+  rose: 'bg-tone-rose-tint text-tone-rose-ink',
+  slate: 'bg-tone-slate-tint text-tone-slate-ink',
 } as const;
 
 export type AvatarTone = keyof typeof AVATAR_TONES;

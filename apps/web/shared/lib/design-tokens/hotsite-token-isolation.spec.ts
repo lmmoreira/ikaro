@@ -41,7 +41,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 const TOKEN_UTILITY =
-  /(?<![\w-])(?:bg|text|border|ring|divide|fill|stroke|placeholder|outline|from|to|via|shadow|caret|accent)-(?:background|foreground|card|popover|primary|secondary|muted|accent|destructive|border|input|ring|subtle|surface-app|sidebar)(?:-foreground|-strong|-tint)?(?![\w-])/;
+  /(?<![\w-])(?:bg|text|border|ring|divide|fill|stroke|placeholder|outline|from|to|via|shadow|caret|accent)-(?:background|foreground|card|popover|primary|secondary|muted|accent|destructive|border|input|ring|subtle|surface-app|surface-panel|sidebar|tone-[a-z]+-(?:tint|ink|wash|edge))(?:-foreground|-strong|-tint)?(?![\w-])/;
 
 const UI_DIR = 'shared/components/ui';
 
@@ -164,6 +164,10 @@ describe('tenant hotsite isolation from the app design tokens', () => {
   it('detects a token class (negative control)', () => {
     expect(TOKEN_UTILITY.test('<div className="bg-primary text-foreground" />')).toBe(true);
     expect(TOKEN_UTILITY.test('<div className="border-border-strong" />')).toBe(true);
+    expect(TOKEN_UTILITY.test('<span className="bg-tone-blue-tint text-tone-blue-ink" />')).toBe(
+      true,
+    );
+    expect(TOKEN_UTILITY.test('<div className="hover:bg-surface-panel" />')).toBe(true);
     expect(TOKEN_UTILITY.test('style={{ color: "var(--ba-primary)" }}')).toBe(false);
     expect(TOKEN_UTILITY.test('<div className="bg-gray-100 text-red-600" />')).toBe(false);
   });

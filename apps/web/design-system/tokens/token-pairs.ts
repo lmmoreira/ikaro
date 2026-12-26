@@ -7,6 +7,8 @@
 // WCAG 2.2 thresholds by role (https://www.w3.org/TR/WCAG22/): text 4.5:1 (1.4.3), the graphical
 // objects and component boundaries a user needs to find and operate a control 3:1 (1.4.11).
 // Disabled and out-of-range controls are exempt from both (1.4.3 inactive components).
+import { TONE_TINT_FILES, TONE_WASH_FILES } from './tone-pairs';
+
 export type PairRole = 'text' | 'non-text';
 
 export interface PairColor {
@@ -110,6 +112,12 @@ export const REVIEWED_NOT_PAIRS: Record<string, string> = {
 };
 
 export const TOKEN_PAIRS: readonly TokenPair[] = [
+  ...Object.entries(TONE_TINT_FILES).map(([hue, files]) =>
+    text(`--tone-${hue}-ink`, `--tone-${hue}-tint`, 'chip or avatar', [...files]),
+  ),
+  ...Object.entries(TONE_WASH_FILES).map(([hue, files]) =>
+    text(`--tone-${hue}-ink`, `--tone-${hue}-wash`, 'bordered chip or notice', [...files]),
+  ),
   text('--foreground', '--background', 'rest', [
     'input.tsx',
     'textarea.tsx',
@@ -120,6 +128,8 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
     'alert-dialog.tsx',
   ]),
   text('--card-foreground', '--card', 'rest', ['card.tsx']),
+  text('--foreground', '--card', 'rest', ['empty-state.tsx']),
+  text('--muted-foreground', '--card', 'rest', ['empty-state.tsx']),
   text('--popover-foreground', '--popover', 'rest', ['select.tsx']),
   text('--primary-foreground', '--primary', 'rest', [
     'button.tsx',

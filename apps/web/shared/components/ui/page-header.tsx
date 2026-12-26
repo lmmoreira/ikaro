@@ -30,10 +30,12 @@ export function PageHeader({
     <div className={cn('flex items-start justify-between gap-3', className)} {...props}>
       <div className="min-w-0">
         {eyebrow !== undefined && <SectionLabel>{eyebrow}</SectionLabel>}
-        <h1 className={cn('text-lg font-bold text-gray-900', eyebrow !== undefined && 'mt-1')}>
+        <h1 className={cn('text-lg font-bold text-foreground', eyebrow !== undefined && 'mt-1')}>
           {title}
         </h1>
-        {description !== undefined && <p className="mt-0.5 text-sm text-gray-500">{description}</p>}
+        {description !== undefined && (
+          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+        )}
       </div>
       {actions}
     </div>

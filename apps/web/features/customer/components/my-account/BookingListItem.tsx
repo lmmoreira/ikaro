@@ -5,9 +5,10 @@ import { useTranslations } from 'next-intl';
 import type { CustomerBookingListItem as CustomerBookingListItemDto } from '@ikaro/types';
 import { BOOKING_STATUS } from '@ikaro/types';
 import {
-  BOOKING_STATUS_CLASSES,
+  BOOKING_STATUS_TONE,
   buildBookingStatusLabels,
 } from '@/features/booking/model/booking-status';
+import { Badge } from '@/shared/components/ui/badge';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { canCancelBooking } from '../../booking-sections';
 import { useCustomerCapabilities } from '../customer-tenant-access-context';
@@ -86,12 +87,13 @@ export function BookingListItem({ item, tenantSlug }: BookingListItemProps): Rea
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <span
+        <Badge
           data-testid="booking-status-badge"
-          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${BOOKING_STATUS_CLASSES[item.status]}`}
+          variant={BOOKING_STATUS_TONE[item.status]}
+          className="py-1"
         >
           {statusLabels[item.status]}
-        </span>
+        </Badge>
         {showInactiveBadge && (
           <span
             data-testid="booking-inactive-badge"

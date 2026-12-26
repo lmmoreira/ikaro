@@ -136,6 +136,21 @@ describe('BookingListItem', () => {
     expect(screen.getByText('Aguardando')).toBeInTheDocument();
   });
 
+  it.each([
+    ['PENDING', 'bg-tone-yellow-tint'],
+    ['APPROVED', 'bg-tone-green-tint'],
+    ['COMPLETED', 'bg-tone-slate-tint'],
+  ] as const)(
+    'draws the %s status as a Badge with its tone and the same size as before',
+    (status, tone) => {
+      renderItem(makeItem({ status }));
+
+      const badge = screen.getByTestId('booking-status-badge');
+      expect(badge).toHaveClass(tone, 'rounded-full', 'px-2.5', 'py-1', 'text-xs', 'font-semibold');
+      expect(badge).not.toHaveClass('py-0.5');
+    },
+  );
+
   it('INFO_REQUESTED: shows "Responder" (not "Cancelar") and the info note', () => {
     renderItem(makeItem({ status: 'INFO_REQUESTED' }));
 

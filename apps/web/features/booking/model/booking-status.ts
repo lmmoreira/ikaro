@@ -12,18 +12,7 @@ type BookingStatusTranslationKey =
 
 type TranslateFn = (key: BookingStatusTranslationKey) => string;
 
-export const BOOKING_STATUS_CLASSES: Record<BookingStatus, string> = {
-  [BOOKING_STATUS.PENDING]: 'bg-yellow-100 text-yellow-800',
-  [BOOKING_STATUS.INFO_REQUESTED]: 'bg-blue-100 text-blue-800',
-  [BOOKING_STATUS.APPROVED]: 'bg-green-100 text-green-800',
-  [BOOKING_STATUS.REJECTED]: 'bg-red-100 text-red-800',
-  [BOOKING_STATUS.CANCELLED]: 'bg-gray-100 text-gray-600',
-  [BOOKING_STATUS.COMPLETED]: 'bg-slate-100 text-slate-600',
-  [BOOKING_STATUS.NO_SHOW]: 'bg-violet-100 text-violet-800',
-};
-
-// The same colours as `BOOKING_STATUS_CLASSES`, named as a `ui/badge` tone, for a chip that takes a
-// tone (the dashboard topbar). `booking-status.spec.ts` pins the two maps to each other.
+// The `ui/badge` tone of each status. Every status chip names its tone; none passes a colour class.
 export const BOOKING_STATUS_TONE: Record<BookingStatus, BadgeTone> = {
   [BOOKING_STATUS.PENDING]: 'yellow',
   [BOOKING_STATUS.INFO_REQUESTED]: 'info',

@@ -20,8 +20,8 @@ describe('InitialsAvatar', () => {
       </>,
     );
 
-    expect(screen.getByText('A')).toHaveClass('bg-emerald-100', 'text-emerald-700');
-    expect(screen.getByText('B')).toHaveClass('bg-slate-100');
+    expect(screen.getByText('A')).toHaveClass('bg-tone-emerald-tint', 'text-tone-emerald-ink');
+    expect(screen.getByText('B')).toHaveClass('bg-tone-slate-tint');
   });
 
   it('NEGATIVE: a missing name shows a question mark, not an empty circle', () => {

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import { configureAxe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BADGE_SIZES, BADGE_VARIANTS } from './entries/badge.entry';
 import { BUTTON_SIZES, BUTTON_VARIANTS } from './entries/button.entry';
 import { catalogStories } from './stories';
 
@@ -45,6 +46,25 @@ function cvaKeys(source: string, group: 'variant' | 'size'): string[] {
     new RegExp(`\\n\\s{6}${group}: \\{([\\s\\S]*?)\\n\\s{6}\\}`).exec(source)?.[1] ?? '';
   return [...block.matchAll(/^\s{8}'?([a-z-]+)'?:/gm)].map((match) => match[1]);
 }
+
+const DISPLAY_FILES = [
+  'badge',
+  'card',
+  'section-card',
+  'notice',
+  'empty-state',
+  'avatar',
+  'initials-avatar',
+  'list-card',
+  'labeled-section',
+  'section-label',
+  'page-header',
+  'filter-chip',
+  'choice-card',
+  'drag-handle',
+  'floating-create-button',
+  'week-day-row',
+];
 
 describe('the component catalog', () => {
   afterEach(() => cleanup());
@@ -149,6 +169,8 @@ describe('the component catalog', () => {
       'field-feedback',
       'file-input',
       'file-dropzone',
+      // The display primitives (Story 8): every one of them, none draws a raw palette class.
+      ...DISPLAY_FILES,
     ];
 
     it.each(files)('%s draws no raw palette class', (name) => {
@@ -270,6 +292,96 @@ describe('the component catalog', () => {
         expect(container.querySelector('[style]')).toBeNull();
         cleanup();
       }
+    });
+  });
+
+  describe('the display primitives (TD78 Story 8)', () => {
+    const DISPLAY: Record<string, readonly string[]> = {
+      'components-badge': ['solid', 'tones', 'soft-chips', 'sizes'],
+      'components-card': ['plain', 'with-header'],
+      'components-section-card': ['default', 'compact'],
+      'components-notice': ['variants', 'title-only', 'body-only'],
+      'components-empty-state': ['with-action', 'without-action'],
+      'components-avatar': ['fallback', 'sizes'],
+      'components-initials-avatar': ['tones', 'no-name', 'long-name'],
+      'components-list-card': ['with-header', 'without-header', 'message', 'unordered-rows'],
+      'components-labeled-section': ['default'],
+      'components-section-label': ['tones', 'elements'],
+      'components-page-header': ['title-only', 'eyebrow-and-description', 'with-actions'],
+      'components-filter-chip': ['row', 'disabled'],
+      'components-choice-card': ['group', 'disabled'],
+      'components-drag-handle': ['default', 'disabled'],
+      'components-floating-create-button': ['default'],
+      'components-week-day-row': ['open', 'closed', 'with-copy-action', 'twelve-hour'],
+    };
+
+    it.each(Object.entries(DISPLAY))('%s has a story for each state it names', (group, names) => {
+      const ids = stories.map((candidate) => candidate.id);
+      for (const name of names) expect(ids, `${group}--${name}`).toContain(`${group}--${name}`);
+    });
+
+    it('covers each of the sixteen primitives in an entry', () => {
+      const covered = new Set(
+        Object.values(entryModules).flatMap(
+          (module) => (module as unknown as { entry: { codePaths: string[] } }).entry.codePaths,
+        ),
+      );
+      for (const name of DISPLAY_FILES) {
+        expect(covered, name).toContain(`apps/web/shared/components/ui/${name}.tsx`);
+      }
+    });
+
+    describe('Badge', () => {
+      const source = readFileSync(join(webRoot, 'shared/components/ui/badge.tsx'), 'utf8');
+
+      it('lists every variant and size badge.tsx declares', () => {
+        expect([...BADGE_VARIANTS].sort()).toEqual(cvaKeys(source, 'variant').sort());
+        expect([...BADGE_SIZES].sort()).toEqual(cvaKeys(source, 'size').filter(Boolean).sort());
+      });
+
+      it('fails a variant the list does not know (negative control)', () => {
+        const withNew = source.replace("neutral: '", "'brand-new': 'x',\n        neutral: '");
+        expect(cvaKeys(withNew, 'variant')).toContain('brand-new');
+      });
+
+      it('renders every variant in its stories', () => {
+        const names = ['solid', 'tones', 'soft-chips'].map((name) =>
+          story(`components-badge--${name}`),
+        );
+        const rendered = names.map((candidate) => {
+          const { container } = render(<candidate.Story />);
+          const count = container.querySelectorAll('.rounded-full').length;
+          cleanup();
+          return count;
+        });
+        expect(rendered.reduce((sum, count) => sum + count, 0)).toBe(BADGE_VARIANTS.length);
+      });
+    });
+
+    it('draws one avatar per tone InitialsAvatar declares', () => {
+      const source = readFileSync(
+        join(webRoot, 'shared/components/ui/initials-avatar.tsx'),
+        'utf8',
+      );
+      const declared = [
+        ...(/AVATAR_TONES = \{([\s\S]*?)\} as const/.exec(source)?.[1] ?? '').matchAll(
+          /^\s{2}([a-z]+):/gm,
+        ),
+      ].map((match) => match[1]);
+      expect(declared).toHaveLength(6);
+      const tones = story('components-initials-avatar--tones');
+      const { container } = render(<tones.Story />);
+      expect(container.querySelectorAll('[data-slot="initials-avatar"]')).toHaveLength(
+        declared.length,
+      );
+    });
+
+    it('closes the week-day row: the pickers go and the checkbox stays a 24 px row', () => {
+      const closed = story('components-week-day-row--closed');
+      const { container } = render(<closed.Story />);
+      expect(screen.getByRole('checkbox', { name: /Fechado — Domingo/ })).toBeChecked();
+      expect(container.querySelector('label.min-h-6')).not.toBeNull();
+      for (const picker of screen.getAllByRole('combobox')) expect(picker).toBeDisabled();
     });
   });
 

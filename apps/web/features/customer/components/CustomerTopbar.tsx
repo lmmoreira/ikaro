@@ -11,7 +11,7 @@ import { fetchCustomerTenants } from '@/features/auth/api';
 import { getInitials } from '@/shared/utils/initials';
 import {
   buildBookingStatusLabels,
-  BOOKING_STATUS_CLASSES,
+  BOOKING_STATUS_TONE,
 } from '@/features/booking/model/booking-status';
 import { getPublicEnv } from '@/shared/lib/runtime-env/public-env';
 import { cn } from '@/shared/utils/cn';
@@ -107,10 +107,8 @@ export function CustomerTopbar({
         {topbarStatus?.bookingStatus && (
           <Badge
             data-testid="topbar-booking-status-badge"
-            className={cn(
-              'shrink-0 rounded-full border-0 px-3.5 py-2 text-[0.875rem] font-semibold',
-              BOOKING_STATUS_CLASSES[topbarStatus.bookingStatus] ?? 'bg-gray-100 text-gray-600',
-            )}
+            variant={BOOKING_STATUS_TONE[topbarStatus.bookingStatus] ?? 'neutral'}
+            className="shrink-0 px-3.5 py-2 text-[0.875rem]"
           >
             {statusLabels[topbarStatus.bookingStatus]}
           </Badge>

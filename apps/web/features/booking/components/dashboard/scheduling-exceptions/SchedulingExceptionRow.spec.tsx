@@ -35,8 +35,8 @@ describe('SchedulingExceptionRow', () => {
     renderWithIntl(<SchedulingExceptionRow item={makeSchedulingException()} {...handlers()} />);
 
     expect(screen.getByText('João Silva')).toBeInTheDocument();
-    expect(screen.getByText('Cliente')).toBeInTheDocument();
-    expect(screen.getByText('Aprovado')).toBeInTheDocument();
+    expect(screen.getByText('Cliente')).toHaveClass('bg-tone-blue-tint', 'text-tone-blue-ink');
+    expect(screen.getByText('Aprovado')).toHaveClass('bg-tone-green-tint', 'text-tone-green-ink');
     expect(screen.getByText('Lavagem Simples')).toBeInTheDocument();
     expect(screen.getByText(/R\$\s?60,00 · 30 min/)).toBeInTheDocument();
   });
@@ -49,8 +49,8 @@ describe('SchedulingExceptionRow', () => {
       />,
     );
 
-    expect(screen.getByText('Visitante')).toBeInTheDocument();
-    expect(screen.getByText('Pendente')).toBeInTheDocument();
+    expect(screen.getByText('Visitante')).toHaveClass('bg-tone-amber-tint', 'text-tone-amber-ink');
+    expect(screen.getByText('Pendente')).toHaveClass('bg-tone-yellow-tint', 'text-tone-yellow-ink');
   });
 
   it('links the whole card to the booking detail', () => {

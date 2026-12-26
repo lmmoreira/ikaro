@@ -60,7 +60,7 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
   // fails on a text token that meets a surface token in one class list and is in neither the
   // inventory nor the reviewed-exempt list. A new combination has to be classified here.
   const TOKENS =
-    'foreground|muted-foreground|subtle-foreground|primary-foreground|secondary-foreground|accent-foreground|destructive-foreground|popover-foreground|card-foreground|primary|destructive|secondary|muted|accent|popover|card|background|destructive-tint|destructive-border|destructive-text|success-tint|success-border|success-text|surface-app';
+    'foreground|muted-foreground|subtle-foreground|primary-foreground|secondary-foreground|accent-foreground|destructive-foreground|popover-foreground|card-foreground|primary|destructive|secondary|muted|accent|popover|card|background|destructive-tint|destructive-border|destructive-text|success-tint|success-border|success-text|surface-app|surface-panel|tone-[a-z]+-(?:tint|ink|wash|edge)';
   const known = new Set([
     ...TOKEN_PAIRS.map((p) => `${p.foreground.token.slice(2)}|${p.background.token.slice(2)}`),
     ...Object.keys(REVIEWED_NOT_PAIRS),
@@ -101,6 +101,13 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
     ).toEqual(['probe.tsx: text-success-text on bg-destructive-tint']);
     expect(
       unclassifiedCombinations('probe.tsx', "const a = 'text-success-text bg-success-tint';"),
+    ).toEqual([]);
+    // A tone token is read by the same sweep: an unlisted ink on a tint is reported, a listed one is not.
+    expect(
+      unclassifiedCombinations('probe.tsx', "const a = 'text-tone-blue-ink bg-tone-red-tint';"),
+    ).toEqual(['probe.tsx: text-tone-blue-ink on bg-tone-red-tint']);
+    expect(
+      unclassifiedCombinations('probe.tsx', "const a = 'text-tone-blue-ink bg-tone-blue-tint';"),
     ).toEqual([]);
   });
 });

@@ -39,7 +39,7 @@ import { BookingDetailSheets } from './BookingDetailSheets';
 import { SlotConflictAlert } from '../reschedule/SlotConflictAlert';
 import { BookingTopbarBadge } from '../BookingTopbarBadge';
 import {
-  BOOKING_STATUS_CLASSES,
+  BOOKING_STATUS_TONE,
   buildBookingStatusLabels,
 } from '@/features/booking/model/booking-status';
 import { appendReturnTo } from '@/features/booking/model/booking-navigation';
@@ -159,10 +159,8 @@ export function BookingDetailPage({
       {showHeaderStatusBadge && (
         <div className="flex justify-end">
           <Badge
-            className={cn(
-              'shrink-0 rounded-full border-0 px-4 py-2 text-sm font-semibold sm:px-5 sm:py-2.5 sm:text-base',
-              BOOKING_STATUS_CLASSES[booking.status] ?? 'bg-gray-100 text-gray-600',
-            )}
+            variant={BOOKING_STATUS_TONE[booking.status] ?? 'neutral'}
+            className="shrink-0 px-4 py-2 text-sm sm:px-5 sm:py-2.5 sm:text-base"
           >
             {statusLabels[booking.status] ?? booking.status}
           </Badge>

@@ -100,7 +100,7 @@ describe('ServiceCreatePage', () => {
     renderWithIntl(<ServiceCreatePage />);
 
     const appointmentCard = screen.getByTestId('booking-model-appointment');
-    expect(appointmentCard.className).toContain('border-blue-500');
+    expect(appointmentCard.className).toContain('border-ring');
   });
 
   it('submits the service (bookingModel: APPOINTMENT) and redirects to the new edit route', async () => {
