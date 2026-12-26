@@ -916,6 +916,8 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Description:** Re-run the Story 1 inventory against the current repository (including files added or moved during the TD) and reconcile: every prototype file is frozen, regenerated, aligned or retired, none silently omitted; every catalogued component maps to real code and every shipped primitive in `shared/components/ui/` is catalogued or listed as a tracked gap; stale references (`tokens.css` hand values, `--ik-*`, `feedback-pane.css`, the old README rules, skill text) are removed or explained; the `--ik-*` vocabulary and `journeys/shared/` hand-written look-alikes are retired where no consumer remains. Review representative cross-context flows at desktop and mobile with axe and the visual comparisons, and record limitations. Confirm `docs/discovery/**` prototypes were not retrofitted. A genuine unresolved defect is fixed or agreed as a separately scoped dependency, and this story stays blocked until the user accepts the disposition.
 
+*Discovery note (added 2026-12-26 after M27-S19):* M27-S19 added about 36 raw palette classes (`text-gray-*`, `bg-gray-100`, `text-blue-600`) in `features/billing/components/operator/**`, matching its sibling operator pages, and no lint rule bans them outside `shared/components/ui/`. At discovery, count raw palette classes in `features/` and `shells/`, and decide whether a ratchet check (baseline plus fail on growth, as in Story 14) and a token sweep are warranted, or whether this is already covered. No decision is made here.
+
 **Prototype references:** all of `journeys/**/prototypes/`, `prototypes/`, `design-system/`.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
