@@ -1,22 +1,14 @@
+import { PURGE_PARTICIPANTS } from '@ikaro/types/protocol/purge-participants';
+import type { PurgeParticipant } from '@ikaro/types/protocol/purge-participants';
+
 /**
- * The nine tenant-purge participants, in the order of `CHK_billing_tenant_purge_steps_participant`
- * (migration `1748500000039-CreateBillingSchema.ts`). The only TypeScript copy: the event and the
- * Billing aggregate import it, and an integration round trip proves the CHECK accepts every value.
- * `PLATFORM` is the root step: it runs last, after the other eight (docs/DOMAIN_EVENTS.md
- * § TenantPurgeRootRequested).
+ * The nine tenant-purge participants live in `@ikaro/types` (one copy for the backend and the web);
+ * they are re-exported here so every backend importer keeps its path. The order is that of
+ * `CHK_billing_tenant_purge_steps_participant` (migration `1748500000039-CreateBillingSchema.ts`),
+ * pinned by `purge-participants.spec.ts`; an integration round trip proves the CHECK accepts each.
  */
-export const PURGE_PARTICIPANTS = [
-  'BOOKING',
-  'CUSTOMER',
-  'STAFF',
-  'LOYALTY',
-  'NOTIFICATION',
-  'PLATFORM',
-  'BILLING',
-  'STORAGE',
-  'PROVIDER',
-] as const;
-export type PurgeParticipant = (typeof PURGE_PARTICIPANTS)[number];
+export { PURGE_PARTICIPANTS };
+export type { PurgeParticipant };
 
 /** The root step: PLATFORM erases the tenant row and the slug last. */
 export const ROOT_PURGE_PARTICIPANT: PurgeParticipant = 'PLATFORM';
