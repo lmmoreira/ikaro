@@ -220,11 +220,11 @@ For every story in the confirmed wave sequence, write a `### M<N>-S<NN> — <tit
 
 **Also run the right-layer test on every cross-cutting behaviour the milestone or a story introduces** (a gate, guard, check, cache or retry in a layer): which layer owns the rule, does another layer already decide it from the same data, and what independent safety does the copy add? "None" means the design is wrong, not the story. Annotate or fix the owning layer and forward its answer. (M25-D3 put a duplicate tenant-access gate and a cache in the BFF; the milestone text prescribed it, no story-level check could catch it, and M25-S33 removed both.)
 
-**Cross-check the finished story against CLAUDE.md §8's anti-pattern table explicitly, not just the 3 NON-NEGOTIABLE principles above** — loading the doc that documents a rule (e.g. `docs/BFF_ARCHITECTURE.md`'s public/private controller split, already in this story's own "Docs to load") does not guarantee the drafted design actually follows it. (M20 test-slice precedent, 2026-08-22: a BFF story cited the correct naming-convention doc in its own "Docs to load" line and still put 3 JWT-gated write routes under `/public/` in a `.public.controller.ts` — caught only by an independent `/docs-audit` dispatch, not by drafting with the doc open. This is exactly why Step 5b's independent dispatch exists and is not optional — but checking the anti-pattern table explicitly here, before that dispatch ever runs, is strictly cheaper than relying on it to catch every instance of this class of mistake.)
+**Cross-check the finished story against CLAUDE.md §8's anti-pattern table explicitly, not just the 3 NON-NEGOTIABLE principles above** — loading the doc that documents a rule (e.g. `docs/BFF_ARCHITECTURE.md`'s public/private controller split, already in this story's own "Docs to load") does not guarantee the drafted design actually follows it. (M20 test-slice precedent, 2026-08-22: a BFF story cited the correct naming-convention doc in its own "Docs to load" line and still put 3 JWT-gated write routes under `/public/` in a `.public.controller.ts` — caught only by an independent `/docs-audit` dispatch, not by drafting with the doc open. This is exactly why Step 6's `/docs-audit` dispatch exists and is not optional — but checking the anti-pattern table explicitly here, before that dispatch ever runs, is strictly cheaper than relying on it to catch every instance of this class of mistake.)
 
 ---
 
-## Step 5 — Self-dry-run, then one independent structural pass
+## Step 5 — Self-dry-run, then the draft readiness gate
 
 ### 5a. Mentally run `/story-discovery`'s own checklist
 
@@ -235,9 +235,14 @@ For each drafted story, mentally run `/story-discovery`'s Step 4 checklist (4a�
 
 Fix anything catchable now. This is the same "shift left" principle applied throughout this repo's other gates — a gap caught here costs nothing; the same gap caught during a real `/story-discovery` run costs a round-trip.
 
-### 5b. Dispatch `/docs-audit` for the milestone file itself
+### 5b. Draft readiness gate
 
-Once every story in this milestone-shape unit is drafted and 5a's self-dry-run is clean, dispatch `/docs-audit M<N>` — its 3c active-milestone self-consistency check (forward-referencing dependencies, duplicate story headers, canonical-file uniqueness) is a genuinely independent pass over exactly this file, the same "don't self-grade" discipline Phase A's Step 2d already applies. Mentally self-checking 4a–4w (5a above) is appropriate for per-story qualitative judgment, but it's still the same session that just wrote the stories — this dispatch is what catches what that session's own blind spots can't. For a split (multi-milestone) shape, run this once per milestone file once its own stories are drafted, not only at the end of the whole sequence.
+Apply `docs/STORY_SCHEMA.md` § Draft readiness gate, with the milestone draft in the session scratchpad. Flows, Siblings, Files and Claims rows are per story; Existing data, Sequencing, Tests and Docs once per milestone. Two kinds of review:
+
+1. **One per wave**, with `--id` set to the wave's first story and its own draft file holding only that wave's stories.
+2. **Then one of the whole milestone**, with `--id M<N>` and the full draft, after the per-wave findings are applied. It looks only at sequencing, shared files and contracts between stories, which no wave review can see.
+
+The questions from both join Step 6's message. For a split shape, run this once per milestone.
 
 ### 5c. Surface likely-independent stories (preview only, not authoritative)
 
@@ -270,11 +275,19 @@ If any PRODUCT-DECISION items exist (Step 1 or 3b), give them a standard, guaran
 ### Milestone-level design & test strategy
 <shared patterns decided, aggregate/database consistency findings, performance risks + mitigations, spanning E2E test ownership — from Step 3b>
 
+### Readiness gate
+<the evidence rows; reviewer and verdict per wave and for the whole milestone, or "waived"; what was fixed>
+
+### Questions
+<every product and scope choice still open, numbered, each with a recommended answer>
+
 ### Self-dry-run findings
 <anything Step 5 caught and fixed, or flagged as a known open item for that story's own /story-discovery pass>
 ```
 
 If the Step 3 shape checkpoint produced a **sequenced set of milestones**, present each with its own full block in this format, in the same message — the user is approving the whole sequence, not one file at a time — and write only after one explicit yes covering all of them: *"May I now create `plan/M<N>-<NAME>.md` through `plan/M<N+k>-<NAME>.md` with this content?"* Otherwise, apply the doc/config gate as today: summarise, ask *"May I now create `plan/M<N>-<NAME>.md` with this content?"*, write only after an explicit yes.
+
+**After the file is written, and before it is committed,** dispatch `/docs-audit M<N>` — its 3c active-milestone self-consistency check (forward-referencing dependencies, duplicate story headers, canonical-file uniqueness) is a genuinely independent pass over exactly this file, the same "don't self-grade" discipline Phase A's Step 2d already applies. Mentally self-checking 4a–4w (5a above) is appropriate for per-story qualitative judgment, but it's still the same session that just wrote the stories — this dispatch is what catches what that session's own blind spots can't. For a split (multi-milestone) shape, run this once per milestone file once it is written.
 
 ---
 

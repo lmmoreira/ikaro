@@ -1,17 +1,27 @@
 ---
 name: story-discovery-review
-description: Independent, read-only review of ONE /story-discovery run for a single story or TD - not of a docs/discovery/ set, not of a milestone draft. Re-verifies the draft's claims against the code and docs, finds the files and test scenarios it missed, challenges each design recommendation with a precedent-based alternative, and removes questions the repo already answers. Writes a report ending in a VERDICT line. Dispatched by /story-discovery through /external-review.
+description: Independent, read-only review of ONE /story-discovery run for a single story or TD, or of a TD, story or milestone draft before it is written (draft mode) - not of a docs/discovery/ set. Re-verifies the draft's claims against the code and docs, finds the files and test scenarios it missed, challenges each design recommendation with a precedent-based alternative, and removes questions the repo already answers. Writes a report ending in a VERDICT line. Dispatched through /external-review by /story-discovery and, in draft mode, by /create-td, /create-story and /discovery-to-milestone.
 metadata:
   short-description: Independent review of one story's discovery draft
 ---
 
-Review the **discovery draft of one story or TD** that `/story-discovery` produced, before the user sees it. You are the second, independent reader: the author may have anchored on its first idea or answered from partial evidence, and your job is to catch that with evidence, not taste.
+Review the **discovery draft of one story or TD** that `/story-discovery` produced, or an authoring draft (Draft mode below), before the user sees it. You are the second, independent reader: the author may have anchored on its first idea or answered from partial evidence, and your job is to catch that with evidence, not taste.
 
 Argument (when run by hand): the story or TD ID and the draft path. When dispatched headless (`codex exec` or `claude -p` by `/external-review`), the prompt names the story ID, the draft file and the **one output file** you write the report to.
 
-> **SCOPE — THIS REVIEWS A STORY DISCOVERY ONLY.** It is not for a `docs/discovery/` folder (`/create-discovery`), not for promoting discovery docs or drafting a milestone (`/discovery-to-milestone`), not for a TD or story being *drafted* (`/create-td`, `/create-story`), not for a batch (`/run-batch`), and not for a PR (`/pr-review`). A **TD** is in scope in the two shapes `/story-discovery` itself accepts: a single-scope TD (`TD27`, one `## Status` block) and a story inside a multi-story TD (`TD51-S06`). If the argument is a `docs/discovery/` path, a bare milestone ID (`M26`), a multi-story TD named without its story (`TD51`: ambiguous, ask for the story), a PR number, or a draft that is not a `/story-discovery` draft, write a one-paragraph report saying which skill fits, end it with `VERDICT: BLOCKED_NEEDS_DECISION`, and stop.
+> **SCOPE — STORY DISCOVERY DRAFTS AND AUTHORING DRAFTS ONLY.** It is not for a `docs/discovery/` folder (`/create-discovery`), not for promoting discovery docs (`/discovery-to-milestone` Phase A), not for a batch (`/run-batch`), and not for a PR (`/pr-review`). A **TD** is in scope in the two shapes `/story-discovery` itself accepts: a single-scope TD (`TD27`, one `## Status` block) and a story inside a multi-story TD (`TD51-S06`). If the argument is a `docs/discovery/` path, a bare milestone ID (`M26`) outside Draft mode, a multi-story TD named without its story (`TD51`: ambiguous, ask for the story), a PR number, or a draft that is neither a `/story-discovery` draft nor an authoring draft (Draft mode below), write a one-paragraph report saying which skill fits, end it with `VERDICT: BLOCKED_NEEDS_DECISION`, and stop.
 
 > **HARD RULES.** Read-only: edit no file except the one output file named in your prompt. Never ask the user anything (a headless run has no one to answer; put it under "Needs a human decision"). Never start a dev server, the compose stack or a deploy. A claim you cannot verify is listed under **Not verified**, never guessed. The repo's documented rules beat your own preferences: a finding that contradicts `docs/` or `CLAUDE.md` is invalid, and one that the docs do not support must say it is a judgment call.
+
+---
+
+## Draft mode
+
+The draft is a TD, a story or a milestone's stories that are **not written yet** (`/create-td`, `/create-story`, `/discovery-to-milestone`). The ID may not exist in any file and a bare TD ID is expected: take the stories from the draft itself, and do not stop as ambiguous. The dispatch prompt says "draft mode".
+
+**Bare milestone ID (`M27`): the whole-milestone review.** Each wave was already reviewed story by story, so look only across stories: sequencing and dependencies, files shared between stories, and the contracts one story supplies and another consumes (endpoint, event, schema, type). Still run Step 1 items 2 and 3, verify the cross-story claims as in Step 2, and write the Step 4 report with its `VERDICT:` line. Skip the per-story lenses of Step 3 and the next paragraph.
+
+Run Step 1 items 2 and 3 and Steps 2 to 4 on every story in the draft (item 1 is replaced by the stories in the draft), with these differences: the draft has no planned questions or proposed contract, so judge the questions it does ask and the choices it makes silently; and always report on flows and unhappy paths, sibling places with the same construct, the files each story needs against its list, "already does X" claims, existing data and rollout, sequencing between stories, and a test per product criterion (`docs/STORY_SCHEMA.md` § Draft readiness gate). Report everything in one pass.
 
 ---
 

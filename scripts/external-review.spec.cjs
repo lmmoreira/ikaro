@@ -191,6 +191,38 @@ test('dry run: a story id with a letter suffix is accepted for a milestone and f
   }
 });
 
+test('--draft-mode says so in the prompt and also accepts a bare milestone id', () => {
+  const args = [
+    'dispatch',
+    '--kind',
+    'story-discovery-review',
+    '--draft',
+    'a',
+    '--out',
+    'b',
+    '--dry-run',
+  ];
+  for (const id of ['TD82', 'M27-S01', 'M27']) {
+    const result = run([...args, '--id', id, '--draft-mode']);
+    assert.equal(result.code, 0, id);
+    assert.match(result.out, /This is draft mode/);
+  }
+  assert.doesNotMatch(run([...args, '--id', 'TD82']).out, /This is draft mode/);
+});
+
+test('--draft-mode is refused for a PR review', () => {
+  const result = run([
+    'dispatch',
+    '--kind',
+    'pr-review',
+    '--id',
+    '855',
+    '--draft-mode',
+    '--dry-run',
+  ]);
+  assert.equal(result.code, 2);
+});
+
 test('a PR prompt takes the story-less sentence from --extra-file', () => {
   const sb = sandbox();
   const extra = path.join(sb.dir, 'extra.txt');
