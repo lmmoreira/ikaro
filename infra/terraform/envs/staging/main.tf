@@ -11,15 +11,6 @@
 # see foundation/envs/<env>/main.tf, not this file.
 
 locals {
-  # The Cloud Scheduler jobs created paused in staging: only the daily tenant purge sweep (M27-S23),
-  # until S25b has the operator review the manual-delete evidence and unpauses it. The six M26 billing
-  # jobs run in staging. One list feeds both modules/scheduler (`paused_job_keys`) and
-  # modules/monitoring (`billing_paused_scheduler_jobs`), so a paused job's "did not run" alert is
-  # disabled by the same line that pauses the job (production does the same, one list, one switch).
-  paused_billing_scheduler_jobs = [
-    "ikaro-cron-billing-tenant-purge",
-  ]
-
   # Fixed, self-chosen OIDC audience for Pub/Sub push -> backend (S19).
   # NOT derived from the service's own URL: a real staging apply (2026-07-19)
   # proved the *.run.app URL is a per-project hash (e.g.
@@ -480,11 +471,9 @@ module "scheduler" {
   cron_topic_ids        = module.pubsub.topic_ids
   outbox_relay_schedule = var.outbox_relay_schedule
 
-  # Only the daily tenant purge sweep is paused in staging (M27-S23, until S25b); the six M26 billing
-  # jobs run here (the dunning reminders job, UC-139, was held back until the Notification consumer's
-  # subscribe(), M26-S12, created BillingReminderDue's topic). Production pauses every billing job
-  # (its own paused_job_keys) until M26-S39 enables Billing there.
-  paused_job_keys = local.paused_billing_scheduler_jobs
+  # No job is paused in staging: the dunning reminders job (UC-139, M26-S09) was held back until the
+  # Notification consumer's subscribe() (M26-S12) created BillingReminderDue's topic. Production stays
+  # paused (its own paused_job_keys) until M26-S39 enables Billing there.
 }
 
 # Dashboards, alerts & uptime checks as code (M17-S35, narrowed 2026-08-08 —
@@ -502,11 +491,6 @@ module "monitoring" {
   labels      = var.labels
 
   notification_email = var.notification_email
-
-  # The tenant purge sweep is paused in staging until S25b (M27-S23): a paused job never writes its
-  # per-run line, so its "did not run" alert stays disabled until it leaves the list. The operational
-  # purge alerts stay on whatever the list says (manual deletes run while the cron is paused).
-  billing_paused_scheduler_jobs = local.paused_billing_scheduler_jobs
 
   cloud_run_services = {
     backend = { service_name = module.cloudrun_backend.service_name, max_instance_count = var.backend_max_instances }

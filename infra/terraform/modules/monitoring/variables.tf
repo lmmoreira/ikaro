@@ -54,7 +54,7 @@ variable "billing_missing_subscription_failures" {
 }
 
 variable "billing_paused_scheduler_jobs" {
-  description = "Names of the Cloud Scheduler jobs this environment creates paused (the same list the env root passes to modules/scheduler as paused_job_keys; production pauses every billing job until M26-S39, and staging pauses only the tenant purge sweep until M27-S25b). The billing-job-did-not-run alert and the reconcile-failing alert of a job in this list are disabled, so a job paused on purpose never pages; the operational purge alerts stay enabled whatever the list holds. One list, one switch: enabling a job and its alert is a single edit in the env root."
+  description = "Names of the Cloud Scheduler jobs this environment creates paused (the same list the env root passes to modules/scheduler as paused_job_keys; production pauses the six M26 billing jobs until M26-S39). The billing-job-did-not-run alert and the reconcile-failing alert of a job in this list are disabled, so a job paused on purpose never pages; the operational purge alerts stay enabled whatever the list holds. One list, one switch: enabling a job and its alert is a single edit in the env root."
   type        = list(string)
   default     = []
 }

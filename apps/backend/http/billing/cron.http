@@ -43,8 +43,8 @@ X-Internal-Key: {{internalKey}}
 POST {{baseUrl}}/cron/billing-issue-charges
 
 ### Daily purge sweep (UC-132): the seven-day warning, then the erasure request, for suspended tenants
-# Its scheduler job is created paused, so this is the only way to run it until S25b: a deliberate
-# operator action with no rollout flag. Check the eligible tenants (read-only) before publishing.
+# The scheduler job runs it daily at 01:00 BRT; this runs it now. There is no rollout flag, so check the
+# eligible tenants (read-only) before publishing.
 # Read the billing_tenant_purge_run log line (selected, outcomes, failed, selectionFailed).
 POST {{baseUrl}}/cron/billing-tenant-purge
 X-Internal-Key: {{internalKey}}

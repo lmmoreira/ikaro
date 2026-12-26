@@ -48,8 +48,7 @@ locals {
   # The five jobs the "did not run" alert covers. `window` is the job's period plus slack: Cloud
   # Monitoring caps an alerting policy's alignment period at 25 hours, so a daily job gets 25 h.
   # The policy is disabled while the job is in the env root's `paused_job_keys` (production keeps
-  # every billing job paused until M26-S39, staging keeps the tenant purge sweep paused until
-  # M27-S25b), so a job paused on purpose never pages.
+  # every billing job paused until M26-S39), so a job paused on purpose never pages.
   billing_job_alerts = {
     issue = {
       scheduler_job = "ikaro-cron-billing-issue-charges"

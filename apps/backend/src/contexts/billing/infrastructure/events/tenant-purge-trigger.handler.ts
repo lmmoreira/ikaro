@@ -9,7 +9,7 @@ import { CRON_BILLING_TENANT_PURGE_TRIGGER } from './cron-trigger-names.constant
  * The daily `cron-billing-tenant-purge` trigger (UC-132): calls exactly one job and rethrows, so a
  * failed run is nacked and redelivered. The trigger carries no payload and no tenant: the job
  * chooses its own scope from the clock, and a fresh correlation id is minted for the run. Its
- * scheduler job is created paused (M27-S23); a manual trigger is a deliberate operator action.
+ * scheduler job (M27-S23) runs it daily; a manual trigger runs it at once.
  */
 @Injectable()
 export class TenantPurgeTriggerHandler implements OnModuleInit {

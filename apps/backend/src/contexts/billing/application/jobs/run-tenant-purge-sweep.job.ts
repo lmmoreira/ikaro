@@ -33,7 +33,7 @@ export interface RunTenantPurgeSweepJobResult {
  * transaction, through `SweepTenantPurgeUseCase`. One tenant's failure never stops the others: every
  * unit is tried, the run logs its one `billing_tenant_purge_run` line (S23's alerts read it) and then
  * rethrows the first failure, so the trigger message is nacked and redelivered. It has no rollout flag:
- * its scheduler job ships paused (M27-S23) and a manual trigger is a deliberate operator action.
+ * the daily scheduler job (M27-S23) and a manual trigger both run it at once.
  */
 @Injectable()
 export class RunTenantPurgeSweepJob {

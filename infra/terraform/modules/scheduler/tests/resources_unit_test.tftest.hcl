@@ -210,26 +210,6 @@ run "only_jobs_in_paused_job_keys_are_paused" {
   }
 }
 
-run "the_tenant_purge_job_pauses_independently_of_the_other_billing_jobs" {
-  command = plan
-
-  variables {
-    paused_job_keys = ["ikaro-cron-billing-tenant-purge"]
-  }
-
-  assert {
-    condition     = google_cloud_scheduler_job.cron["ikaro-cron-billing-tenant-purge"].paused == true
-    error_message = "The tenant purge job must be created paused when its key is in paused_job_keys (M27-S23: staging and production create it paused)."
-  }
-
-  assert {
-    condition = alltrue([
-      for key, job in google_cloud_scheduler_job.cron : job.paused == false if key != "ikaro-cron-billing-tenant-purge"
-    ])
-    error_message = "Pausing the tenant purge job must leave every other job (the other billing jobs included) running."
-  }
-}
-
 run "the_tenant_purge_job_is_not_paused_when_its_key_is_not_listed" {
   command = plan
 
@@ -239,6 +219,6 @@ run "the_tenant_purge_job_is_not_paused_when_its_key_is_not_listed" {
 
   assert {
     condition     = google_cloud_scheduler_job.cron["ikaro-cron-billing-tenant-purge"].paused == false
-    error_message = "A paused list that omits the tenant purge key must not pause it: the staging and production lists are independent."
+    error_message = "A paused list that omits the tenant purge key must not pause it: the purge sweep runs unless its key is listed."
   }
 }
