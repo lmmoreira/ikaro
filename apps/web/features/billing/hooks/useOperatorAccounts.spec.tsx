@@ -255,7 +255,7 @@ describe('the filter counts while a purge runs', () => {
 
     rerender({ polling: false });
 
-    await waitFor(() => expect(api.getOperatorAccounts.mock.calls.length).toBe(before + 5));
+    await waitFor(() => expect(api.getOperatorAccounts.mock.calls).toHaveLength(before + 5));
   });
 });
 
