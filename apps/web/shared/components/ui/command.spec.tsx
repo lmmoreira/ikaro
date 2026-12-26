@@ -19,12 +19,12 @@ describe('Command', () => {
       <Command>
         <CommandInput placeholder="Buscar..." />
         <CommandList>
-          <CommandEmpty>Nada encontrado.</CommandEmpty>
           <CommandGroup>
             <CommandItem value="Inter">Inter</CommandItem>
             <CommandItem value="Montserrat">Montserrat</CommandItem>
           </CommandGroup>
         </CommandList>
+        <CommandEmpty>Nada encontrado.</CommandEmpty>
       </Command>,
     );
 
@@ -44,11 +44,11 @@ describe('Command', () => {
       <Command>
         <CommandInput placeholder="Buscar..." />
         <CommandList>
-          <CommandEmpty>Nada encontrado.</CommandEmpty>
           <CommandGroup>
             <CommandItem value="Inter">Inter</CommandItem>
           </CommandGroup>
         </CommandList>
+        <CommandEmpty>Nada encontrado.</CommandEmpty>
       </Command>,
     );
 

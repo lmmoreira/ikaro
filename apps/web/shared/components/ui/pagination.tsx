@@ -33,8 +33,8 @@ export function buildPageWindow(current: number, total: number): readonly PageWi
 }
 
 const BASE_CLASS = 'rounded-md border px-3 py-1.5 text-sm';
-const IDLE_CLASS = 'hover:bg-slate-50';
-const CURRENT_CLASS = 'border-blue-600 bg-blue-600 font-semibold text-white';
+const IDLE_CLASS = 'hover:bg-surface-panel';
+const CURRENT_CLASS = 'border-primary bg-primary font-semibold text-primary-foreground';
 const DISABLED_CLASS = 'pointer-events-none opacity-40';
 
 interface PaginationProps {
@@ -79,8 +79,17 @@ function Control({
     className,
   };
   if (hrefFor) {
+    // A disabled end of the bar is an anchor with no `href`: it is neither a tab stop nor a way
+    // to `?page=0`, which `pointer-events-none` alone leaves open to Enter on a focused link.
+    if (disabled) {
+      return (
+        <a role="link" aria-disabled="true" {...common}>
+          {children}
+        </a>
+      );
+    }
     return (
-      <Link href={hrefFor(target)} aria-disabled={disabled} {...common}>
+      <Link href={hrefFor(target)} {...common}>
         {children}
       </Link>
     );
@@ -107,7 +116,7 @@ export function Pagination({
   const wiring = { hrefFor, onPageChange };
 
   return (
-    <nav className="flex items-center justify-center gap-2" aria-label={ariaLabel}>
+    <nav className="flex flex-wrap items-center justify-center gap-2" aria-label={ariaLabel}>
       <Control
         {...wiring}
         target={page - 1}
@@ -119,7 +128,11 @@ export function Pagination({
       </Control>
       {buildPageWindow(page, totalPages).map((entry) =>
         entry.type === 'ellipsis' ? (
-          <span key={entry.key} aria-hidden="true" className="px-1.5 text-sm text-gray-400">
+          <span
+            key={entry.key}
+            aria-hidden="true"
+            className="px-1.5 text-sm text-subtle-foreground"
+          >
             …
           </span>
         ) : (

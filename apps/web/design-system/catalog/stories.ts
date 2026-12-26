@@ -8,7 +8,8 @@ export interface CatalogStory {
   readonly id: string;
   /**
    * The folder the entry's generated HTML lives in, and the file name inside it. A foundation story
-   * (`foundations-colour--default`) has none: it generates no HTML.
+   * (`foundations-colour--default`) has none: it generates no HTML, and neither does a story with
+   * the parameter `catalogHtml: false`.
    */
   readonly folder: string | undefined;
   readonly file: string;
@@ -23,6 +24,7 @@ const modules = import.meta.glob<Parameters<typeof composeStories>[0]>('./entrie
 
 interface ComposedStory {
   readonly id: string;
+  readonly parameters?: { readonly catalogHtml?: boolean };
   (props: Record<string, never>): React.ReactNode;
 }
 
@@ -40,7 +42,12 @@ export function catalogStories(): CatalogStory[] {
         const [group, file] = story.id.split('--');
         return {
           id: story.id,
-          folder: group.startsWith('components-') ? group.replace(/^components-/, '') : undefined,
+          // A story that sets `catalogHtml: false` is shown in the gallery only: its look comes
+          // from a library's own injected stylesheet, which a static copy cannot carry.
+          folder:
+            group.startsWith('components-') && story.parameters?.catalogHtml !== false
+              ? group.replace(/^components-/, '')
+              : undefined,
           file,
           Story: () => story({}),
         };

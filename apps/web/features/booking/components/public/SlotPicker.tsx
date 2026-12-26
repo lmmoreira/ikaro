@@ -11,6 +11,7 @@ import {
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { cn } from '@/shared/utils/cn';
 import { PickerLoadError } from './PickerLoadError';
+import { SlotPickerView, type SlotPickerViewStatus } from './SlotPickerView';
 
 interface SlotPickerProps {
   readonly slug: string;
@@ -80,6 +81,22 @@ export function SlotPicker({
     setRetryCount((c) => c + 1);
   }, []);
 
+  if (variant === 'dashboard') {
+    const slots = result?.date === date ? result.slots : [];
+    return (
+      <SlotPickerView
+        status={getViewStatus(errorDate === date, result?.date === date)}
+        slots={slots}
+        selectedSlot={selectedSlot}
+        onSelectSlot={onSelectSlot}
+        onRetry={handleRetry}
+        noticeStarts={
+          new Set(slots.filter((s) => isWithinNotice(s, noticeMarkerHours)).map((s) => s.startsAt))
+        }
+      />
+    );
+  }
+
   if (errorDate === date) {
     return (
       <PickerLoadError
@@ -96,14 +113,13 @@ export function SlotPicker({
   }
 
   const { slots } = result;
-  const isDashboardVariant = variant === 'dashboard';
 
   if (slots.length === 0) {
     return (
       <output
         data-testid="slot-picker-empty"
         className="flex items-start gap-2.5 border border-amber-300 bg-amber-50 p-3"
-        style={{ borderRadius: isDashboardVariant ? '0.75rem' : 'var(--ba-radius)' }}
+        style={{ borderRadius: 'var(--ba-radius)' }}
       >
         <svg
           width="16"
@@ -139,11 +155,9 @@ export function SlotPicker({
             data-testid="time-slot"
             className={cn(
               'w-full border py-2 text-center text-sm font-medium transition-colors',
-              getSlotButtonClassName(isSelected, isDashboardVariant),
+              getSlotButtonClassName(isSelected),
             )}
-            style={{
-              borderRadius: isDashboardVariant ? '0.75rem' : 'var(--ba-radius)',
-            }}
+            style={{ borderRadius: 'var(--ba-radius)' }}
           >
             {formatTime(new Date(slot.startsAt))}–{formatTime(new Date(slot.appointmentEndsAt))}
             {isWithinNotice(slot, noticeMarkerHours) && (
@@ -166,13 +180,14 @@ function isWithinNotice(slot: AvailableSlot, noticeMarkerHours: number): boolean
   return noticeMarkerHours > 0 && !isSlotBookable(slot.startsAt, new Date(), noticeMarkerHours);
 }
 
-function getSlotButtonClassName(isSelected: boolean, isDashboardVariant: boolean): string {
+function getViewStatus(failed: boolean, loaded: boolean): SlotPickerViewStatus {
+  if (failed) return 'error';
+  return loaded ? 'ready' : 'loading';
+}
+
+function getSlotButtonClassName(isSelected: boolean): string {
   if (isSelected) {
     return 'border-blue-600 bg-blue-600 text-white shadow-[0_1px_2px_rgba(37,99,235,0.18)]';
-  }
-
-  if (isDashboardVariant) {
-    return 'border-blue-200 bg-white text-blue-700 hover:bg-blue-50';
   }
 
   return 'border-[var(--ba-secondary,rgb(191,219,254))] bg-[var(--ba-secondary,rgb(239,246,255))] text-[var(--ba-primary,#1d4ed8)] hover:bg-blue-50';

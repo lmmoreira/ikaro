@@ -72,7 +72,7 @@ export function OperatorDateField({
             : formatDate(utcDateFromISO(value), 'UTC', dateFormat)}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent className="w-auto p-0" align="start" aria-label={t('datePlaceholder')}>
         <Calendar
           mode="single"
           showOutsideDays={false}

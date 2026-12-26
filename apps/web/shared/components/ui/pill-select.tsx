@@ -1,5 +1,7 @@
 'use client';
 
+import { useRef } from 'react';
+
 export interface PillSelectOption<T extends string> {
   readonly value: T;
   readonly label: string;
@@ -43,6 +45,13 @@ function pillButtonClassName(
   return 'border-input bg-background text-foreground hover:border-border-strong';
 }
 
+const ARROW_STEP: Readonly<Record<string, number>> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
 export function PillSelect<T extends string>({
   label,
   value,
@@ -52,6 +61,30 @@ export function PillSelect<T extends string>({
   invalid = false,
   describedBy,
 }: PillSelectProps<T>): React.JSX.Element {
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const enabled = options.filter((option) => !option.disabled);
+  // One tab stop, as a native radio group has: the choice, or the first enabled option when the
+  // choice is none or is disabled.
+  const tabStop = enabled.some((option) => option.value === value) ? value : enabled[0]?.value;
+
+  // Arrow keys move the choice to the next or previous enabled option and wrap around, as native
+  // radios do.
+  function moveWith(event: React.KeyboardEvent, from: number): void {
+    const step = ARROW_STEP[event.key];
+    // Alt+Arrow is the browser's history shortcut, Ctrl/Cmd+Arrow the platform's own: not ours.
+    if (step === undefined || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    for (let offset = 1; offset <= options.length; offset += 1) {
+      const index = (((from + step * offset) % options.length) + options.length) % options.length;
+      if (!options[index].disabled) {
+        event.preventDefault();
+        buttons.current[index]?.focus();
+        onChange(options[index].value);
+        return;
+      }
+    }
+  }
+
   return (
     <div>
       <span className="mb-1.5 block text-sm font-semibold text-foreground">{label}</span>
@@ -62,9 +95,14 @@ export function PillSelect<T extends string>({
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
       >
-        {options.map((option) => (
+        {options.map((option, index) => (
           <button
             key={option.value}
+            ref={(node) => {
+              buttons.current[index] = node;
+            }}
+            tabIndex={option.value === tabStop ? 0 : -1}
+            onKeyDown={(event) => moveWith(event, index)}
             type="button"
             role="radio"
             aria-checked={option.value === value}

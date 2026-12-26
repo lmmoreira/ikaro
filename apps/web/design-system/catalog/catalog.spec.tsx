@@ -68,6 +68,20 @@ const DISPLAY_FILES = [
   'week-day-row',
 ];
 
+const NAVIGATION_FILES = [
+  'tabs',
+  'pagination',
+  'popover',
+  'command',
+  'calendar',
+  'time-picker',
+  'pill-select',
+  'pill-multi-select',
+  'color-picker',
+  'font-picker',
+  'form-action-pane',
+];
+
 describe('the component catalog', () => {
   afterEach(() => cleanup());
 
@@ -173,6 +187,8 @@ describe('the component catalog', () => {
       'file-dropzone',
       // The display primitives (Story 8): every one of them, none draws a raw palette class.
       ...DISPLAY_FILES,
+      // The navigation, overlay and picker primitives (Story 9): every one of them.
+      ...NAVIGATION_FILES,
     ];
 
     it.each(files)('%s draws no raw palette class', (name) => {
@@ -393,6 +409,112 @@ describe('the component catalog', () => {
       expect(screen.getByRole('checkbox', { name: /Fechado — Domingo/ })).toBeChecked();
       expect(container.querySelector('label.min-h-6')).not.toBeNull();
       for (const picker of screen.getAllByRole('combobox')) expect(picker).toBeDisabled();
+    });
+  });
+
+  describe('navigation, overlays and pickers (TD78 Story 9)', () => {
+    const STATES: Record<string, readonly string[]> = {
+      'components-tabs': ['underline', 'segmented', 'disabled-trigger'],
+      'components-pagination': [
+        'first-page',
+        'middle-with-ellipses',
+        'last-page',
+        'as-buttons',
+        'single-page',
+      ],
+      'components-popover': ['closed', 'open'],
+      'components-command': ['items', 'filtered', 'empty'],
+      'components-calendar': ['single', 'range', 'disabled-days'],
+      'components-time-picker': ['twenty-four-hours', 'twelve-hours', 'disabled'],
+      'components-pill-select': ['default', 'disabled-option', 'selected-and-disabled', 'invalid'],
+      'components-pill-multi-select': ['none', 'some', 'invalid'],
+      'components-color-picker': ['valid', 'invalid-hex', 'empty', 'open'],
+      'components-font-picker': ['closed', 'open'],
+      'components-form-action-pane': [
+        'default',
+        'submitting',
+        'with-error-feedback',
+        'with-unsaved-changes-guard',
+      ],
+      'components-availability-carousel': [
+        'days',
+        'selected',
+        'fully-booked',
+        'loading',
+        'load-error',
+      ],
+      'components-slot-picker': [
+        'slots',
+        'selected',
+        'within-notice-dot',
+        'empty',
+        'loading',
+        'load-error',
+      ],
+    };
+
+    it.each(Object.entries(STATES))('%s has a story for each state it names', (group, names) => {
+      const ids = stories.map((candidate) => candidate.id);
+      for (const name of names) expect(ids, `${group}--${name}`).toContain(`${group}--${name}`);
+    });
+
+    it('covers each of the eleven components and both picker views in an entry', () => {
+      const covered = new Set(
+        Object.values(
+          import.meta.glob<{ entry: { codePaths: readonly string[] } }>('./entries/*.entry.ts', {
+            eager: true,
+          }),
+        ).flatMap((module) => module.entry.codePaths),
+      );
+      for (const name of NAVIGATION_FILES) {
+        expect(covered, name).toContain(`apps/web/shared/components/ui/${name}.tsx`);
+      }
+      expect(covered).toContain(
+        'apps/web/features/booking/components/public/AvailabilityCarouselView.tsx',
+      );
+      expect(covered).toContain('apps/web/features/booking/components/public/SlotPickerView.tsx');
+    });
+
+    it('shows the open popover, font list and colour picker with their content', () => {
+      const popover = story('components-popover--open');
+      render(<popover.Story />);
+      expect(screen.getByText(/Escolha o tipo de agendamento/)).toBeInTheDocument();
+      cleanup();
+      const font = story('components-font-picker--open');
+      render(<font.Story />);
+      expect(screen.getAllByTestId('font-picker-option')).toHaveLength(3);
+      cleanup();
+      const colour = story('components-color-picker--open');
+      const { baseElement } = render(<colour.Story />);
+      expect(baseElement.querySelector('.react-colorful')).not.toBeNull();
+    });
+
+    it('filters the command list and shows the empty message', () => {
+      const filtered = story('components-command--filtered');
+      render(<filtered.Story />);
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Lavagem simples',
+        'Lavagem completa',
+      ]);
+      cleanup();
+      const empty = story('components-command--empty');
+      render(<empty.Story />);
+      expect(screen.getByText('Nenhum serviço encontrado.')).toBeInTheDocument();
+    });
+
+    it('pins the calendar to a fixed month so the HTML never follows the clock', () => {
+      const single = story('components-calendar--single');
+      const { container } = render(<single.Story />);
+      expect(screen.getByRole('grid', { name: /2026/ })).toBeInTheDocument();
+      expect(container.querySelector('[data-day="2026-01-15"]')).not.toBeNull();
+      expect(container.querySelector('[data-day="2026-01-31"]')).not.toBeNull();
+    });
+
+    it('renders a single page as nothing but its note', () => {
+      const single = story('components-pagination--single-page');
+      render(<single.Story />);
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+      expect(screen.getByText(/Uma única página/)).toBeInTheDocument();
     });
   });
 

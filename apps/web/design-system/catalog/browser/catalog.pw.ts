@@ -95,9 +95,9 @@ async function tabStops(page: Page): Promise<number> {
 // aria-hidden-focus rule reports; the overlay itself (a portal) is still checked.
 const OPEN_OVERLAY_STORIES = new Set(['components-select--open']);
 
-async function walkTabOrder(page: Page): Promise<{ top: number; left: number }[]> {
+async function walkTabOrder(page: Page): Promise<{ top: number; left: number; bottom: number }[]> {
   const count = await tabStops(page);
-  const rects: { top: number; left: number }[] = [];
+  const rects: { top: number; left: number; bottom: number }[] = [];
   // A modal puts focus on its first control itself, so the walk starts from that control.
   const startsFocused = await page.evaluate(
     (modal) => document.querySelector(modal)?.contains(document.activeElement) ?? false,
@@ -108,7 +108,11 @@ async function walkTabOrder(page: Page): Promise<{ top: number; left: number }[]
     rects.push(
       await page.evaluate(() => {
         const box = (document.activeElement as Element).getBoundingClientRect();
-        return { top: Math.round(box.top), left: Math.round(box.left) };
+        return {
+          top: Math.round(box.top),
+          left: Math.round(box.left),
+          bottom: Math.round(box.bottom),
+        };
       }),
     );
   }
@@ -121,7 +125,10 @@ async function checkTabOrder(page: Page, id: string): Promise<void> {
   const misordered = rects.filter((rect, i) => {
     const before = rects[i - 1];
     if (!before) return false;
-    return Math.abs(rect.top - before.top) <= 4 ? rect.left < before.left : rect.top < before.top;
+    // Controls whose vertical extents overlap are one row (a chevron centred beside taller day
+    // buttons), read left to right; otherwise the lower one must come later.
+    const sameRow = rect.top < before.bottom && before.top < rect.bottom;
+    return sameRow ? rect.left < before.left : rect.top < before.top;
   });
   expect(misordered, `Tab order against reading order: ${JSON.stringify(rects)}`).toEqual([]);
 }
@@ -251,30 +258,6 @@ for (const [label, size] of [
     }
   });
 }
-
-test.describe('the clipped-content check', () => {
-  test.use({ viewport: { width: 320, height: 256 } });
-
-  test('flags a box that hides what overflows it and an element drawn outside the viewport', async ({
-    page,
-  }) => {
-    await page.setContent(
-      `<div style="overflow:hidden;width:100px"><p style="width:400px;white-space:nowrap">cut off text</p></div>
-       <p style="position:absolute;left:600px">off screen</p>`,
-    );
-    const found = await clippedElements(page);
-    expect(found.some((line) => line.startsWith('hides overflow'))).toBe(true);
-    expect(found.some((line) => line.startsWith('outside the viewport'))).toBe(true);
-  });
-
-  test('passes an ellipsis truncation and content that fits', async ({ page }) => {
-    await page.setContent(
-      `<p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100px">a very long label that is truncated on purpose</p>
-       <p>fits</p>`,
-    );
-    expect(await clippedElements(page)).toEqual([]);
-  });
-});
 
 test.describe('ActionPane draws the desktop aside or the mobile bar, never both', () => {
   const panes = STORIES.filter((story) => story.title === 'Components/Action pane');

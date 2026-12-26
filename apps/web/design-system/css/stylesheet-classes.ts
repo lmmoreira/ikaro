@@ -9,8 +9,10 @@ export function classesInStylesheet(css: string): Set<string> {
   return names;
 }
 
-// Classes that carry no rule on purpose: Tailwind marker classes and the icon library's own names.
-export const UNSTYLED_BY_DESIGN = /^(group|peer|lucide(-[a-z0-9-]+)?)$/;
+// Classes that carry no rule on purpose: Tailwind marker classes, the icon library's own names and
+// react-day-picker's hook classes (`rdp-weeks`, `rdp-range_start`): the app styles the grid through
+// its `classNames` map, so a hook the map does not name stays as a bare marker.
+export const UNSTYLED_BY_DESIGN = /^(group|peer|lucide(-[a-z0-9-]+)?|rdp-[a-z_]+)$/;
 
 // The classes of `html` that the stylesheet does not define: an element carrying one renders without
 // the rule its author meant.

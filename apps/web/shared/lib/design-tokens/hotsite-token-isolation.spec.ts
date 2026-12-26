@@ -93,7 +93,9 @@ const ALLOWED_UI_IMPORTS: Record<string, readonly string[]> = {
     'time-picker',
   ],
   'features/booking/components/public/PickerLoadError.tsx': ['feedback-message'],
-  'features/booking/components/public/AvailabilityCarousel.tsx': ['feedback-message'],
+  // The dashboard-only views of the two pickers (TD78 Story 9); the hotsite containers do not use it.
+  'features/booking/components/public/AvailabilityCarouselView.tsx': ['feedback-message'],
+  'features/booking/components/public/SlotPickerView.tsx': ['feedback-message'],
 };
 
 const files = BRANDED_ROOTS.flatMap(sourceFiles);

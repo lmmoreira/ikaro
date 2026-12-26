@@ -22,9 +22,17 @@ export async function clippedElements(page: Page): Promise<string[]> {
       ) {
         clipped.push(`hides overflow: ${label}`);
       }
+      // What sits inside a horizontal scroller and beyond its edge is reached by scrolling it, so it
+      // is not lost; the scroller itself is still held to the viewport.
+      const inScroller = ((): boolean => {
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+          if (['auto', 'scroll'].includes(getComputedStyle(parent).overflowX)) return true;
+        }
+        return false;
+      })();
       const box = element.getBoundingClientRect();
       const drawn = box.width > 0 && box.height > 0 && style.position !== 'fixed';
-      if (drawn && (box.right > viewportWidth + 1 || box.left < -1)) {
+      if (drawn && !inScroller && (box.right > viewportWidth + 1 || box.left < -1)) {
         clipped.push(`outside the viewport: ${label}`);
       }
     }

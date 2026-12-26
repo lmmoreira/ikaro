@@ -7,17 +7,6 @@
     "apps/web/shared/components/hotsite/branded-muted-text.tsx",
     "apps/web/shared/components/hotsite/branded-panel.tsx",
     "apps/web/shared/components/hotsite/branded-select.tsx",
-    "apps/web/shared/components/hotsite/branded-textarea.tsx",
-    "apps/web/shared/components/ui/calendar.tsx",
-    "apps/web/shared/components/ui/color-picker.tsx",
-    "apps/web/shared/components/ui/command.tsx",
-    "apps/web/shared/components/ui/font-picker.tsx",
-    "apps/web/shared/components/ui/form-action-pane.tsx",
-    "apps/web/shared/components/ui/pagination.tsx",
-    "apps/web/shared/components/ui/pill-multi-select.tsx",
-    "apps/web/shared/components/ui/pill-select.tsx",
-    "apps/web/shared/components/ui/popover.tsx",
-    "apps/web/shared/components/ui/tabs.tsx",
-    "apps/web/shared/components/ui/time-picker.tsx"
+    "apps/web/shared/components/hotsite/branded-textarea.tsx"
   ]
 }
