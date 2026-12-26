@@ -3,6 +3,8 @@ import type {
   BillingOperatorAdjustAppliedResponse,
   BillingOperatorAdjustPreviewResponse,
   BillingOperatorPricesResponse,
+  BillingOperatorPurgeRequestedResponse,
+  BillingOperatorPurgeRetryResponse,
   BillingOperatorPutPriceResponse,
   BillingOperatorScheduleAppliedResponse,
   BillingOperatorSchedulePreviewResponse,
@@ -61,6 +63,37 @@ export async function writeOperatorAccount(
   }
   const body = action === 'grace' ? { reason, graceUntil } : { reason };
   const res = await bffClient.post<BillingOperatorStateResponse>(url, body);
+  return res.data;
+}
+
+export interface OperatorDeleteRequest {
+  readonly tenantId: string;
+  readonly reason: string;
+  // The typed slug, re-checked by the server (UC-147): never the tenant's own value filled in by us.
+  readonly confirmSlug: string;
+}
+
+// UC-147: asks for the erase of a suspended tenant. 202: the purge job was requested.
+export async function deleteOperatorAccount({
+  tenantId,
+  reason,
+  confirmSlug,
+}: OperatorDeleteRequest): Promise<BillingOperatorPurgeRequestedResponse> {
+  const res = await bffClient.post<BillingOperatorPurgeRequestedResponse>(
+    `${BASE}/accounts/${encodeURIComponent(tenantId)}/delete`,
+    { reason, confirmSlug },
+  );
+  return res.data;
+}
+
+// UC-149: resumes a failed or stalled purge. No body: the backend re-checks the job under its lock.
+export async function retryOperatorPurge(
+  tenantId: string,
+): Promise<BillingOperatorPurgeRetryResponse> {
+  const res = await bffClient.post<BillingOperatorPurgeRetryResponse>(
+    `${BASE}/accounts/${encodeURIComponent(tenantId)}/purge/retry`,
+    {},
+  );
   return res.data;
 }
 

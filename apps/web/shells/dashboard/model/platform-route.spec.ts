@@ -13,12 +13,28 @@ describe('matchPlatformRoute', () => {
     expect(matchPlatformRoute('/dashboard/platform/prices/')).toEqual({ kind: 'prices' });
   });
 
-  it.each(['suspend', 'unsuspend', 'grace', 'exempt'] as const)('reads the %s page', (action) => {
-    expect(matchPlatformRoute(`/dashboard/platform/accounts/${TENANT}/${action}`)).toEqual({
+  it.each(['suspend', 'unsuspend', 'grace', 'exempt', 'delete', 'purge'] as const)(
+    'reads the %s page',
+    (action) => {
+      expect(matchPlatformRoute(`/dashboard/platform/accounts/${TENANT}/${action}`)).toEqual({
+        kind: 'accountAction',
+        tenantId: TENANT,
+        action,
+      });
+    },
+  );
+
+  it('reads the purge page of a real URL with its job parameter by the pathname alone', () => {
+    const url = new URL(`https://app.test/dashboard/platform/accounts/${TENANT}/purge?job=job-1`);
+    expect(matchPlatformRoute(url.pathname)).toEqual({
       kind: 'accountAction',
       tenantId: TENANT,
-      action,
+      action: 'purge',
     });
+  });
+
+  it.each(['delete', 'purge'] as const)('hides the bottom bar on the %s page', (action) => {
+    expect(isPlatformDrillDownRoute(`/dashboard/platform/accounts/${TENANT}/${action}`)).toBe(true);
   });
 
   it.each(['adjust', 'new'] as const)('reads the bulk %s page', (action) => {
@@ -38,7 +54,7 @@ describe('matchPlatformRoute', () => {
   it.each([
     '/dashboard/platform',
     '/dashboard/platform/accounts/' + TENANT,
-    `/dashboard/platform/accounts/${TENANT}/delete`,
+    `/dashboard/platform/accounts/${TENANT}/restore`,
     '/dashboard/platform/prices/HOTSITE/BR/STANDARD',
     '/dashboard/platform/prices/HOTSITE/BR/schedule',
     '/dashboard/platform-other/accounts',

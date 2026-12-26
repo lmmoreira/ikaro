@@ -50,6 +50,8 @@ import type { BillingSuspensionReason } from './billing-suspension';
 
 export { BILLING_SUSPENSION_REASONS } from './billing-suspension';
 export type { BillingSuspensionReason } from './billing-suspension';
+export { PURGE_PARTICIPANTS } from './purge-participants';
+export type { PurgeParticipant } from './purge-participants';
 export type BillingChargeKind = 'PERIOD' | 'RECOVERY';
 export type BillingChargeStatus =
   'PENDING' | 'PAID' | 'OVERDUE' | 'FAILED' | 'CANCELED' | 'REFUNDED' | 'CHARGEBACK';

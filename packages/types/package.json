@@ -22,6 +22,9 @@
       "protocol/billing-suspension": [
         "dist/protocol/billing-suspension.d.ts"
       ],
+      "protocol/purge-participants": [
+        "dist/protocol/purge-participants.d.ts"
+      ],
       "testing/hotsite-module-contract": [
         "dist/testing/hotsite-module-contract.d.ts"
       ]
@@ -52,6 +55,11 @@
       "import": "./dist/protocol/billing-suspension.js",
       "require": "./dist/protocol/billing-suspension.js",
       "types": "./dist/protocol/billing-suspension.d.ts"
+    },
+    "./protocol/purge-participants": {
+      "import": "./dist/protocol/purge-participants.js",
+      "require": "./dist/protocol/purge-participants.js",
+      "types": "./dist/protocol/purge-participants.d.ts"
     },
     "./testing/hotsite-module-contract": {
       "import": "./dist/testing/hotsite-module-contract.js",

@@ -24,7 +24,7 @@
 - **LGPD data-subject erasure response time** the runbook promises — owner (S23 runbook; M17-S51).
 - **PROVIDER retry count N** — resolved at M27-S11 discovery: 5 complete passes of 2, 4, 8 and 16 s, code constants (no env vars).
 - **Batch size and time budget** — tune with the largest staging tenant in the S25 drill (decided at M27-S06 discovery: no staging tenant can be measured before all nine participants exist).
-- **Operator accounts list**: the active-row "Isentar" action, copying the shipped shell (sidebar, bottom-nav) and the filter chips, pagination and `.acc-cols` grid into the new screens are recorded in `journeys/platform/accounts.md` and decided at story discovery (S19).
+- **Operator accounts list** — resolved at M27-S19 discovery: the active row keeps "Isentar", the screens use the shipped shell and the built flex row (not an `.acc-cols` grid), with the filter chips inside the card header and the pagination bar; recorded in `journeys/platform/accounts.md`.
 - **Whether an operator may delete an exempt tenant** (UC-147 allows it today) now that a purge needs 24 hours of suspension: this plan assumes the exemption is removed and the tenant suspended first, with no exempt shortcut. Confirmed by the owner on 2026-12-15.
 - **The discard as a suspension** (S16b, S22): decided by the owner on 2026-12-15 (re-plan below). Who may undo a discard during its first 24 hours, and whether the suspension notifies anyone for a never-paid trial, are decided at S16b discovery.
 - **Tables created outside a `CREATE TABLE` migration statement**: compare the data map against a schema dump (S06 adds a per-schema completeness guard; S13 owns the final check).

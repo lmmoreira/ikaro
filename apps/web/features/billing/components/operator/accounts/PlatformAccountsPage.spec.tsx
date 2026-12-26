@@ -207,24 +207,25 @@ describe('PlatformAccountsPage', () => {
     expect(screen.queryAllByTestId('account-action')).toHaveLength(0);
   });
 
-  it('shows what an action just did, carried in the URL', async () => {
-    search.value = 'done=suspend&name=Lavacar%20BeloAuto';
-    answer({ pages: { 'ALL:0': makeOperatorAccountsPage([makeOperatorAccount()]) } });
-    render();
-
-    expect(await screen.findByTestId('accounts-done')).toHaveTextContent(
+  it.each([
+    [
+      'done=suspend&name=Lavacar%20BeloAuto',
       'Lavacar BeloAuto foi suspensa. O motivo ficou registrado com o seu nome.',
-    );
-  });
-
-  it('prints the extended grace date from the URL', async () => {
-    search.value = 'done=grace&name=Brilho&until=2026-12-24T02%3A59%3A59.000Z';
+    ],
+    [
+      'done=delete&name=Garage%20Lux',
+      'A exclusão de Garage Lux foi solicitada. Acompanhe o andamento na lista.',
+    ],
+    [
+      'done=grace&name=Brilho&until=2026-12-24T02%3A59%3A59.000Z',
+      'Brilho tem carência até 23/12/2026.',
+    ],
+  ])('shows what an action just did, carried in the URL (%s)', async (url, text) => {
+    search.value = url;
     answer({ pages: { 'ALL:0': makeOperatorAccountsPage([makeOperatorAccount()]) } });
     render();
 
-    expect(await screen.findByTestId('accounts-done')).toHaveTextContent(
-      'Brilho tem carência até 23/12/2026.',
-    );
+    expect(await screen.findByTestId('accounts-done')).toHaveTextContent(text);
   });
 
   it("prints the grace day in Brasília whatever the owner's own time zone is", async () => {

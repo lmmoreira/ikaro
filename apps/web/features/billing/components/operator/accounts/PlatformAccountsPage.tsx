@@ -19,11 +19,12 @@ import {
 } from '../../../hooks/useOperatorAccounts';
 import { GRACE_TIMEZONE } from '../../../model/account-actions';
 import { createBillingFormatters } from '../../../model/billing-format';
+import { isPurgeJobInFlight } from '../../../model/purge-job-state';
 import { AccountRow } from './AccountRow';
 
 type Filter = 'ALL' | TenantAccessStatus;
 
-const DONE_ACTIONS = ['suspend', 'unsuspend', 'grace', 'exempt', 'clearExempt'] as const;
+const DONE_ACTIONS = ['suspend', 'unsuspend', 'grace', 'exempt', 'clearExempt', 'delete'] as const;
 type DoneAction = (typeof DONE_ACTIONS)[number];
 
 function isDoneAction(value: string | null): value is DoneAction {
@@ -78,10 +79,12 @@ export function PlatformAccountsPage(): React.JSX.Element {
   const { tenantId: ownTenantId } = useTenant();
   const [filter, setFilter] = useState<Filter>('ALL');
   const [page, setPage] = useState(1);
-  const counts = useOperatorAccountCounts();
   const query = useOperatorAccounts(
     filter === 'ALL' ? undefined : filter,
     (page - 1) * OPERATOR_ACCOUNTS_PAGE_SIZE,
+  );
+  const counts = useOperatorAccountCounts(
+    query.data?.items.some((item) => isPurgeJobInFlight(item.purgeJob)) ?? false,
   );
 
   const choose = (next: Filter): void => {
