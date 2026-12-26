@@ -36,6 +36,7 @@ export function AvailabilityCalendar({
   const locale = useLocale();
   const {
     month,
+    today,
     startMonth,
     endMonth,
     selected,
@@ -79,6 +80,7 @@ export function AvailabilityCalendar({
         mode="single"
         locale={resolveDayPickerLocale(locale)}
         month={month}
+        today={today}
         onMonthChange={handleMonthChange}
         startMonth={startMonth}
         endMonth={endMonth}

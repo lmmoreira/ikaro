@@ -261,6 +261,8 @@ export function useAvailabilityCalendarState(params: UseAvailabilityCalendarStat
 
   return {
     month,
+    // The tenant's calendar day, so the "today" ring never follows the viewer's own clock.
+    today: localDateFromISO(todayIso),
     startMonth: startOfMonth(localDateFromISO(todayIso)),
     endMonth: localDateFromISO(maxDateIso),
     selected: selectedDate ? localDateFromISO(selectedDate) : undefined,
