@@ -23,10 +23,12 @@ The flow was designed for car washes (UC-001 step 8 and UC-002 step 5 say "car p
 4. Story 1 ships first: the wording fix, plus the fix for typed details being reverted when an upload finishes.
 5. In public booking, the customer cannot continue while a photo is uploading (Story 2).
 6. Information-request replies, guest and logged-in, cannot be submitted while a photo is uploading (Story 2).
+7. The same upload bugs on other screens are fixed too (Story 3).
 
 ```mermaid
 graph TD
   S1[Story 1: wording and reverted details] --> S2[Story 2: per-service option]
+  S3[Story 3: upload bugs on other screens]
 ```
 
 ### Story 1 — Neutral photo wording; an upload no longer reverts typed details
@@ -86,7 +88,7 @@ Add `requestsCustomerPhotos: boolean` (default `false`) to `Service`, editable o
 - The public mapper `toPublicServiceResponse` and the BFF zod schemas name fields explicitly; a missed field is dropped silently.
 - `Service.update()` already takes six positional parameters; discovery decides whether to add a seventh or pass an input object.
 - Uploaded paths are kept in `personalInfo.photoFilePaths` and survive a service change. The guest and authenticated payload builders must omit them when no selected service asks.
-- Every photo that will be sent must be visible and removable on the personal-details step. Today it is not: `BookingForm.tsx` mounts the step only while it is current, and `PhotoUpload.tsx` keeps its previews and remove buttons in local state, so after going back and returning the paths are still sent but nothing is shown. Story 2 fixes this; discovery picks the mechanism. This includes a photo removed while another is still uploading: today the upload loop writes its own list back, so the removed path returns with no preview.
+- Every photo that will be sent must be visible and removable on the personal-details step. Today it is not: `BookingForm.tsx` mounts the step only while it is current, and `PhotoUpload.tsx` keeps its previews and remove buttons in local state, so after going back and returning the paths are still sent but nothing is shown. Story 2 fixes this; discovery picks the mechanism. This includes a photo removed while another is still uploading: today the upload loop writes its own list back, so the removed path returns with no preview. The same cause drops photos when a second selection starts before the first finishes: each selection writes back its own list.
 - The backend keeps accepting `beforeServicePhotoUrls` as today. Rejecting them would fail the booking of a page opened before the manager turned the option off.
 - `SESSION` services get no toggle and keep `false`. Hide it on create and on edit: today the pickup toggle is hidden on create only (`ServiceEditDetailsTab.tsx` never passes `hidePickupToggle`), so copying pickup is not enough. The backend does not force the value, as for pickup; public booking does not offer `SESSION` services.
 - While any photo is uploading, the personal-details step cannot be advanced, and the step says why. This still holds after going back and returning. A failed upload does not block.
@@ -127,6 +129,7 @@ Add `requestsCustomerPhotos: boolean` (default `false`) to `Service`, editable o
   - [ ] BFF: create and update schemas pass the field through; `toPublicServiceResponse` and `toStaffServiceResponse` return it
   - [ ] Service create sends it and edit can turn it off; `SESSION` shows no toggle on either; toggling only it marks the create form dirty
   - [ ] Removing a photo while another uploads does not bring it back
+  - [ ] A second selection made during an upload keeps both sets of photos
   - [ ] Next does not advance during an upload, including after back and return; it advances once the upload finishes or fails
   - [ ] The logged-in `InfoSubmitForm` still shows the upload
   - [ ] `SubmitInfoForm` and `InfoSubmitForm`: no submit while an upload is pending; it submits once the upload finishes or fails
@@ -141,5 +144,47 @@ Add `requestsCustomerPhotos: boolean` (default `false`) to `Service`, editable o
 - E2E:
   - [ ] Manager turns the option on; public booking shows the upload for that service and not for another
   - [ ] `guest-submit-info.spec.ts` still uploads on the information reply
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 3 — Uploads on other screens no longer undo changes or get left out
+
+**Agent:** frontend-ts
+**Complexity:** M
+**Docs to load:** `docs/ENGINEERING_RULES_FRONTEND.md`; `docs/ENGINEERING_RULES_TESTING.md`
+**Dependencies:** none
+**Pattern:** plain composition — no named pattern applies
+
+**Discovered:** 2026-12-26, by reading every component that uploads a file, while drafting this TD
+**Root cause:** an upload that finishes writes back the list as it was when it started: `CustomerPhotoUpload.tsx` and `AfterServicePhotoUpload.tsx` build `let filePaths = [...value]`; `GalleryImageManager.tsx` calls `onChange([...images, newImage])` with the `images` of that render.
+
+**Description:**
+- Logged-in information reply and staff after-service photos: removing a photo while another uploads brings it back, and a second selection made during an upload can drop the first one's photos.
+- Staff booking completion: `MarkCompleteActionRail.tsx` disables the button only while submitting, so a photo still uploading is left out. Block completion while uploading and say why (`MarkCompleteBookingPage.tsx` already tracks `photoUploading`).
+- Hotsite gallery editor: a finished upload undoes captions typed and images removed while it ran. A removed image's file is already deleted, so the gallery gets a broken image.
+
+The other single-file upload (`SingleImageUploadField.tsx`) writes only its own path and is not affected. Each list must be updated from its current value.
+
+**Backend use case steps / Backend HTTP surface / BFF endpoint spec / Prototype references:** none
+**New migration / i18n keys / env vars / feature flags:** the "wait for the upload" message for staff completion, both locales
+
+**Files to create/modify:**
+- `apps/web/features/customer/components/my-account/CustomerPhotoUpload.tsx` and its spec
+- `apps/web/features/booking/components/dashboard/bookings/mark-complete/{AfterServicePhotoUpload,MarkCompleteBookingPage,MarkCompleteActionRail}.tsx` and their specs
+- `apps/web/features/platform/components/hotsite/modules/GalleryImageManager.tsx` and its spec
+- `packages/i18n/locales/{pt-BR,en}/web.json`
+
+**Acceptance criteria — product:**
+- [ ] A removed photo or image does not come back, and no selected photo is silently dropped
+- [ ] Captions typed during a gallery upload are kept
+- [ ] Staff cannot complete a booking while a photo is uploading, and are told why
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] CustomerPhotoUpload and AfterServicePhotoUpload: remove during an upload; second selection during an upload
+  - [ ] GalleryImageManager: remove and edit a caption during an upload
+  - [ ] MarkComplete: no completion while an upload is pending
+- E2E:
+  - [ ] none — covered by unit tests
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
