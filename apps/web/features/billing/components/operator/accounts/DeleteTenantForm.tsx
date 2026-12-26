@@ -111,6 +111,7 @@ export function DeleteTenantForm({
           <div>
             <Label htmlFor="operator-reason">{t('reason.label')}</Label>
             <Textarea
+              aria-required="true"
               id="operator-reason"
               value={reason}
               maxLength={REASON_MAX}

@@ -199,14 +199,18 @@ describe('PurgeJobPanel, retrying', () => {
     expect(feedback).toHaveTextContent('Esta assinatura foi alterada');
   });
 
-  it('does not report a restart when the refresh after the 202 fails: the old job stays', async () => {
+  it('keeps the old job and says the refresh failed when the read after the 202 rejects', async () => {
     renderPanel(job({ status: 'FAILED', failedParticipant: 'BOOKING' }));
     const user = userEvent.setup();
-    await user.click(await screen.findByTestId('purge-retry'));
-    await screen.findByTestId('purge-feedback');
+    await screen.findByTestId('purge-retry');
+    api.getOperatorAccounts.mockRejectedValue(new Error('network'));
+    await user.click(screen.getByTestId('purge-retry'));
 
+    const notice = await screen.findByTestId('purge-refresh-error');
+    expect(notice).toHaveTextContent('Não foi possível carregar a conta');
+    expect(screen.queryByTestId('purge-feedback')).not.toBeInTheDocument();
     expect(screen.getByTestId('topbar-badge')).not.toHaveTextContent('Excluindo');
-    await waitFor(() => expect(api.getOperatorAccounts).toHaveBeenCalled());
+    expect(screen.getByTestId('purge-retry')).toBeInTheDocument();
   });
 });
 

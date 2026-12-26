@@ -217,6 +217,48 @@ describe('polling the list while a purge runs', () => {
   });
 });
 
+describe('the filter counts while a purge runs', () => {
+  const countsPage = { items: [], pagination: { limit: 1, offset: 0, total: 4, hasMore: false } };
+
+  it('read again every 5 s only while told a purge is in flight', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.getOperatorAccounts.mockResolvedValue(countsPage);
+    const { result } = renderHook(() => useOperatorAccountCounts(true), { wrapper });
+    await waitFor(() => expect(result.current.ALL).toBe(4));
+    const first = api.getOperatorAccounts.mock.calls.length;
+
+    await act(() => vi.advanceTimersByTimeAsync(PURGE_POLL_INTERVAL_MS + 100));
+
+    expect(api.getOperatorAccounts.mock.calls.length).toBeGreaterThan(first);
+  });
+
+  it('NEGATIVE: do not poll when no purge is in flight', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.getOperatorAccounts.mockResolvedValue(countsPage);
+    const { result } = renderHook(() => useOperatorAccountCounts(false), { wrapper });
+    await waitFor(() => expect(result.current.ALL).toBe(4));
+    const first = api.getOperatorAccounts.mock.calls.length;
+
+    await act(() => vi.advanceTimersByTimeAsync(PURGE_POLL_INTERVAL_MS * 3));
+
+    expect(api.getOperatorAccounts).toHaveBeenCalledTimes(first);
+  });
+
+  it('read once more when the last in-flight purge ends, so the totals it changed settle', async () => {
+    api.getOperatorAccounts.mockResolvedValue(countsPage);
+    const { result, rerender } = renderHook(
+      ({ polling }: { readonly polling: boolean }) => useOperatorAccountCounts(polling),
+      { wrapper, initialProps: { polling: true } },
+    );
+    await waitFor(() => expect(result.current.ALL).toBe(4));
+    const before = api.getOperatorAccounts.mock.calls.length;
+
+    rerender({ polling: false });
+
+    await waitFor(() => expect(api.getOperatorAccounts.mock.calls.length).toBe(before + 5));
+  });
+});
+
 describe('usePurgeJobProgress', () => {
   it('polls while the named job runs, and stops once it completes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

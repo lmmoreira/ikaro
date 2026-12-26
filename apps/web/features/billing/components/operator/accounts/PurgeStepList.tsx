@@ -5,6 +5,14 @@ import { purgeStepRows } from '../../../model/purge-steps';
 // The nine steps of a purge job (UC-132, UC-149) in the order the page explains: the eight non-root
 // participants, then the root step (Plataforma) that runs last. A participant this build does not know
 // is shown by its raw code rather than dropped.
+function stepStateOf(row: {
+  readonly recorded: boolean;
+  readonly failed: boolean;
+}): 'done' | 'failed' | 'pending' {
+  if (row.recorded) return 'done';
+  return row.failed ? 'failed' : 'pending';
+}
+
 export function PurgeStepList({
   job,
 }: Readonly<{ job: BillingOperatorPurgeJobDto }>): React.JSX.Element {
@@ -12,7 +20,7 @@ export function PurgeStepList({
   return (
     <ul className="divide-y divide-border text-sm" data-testid="purge-steps">
       {purgeStepRows(job).map((row) => {
-        const state = row.recorded ? 'done' : row.failed ? 'failed' : 'pending';
+        const state = stepStateOf(row);
         return (
           <li
             key={row.participant}

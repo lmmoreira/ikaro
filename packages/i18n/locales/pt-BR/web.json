@@ -4013,7 +4013,7 @@
               "audit": "O registro desta exclusão na auditoria",
               "provider": "O cadastro do cliente no provedor de pagamento (obrigação fiscal)"
             },
-            "release": "O endereço @{slug} fica livre para outro cadastro assim que a exclusão terminar. Cobranças em aberto no provedor serão canceladas. Cópias de segurança e arquivos na lixeira do armazenamento podem permanecer por até 7 dias.",
+            "release": "O endereço @{slug} fica livre para outro cadastro assim que a exclusão terminar. Tentaremos cancelar as cobranças em aberto no provedor; se alguma não for cancelada, a página de andamento avisa e o cancelamento fica manual. Cópias de segurança e arquivos na lixeira do armazenamento podem permanecer por até 7 dias.",
             "slugLabel": "Confirme digitando o endereço",
             "slugPrompt": "Digite {slug} para confirmar",
             "slugHint": "O botão é liberado quando o texto é igual ao endereço da conta.",

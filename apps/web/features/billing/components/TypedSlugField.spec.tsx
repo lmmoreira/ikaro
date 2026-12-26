@@ -38,6 +38,12 @@ describe('TypedSlugField', () => {
     expect(screen.getByTestId('x-slug')).toHaveAttribute('id', 'x-slug');
   });
 
+  it('tells assistive technology the field is required', () => {
+    renderField();
+
+    expect(screen.getByTestId('x-slug')).toHaveAttribute('aria-required', 'true');
+  });
+
   it.each([
     ['idle', { disabled: false, mismatch: false }, 'x-slug-hint'],
     ['mismatch', { value: 'g', disabled: false, mismatch: true }, 'x-slug-error'],

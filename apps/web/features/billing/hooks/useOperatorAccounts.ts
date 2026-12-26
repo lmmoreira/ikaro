@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   keepPreviousData,
   queryOptions,
@@ -60,18 +61,27 @@ export const ACCOUNT_FILTERS = ['TRIALING', 'ACTIVE', 'PAST_DUE', 'SUSPENDED'] a
 
 // The count on each filter chip: the total of a one-row page per status (the list has no counts of its
 // own), plus the unfiltered total. Five small reads, refreshed with the list after a write.
-export function useOperatorAccountCounts(): Readonly<
-  Record<'ALL' | TenantAccessStatus, number | undefined>
-> {
+export function useOperatorAccountCounts(
+  polling = false,
+): Readonly<Record<'ALL' | TenantAccessStatus, number | undefined>> {
   const { tenantId } = useTenant();
   const results = useQueries({
     queries: [undefined, ...ACCOUNT_FILTERS].map((status) => ({
       queryKey: ['billing', 'operator', 'accounts', tenantId, 'count', status ?? 'all'],
       queryFn: () => getOperatorAccounts({ status, limit: 1, offset: 0 }),
       staleTime: 0,
+      // Follows the list while a purge is in flight: the one that finishes leaves every total.
+      refetchInterval: polling ? PURGE_POLL_INTERVAL_MS : false,
       select: (data: { pagination: { total: number } }) => data.pagination.total,
     })),
   });
+  // The interval stops with the last in-flight job, so one read more settles the totals it just changed.
+  const wasPolling = useRef(polling);
+  useEffect(() => {
+    if (wasPolling.current && !polling) results.forEach((r) => void r.refetch());
+    wasPolling.current = polling;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `results` is a new array every render
+  }, [polling]);
   const [all, trialing, active, pastDue, suspended] = results.map((r) => r.data);
   return {
     ALL: all,

@@ -49,6 +49,7 @@ export function TypedSlugField({
       <Label htmlFor={id}>{title}</Label>
       <p className="mb-1.5 text-sm text-gray-700">{prompt}</p>
       <Input
+        aria-required="true"
         id={id}
         data-testid={id}
         value={value}

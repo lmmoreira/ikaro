@@ -21,6 +21,7 @@ import {
   purgeJobStateOf,
   type PurgeJobState,
 } from '../../../model/purge-job-state';
+import { PurgeSkeleton } from './PurgeSkeleton';
 import { PurgeStepList } from './PurgeStepList';
 
 const LIST = '/dashboard/platform/accounts';
@@ -180,11 +181,14 @@ function Unavailable(): React.JSX.Element {
 function JobView({
   account,
   job,
+  refreshFailed,
 }: Readonly<{
   account: BillingOperatorAccountDto;
   job: BillingOperatorPurgeJobDto;
+  refreshFailed: boolean;
 }>): React.JSX.Element {
   const t = useTranslations('dashboard.platform.accounts.purge');
+  const tPage = useTranslations('dashboard.platform.accounts.page');
   const locale = useResolvedLocale();
   const retry = useRetryPurge();
   const [feedback, setFeedback] = useState<FeedbackModel | null>(null);
@@ -222,23 +226,19 @@ function JobView({
       mobile={mobile}
     />
   );
+  // A read that failed after the card was drawn leaves the old job on screen: say so, unless the retry
+  // itself was refused (that message names the cause).
+  const staleNotice: FeedbackModel = {
+    variant: 'error',
+    title: tPage('loadErrorTitle'),
+    body: tPage('loadErrorBody'),
+    testId: 'purge-refresh-error',
+  };
+  const shown = refreshFailed && feedback?.variant !== 'error' ? staleNotice : feedback;
   return (
     <div className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0">
       <JobCard account={account} job={job} state={state} />
-      <ActionPane actions={buttons(false)} mobileActions={buttons(true)} feedback={feedback} />
-    </div>
-  );
-}
-
-function Skeleton(): React.JSX.Element {
-  return (
-    <div
-      aria-busy="true"
-      data-testid="purge-skeleton"
-      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]"
-    >
-      <div className="h-72 animate-pulse rounded-lg bg-gray-100" />
-      <div className="hidden h-32 animate-pulse rounded-lg bg-gray-100 lg:block" />
+      <ActionPane actions={buttons(false)} mobileActions={buttons(true)} feedback={shown} />
     </div>
   );
 }
@@ -256,7 +256,7 @@ export function PurgeJobPanel({
   const query = usePurgeJobProgress(tenantId, jobId);
 
   if (query.data === undefined) {
-    if (!query.isError) return <Skeleton />;
+    if (!query.isError) return <PurgeSkeleton />;
     return (
       <Card>
         <CardContent className="p-5 lg:p-6">
@@ -292,7 +292,7 @@ export function PurgeJobPanel({
         })}
         tone={PURGE_JOB_STATE[state].tone}
       />
-      <JobView account={account} job={job} />
+      <JobView account={account} job={job} refreshFailed={query.isError} />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import {
   clockTest,
@@ -49,6 +49,30 @@ async function pickEarliestDay(page: Page, testId: string): Promise<string> {
 async function openAccountAction(page: Page, tenantId: string, action: string): Promise<void> {
   // The list is filtered to nothing the spec controls, so go to the action page directly: it finds the account itself.
   await page.goto(`/dashboard/platform/accounts/${tenantId}/${action}`);
+}
+
+// The list holds every tenant the other specs made, 25 to a page, so the row is looked for page by page
+// (the last control of the pagination is "next"; it is disabled on the last page).
+async function listRowOf(page: Page, tenantId: string): Promise<Locator | null> {
+  await page.goto('/dashboard/platform/accounts');
+  const row = page.locator(`[data-testid="account-row"][data-tenant-id="${tenantId}"]`);
+  for (let visited = 0; visited < 40; visited += 1) {
+    await expect(page.getByTestId('accounts-list')).toBeVisible({ timeout: 30_000 });
+    if ((await row.count()) > 0) return row;
+    const next = page.locator('nav[aria-label]').locator('a, button').last();
+    if ((await next.count()) === 0 || (await next.getAttribute('aria-disabled')) === 'true') {
+      return null;
+    }
+    if (await next.isDisabled()) return null;
+    const read = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        response.url().includes('/billing/operator/accounts'),
+    );
+    await next.click();
+    await read;
+  }
+  return null;
 }
 
 test.describe('platform owner: "Somente Ikaro"', () => {
@@ -181,6 +205,10 @@ clockTest.describe('platform owner: delete a tenant', () => {
       await clockTest.step(
         'a tenant suspended for less than 24 hours is refused, with the date',
         async () => {
+          const row = await listRowOf(page, tenant.tenantId);
+          expect(row, 'the suspended tenant is on the list').not.toBeNull();
+          await expect(row!.getByTestId('account-delete-disabled')).toBeVisible();
+          await expect(row!.getByTestId('account-delete-available')).not.toBeEmpty();
           await openAccountAction(page, tenant.tenantId, 'delete');
           await expect(page.getByTestId('delete-refusal')).toHaveAttribute(
             'data-refusal',
@@ -214,6 +242,22 @@ clockTest.describe('platform owner: delete a tenant', () => {
 
         await expect(page).toHaveURL(/\/dashboard\/platform\/accounts\?done=delete/);
         await expect(page.getByTestId('accounts-done')).toBeVisible();
+      });
+
+      await clockTest.step('the row link opens the progress of that same job', async () => {
+        // A purge that finishes at once is hidden from the list (UC-149), so the link is followed only
+        // while the row is there; the identity checks below do not depend on it.
+        const row = await listRowOf(page, tenant.tenantId);
+        const link = row?.getByTestId('account-view-progress');
+        if (link !== undefined && (await link.count()) > 0) {
+          await link.click();
+          await expect(page).toHaveURL(
+            new RegExp(`/accounts/${tenant.tenantId}/purge\\?job=${jobId}$`),
+          );
+          await expect(
+            page.getByTestId('purge-panel').or(page.getByTestId('purge-completed')),
+          ).toBeVisible({ timeout: 30_000 });
+        }
       });
 
       await clockTest.step(

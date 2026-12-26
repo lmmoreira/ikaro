@@ -4013,7 +4013,7 @@
               "audit": "This deletion's record in the audit log",
               "provider": "The customer's record at the payment provider (tax obligation)"
             },
-            "release": "The address @{slug} is free for another sign-up as soon as the deletion finishes. Open charges at the provider will be canceled. Backups and files in storage trash may remain for up to 7 days.",
+            "release": "The address @{slug} is free for another sign-up as soon as the deletion finishes. We will try to cancel open charges at the provider; if one is not canceled, the progress page says so and the cancellation is manual. Backups and files in storage trash may remain for up to 7 days.",
             "slugLabel": "Confirm by typing the address",
             "slugPrompt": "Type {slug} to confirm",
             "slugHint": "The button unlocks when the text equals the account's address.",
