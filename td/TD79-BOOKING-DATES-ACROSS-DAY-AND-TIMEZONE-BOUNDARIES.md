@@ -3,7 +3,7 @@
 ## Status
 
 - **Type**: Technical Debt / Frontend correctness (dates and timezones)
-- **Priority**: Medium (a user report of wrong dates on the staff list; other paths can save or suggest the wrong day)
+- **Priority**: Low (a user report of wrong dates on the staff list; other paths can save or suggest the wrong day)
 - **Context**: `apps/web` only (booking and schedule surfaces of the dashboard)
 - **Created**: 2026-12-25
 - **Discovered**: card IKA-14 (user test report: "the booking list page shows the wrong date for bookings made near midnight"), then a code reading of the date paths
