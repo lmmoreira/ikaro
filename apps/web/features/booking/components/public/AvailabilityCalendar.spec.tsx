@@ -87,6 +87,19 @@ describe('AvailabilityCalendar', () => {
     });
   });
 
+  it("rings the tenant's today, not the runner's local day, when the two differ", async () => {
+    // 12:00Z on 06-15 is already 02:00 on 06-16 in Pacific/Kiritimati (UTC+14), whatever zone
+    // the machine running the test is in.
+    vi.mocked(fetchAvailabilitySummary).mockResolvedValue([]);
+
+    renderCalendar({ timezone: 'Pacific/Kiritimati' });
+
+    await screen.findAllByTestId('calendar-day');
+    const ring = 'inset 0 0 0 2px var(--ba-primary, #2563eb)';
+    expect(getCalendarDay('2026-06-16')).toHaveStyle({ boxShadow: ring });
+    expect(getCalendarDay('2026-06-15')).not.toHaveStyle({ boxShadow: ring });
+  });
+
   it('styles the selected day with --ba-primary background', async () => {
     vi.mocked(fetchAvailabilitySummary).mockResolvedValue([
       { date: '2026-06-16', available: true, slotCount: 5 },
