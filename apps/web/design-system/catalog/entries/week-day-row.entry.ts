@@ -16,6 +16,6 @@ export const entry: CatalogEntry = {
   htmlEquivalent: 'week-day-row',
   owner: 'repository author',
   deviations: [
-    'The closed checkbox is a `CheckboxField` row (a 24 px label target) and the copy action a `Button` link of at least 24 px: both were smaller. The divider is `--muted` (the same gray-100) and the en dash `--subtle-foreground` (was gray-400, under 4.5:1). The closed label is `--foreground`, as every `CheckboxField` label is (it was gray-600).',
+    'The closed checkbox is a `CheckboxField` row (a 24 px label target) and the copy action a `Button` link of at least 24 px: both were smaller. The divider is `--muted` (the same gray-100) and the en dash `--subtle-foreground` (was gray-400, under 4.5:1). The row that carries the copy action is 4 px taller (the link was about 20 px, now 24). The closed label is `--foreground`, as every `CheckboxField` label is (it was gray-600).',
   ],
 };

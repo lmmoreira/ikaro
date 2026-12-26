@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Badge } from '@/shared/components/ui/badge';
-import { BADGE_SIZES, BADGE_VARIANTS } from './badge.entry';
-import { entry } from './badge.entry';
+import { BADGE_SIZES, BADGE_VARIANTS, entry } from './badge.entry';
 
 const meta = {
   title: 'Components/Badge',

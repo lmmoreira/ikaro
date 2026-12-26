@@ -18,6 +18,6 @@ export const entry: CatalogEntry = {
   htmlEquivalent: 'drag-handle',
   owner: 'repository author',
   deviations: [
-    'The button is 24 px square around the 20 px grip (it was the grip alone, 20 px, under the 24 px target of WCAG 2.5.8), and its hover is `--foreground` (was gray-600).',
+    'The button is 24 px square around the 20 px grip (it was the grip alone, 20 px, under the 24 px target of WCAG 2.5.8), and its hover is `--foreground` (was gray-600). Measured on the 390 px hotsite editor: each layout row is 2 px shorter than before, because the inline button used to carry a taller line box.',
   ],
 };
