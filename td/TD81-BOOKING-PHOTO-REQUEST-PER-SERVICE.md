@@ -36,7 +36,7 @@ graph TD
 **Pattern:** plain composition — no named pattern applies
 
 **Description:**
-Change the value of `booking.photo.title` to "Fotos (opcional)" / "Photos (optional)". The one key covers public booking and the guest reply. `AfterServicePhotoUpload.tsx` shares the `booking.photo` namespace but not this key. Visibility does not change. Update the specs and prototypes that show the old text, the "car photos" wording of UC-001 (lines 56, 124) and UC-002 (line 91), and both the heading "Booking photos (vehicle photos)" (line 12) and the "Customer vehicle photos" sentence under it (line 14) in `docs/DATA_RETENTION_AND_PRIVACY.md`, which covers any customer photo. Example messages and car-wash examples stay.
+Change the value of `booking.photo.title` to "Fotos (opcional)" / "Photos (optional)". The one key covers public booking and the guest reply. `AfterServicePhotoUpload.tsx` shares the `booking.photo` namespace but not this key. Visibility does not change. Update the specs and prototypes that show the old text, the "car photos" wording of UC-001 (lines 56, 124) and UC-002 (line 91), and both the heading "Booking photos (vehicle photos)" (line 12) and the "Customer vehicle photos" sentence under it (line 14) in `docs/DATA_RETENTION_AND_PRIVACY.md`, which covers any customer photo, and "Stores car photos" in `docs/BOUNDED_CONTEXTS.md` (line 763). Example messages and car-wash examples stay.
 
 **Backend use case steps / Backend HTTP surface / BFF endpoint spec:** none
 **Prototype references:** `journeys/guest/prototypes/book-a-service/`, `journeys/customer/prototypes/book-a-service/`
@@ -45,7 +45,7 @@ Change the value of `booking.photo.title` to "Fotos (opcional)" / "Photos (optio
 **Files to create/modify:**
 - `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
 - `apps/web/features/booking/components/public/{PhotoUpload,PersonalInfoStep,SubmitInfoForm}.spec.tsx`
-- `docs/USE_CASES.md`, `docs/DATA_RETENTION_AND_PRIVACY.md`
+- `docs/USE_CASES.md`, `docs/DATA_RETENTION_AND_PRIVACY.md`, `docs/BOUNDED_CONTEXTS.md`
 - `journeys/guest/prototypes/book-a-service/{03-personal-info,03b-validation-error,03c-photo-states,03d-personal-info-with-intake}.html`
 - `journeys/customer/prototypes/book-a-service/{03-review-confirm,03d-review-confirm-with-intake}.html`
 
@@ -75,12 +75,19 @@ Add `requestsCustomerPhotos: boolean` (default `false`) to `Service`, editable o
 - The column is `booking.services.requests_customer_photos BOOLEAN NOT NULL DEFAULT false`. The new migration takes the next free number and is registered in `integration-global-setup.ts`.
 - Bump `CACHE_KEY_PREFIX` in `caching-service.repository.ts` and extend its record type.
 - The public mapper `toPublicServiceResponse` and the BFF zod schemas name fields explicitly; a missed field is dropped silently.
-- `Service.update()` takes six positional parameters; adding a seventh reaches the lint limit, so discovery decides whether to pass an input object.
+- `Service.update()` already takes six positional parameters; discovery decides whether to add a seventh or pass an input object.
 - Uploaded paths are kept in `personalInfo.photoFilePaths` and survive a service change. The guest and authenticated payload builders must omit them when no selected service asks.
-- Every photo that will be sent must be visible and removable on the personal-details step. Today it is not: `BookingForm.tsx` mounts the step only while it is current, and `PhotoUpload.tsx` keeps its previews and remove buttons in local state, so after going back and returning the paths are still sent but nothing is shown. Story 2 fixes this; discovery picks the mechanism.
+- Every photo that will be sent must be visible and removable on the personal-details step. Today it is not: `BookingForm.tsx` mounts the step only while it is current, and `PhotoUpload.tsx` keeps its previews and remove buttons in local state, so after going back and returning the paths are still sent but nothing is shown. Story 2 fixes this; discovery picks the mechanism. This includes a photo removed while another is still uploading: today the upload loop writes its own list back, so the removed path returns with no preview.
 - The backend keeps accepting `beforeServicePhotoUrls` as today. Rejecting them would fail the booking of a page opened before the manager turned the option off.
-- `SESSION` services are treated as for pickup: toggle hidden, value `false`.
+- `SESSION` services get no toggle and keep `false`. Hide it on create and on edit: today the pickup toggle is hidden on create only (`ServiceEditDetailsTab.tsx` never passes `hidePickupToggle`), so copying pickup is not enough. The backend does not force the value, as for pickup; public booking does not offer `SESSION` services.
+- The create page's `isDirty` must include the new toggle, or changing only it skips the unsaved-changes guard.
+- The new value reaches the payload builders through `payloadSelections()` in `useBookingSubmission.ts`; keep it optional or separate so staff booking, which shares `BookingPayloadSelections`, is unaffected.
+- The dev seed turns the option on for its car-wash services.
 - Staff-created bookings and recurring schedules collect no photos today and do not change. The signed-URL endpoint and both information-reply flows do not change.
+
+**Open questions (for the requester, before Story 2 discovery):**
+1. A photo still uploading does not block the next step or the submit, so it can be left out without notice, or added after the step is gone. Block both while uploading (as `InfoSubmitForm` tracks `photosUploading`), or keep the upload running and visible?
+2. A finished upload writes back the personal details as they were when the files were picked (`PersonalInfoStep.tsx:194`), reverting a name, e-mail, phone or address typed meanwhile. This bug exists today. Fix it in Story 1, or here?
 
 **Backend use case steps:** `CreateService` and `UpdateService` accept and persist the field; the service result mapper returns it.
 **Backend HTTP surface:** reuses the existing service create, update and read endpoints
@@ -93,12 +100,13 @@ Add `requestsCustomerPhotos: boolean` (default `false`) to `Service`, editable o
 - Backend support: `apps/backend/src/test/integration-global-setup.ts`; `apps/backend/src/test/builders/booking/{service.builder,service-entity.builder}.ts`; `apps/backend/src/shared/database/seed.ts`; `apps/backend/http/booking/services.http`
 - BFF: `apps/bff/src/features/booking/{services.schemas,services.types,services.mapper}.ts`; `apps/bff/src/test/builders/hotsite-service.builder.ts`; `apps/bff/http/services/services.http`
 - Types: `packages/types/src/{service.dto,hotsite}.ts`
-- Web (`apps/web/features/booking/`): `components/dashboard/services/{ServiceFormFields,ServiceCreatePage,ServiceEditPage,ServiceEditDetailsTab,ServiceEditConfigTabPanels,ServiceBookingPolicyPanel}.tsx` (and a switch component beside `ServicePickupSwitch.tsx`, with its spec); `hooks/{useServiceDetailsForm,useBookingFormCore}.ts`; `components/public/{BookingForm,PersonalInfoStep,PhotoUpload}.tsx`; `model/{booking-payload,personal-info}.ts`; fixtures (`services/staff-service.fixture.ts`, `apps/web/test-utils.tsx`, affected `apps/web/e2e/` helpers)
+- Web (`apps/web/features/booking/`): `components/dashboard/services/{ServiceFormFields,ServiceCreatePage,ServiceEditPage,ServiceEditDetailsTab}.tsx` (and a switch component beside `ServicePickupSwitch.tsx`, with its spec); `hooks/{useServiceDetailsForm,useBookingFormCore,useBookingFormController,useBookingSubmission}.ts`; `components/public/{BookingForm,PersonalInfoStep,PhotoUpload}.tsx`; `model/{booking-payload,personal-info}.ts`; fixtures (`services/staff-service.fixture.ts`, `apps/web/test-utils.tsx`, affected `apps/web/e2e/` helpers)
 - `packages/i18n/locales/{pt-BR,en}/web.json`
-- `docs/{USE_CASES,DOMAIN_MODEL,DATABASE_SCHEMA,API_CONTRACTS}.md`; `journeys/**` as above
+- `docs/{USE_CASES,DOMAIN_MODEL,DATABASE_SCHEMA,API_CONTRACTS}.md`; `journeys/guest/book-a-service.md`; `journeys/{guest,customer}/prototypes/book-a-service/dev-notes.md` (the customer one says the upload is always present); the service form prototypes in `journeys/staff/prototypes/servicos/`
 
 **Acceptance criteria — product:**
 - [ ] A manager or staff member can turn "Pedir fotos ao cliente" on and off when creating or editing a service; it starts off, including for existing services
+- [ ] Class (`SESSION`) services show no toggle, on create or edit
 - [ ] Public booking shows the upload only if a selected service has it on, for guests and logged-in customers
 - [ ] Photos uploaded before the customer switched to services without it are not sent
 - [ ] After going back to an earlier step and returning, every photo that will be sent is still shown and can be removed
@@ -107,7 +115,10 @@ Add `requestsCustomerPhotos: boolean` (default `false`) to `Service`, editable o
 **Acceptance criteria — technical:**
 - Unit:
   - [ ] `Service` create defaults to false; update changes it
-  - [ ] `toPublicServiceResponse` and the staff mapper return it
+  - [ ] BFF: create and update schemas pass the field through; `toPublicServiceResponse` and `toStaffServiceResponse` return it
+  - [ ] Service create sends it and edit can turn it off; `SESSION` shows no toggle on either; toggling only it marks the create form dirty
+  - [ ] Removing a photo while another uploads does not bring it back
+  - [ ] The logged-in `InfoSubmitForm` still shows the upload
   - [ ] PersonalInfoStep hides and shows the upload; BookingForm shows it when one of two selected services asks
   - [ ] Both payload builders omit stale photo paths
   - [ ] BookingForm: upload a photo, go back, change or keep the service, return; the photo is shown and removable
@@ -115,8 +126,9 @@ Add `requestsCustomerPhotos: boolean` (default `false`) to `Service`, editable o
 - Integration:
   - [ ] Create, update and read a service with the field through HTTP; an existing row reads false
 - Tenant isolation:
-  - [ ] Another tenant cannot change or read the field of a service
+  - [ ] Another tenant's `PATCH` returns 404, and its service list never includes the service
 - E2E:
   - [ ] Manager turns the option on; public booking shows the upload for that service and not for another
+  - [ ] `guest-submit-info.spec.ts` still uploads on the information reply
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
