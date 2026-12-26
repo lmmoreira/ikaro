@@ -225,7 +225,7 @@ A secondary trap in the same incident: a component with a *fixed*, non-branded a
 |---|---|---|
 | A day (single or range) | `ui/calendar` inside `ui/popover` | `LeadFormDateRangeControl`, `ScheduleDateTimeRangeSheet`, `AvailabilityAlertPickers` |
 | A time of day | `ui/time-picker` | `AvailabilityAlertPickers`, `ResourceWorkingHoursEditor` |
-| A choice from a list | `ui/select`, or `ui/pill-select` for a few short options | `TimeSelectField`, `BrandingTab` |
+| A choice from a list | `ui/select`, or `ui/pill-select` for a few short options (one tab stop for the group; arrow keys move and wrap, skipping disabled options) | `TimeSelectField`, `BrandingTab` |
 | An on/off setting | `ui/switch-field` | `ResourceWorkingHoursEditor`, `LayoutTab` |
 | A confirm / destructive prompt | `ui/alert-dialog` (or a dedicated confirmation page where the journey says so) | `DiscardChangesDialog` (when it asks and the labels: § Form actions and unsaved changes) |
 | A modal that holds a form or read-only content and closes on Escape or a backdrop click | `ui/dialog` (Radix; mounted by the caller only while open, `open` + `onOpenChange`; it has **no** built-in close "X", so compose `DialogClose` with a translated label; a popover opened inside it must portal into the dialog's content element, since a modal leaves the rest inert). Never a native `<dialog>` with a hand-written focus trap | `BookingActionSheetShell` (booking's bottom-sheet molecule, used by every action sheet), `IntakeVersionModal` |

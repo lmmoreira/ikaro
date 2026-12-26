@@ -479,6 +479,8 @@ Only one stack can run at a time: the compose file pins its container names, sub
 - **Run both sides read-only against one fixed dataset.** A spec that seeds data (a service, a customer) changes the pages between the two captures; seed once, outside both runs.
 - **Expect differences that are not findings:** per-run unique text (a new customer's email), the Next dev "Compiling…" badge, and pages that scroll to the current time (the schedule grid, offset by a few pixels between captures).
 - **State what the comparison covers.** A screen that is bit-identical at `threshold: 0` is a proof; a screen that differs is judged against the list of shifts the story recorded, not against zero. (TD58-S07, 2026-11-07: 19 screens; every tenant hotsite, the booking wizard and the hotsite login were bit-identical.)
+- **Reach a page behind a flow through the flow, and warm its route first.** A cold dev server compiles a route on first hit and a direct `page.goto` to a booking-step or slot-list page can loop reloads while it does; `curl` the route once, then walk to it the way a user does (service, then day, then slot). A state that needs a failing or empty backend response (the slot list's empty and error states) is forced with `page.route`, not by changing data.
+- **A one-off capture spec lives outside the repo whenever you commit or push.** The pre-push hook lints untracked files too, so a scratch `zz-*.spec.ts` left under `apps/web/e2e/` fails the push on a lint rule that has nothing to do with the change. Keep it, and its `-snapshots` folder, in the scratchpad and copy it in for the run.
 
 **MVP E2E scenarios:**
 1. Guest submits a booking request → admin receives notification → booking in PENDING (UC-001 + UC-018)
