@@ -6,6 +6,8 @@ import { configureAxe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BADGE_SIZES, BADGE_VARIANTS } from './entries/badge.entry';
 import { BUTTON_SIZES, BUTTON_VARIANTS } from './entries/button.entry';
+import { entry as initialsAvatarEntry } from './entries/initials-avatar.entry';
+import { AVATAR_TONES } from '@/shared/components/ui/initials-avatar';
 import { catalogStories } from './stories';
 
 vi.mock('next/navigation', async () => (await import('../shells/navigation-mock')).navigationMock);
@@ -358,22 +360,31 @@ describe('the component catalog', () => {
       });
     });
 
-    it('draws one avatar per tone InitialsAvatar declares', () => {
-      const source = readFileSync(
-        join(webRoot, 'shared/components/ui/initials-avatar.tsx'),
-        'utf8',
+    // A tone the component declares and the entry does not list (or the reverse) is a stale entry.
+    const toneDrift = (declared: readonly string[], listed: readonly string[]): string[] => [
+      ...declared.filter((tone) => !listed.includes(tone)).map((tone) => `missing: ${tone}`),
+      ...listed.filter((tone) => !declared.includes(tone)).map((tone) => `unknown: ${tone}`),
+    ];
+
+    it('lists exactly the tones InitialsAvatar declares, and draws one avatar for each', () => {
+      const declared = Object.keys(AVATAR_TONES);
+      const listed = initialsAvatarEntry.states.filter(
+        (state) => state !== 'no name' && state !== 'long name',
       );
-      const declared = [
-        ...(/AVATAR_TONES = \{([\s\S]*?)\} as const/.exec(source)?.[1] ?? '').matchAll(
-          /^\s{2}([a-z]+):/gm,
-        ),
-      ].map((match) => match[1]);
-      expect(declared).toHaveLength(6);
+      expect(toneDrift(declared, listed)).toEqual([]);
+
       const tones = story('components-initials-avatar--tones');
       const { container } = render(<tones.Story />);
       expect(container.querySelectorAll('[data-slot="initials-avatar"]')).toHaveLength(
         declared.length,
       );
+    });
+
+    it('reports a renamed or added tone (negative control)', () => {
+      const declared = Object.keys(AVATAR_TONES);
+      const renamed = declared.map((tone) => (tone === 'rose' ? 'pink' : tone));
+      expect(toneDrift(renamed, declared)).toEqual(['missing: pink', 'unknown: rose']);
+      expect(toneDrift([...declared, 'teal'], declared)).toEqual(['missing: teal']);
     });
 
     it('closes the week-day row: the pickers go and the checkbox stays a 24 px row', () => {
