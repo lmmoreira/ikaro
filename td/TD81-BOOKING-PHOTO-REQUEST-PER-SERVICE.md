@@ -1,0 +1,119 @@
+# TD81 — Booking photo request: neutral wording and a per-service option
+
+> **Tags:** web-frontend, booking
+
+## Status
+- **Type**: Technical Debt / Multivertical product gap
+- **Priority**: High (customer-facing: every business is asked for vehicle photos)
+- **Context**: Booking context, apps/bff, apps/web (public booking, dashboard service form), packages/types, packages/i18n, journeys/
+- **Created**: 2026-12-26
+- **Discovered**: user report, card IKA-20
+- **Decision status**: Product decisions taken by the requester on 2026-12-26. Ready for discovery in order: Story 1, then Story 2. Each still begins with `/story-discovery`.
+- **Related**: M12-S08 (original optional vehicle-photo field), UC-001, UC-002, UC-005, UC-012, UC-013
+
+## Problem
+The personal-details step of public booking always shows a photo upload, for every business and service, guest or logged in (`apps/web/features/booking/components/public/PersonalInfoStep.tsx:190-196`). Its title is fixed as "Fotos do veículo (opcional)" / "Vehicle photos (optional)" (`packages/i18n/locales/{pt-BR,en}/web.json:169`). No service or tenant setting hides it. The guest reply to an information request reuses the component, so it shows the same title (`SubmitInfoForm.tsx:198`). The logged-in reply is already neutral (`customer.infoSubmit.photoUploadTitle`).
+
+The flow was designed for car washes (UC-001 step 8 and UC-002 step 5 say "car photos"). A salon, a clinic or an Ikaro intro call asking for vehicle photos looks like the wrong product.
+
+## Decisions (requester, 2026-12-26)
+1. A per-service option "Pedir fotos ao cliente", off by default. No backfill: nothing in the data identifies a car wash (`Tenant` has no business type), so existing car washes turn it on by hand.
+2. With several services in one booking, the upload shows if any selected service asks.
+3. The option does not affect information-request replies: photos stay available there.
+4. The wording fix ships first, on its own.
+
+```mermaid
+graph TD
+  S1[Story 1: neutral wording] --> S2[Story 2: per-service option]
+```
+
+### Story 1 — Neutral photo wording
+
+**Agent:** frontend-ts
+**Complexity:** S
+**Docs to load:** `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys; `journeys/README.md`
+**Dependencies:** none
+**Pattern:** plain composition — no named pattern applies
+
+**Description:**
+Change the value of `booking.photo.title` to "Fotos (opcional)" / "Photos (optional)". The one key covers public booking and the guest reply. `AfterServicePhotoUpload.tsx` shares the `booking.photo` namespace but not this key. Visibility does not change. Update the specs and prototypes that show the old text, the "car photos" wording of UC-001 (lines 56, 124) and UC-002 (line 91), and the "Booking photos (vehicle photos)" wording in `docs/DATA_RETENTION_AND_PRIVACY.md`, which covers any customer photo. Example messages and car-wash examples stay.
+
+**Backend use case steps / Backend HTTP surface / BFF endpoint spec:** none
+**Prototype references:** `journeys/guest/prototypes/book-a-service/`, `journeys/customer/prototypes/book-a-service/`
+**New migration / i18n keys / env vars / feature flags:** none (one existing value changes per locale)
+
+**Files to create/modify:**
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
+- `apps/web/features/booking/components/public/{PhotoUpload,PersonalInfoStep,SubmitInfoForm}.spec.tsx`
+- `docs/USE_CASES.md`, `docs/DATA_RETENTION_AND_PRIVACY.md`
+- `journeys/guest/prototypes/book-a-service/{03-personal-info,03b-validation-error,03c-photo-states,03d-personal-info-with-intake}.html`
+- `journeys/customer/prototypes/book-a-service/{03-review-confirm,03d-review-confirm-with-intake}.html`
+
+**Acceptance criteria — product:**
+- [ ] Public booking and the guest information reply show "Fotos (opcional)" in pt-BR and "Photos (optional)" in en
+- [ ] Upload behaviour is unchanged
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] PhotoUpload, PersonalInfoStep and SubmitInfoForm specs assert the new title
+- E2E:
+  - [ ] `guest-submit-info.spec.ts` still passes
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 2 — Per-service "ask the customer for photos" option
+
+**Agent:** fullstack-ts
+**Complexity:** L
+**Docs to load:** `docs/USE_CASES.md` (UC-001, UC-002, UC-012, UC-013); `docs/DOMAIN_MODEL.md` § Aggregates (Service); `docs/DATABASE_SCHEMA.md` § `booking.services`; `docs/API_CONTRACTS.md` § Base Standards + services and bookings sections; `docs/ENGINEERING_RULES_BACKEND.md` § Migration backfills; `docs/BFF_ARCHITECTURE.md` § Module & Controller Naming Conventions; `docs/ENGINEERING_RULES_FRONTEND.md`; `docs/ENGINEERING_RULES_TESTING.md`
+**Dependencies:** Story 1
+**Pattern:** plain composition — follows the existing `requiresPickupAddress` field end to end
+
+**Description:**
+Add `requestsCustomerPhotos: boolean` (default `false`) to `Service`, editable on create and edit, exposed by the staff and public service reads. Public booking shows the upload only when any selected service has it. Unlike pickup, no booking-line snapshot and no event change are needed: the flag only controls the form.
+
+- The column is `booking.services.requests_customer_photos BOOLEAN NOT NULL DEFAULT false`. The new migration takes the next free number and is registered in `integration-global-setup.ts`.
+- Bump `CACHE_KEY_PREFIX` in `caching-service.repository.ts` and extend its record type.
+- The public mapper `toPublicServiceResponse` and the BFF zod schemas name fields explicitly; a missed field is dropped silently.
+- `Service.update()` takes six positional parameters; adding a seventh reaches the lint limit, so discovery decides whether to pass an input object.
+- Uploaded paths are kept in `personalInfo.photoFilePaths` and survive a service change. The guest and authenticated payload builders must omit them when no selected service asks.
+- The backend keeps accepting `beforeServicePhotoUrls` as today. Rejecting them would fail the booking of a page opened before the manager turned the option off.
+- `SESSION` services are treated as for pickup: toggle hidden, value `false`.
+- Staff-created bookings and recurring schedules collect no photos today and do not change. The signed-URL endpoint and both information-reply flows do not change.
+
+**Backend use case steps:** `CreateService` and `UpdateService` accept and persist the field; the service result mapper returns it.
+**Backend HTTP surface:** reuses the existing service create, update and read endpoints
+**BFF endpoint spec:** `POST /services`, `PATCH /services/:id` accept `requestsCustomerPhotos?: boolean`; staff service reads and `GET /public/services` return it; auth unchanged
+**Prototype references:** `journeys/staff/prototypes/servicos/` (create and edit), `journeys/guest/prototypes/book-a-service/`, `journeys/customer/prototypes/book-a-service/` (use `/prototype`)
+**New migration / i18n keys / env vars / feature flags:** one migration; toggle label and hint in `dashboard.servicesPage`, both locales; no env vars or flags
+
+**Files to create/modify:**
+- Backend (`apps/backend/src/contexts/booking/`): `domain/{service.types,service.aggregate}.ts`; `infrastructure/migrations/<next>-AddServiceRequestsCustomerPhotos.ts`; `infrastructure/entities/service.entity.ts`; `infrastructure/repositories/{typeorm-service.mapper,caching-service.repository}.ts`; `application/dtos/{create,update}-service.dto.ts`; `application/use-cases/{create-service.use-case,update-service.use-case,service-result.mapper}.ts`
+- Backend support: `apps/backend/src/test/integration-global-setup.ts`; `apps/backend/src/test/builders/booking/{service.builder,service-entity.builder}.ts`; `apps/backend/src/shared/database/seed.ts`; `apps/backend/http/booking/services.http`
+- BFF: `apps/bff/src/features/booking/{services.schemas,services.types,services.mapper}.ts`; `apps/bff/src/test/builders/hotsite-service.builder.ts`; `apps/bff/http/services/services.http`
+- Types: `packages/types/src/{service.dto,hotsite}.ts`
+- Web (`apps/web/features/booking/`): `components/dashboard/services/{ServiceFormFields,ServiceCreatePage,ServiceEditPage,ServiceEditDetailsTab,ServiceEditConfigTabPanels,ServiceBookingPolicyPanel}.tsx` (and a switch component beside `ServicePickupSwitch.tsx`, with its spec); `hooks/{useServiceDetailsForm,useBookingFormCore}.ts`; `components/public/{BookingForm,PersonalInfoStep}.tsx`; `model/booking-payload.ts`; fixtures (`services/staff-service.fixture.ts`, `apps/web/test-utils.tsx`, affected `apps/web/e2e/` helpers)
+- `packages/i18n/locales/{pt-BR,en}/web.json`
+- `docs/{USE_CASES,DOMAIN_MODEL,DATABASE_SCHEMA,API_CONTRACTS}.md`; `journeys/**` as above
+
+**Acceptance criteria — product:**
+- [ ] A manager or staff member can turn "Pedir fotos ao cliente" on and off when creating or editing a service; it starts off, including for existing services
+- [ ] Public booking shows the upload only if a selected service has it on, for guests and logged-in customers
+- [ ] Photos uploaded before the customer switched to services without it are not sent
+- [ ] Information-request replies still offer photos
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] `Service` create defaults to false; update changes it
+  - [ ] `toPublicServiceResponse` and the staff mapper return it
+  - [ ] PersonalInfoStep hides and shows the upload; BookingForm shows it when one of two selected services asks
+  - [ ] Both payload builders omit stale photo paths
+  - [ ] Cache record round-trips the field
+- Integration:
+  - [ ] Create, update and read a service with the field through HTTP; an existing row reads false
+- Tenant isolation:
+  - [ ] Another tenant cannot change or read the field of a service
+- E2E:
+  - [ ] Manager turns the option on; public booking shows the upload for that service and not for another
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
