@@ -106,7 +106,9 @@ describe('generated catalog HTML', () => {
     expect(page.querySelector('label.sr-only')).not.toBeNull();
   });
 
-  it('is byte-identical on three consecutive runs', () => {
+  // Three full renders of every story: about 10 s on a CI runner under coverage, so the default
+  // 10 s ceiling is the wrong bound for this one test.
+  it('is byte-identical on three consecutive runs', { timeout: 60_000 }, () => {
     const runs = [renderCatalogFiles(), renderCatalogFiles(), renderCatalogFiles()];
     expect(runs[1]).toEqual(runs[0]);
     expect(runs[2]).toEqual(runs[0]);
