@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { VIEWPORTS, openStory } from './catalog-helpers';
 
 // The keyboard and focus behaviour of the navigation, overlay and picker primitives (TD78 Story 9)
@@ -136,21 +136,24 @@ test.describe('PillSelect is one tab stop and moves with the arrow keys', () => 
 });
 
 test.describe('Space opens the overlays', () => {
-  const OVERLAYS = [
-    ['popover', 'components-popover--closed', 'Novo agendamento'],
-    ['font list', 'components-font-picker--closed', 'combobox'],
-    ['colour picker', 'components-color-picker--valid', 'swatch'],
-  ] as const;
+  const OVERLAYS: readonly (readonly [string, string, (page: Page) => Locator])[] = [
+    [
+      'popover',
+      'components-popover--closed',
+      (page) => page.getByRole('button', { name: 'Novo agendamento' }),
+    ],
+    ['font list', 'components-font-picker--closed', (page) => page.getByRole('combobox')],
+    [
+      'colour picker',
+      'components-color-picker--valid',
+      (page) => page.getByTestId('color-picker-swatch'),
+    ],
+  ];
 
-  for (const [name, story, trigger] of OVERLAYS) {
+  for (const [name, story, findOpener] of OVERLAYS) {
     test(`Space opens the ${name} and Escape gives focus back`, async ({ page }) => {
       await openStory(page, story);
-      const opener =
-        trigger === 'combobox'
-          ? page.getByRole('combobox')
-          : trigger === 'swatch'
-            ? page.getByTestId('color-picker-swatch')
-            : page.getByRole('button', { name: trigger });
+      const opener = findOpener(page);
       await opener.focus();
       await page.keyboard.press('Space');
       await expect(page.getByRole('dialog')).toBeVisible();

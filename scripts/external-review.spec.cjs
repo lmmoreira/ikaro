@@ -769,4 +769,24 @@ test('a PR review dispatch records the open round in the marker, a dry run and a
   });
   assert.notEqual(live.code, 2, live.err);
   assert.equal(fs.readFileSync(path.join(dir, 'pr-round'), 'utf8').trim(), '987');
+
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'external-review-marker-'));
+  const draft = path.join(sb.dir, 'draft.md');
+  fs.writeFileSync(draft, 'draft');
+  run(
+    [
+      'dispatch',
+      '--kind',
+      'story-discovery-review',
+      '--id',
+      'TD78-S09',
+      '--draft',
+      draft,
+      '--out',
+      path.join(sb.dir, 'out.md'),
+      '--dry-run',
+    ],
+    { PR_ROUND_MARKER_DIR: other },
+  );
+  assert.equal(fs.existsSync(path.join(other, 'pr-round')), false);
 });

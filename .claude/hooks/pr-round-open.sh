@@ -7,6 +7,9 @@
 # it when the round is terminal (the hook also drops it once the PR is merged or closed) (CI green, findings answered, mergeability read) or it is
 # genuinely stuck and says so to the user.
 #
+# A reviewer dispatched by external-review.sh runs from the main checkout by default, whose git dir has
+# no marker, so it is never held; keep `--cwd` away from a worktree that has one.
+#
 # While the marker exists it reuses scripts/pr-round-status.sh (CI, SonarCloud) and blocks the stop
 # (exit 2, reason on stderr, fed back to the agent). Safety valves: no `gh`, no marker or no PR
 # number allows the stop, and after MAX_BLOCKS consecutive blocks it allows it.
