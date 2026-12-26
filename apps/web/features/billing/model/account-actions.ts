@@ -84,14 +84,10 @@ export function accountActionsOf(
   if (facts.tenantId === ownTenantId) return [];
   // A purge was requested: the backend refuses every other change, the row offers "Ver andamento".
   if (facts.purgeJob !== null) return [];
-  const deleteAction: readonly AccountRowAction[] = canDeleteNow(facts) ? ['delete'] : [];
+  const deleteAction: readonly AccountRowAction[] = facts.canDelete ? ['delete'] : [];
   // An exempt account has free access: the only case is taking that away.
   if (facts.exempt) return [...deleteAction, 'clearExempt'];
   return [...deleteAction, ...actionsOfState(facts)];
-}
-
-function canDeleteNow(facts: AccountActionFacts): boolean {
-  return facts.canDelete && facts.purgeJob === null;
 }
 
 export function routeOfAction(action: AccountRowAction): AccountActionRoute {

@@ -4024,7 +4024,6 @@
             "back": "Cancelar",
             "refusalBack": "Voltar",
             "failureTitle": "Não foi possível excluir",
-            "refusedTitle": "Exclusão não permitida",
             "refusal": {
               "own": {
                 "title": "Esta conta não pode ser excluída",

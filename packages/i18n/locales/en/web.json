@@ -4024,7 +4024,6 @@
             "back": "Cancel",
             "refusalBack": "Back",
             "failureTitle": "Could not delete",
-            "refusedTitle": "Deletion not allowed",
             "refusal": {
               "own": {
                 "title": "This account cannot be deleted",
