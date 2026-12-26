@@ -7,9 +7,9 @@ import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feed
 import { PickerLoadError } from './PickerLoadError';
 import {
   AvailabilityCarouselView,
-  isMonthStart,
   type AvailabilityCarouselViewStatus,
 } from './AvailabilityCarouselView';
+import { isMonthStart } from '@/features/booking/model/day-strip';
 import type { DaySummary } from '@ikaro/types';
 import {
   fetchAvailabilitySummary,

@@ -51,4 +51,8 @@ export const None: Story = { render: () => <Example initial={[]} /> };
 
 export const Some: Story = { render: () => <Example initial={['mon', 'wed']} /> };
 
+export const SelectedAndDisabled: Story = {
+  render: () => <Example initial={['mon', 'thu']} />,
+};
+
 export const Invalid: Story = { render: () => <Example initial={[]} invalid /> };

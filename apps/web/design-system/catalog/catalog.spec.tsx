@@ -427,7 +427,7 @@ describe('the component catalog', () => {
       'components-calendar': ['single', 'range', 'disabled-days'],
       'components-time-picker': ['twenty-four-hours', 'twelve-hours', 'disabled'],
       'components-pill-select': ['default', 'disabled-option', 'selected-and-disabled', 'invalid'],
-      'components-pill-multi-select': ['none', 'some', 'invalid'],
+      'components-pill-multi-select': ['none', 'some', 'selected-and-disabled', 'invalid'],
       'components-color-picker': ['valid', 'invalid-hex', 'empty', 'open'],
       'components-font-picker': ['closed', 'open'],
       'components-form-action-pane': [

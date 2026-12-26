@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { DaySummary } from '@ikaro/types';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
+import { isMonthStart } from '@/features/booking/model/day-strip';
 import { cn } from '@/shared/utils/cn';
 import { dayCarouselLabel, dayNumber, monthMarkerLabel } from '@/shared/lib/formatting/date-utils';
 
@@ -18,12 +19,6 @@ interface AvailabilityCarouselViewProps {
   readonly selectedDate: string | null;
   readonly onSelectDate: (date: string) => void;
   readonly onRetry: () => void;
-}
-
-// A marker opens the strip and every month boundary; the comparison is on the ISO string, never a
-// Date round-trip, so it cannot shift with the runtime's offset.
-export function isMonthStart(days: readonly DaySummary[], index: number): boolean {
-  return index === 0 || days[index].date.slice(0, 7) !== days[index - 1].date.slice(0, 7);
 }
 
 // The day strip of the dashboard look (staff and customer reschedule, staff new booking): pure,

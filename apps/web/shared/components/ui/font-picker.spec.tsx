@@ -90,4 +90,27 @@ describe('FontPicker', () => {
       fontFamily: 'var(--font-montserrat)',
     });
   });
+
+  it('starts open with a dialog named by its label, and shows the empty message after the list', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(
+      <FontPicker
+        id="heading-font"
+        label="Fonte de títulos"
+        value="Inter"
+        options={OPTIONS}
+        onChange={vi.fn()}
+        searchPlaceholder="Buscar fonte..."
+        emptyLabel="Nenhuma fonte encontrada."
+        defaultOpen
+      />,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Fonte de títulos' })).toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText('Buscar fonte...'), 'zzzz');
+
+    const empty = screen.getByText('Nenhuma fonte encontrada.');
+    expect(empty).toBeInTheDocument();
+    expect(empty.closest('[role="listbox"]')).toBeNull();
+  });
 });

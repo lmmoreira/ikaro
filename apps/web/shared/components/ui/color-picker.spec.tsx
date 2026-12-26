@@ -71,4 +71,21 @@ describe('ColorPicker', () => {
     expect(swatch).toHaveClass('bg-border');
     expect(swatch.style.backgroundColor).toBe('');
   });
+
+  it('opens named by its label when it starts open, with the slider focus ring restored', () => {
+    render(
+      <ColorPicker
+        id="primary-color"
+        label="Cor primária"
+        value="#2563eb"
+        onChange={vi.fn()}
+        defaultOpen
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Cor primária' });
+    const picker = dialog.querySelector('.react-colorful');
+    expect(picker?.className).toContain('[&_[role=slider]:focus-visible]:outline-2!');
+    expect(picker?.className).toContain('[&_[role=slider]:focus-visible]:outline-ring!');
+  });
 });

@@ -79,7 +79,9 @@ export function PillSelect<T extends string>({
       if (!options[index].disabled) {
         event.preventDefault();
         buttons.current[index]?.focus();
-        onChange(options[index].value);
+        // With one enabled option the arrow comes back to the choice: nothing changed, so no change
+        // is reported.
+        if (options[index].value !== value) onChange(options[index].value);
         return;
       }
     }

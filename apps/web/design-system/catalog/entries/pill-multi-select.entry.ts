@@ -14,6 +14,7 @@ export const entry: CatalogEntry = {
     'none selected',
     'some selected',
     'disabled',
+    'selected and disabled (a saved choice whose option is no longer available)',
     'invalid',
     'hover (pointer only)',
     'focus (the browser focus ring)',

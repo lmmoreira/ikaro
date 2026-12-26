@@ -49,6 +49,9 @@ describe('Popover', () => {
 
     await user.click(screen.getByRole('button', { name: 'Por rótulo' }));
     expect(screen.getByRole('dialog', { name: 'Detalhes' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Por referência' }));
+    expect(screen.getByRole('dialog', { name: 'Data' })).toBeInTheDocument();
   });
 
   it('draws with the popover tokens and a forced-colors-safe outline', async () => {

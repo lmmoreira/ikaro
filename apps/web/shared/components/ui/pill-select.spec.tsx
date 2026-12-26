@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,28 @@ const OPTIONS = [
   { value: 'rounded', label: 'Arredondados' },
   { value: 'pill', label: 'Bem arredondados' },
 ] as const;
+
+// A controlled field: the choice follows what the arrow keys report, as in the app.
+function Controlled({
+  options,
+  onChange,
+}: {
+  readonly options: readonly { value: string; label: string; disabled?: boolean }[];
+  readonly onChange: (value: string) => void;
+}): React.JSX.Element {
+  const [value, setValue] = useState('sharp');
+  return (
+    <PillSelect
+      label="Cantos"
+      value={value}
+      options={options}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
+}
 
 describe('PillSelect', () => {
   it('renders the label and all options, marking the current value selected', () => {
@@ -193,9 +216,7 @@ describe('PillSelect', () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
       render(
-        <PillSelect
-          label="Cantos"
-          value="sharp"
+        <Controlled
           options={[OPTIONS[0], { ...OPTIONS[1], disabled: true }, OPTIONS[2]]}
           onChange={onChange}
         />,
@@ -212,6 +233,27 @@ describe('PillSelect', () => {
       expect(onChange).toHaveBeenLastCalledWith('pill');
       await user.keyboard('{ArrowLeft}');
       expect(onChange).toHaveBeenLastCalledWith('sharp');
+    });
+
+    it('reports no change when the arrow comes back to the only enabled option', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <PillSelect
+          label="Cantos"
+          value="sharp"
+          options={[
+            OPTIONS[0],
+            { ...OPTIONS[1], disabled: true },
+            { ...OPTIONS[2], disabled: true },
+          ]}
+          onChange={onChange}
+        />,
+      );
+      screen.getByRole('radio', { name: 'Retos' }).focus();
+      await user.keyboard('{ArrowRight}');
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('radio', { name: 'Retos' })).toHaveFocus();
     });
 
     it('leaves a shortcut with a modifier key alone', async () => {

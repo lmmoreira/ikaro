@@ -27,6 +27,23 @@ test.describe('Tabs move with the arrow keys', () => {
   });
 });
 
+test.describe('Tabs Home and End', () => {
+  test('Home selects the first tab and End the last', async ({ page }) => {
+    await openStory(page, 'components-tabs--underline');
+    await page.getByRole('tab', { name: 'Pontos' }).click();
+    await page.keyboard.press('Home');
+    await expect(page.getByRole('tab', { name: 'Agenda' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.keyboard.press('End');
+    await expect(page.getByRole('tab', { name: 'Pontos' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+});
+
 test.describe('Popover opens from the keyboard and gives focus back', () => {
   test('Enter opens it, Escape closes it and the trigger has focus again', async ({ page }) => {
     await openStory(page, 'components-popover--closed');
@@ -42,12 +59,36 @@ test.describe('Popover opens from the keyboard and gives focus back', () => {
 });
 
 test.describe('Command filters and moves through the options with the keyboard', () => {
-  test('typing narrows the list and ArrowDown highlights an option', async ({ page }) => {
-    await openStory(page, 'components-command--items');
-    const input = page.getByPlaceholder('Buscar serviço');
-    await input.focus();
+  // The font list is the one Command whose search is its own: typing really filters it.
+  test('typing narrows the list, the arrows move the highlight and Enter selects', async ({
+    page,
+  }) => {
+    await openStory(page, 'components-font-picker--open');
+    const input = page.getByPlaceholder('Buscar fonte');
+    const options = page.getByTestId('font-picker-option');
+    await expect(options).toHaveCount(3);
+
+    await input.fill('lo');
+    await expect(options).toHaveCount(1);
+    await input.fill('zzz');
+    await expect(page.getByText('Nenhuma fonte encontrada.')).toBeVisible();
+    await input.fill('');
+    await expect(options).toHaveCount(3);
+
+    const highlighted = page.locator('[role="option"][data-selected="true"]');
+    await expect(highlighted).toHaveCount(1);
+    const start = await highlighted.textContent();
     await page.keyboard.press('ArrowDown');
-    await expect(page.locator('[role="option"][data-selected="true"]')).toHaveCount(1);
+    await expect(highlighted).toHaveCount(1);
+    expect(await highlighted.textContent()).not.toBe(start);
+    await page.keyboard.press('ArrowUp');
+    expect(await highlighted.textContent()).toBe(start);
+
+    await page.keyboard.press('ArrowDown');
+    const chosen = (await highlighted.textContent())?.trim() ?? '';
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByRole('combobox')).toHaveText(chosen);
   });
 });
 
@@ -81,15 +122,43 @@ test.describe('PillSelect is one tab stop and moves with the arrow keys', () => 
     const first = await page.evaluate(() => document.activeElement?.getAttribute('role'));
     expect(first).toBe('radio');
 
+    const checked = page.locator('[role="radio"][aria-checked="true"]');
+    const before = await checked.getAttribute('data-value');
     await page.keyboard.press('ArrowRight');
-    const checked = await page.locator('[role="radio"][aria-checked="true"]').count();
-    expect(checked).toBe(1);
+    await expect(checked).toHaveCount(1);
+    expect(await checked.getAttribute('data-value')).not.toBe(before);
 
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).not.toBe(
       'radio',
     );
   });
+});
+
+test.describe('Space opens the overlays', () => {
+  const OVERLAYS = [
+    ['popover', 'components-popover--closed', 'Novo agendamento'],
+    ['font list', 'components-font-picker--closed', 'combobox'],
+    ['colour picker', 'components-color-picker--valid', 'swatch'],
+  ] as const;
+
+  for (const [name, story, trigger] of OVERLAYS) {
+    test(`Space opens the ${name} and Escape gives focus back`, async ({ page }) => {
+      await openStory(page, story);
+      const opener =
+        trigger === 'combobox'
+          ? page.getByRole('combobox')
+          : trigger === 'swatch'
+            ? page.getByTestId('color-picker-swatch')
+            : page.getByRole('button', { name: trigger });
+      await opener.focus();
+      await page.keyboard.press('Space');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await expect(opener).toBeFocused();
+    });
+  }
 });
 
 test.describe('Font and colour pickers', () => {
@@ -125,6 +194,63 @@ test.describe('Calendar moves by day with the arrow keys', () => {
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-day="2026-01-16"] button')).toBeFocused();
   });
+});
+
+test.describe('Calendar changes month with PageUp and PageDown', () => {
+  test('PageDown shows February 2026 and PageUp returns to January', async ({ page }) => {
+    await openStory(page, 'components-calendar--single');
+    await page.locator('[data-day="2026-01-15"] button').focus();
+    await page.keyboard.press('PageDown');
+    await expect(page.locator('[data-day="2026-02-15"] button')).toBeFocused();
+    await page.keyboard.press('PageUp');
+    await expect(page.locator('[data-day="2026-01-15"] button')).toBeFocused();
+  });
+
+  test('every day is at least 24 by 24 px', async ({ page }) => {
+    await openStory(page, 'components-calendar--single');
+    const small = await page
+      .locator('[data-day] button')
+      .evaluateAll(
+        (buttons) =>
+          buttons
+            .map((button) => button.getBoundingClientRect())
+            .filter((box) => box.width < 24 || box.height < 24).length,
+      );
+    expect(small).toBe(0);
+  });
+});
+
+test.describe('PillMultiSelect toggles with Space', () => {
+  test('Space flips aria-pressed on the focused pill', async ({ page }) => {
+    await openStory(page, 'components-pill-multi-select--none');
+    const pill = page.getByRole('button').first();
+    await pill.focus();
+    await expect(pill).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Space');
+    await expect(pill).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Space');
+    await expect(pill).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+test.describe('The availability carousel chevrons appear from 640 px', () => {
+  for (const [width, visible] of [
+    [639, false],
+    [640, true],
+  ] as const) {
+    test(`at ${width} px the chevrons are ${visible ? 'shown, 24 px or more' : 'hidden'}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openStory(page, 'components-availability-carousel--days');
+      const chevron = page.getByRole('button', { name: /dias anteriores|previous days/i });
+      if (!visible) return expect(chevron).toBeHidden();
+      await expect(chevron).toBeVisible();
+      const box = await chevron.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+    });
+  }
 });
 
 test.describe('TimePicker', () => {

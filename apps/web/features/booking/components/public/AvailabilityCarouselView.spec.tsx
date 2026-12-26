@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { describe, expect, it, vi } from 'vitest';
 import type { DaySummary } from '@ikaro/types';
-import { AvailabilityCarouselView, isMonthStart } from './AvailabilityCarouselView';
+import { AvailabilityCarouselView } from './AvailabilityCarouselView';
 
 const DAYS: DaySummary[] = [
   { date: '2026-06-29', available: true, slotCount: 4 },
@@ -56,9 +56,6 @@ describe('AvailabilityCarouselView', () => {
     expect(markers).toHaveLength(2);
     expect(markers[0]).not.toHaveClass('border-l');
     expect(markers[1]).toHaveClass('border-l', 'border-gray-200');
-    expect(isMonthStart(DAYS, 0)).toBe(true);
-    expect(isMonthStart(DAYS, 1)).toBe(false);
-    expect(isMonthStart(DAYS, 2)).toBe(true);
   });
 
   it('shows the fully booked message when no day is available', () => {

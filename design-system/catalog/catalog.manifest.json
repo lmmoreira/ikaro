@@ -111,6 +111,7 @@
     "pagination/as-buttons.html",
     "pill-multi-select/none.html",
     "pill-multi-select/some.html",
+    "pill-multi-select/selected-and-disabled.html",
     "pill-multi-select/invalid.html",
     "pill-select/default.html",
     "pill-select/disabled-option.html",
