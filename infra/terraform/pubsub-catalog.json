@@ -373,6 +373,12 @@
     ]
   },
   {
+    "event": "cron-billing-tenant-purge",
+    "consumers": [
+      "billing-tenant-purge"
+    ]
+  },
+  {
     "event": "cron-chatbot-balance-poll",
     "consumers": [
       "chatbot-balance-poll"

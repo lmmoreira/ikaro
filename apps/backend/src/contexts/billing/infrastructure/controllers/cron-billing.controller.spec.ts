@@ -9,6 +9,7 @@ import {
   CRON_BILLING_REMINDERS_TRIGGER,
   CRON_BILLING_SELF_HEAL_TRIGGER,
   CRON_BILLING_STATUS_SWEEP_TRIGGER,
+  CRON_BILLING_TENANT_PURGE_TRIGGER,
 } from '../events/cron-trigger-names.constants';
 import { CronBillingController } from './cron-billing.controller';
 
@@ -132,6 +133,25 @@ describe('CronBillingController', () => {
 
       expect(triggerBus.publishedTriggers).toEqual([CRON_BILLING_PROVIDER_EVENTS_PURGE_TRIGGER]);
       expect(CRON_BILLING_PROVIDER_EVENTS_PURGE_TRIGGER).toBe('cron-billing-provider-events-purge');
+    });
+  });
+
+  describe('POST /cron/billing-tenant-purge', () => {
+    it('answers exactly 200', () => {
+      expect(Reflect.getMetadata('__httpCode__', CronBillingController.prototype.tenantPurge)).toBe(
+        HttpStatus.OK,
+      );
+    });
+
+    it('returns { ok: true }', async () => {
+      await expect(controller.tenantPurge()).resolves.toEqual({ ok: true });
+    });
+
+    it('publishes the cron-billing-tenant-purge trigger and no other', async () => {
+      await controller.tenantPurge();
+
+      expect(triggerBus.publishedTriggers).toEqual([CRON_BILLING_TENANT_PURGE_TRIGGER]);
+      expect(CRON_BILLING_TENANT_PURGE_TRIGGER).toBe('cron-billing-tenant-purge');
     });
   });
 });

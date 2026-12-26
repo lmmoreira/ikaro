@@ -22,6 +22,7 @@ variables {
     cron-billing-self-heal                  = "projects/ikaro-test/topics/ikaro-cron-billing-self-heal"
     cron-billing-reminders                  = "projects/ikaro-test/topics/ikaro-cron-billing-reminders"
     cron-billing-provider-events-purge      = "projects/ikaro-test/topics/ikaro-cron-billing-provider-events-purge"
+    cron-billing-tenant-purge               = "projects/ikaro-test/topics/ikaro-cron-billing-tenant-purge"
   }
 }
 
@@ -70,6 +71,34 @@ run "rejects_cron_topic_ids_missing_a_required_key" {
   ]
 }
 
+run "rejects_cron_topic_ids_missing_the_tenant_purge_key" {
+  command = plan
+
+  variables {
+    cron_topic_ids = {
+      cron-reminders                          = "projects/ikaro-test/topics/ikaro-cron-reminders"
+      cron-loyalty-expiry                     = "projects/ikaro-test/topics/ikaro-cron-loyalty-expiry"
+      cron-loyalty-expiry-warning             = "projects/ikaro-test/topics/ikaro-cron-loyalty-expiry-warning"
+      cron-outbox-relay                       = "projects/ikaro-test/topics/ikaro-cron-outbox-relay"
+      cron-chatbot-retention-purge            = "projects/ikaro-test/topics/ikaro-cron-chatbot-retention-purge"
+      cron-chatbot-balance-poll               = "projects/ikaro-test/topics/ikaro-cron-chatbot-balance-poll"
+      cron-lead-form-retention                = "projects/ikaro-test/topics/ikaro-cron-lead-form-retention"
+      cron-resource-occupancy-retention-purge = "projects/ikaro-test/topics/ikaro-cron-resource-occupancy-retention-purge"
+      cron-billing-issue-charges              = "projects/ikaro-test/topics/ikaro-cron-billing-issue-charges"
+      cron-billing-status-sweep               = "projects/ikaro-test/topics/ikaro-cron-billing-status-sweep"
+      cron-billing-reconcile                  = "projects/ikaro-test/topics/ikaro-cron-billing-reconcile"
+      cron-billing-self-heal                  = "projects/ikaro-test/topics/ikaro-cron-billing-self-heal"
+      cron-billing-reminders                  = "projects/ikaro-test/topics/ikaro-cron-billing-reminders"
+      cron-billing-provider-events-purge      = "projects/ikaro-test/topics/ikaro-cron-billing-provider-events-purge"
+      # cron-billing-tenant-purge deliberately omitted (M27-S23)
+    }
+  }
+
+  expect_failures = [
+    var.cron_topic_ids,
+  ]
+}
+
 run "rejects_cron_topic_ids_with_an_orphan_cron_topic" {
   command = plan
 
@@ -89,7 +118,8 @@ run "rejects_cron_topic_ids_with_an_orphan_cron_topic" {
       cron-billing-self-heal                  = "projects/ikaro-test/topics/ikaro-cron-billing-self-heal"
       cron-billing-reminders                  = "projects/ikaro-test/topics/ikaro-cron-billing-reminders"
       cron-billing-provider-events-purge      = "projects/ikaro-test/topics/ikaro-cron-billing-provider-events-purge"
-      # A 15th cron-* topic from the pubsub catalog with no matching Scheduler
+      cron-billing-tenant-purge               = "projects/ikaro-test/topics/ikaro-cron-billing-tenant-purge"
+      # A 16th cron-* topic from the pubsub catalog with no matching Scheduler
       # job in locals.jobs — the exact drift this validation guards against.
       cron-something-new = "projects/ikaro-test/topics/ikaro-cron-something-new"
     }
@@ -100,7 +130,7 @@ run "rejects_cron_topic_ids_with_an_orphan_cron_topic" {
   ]
 }
 
-run "accepts_non_cron_topics_alongside_the_14_required_ones" {
+run "accepts_non_cron_topics_alongside_the_15_required_ones" {
   command = plan
 
   variables {
@@ -119,6 +149,7 @@ run "accepts_non_cron_topics_alongside_the_14_required_ones" {
       cron-billing-self-heal                  = "projects/ikaro-test/topics/ikaro-cron-billing-self-heal"
       cron-billing-reminders                  = "projects/ikaro-test/topics/ikaro-cron-billing-reminders"
       cron-billing-provider-events-purge      = "projects/ikaro-test/topics/ikaro-cron-billing-provider-events-purge"
+      cron-billing-tenant-purge               = "projects/ikaro-test/topics/ikaro-cron-billing-tenant-purge"
       # module.pubsub.topic_ids is the FULL catalog — domain-event topics
       # (non "cron-" prefixed) must never trip the orphan-topic validation.
       BookingInfoSubmitted = "projects/ikaro-test/topics/ikaro-BookingInfoSubmitted"

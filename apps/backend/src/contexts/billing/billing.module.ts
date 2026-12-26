@@ -92,6 +92,7 @@ import { AmbiguousCreationResolverService } from './application/services/ambiguo
 import { ProviderEventsPurgeTriggerHandler } from './infrastructure/events/provider-events-purge-trigger.handler';
 import { RemindersTriggerHandler } from './infrastructure/events/reminders-trigger.handler';
 import { SelfHealTriggerHandler } from './infrastructure/events/self-heal-trigger.handler';
+import { TenantPurgeTriggerHandler } from './infrastructure/events/tenant-purge-trigger.handler';
 import { ChargeProviderSyncService } from './application/services/charge-provider-sync.service';
 import { ProviderAccountsService } from './application/services/provider-accounts.service';
 import { ReconcileOneChargeUseCase } from './application/use-cases/reconcile-one-charge.use-case';
@@ -224,9 +225,10 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ProviderChargeCancellationService,
     SweepOneSubscriptionUseCase,
     SweepSubscriptionStatusesJob,
-    // The daily purge sweep (M27-S22); its cron route and trigger are S23.
+    // The daily purge sweep (M27-S22), its trigger handler and cron route (M27-S23).
     SweepTenantPurgeUseCase,
     RunTenantPurgeSweepJob,
+    TenantPurgeTriggerHandler,
     ChargeProviderSyncService,
     ReconcileOneChargeUseCase,
     RecordReconcilePassUseCase,

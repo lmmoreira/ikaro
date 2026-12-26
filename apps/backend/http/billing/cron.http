@@ -41,3 +41,10 @@ X-Internal-Key: {{internalKey}}
 
 ### Without the internal key: refused with 401 (the route is internal-only, behind InternalApiGuard)
 POST {{baseUrl}}/cron/billing-issue-charges
+
+### Daily purge sweep (UC-132): the seven-day warning, then the erasure request, for suspended tenants
+# Its scheduler job is created paused, so this is the only way to run it until S25b: a deliberate
+# operator action with no rollout flag. Check the eligible tenants (read-only) before publishing.
+# Read the billing_tenant_purge_run log line (selected, outcomes, failed, selectionFailed).
+POST {{baseUrl}}/cron/billing-tenant-purge
+X-Internal-Key: {{internalKey}}

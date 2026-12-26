@@ -76,6 +76,14 @@ locals {
       topic_key = "cron-billing-provider-events-purge"
       schedule  = "30 5 * * *"
     }
+    # The daily purge sweep (UC-132, M27-S23): 01:00 in Sao Paulo (UTC-3 all year), before issue-charges
+    # (04:30), the provider-events purge (05:30) and the dunning reminders (11:00), so a purge requested
+    # today is visible to every later job the same day. Created paused in both environments until its
+    # activation stories (S25b for staging, M26-S39 for production).
+    ikaro-cron-billing-tenant-purge = {
+      topic_key = "cron-billing-tenant-purge"
+      schedule  = "0 4 * * *"
+    }
   }
 }
 

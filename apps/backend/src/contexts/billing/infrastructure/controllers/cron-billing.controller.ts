@@ -8,6 +8,7 @@ import {
   CRON_BILLING_REMINDERS_TRIGGER,
   CRON_BILLING_SELF_HEAL_TRIGGER,
   CRON_BILLING_STATUS_SWEEP_TRIGGER,
+  CRON_BILLING_TENANT_PURGE_TRIGGER,
 } from '../events/cron-trigger-names.constants';
 
 // Thin publisher (the local / manual path of the Billing crons, `docs/API_CONTRACTS.md` § Billing
@@ -61,6 +62,13 @@ export class CronBillingController {
   @HttpCode(HttpStatus.OK)
   async providerEventsPurge(): Promise<{ ok: boolean }> {
     await this.triggerBus.publishTrigger(CRON_BILLING_PROVIDER_EVENTS_PURGE_TRIGGER);
+    return { ok: true };
+  }
+
+  @Post('billing-tenant-purge')
+  @HttpCode(HttpStatus.OK)
+  async tenantPurge(): Promise<{ ok: boolean }> {
+    await this.triggerBus.publishTrigger(CRON_BILLING_TENANT_PURGE_TRIGGER);
     return { ok: true };
   }
 }

@@ -14,8 +14,9 @@
 # S37 go-live (M17-S12 discovery decision).
 
 locals {
-  # The six billing Cloud Scheduler jobs, created paused until M26-S39 enables
-  # Billing in prod. One list feeds both modules/scheduler (`paused_job_keys`)
+  # The seven billing Cloud Scheduler jobs (the six M26 jobs and the daily tenant
+  # purge sweep, M27-S23), created paused until M26-S39 enables Billing in prod.
+  # One list feeds both modules/scheduler (`paused_job_keys`)
   # and modules/monitoring (`billing_paused_scheduler_jobs`), so a paused job's
   # "did not run" alert is disabled by the same line that pauses the job.
   paused_billing_scheduler_jobs = [
@@ -25,6 +26,7 @@ locals {
     "ikaro-cron-billing-reconcile",
     "ikaro-cron-billing-self-heal",
     "ikaro-cron-billing-provider-events-purge",
+    "ikaro-cron-billing-tenant-purge",
   ]
 
   # Fixed, self-chosen OIDC audience for Pub/Sub push -> backend (S19).

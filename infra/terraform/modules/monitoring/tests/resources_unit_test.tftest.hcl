@@ -302,6 +302,13 @@ run "every_billing_alert_notifies_the_shared_channel_and_links_its_own_runbook" 
 
   assert {
     condition = alltrue([
+      for policy in google_monitoring_alert_policy.billing_purge_signal : length(policy.notification_channels) == 1
+    ])
+    error_message = "Every billing purge-signal policy must declare exactly one notification channel."
+  }
+
+  assert {
+    condition = alltrue([
       strcontains(google_monitoring_alert_policy.billing_webhook_failure.documentation[0].content, "${var.runbook_base_url}#webhook"),
       strcontains(google_monitoring_alert_policy.billing_reconcile_failing.documentation[0].content, "${var.runbook_base_url}#reconcile-failing"),
       strcontains(google_monitoring_alert_policy.billing_reconcile_truncated.documentation[0].content, "${var.runbook_base_url}#reconcile-truncated"),
@@ -322,6 +329,16 @@ run "every_billing_alert_notifies_the_shared_channel_and_links_its_own_runbook" 
       strcontains(policy.documentation[0].content, "${var.runbook_base_url}#billing-job-did-not-run")
     ])
     error_message = "Each billing-job-did-not-run body must link the 'Billing job did not run' runbook entry."
+  }
+
+  assert {
+    condition = alltrue([
+      strcontains(google_monitoring_alert_policy.billing_purge_signal["job_failed"].documentation[0].content, "${var.runbook_base_url}#purge-job-failed-or-stalled"),
+      strcontains(google_monitoring_alert_policy.billing_purge_signal["provider_incomplete"].documentation[0].content, "${var.runbook_base_url}#purge-provider-incomplete"),
+      strcontains(google_monitoring_alert_policy.billing_purge_signal["payment_during_purge"].documentation[0].content, "${var.runbook_base_url}#payment-during-a-purge"),
+      strcontains(google_monitoring_alert_policy.billing_purge_signal["warning_failed"].documentation[0].content, "${var.runbook_base_url}#purge-warning-email-failed"),
+    ])
+    error_message = "Each purge-signal body must carry the exact link to its own `####` runbook heading in docs/RUNBOOKS.md (M27-S23)."
   }
 }
 
@@ -403,7 +420,7 @@ run "reconcile_failing_reads_a_success_predicate_that_includes_every_failure" {
 }
 
 run "paused_jobs_disable_their_own_did_not_run_alert_and_the_reconcile_failing_alert" {
-  # Production creates all six billing jobs paused until M26-S39: a job paused on purpose never
+  # Production creates every billing job paused until M26-S39: a job paused on purpose never
   # writes its per-run line, so its alert must not page. Enabling the job is one edit in the env
   # root, which also enables its alert.
   command = plan
@@ -428,6 +445,42 @@ run "paused_jobs_disable_their_own_did_not_run_alert_and_the_reconcile_failing_a
   }
 }
 
+run "the_purge_did_not_run_alert_is_disabled_while_paused_and_the_operational_purge_alerts_are_not" {
+  # The tenant purge sweep is created paused in staging and production (M27-S23): its missed-run
+  # alert must not page, but the manual delete, the discard and a retry write the failure, provider
+  # and payment lines whatever the cron does, so those four alerts stay on.
+  command = plan
+
+  variables {
+    billing_paused_scheduler_jobs = ["ikaro-cron-billing-tenant-purge"]
+  }
+
+  assert {
+    condition = (
+      !google_monitoring_alert_policy.billing_job_did_not_run["purge"].enabled &&
+      google_monitoring_alert_policy.billing_job_did_not_run["issue"].enabled &&
+      google_monitoring_alert_policy.billing_job_did_not_run["sweep"].enabled
+    )
+    error_message = "Pausing the tenant purge job must disable only its own did-not-run alert."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in google_monitoring_alert_policy.billing_purge_signal : policy.enabled
+    ])
+    error_message = "The operational purge alerts (failed, provider incomplete, payment during a purge, warning failed) must stay enabled while the sweep's scheduler job is paused."
+  }
+}
+
+run "the_purge_did_not_run_alert_is_enabled_when_the_job_is_not_paused" {
+  command = plan
+
+  assert {
+    condition     = google_monitoring_alert_policy.billing_job_did_not_run["purge"].enabled
+    error_message = "With the tenant purge job out of the paused list (S25b), its did-not-run alert must be enabled."
+  }
+}
+
 run "job_did_not_run_windows_are_two_hours_for_hourly_jobs_and_25_hours_for_daily_ones" {
   # Cloud Monitoring caps an alerting policy's alignment period at 25 hours (90000 s), so the
   # daily jobs get 25 h and not the 26 h first written.
@@ -438,9 +491,10 @@ run "job_did_not_run_windows_are_two_hours_for_hourly_jobs_and_25_hours_for_dail
       google_monitoring_alert_policy.billing_job_did_not_run["sweep"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "7200s" &&
       google_monitoring_alert_policy.billing_job_did_not_run["reconcile"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "7200s" &&
       google_monitoring_alert_policy.billing_job_did_not_run["issue"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "90000s" &&
-      google_monitoring_alert_policy.billing_job_did_not_run["reminders"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "90000s"
+      google_monitoring_alert_policy.billing_job_did_not_run["reminders"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "90000s" &&
+      google_monitoring_alert_policy.billing_job_did_not_run["purge"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "90000s"
     )
-    error_message = "Hourly jobs (sweep, reconcile) get a 2 h window and daily jobs (issue, reminders) a 25 h window."
+    error_message = "Hourly jobs (sweep, reconcile) get a 2 h window and daily jobs (issue, reminders, purge) a 25 h window."
   }
 
   assert {
@@ -461,6 +515,7 @@ run "job_did_not_run_windows_are_two_hours_for_hourly_jobs_and_25_hours_for_dail
       strcontains(google_logging_metric.billing_job_run["sweep"].filter, "billing_status_sweep_run"),
       strcontains(google_logging_metric.billing_job_run["reminders"].filter, "billing_reminders_run"),
       strcontains(google_logging_metric.billing_job_run["reconcile"].filter, "billing_reconcile_run"),
+      strcontains(google_logging_metric.billing_job_run["purge"].filter, "billing_tenant_purge_run"),
     ])
     error_message = "Each job's metric must read exactly that job's per-run line."
   }
@@ -574,14 +629,19 @@ run "every_metric_an_alert_reads_triggers_the_propagation_wait" {
         "billing_job_run_sweep_id",
         "billing_job_run_reminders_id",
         "billing_job_run_reconcile_id",
+        "billing_job_run_purge_id",
+        "billing_purge_signal_job_failed_id",
+        "billing_purge_signal_provider_incomplete_id",
+        "billing_purge_signal_payment_during_purge_id",
+        "billing_purge_signal_warning_failed_id",
       ] : contains(keys(time_sleep.log_metric_propagation.triggers), key)
     ])
     error_message = "time_sleep.log_metric_propagation.triggers must hold the id of every log-based metric a billing alert policy reads."
   }
 
   assert {
-    condition     = length(time_sleep.log_metric_propagation.triggers) == 3 + 11 + 4
-    error_message = "The trigger set is the 3 earlier metrics plus the 11 billing alert metrics plus one per billing job: a dashboard-only metric must not be added."
+    condition     = length(time_sleep.log_metric_propagation.triggers) == 3 + 11 + 5 + 4
+    error_message = "The trigger set is the 3 earlier metrics plus the 11 billing alert metrics plus one per billing job (5) plus one per purge signal (4): a dashboard-only metric must not be added."
   }
 }
 
@@ -592,8 +652,8 @@ run "billing_dashboard_shows_exact_kpi_numbers_and_the_weekly_share" {
   command = plan
 
   assert {
-    condition     = length(local.billing_dashboard_widgets) == 7
-    error_message = "Expected 7 tiles: the weekly provider-read share, paid by source, reactivation time, reconcile differences per hour, webhook deliveries, the daily KPI lines and the alert incident list."
+    condition     = length(local.billing_dashboard_widgets) == 10
+    error_message = "Expected 10 tiles: the weekly provider-read share, paid by source, reactivation time, reconcile differences per hour, webhook deliveries, the daily KPI lines, the tenant purge runs, the purge signals, the purge DLQ depth and the alert incident list."
   }
 
   assert {
@@ -603,6 +663,9 @@ run "billing_dashboard_shows_exact_kpi_numbers_and_the_weekly_share" {
       contains([for w in local.billing_dashboard_widgets : w.title], "Payment to reactivation time, p95 (ms)"),
       contains([for w in local.billing_dashboard_widgets : w.title], "Daily billing KPIs (the billing_kpi_daily lines)"),
       contains([for w in local.billing_dashboard_widgets : w.title], "Billing alerts (open incidents)"),
+      contains([for w in local.billing_dashboard_widgets : w.title], "Tenant purge runs, per day"),
+      contains([for w in local.billing_dashboard_widgets : w.title], "Tenant purge DLQ depth (undelivered messages)"),
+      length([for w in local.billing_dashboard_widgets : w if startswith(w.title, "Tenant purge signals, per day")]) == 1,
     ])
     error_message = "The Billing dashboard must carry the tiles the story names and the alert incident list."
   }
@@ -656,6 +719,7 @@ run "no_billing_policy_uses_a_comparison_the_live_api_rejects" {
           google_monitoring_alert_policy.billing_dispute_opened,
         ],
         [for policy in google_monitoring_alert_policy.billing_job_did_not_run : policy],
+        [for policy in google_monitoring_alert_policy.billing_purge_signal : policy],
         ) : [
         for condition in policy.conditions : contains(["COMPARISON_GT", "COMPARISON_LT"], condition.condition_threshold[0].comparison)
       ]
@@ -758,15 +822,104 @@ run "dashboard_incident_list_names_policies_in_the_short_form_the_api_takes" {
     }
   }
 
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_purge_signal
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/12"
+    }
+  }
+
   assert {
     # The first staging apply failed with `Field gridLayout.widget[6].incidentList.policyNames has an
     # invalid value of "projects/ikaro-staging/alertPolicies/<id>": name must have the format
-    # alertPolicies/{id}` (M26-S36). Every one of the 14 policies is listed, none with its project.
+    # alertPolicies/{id}` (M26-S36). Every one of the 19 policies is listed, none with its project.
     condition = (
       length([for w in local.billing_dashboard_widgets : w if can(w.incidentList)]) == 1 &&
-      length([for w in local.billing_dashboard_widgets : w.incidentList.policyNames if can(w.incidentList)][0]) == 14 &&
+      length([for w in local.billing_dashboard_widgets : w.incidentList.policyNames if can(w.incidentList)][0]) == 19 &&
       alltrue([for name in [for w in local.billing_dashboard_widgets : w.incidentList.policyNames if can(w.incidentList)][0] : startswith(name, "alertPolicies/")])
     )
-    error_message = "The dashboard incident list must name all 14 billing alert policies as alertPolicies/{id}: the Cloud Monitoring dashboard API rejects the full projects/{project}/alertPolicies/{id} form."
+    error_message = "The dashboard incident list must name all 19 billing alert policies as alertPolicies/{id}: the Cloud Monitoring dashboard API rejects the full projects/{project}/alertPolicies/{id} form."
+  }
+}
+
+run "purge_signal_metrics_read_the_field_that_is_each_lines_contract" {
+  # Each filter matches the line as it is logged (M27-S23): `message` when the message is the bare
+  # name, `event` when a sentence follows the message, and the message prefix for the one line that
+  # has neither. A renamed line silently stops alerting, so each string is pinned.
+  command = plan
+
+  assert {
+    condition = (
+      strcontains(google_logging_metric.billing_purge_signal["job_failed"].filter, "jsonPayload.message=\"billing_purge_job_failed\"") &&
+      strcontains(google_logging_metric.billing_purge_signal["provider_incomplete"].filter, "jsonPayload.event=\"billing_purge_provider_incomplete\"") &&
+      strcontains(google_logging_metric.billing_purge_signal["payment_during_purge"].filter, "jsonPayload.message:\"billing_payment_during_purge\"") &&
+      strcontains(google_logging_metric.billing_purge_signal["warning_failed"].filter, "jsonPayload.event=\"notification_purge_warning_failed\"")
+    )
+    error_message = "Each purge-signal metric must filter on its line's contract field: message for billing_purge_job_failed, event for billing_purge_provider_incomplete and notification_purge_warning_failed, the message prefix for billing_payment_during_purge."
+  }
+
+  assert {
+    condition = alltrue([
+      for metric in google_logging_metric.billing_purge_signal : (
+        metric.metric_descriptor[0].metric_kind == "DELTA" && metric.metric_descriptor[0].value_type == "INT64"
+      )
+    ])
+    error_message = "Every purge-signal metric must be a DELTA INT64 counter."
+  }
+}
+
+run "purge_signal_policies_page_on_any_line_and_only_the_warning_failure_is_a_warning" {
+  # One line is one incident: a count above zero over an hour. The seven-day warning e-mail is
+  # retried by Pub/Sub and does not hold the purge, so its policy is a WARNING; the others page.
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for policy in google_monitoring_alert_policy.billing_purge_signal : (
+        policy.conditions[0].condition_threshold[0].comparison == "COMPARISON_GT" &&
+        policy.conditions[0].condition_threshold[0].threshold_value == 0 &&
+        policy.conditions[0].condition_threshold[0].aggregations[0].alignment_period == "3600s"
+      )
+    ])
+    error_message = "Every purge-signal policy must fire on any line (a count above zero) over a 3600 s window."
+  }
+
+  assert {
+    condition = (
+      google_monitoring_alert_policy.billing_purge_signal["warning_failed"].severity == "WARNING" &&
+      google_monitoring_alert_policy.billing_purge_signal["job_failed"].severity != "WARNING" &&
+      google_monitoring_alert_policy.billing_purge_signal["provider_incomplete"].severity != "WARNING" &&
+      google_monitoring_alert_policy.billing_purge_signal["payment_during_purge"].severity != "WARNING"
+    )
+    error_message = "Only the purge warning e-mail failure is a WARNING; the failed job, the incomplete provider step and a payment during a purge page."
+  }
+}
+
+run "purge_dead_letters_page_through_the_shared_dlq_alert_with_a_no_replay_runbook_pointer" {
+  # The shared DLQ policy already matches every ikaro-TenantPurge*-dlq-inspect subscription, so a
+  # purge dead letter needs no policy of its own (M27-S23); its documentation tells the operator not
+  # to replay it and names the purge runbook, and the dashboard tile reads the same subscriptions.
+  command = plan
+
+  assert {
+    condition = (
+      strcontains(google_monitoring_alert_policy.dlq_undelivered.documentation[0].content, "${var.runbook_base_url}#purge-job-failed-or-stalled") &&
+      strcontains(google_monitoring_alert_policy.dlq_undelivered.documentation[0].content, "do NOT replay")
+    )
+    error_message = "The shared DLQ alert's documentation must link the purge runbook and say a purge dead letter is not replayed."
+  }
+
+  assert {
+    condition = (
+      length([for w in local.billing_dashboard_widgets : w if w.title == "Tenant purge DLQ depth (undelivered messages)"]) == 1 &&
+      strcontains([for w in local.billing_dashboard_widgets : w.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter.filter if w.title == "Tenant purge DLQ depth (undelivered messages)"][0], "TenantPurge.*")
+    )
+    error_message = "The purge DLQ tile must read the subscriptions of the purge topics (ikaro-TenantPurge*-dlq-inspect)."
+  }
+
+  assert {
+    condition     = can(regex("^${local.billing_purge_dlq_pattern}$", "ikaro-TenantPurgeRequested-purge-tenant-billing-dlq-inspect")) && can(regex("^${local.billing_purge_dlq_pattern}$", "ikaro-cron-billing-tenant-purge-billing-tenant-purge-dlq-inspect")) && can(regex("^${local.billing_purge_dlq_pattern}$", "ikaro-TenantPurgeWarning-send-tenant-purge-warning-notification-dlq-inspect"))
+    error_message = "The purge DLQ pattern must match the real subscription names modules/pubsub builds (ikaro-<topic>-<consumer>-dlq-inspect) for the purge topics."
   }
 }
