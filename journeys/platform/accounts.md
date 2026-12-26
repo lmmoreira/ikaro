@@ -3,7 +3,7 @@
 **Actor(s):** MANAGER of Ikaro's own tenant (`isPlatformOwner`), never a manager of any other tenant
 **Goal:** Look up the billing state of every tenant and run the operator cases (suspend, lift an operator suspension, extend grace, set or clear `exempt`, and, from M27, delete a tenant and retry a failed purge) from the dashboard, with the person's own login as the audit actor, instead of `scripts/billing-operator.sh` on the relay VM.
 **UCs covered:** UC-111 (grace, suspend, unsuspend, the investigation list), UC-137 (set or clear `exempt`), UC-147 (delete a tenant), UC-149 (purge progress and retry); UC-148 (deactivate) and UC-150 (`repurge`) were dropped (2026-12-19) and have no screen
-**Status:** Built in story `M26-S42` (the screens, the owner guard and the owner-session routes; the use cases are M25-S15b and M26-S38). **M27 extension (UC-147 and UC-149): ❌ GAP, drawn (`01e`, `09`, `10`), not built.**
+**Status:** Built in story `M26-S42` (the screens, the owner guard and the owner-session routes; the use cases are M25-S15b and M26-S38). **M27 extension (UC-147 and UC-149): built in M27-S19 (`01e`, `01f`, `09`, `10` and variants).**
 
 > The source of the rules is `docs/USE_CASES.md` UC-111 and UC-137; this file only draws the screens and does not restate them. "Operator" in those UCs is Ikaro staff; here the operator is the manager who signs in to Ikaro's own tenant.
 >
@@ -44,17 +44,17 @@ flowchart TD
     ExemptSet -->|"confirm"| ExemptDone["List + 'Conta isenta' (05d)"]
     ExemptClear -->|"confirm"| ExemptDone
 
-    List -->|"Excluir (SUSPENDED for 24 h or more) — M27, UC-147"| Delete["Excluir conta — type the slug + reason (09)"]:::gap
-    Delete -->|"validation / submitting / error"| DeleteStates["09b / 09c / 09d"]:::gap
-    Delete -->|"exempt, or suspended under 24 h (UC-147 A3, A6)"| DeleteExempt["refused: exempt, remove the exemption and wait 24 h (09e); suspended under 24 h, with the date it becomes available (09j)"]:::gap
-    Delete -->|"own tenant 403 / active 409 / in flight 409"| DeleteRefused["09f / 09g / 09h"]:::gap
-    Delete -->|"confirm → 202"| DeleteDone["List + 'Exclusão solicitada' banner (09i), row 'Excluindo… n/9' + Ver andamento (01e, 01f)"]:::gap
-    DeleteDone -->|"Ver andamento → purge?job=<id>"| Progress["Andamento n/9 (10) — UC-149"]:::gap
-    Progress -->|"no progress for over an hour"| Stalled["Sem progresso — Tentar novamente (10f)"]:::gap
-    Progress -->|"?job missing, different or no result"| Unavailable["Indisponível (10g)"]:::gap
-    Progress -->|"a participant failed"| Failed["Falhou — Tentar novamente (10b)"]:::gap
-    Failed -->|"retry 202 / 409"| Retried["10c / 10d"]:::gap
-    Progress -->|"all nine steps done"| PurgeDone["One terminal card (10e); provider warning (10h)"]:::gap
+    List -->|"Excluir (SUSPENDED for 24 h or more) — M27, UC-147"| Delete["Excluir conta — type the slug + reason (09)"]
+    Delete -->|"validation / submitting / error"| DeleteStates["09b / 09c / 09d"]
+    Delete -->|"exempt, or suspended under 24 h (UC-147 A3, A6)"| DeleteExempt["refused: exempt, remove the exemption and wait 24 h (09e); suspended under 24 h, with the date it becomes available (09j)"]
+    Delete -->|"own tenant 403 / active 409 / in flight 409"| DeleteRefused["09f / 09g / 09h"]
+    Delete -->|"confirm → 202"| DeleteDone["List + 'Exclusão solicitada' banner (09i), row 'Excluindo… n/9' + Ver andamento (01e, 01f)"]
+    DeleteDone -->|"Ver andamento → purge?job=<id>"| Progress["Andamento n/9 (10) — UC-149"]
+    Progress -->|"no progress for over an hour"| Stalled["Sem progresso — Tentar novamente (10f)"]
+    Progress -->|"?job missing, different or no result"| Unavailable["Indisponível (10g)"]
+    Progress -->|"a participant failed"| Failed["Falhou — Tentar novamente (10b)"]
+    Failed -->|"retry 202 / 409"| Retried["10c / 10d"]
+    Progress -->|"all nine steps done"| PurgeDone["One terminal card (10e); provider warning (10h)"]
 
     Suspend -.->|"another writer won the race → 409 BILLING_CONCURRENT_MODIFICATION"| Concurrent["Reload and retry (06)"]
     Concurrent -.-> List
@@ -85,7 +85,7 @@ flowchart TD
 - [ ] **UC text.** UC-111 and UC-137 name only "Operator" and `scripts/billing-operator.sh` as the way in. M26-S42 adds the "owner's manager from the dashboard" alternative to `docs/USE_CASES.md` (`docs/USE_CASES.md` is not edited by this journey).
 - [ ] **No free-text search.** The read is offset-paginated and filterable by `status` only. The prototype draws a status filter and paging, not a search box; searching by name is a separate decision.
 - [ ] **The owner's own tenant.** Its row is never given a suspend or exempt action (clearing `exempt` on it is refused by the backend, `BILLING_EXEMPT_PROTECTED`; the screen hides every action on it).
-- [ ] **M27 screens (UC-147 to UC-149) are drawn, not built (M27-S19).** Redrawn on the shipped shell and the built list row (flex `li`, chips in the card header, pagination, topbar badge on the one-account pages); retry lives on the purge page only; the purge page is `…/purge?job=<purgeJobId>`. The three list-state variants of the discovery were not duplicated (`01b`, `01c`, `01d`).
+- [x] **M27 screens (UC-147 to UC-149) are built (M27-S19).** Drawn on the shipped shell and the built list row (flex `li`, chips in the card header, pagination, topbar badge on the one-account pages); retry lives on the purge page only; the purge page is `…/purge?job=<purgeJobId>`. The three list-state variants of the discovery were not duplicated (`01b`, `01c`, `01d`).
 - [x] Progress uses the exact tenant filter and requires explicit completion.
 - [ ] **The data-subject erasure response time** the runbook promises is an open owner decision (M17-S51).
 - [ ] **Relay VM carry in M26-S39.** The criteria that run `provision-tenant.sh` and validate the relay VM boot stay (they are staging verification), but "operator path through the relay VM" stops being a production requirement once this ships; `billing-operator.sh` is marked obsolete for production in `docs/RUNBOOKS.md`, not deleted.

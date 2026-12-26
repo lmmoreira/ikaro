@@ -187,3 +187,117 @@ describe('AccountRow', () => {
     expect(byData('account-action', 'data-action', 'suspend')).toHaveTextContent('Suspend');
   });
 });
+
+const JOB = {
+  id: 'job/1',
+  status: 'IN_PROGRESS' as const,
+  reason: 'OPERATOR_REQUEST',
+  requestedAt: '2026-12-14T10:32:00.000Z',
+  completedParticipants: 4,
+  totalParticipants: 9,
+  steps: [],
+  stalled: false,
+  providerIncomplete: false,
+};
+const suspended = (over = {}) =>
+  makeOperatorAccount({
+    status: 'SUSPENDED',
+    suspensionReason: 'OPERATOR',
+    suspendedAt: '2026-11-28T12:00:00.000Z',
+    ...over,
+  });
+
+describe('AccountRow, deleting (UC-147)', () => {
+  it('offers Excluir first, as a link to the delete page, when the backend says canDelete', () => {
+    renderRow(suspended({ canDelete: true }));
+
+    expect(actionIds()).toEqual(['delete', 'unsuspend', 'exempt']);
+    expect(byData('account-action', 'data-action', 'delete')).toHaveAttribute(
+      'href',
+      '/dashboard/platform/accounts/0197b0a0-0000-7000-8000-0000000000a1/delete',
+    );
+    expect(screen.queryByTestId('account-delete-disabled')).toBeNull();
+  });
+
+  it.each([
+    ['pt-BR', /Disponível em 16\/12\/2026/],
+    ['en', /Available on/],
+  ])('draws Excluir disabled with the date it opens (%s)', (locale, text) => {
+    renderRow(suspended({ deleteAvailableAt: '2026-12-16T14:30:00.000Z' }), OWN, locale);
+
+    expect(screen.getByTestId('account-delete-disabled')).toBeInTheDocument();
+    expect(screen.getByTestId('account-delete-available')).toHaveTextContent(text);
+    expect(actionIds()).not.toContain('delete');
+  });
+
+  it.each([
+    ['active', makeOperatorAccount()],
+    ['trialing', makeOperatorAccount({ status: 'TRIALING', hasEverPaid: false })],
+    ['past due', makeOperatorAccount({ status: 'PAST_DUE', overdueDays: 3 })],
+    ['exempt', makeOperatorAccount({ exempt: true })],
+  ])('NEGATIVE: an %s account has Excluir disabled with no date and no link', (_label, account) => {
+    renderRow(account);
+
+    expect(screen.getByTestId('account-delete-disabled')).toBeInTheDocument();
+    expect(screen.queryByTestId('account-delete-available')).toBeNull();
+    expect(actionIds()).not.toContain('delete');
+  });
+
+  it("NEGATIVE: Ikaro's own account shows 'Sem ações' and no Excluir at all", () => {
+    renderRow(makeOperatorAccount({ tenantId: OWN, canDelete: true }));
+
+    expect(screen.getByText('Sem ações')).toBeInTheDocument();
+    expect(screen.queryByTestId('account-delete-disabled')).toBeNull();
+    expect(actionIds()).toEqual([]);
+  });
+});
+
+describe('AccountRow, the purge job', () => {
+  it('shows the running job with its n/9 and a link to its progress page, and no other action', () => {
+    renderRow(suspended({ purgeJob: JOB }));
+
+    expect(screen.getByTestId('account-purge-state')).toHaveTextContent('Excluindo… 4/9');
+    expect(screen.getByTestId('account-view-progress')).toHaveAttribute(
+      'href',
+      '/dashboard/platform/accounts/0197b0a0-0000-7000-8000-0000000000a1/purge?job=job%2F1',
+    );
+    expect(actionIds()).toEqual([]);
+    expect(screen.getByTestId('account-delete-disabled')).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: the row has no retry, whatever the job state', () => {
+    renderRow(suspended({ purgeJob: { ...JOB, status: 'FAILED', failedParticipant: 'BOOKING' } }));
+
+    expect(screen.queryByText(/Tentar novamente/)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('names the failed participant, and shows an unknown one by its raw code', () => {
+    const failed = { ...JOB, status: 'FAILED' as const };
+    const { unmount } = renderRow(
+      suspended({ purgeJob: { ...failed, failedParticipant: 'BOOKING' } }),
+    );
+    expect(screen.getByTestId('account-purge-state')).toHaveTextContent('Falhou em Reservas');
+    unmount();
+
+    renderRow(suspended({ purgeJob: { ...failed, failedParticipant: 'ANALYTICS' } }));
+    expect(screen.getByTestId('account-purge-state')).toHaveTextContent('Falhou em ANALYTICS');
+  });
+
+  it('says there was no progress for a stalled job', () => {
+    renderRow(suspended({ purgeJob: { ...JOB, stalled: true } }));
+
+    expect(screen.getByTestId('account-purge-state')).toHaveTextContent('Sem progresso');
+  });
+
+  it('shows the provider warning only when the job flags it', () => {
+    const { unmount } = renderRow(suspended({ purgeJob: JOB }));
+    expect(screen.queryByTestId('account-provider-incomplete')).toBeNull();
+    unmount();
+
+    renderRow(suspended({ purgeJob: { ...JOB, providerIncomplete: true } }));
+    expect(screen.getByTestId('account-provider-incomplete')).toHaveTextContent(
+      'Provedor incompleto',
+    );
+  });
+});

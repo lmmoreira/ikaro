@@ -54,6 +54,8 @@ export const UNGATED_ROUTES: readonly string[] = [
   '/dashboard/platform/accounts/[tenantId]/unsuspend',
   '/dashboard/platform/accounts/[tenantId]/grace',
   '/dashboard/platform/accounts/[tenantId]/exempt',
+  '/dashboard/platform/accounts/[tenantId]/delete',
+  '/dashboard/platform/accounts/[tenantId]/purge',
   '/dashboard/platform/prices',
   '/dashboard/platform/prices/adjust',
   '/dashboard/platform/prices/new',

@@ -3889,7 +3889,8 @@
           "suspend": "Suspender",
           "unsuspend": "Reativar",
           "exempt": "Isentar",
-          "clearExempt": "Remover isenção"
+          "clearExempt": "Remover isenção",
+          "delete": "Excluir"
         },
         "detail": {
           "own": "Conta da plataforma · sem ações",
@@ -3937,6 +3938,10 @@
           "clearExempt": {
             "title": "Isenção removida",
             "body": "{name} voltou ao plano pago, com um novo teste de 14 dias."
+          },
+          "delete": {
+            "title": "Exclusão solicitada",
+            "body": "A exclusão de {name} foi solicitada. Acompanhe o andamento na lista."
           }
         },
         "page": {
@@ -3992,6 +3997,60 @@
             "explain": "A conta volta ao plano pago e começa um novo teste de 14 dias. O gerente da conta precisa escolher e confirmar o plano antes do fim do teste; nada é cobrado antes disso.",
             "confirm": "Remover isenção",
             "failureTitle": "Não foi possível remover a isenção"
+          },
+          "delete": {
+            "question": "Excluir esta conta?",
+            "warning": "Esta ação é definitiva e não pode ser desfeita.",
+            "erasedTitle": "Será apagado",
+            "erased": {
+              "operational": "Reservas, clientes, equipe, fidelidade e notificações",
+              "site": "Site, formulários, conversas do assistente e arquivos",
+              "billing": "Dados pessoais da conta de cobrança"
+            },
+            "keptTitle": "Será mantido",
+            "kept": {
+              "fiscal": "Cobranças e notas fiscais (obrigação fiscal), sem dados pessoais",
+              "audit": "O registro desta exclusão na auditoria",
+              "provider": "O cadastro do cliente no provedor de pagamento (obrigação fiscal)"
+            },
+            "release": "O endereço @{slug} fica livre para outro cadastro assim que a exclusão terminar. Cobranças em aberto no provedor serão canceladas. Cópias de segurança e arquivos na lixeira do armazenamento podem permanecer por até 7 dias.",
+            "slugLabel": "Confirme digitando o endereço",
+            "slugPrompt": "Digite {slug} para confirmar",
+            "slugHint": "O botão é liberado quando o texto é igual ao endereço da conta.",
+            "slugMismatch": "O texto não confere com o endereço da conta.",
+            "submittingHint": "Enviando o pedido… não feche a página.",
+            "confirm": "Excluir definitivamente",
+            "confirming": "Excluindo…",
+            "back": "Cancelar",
+            "refusalBack": "Voltar",
+            "failureTitle": "Não foi possível excluir",
+            "refusedTitle": "Exclusão não permitida",
+            "refusal": {
+              "own": {
+                "title": "Esta conta não pode ser excluída",
+                "body": "A conta da própria Ikaro é protegida e nunca é excluída por esta tela."
+              },
+              "inProgress": {
+                "title": "A exclusão já foi pedida",
+                "body": "Outra solicitação já iniciou a exclusão desta conta. Acompanhe o andamento."
+              },
+              "exempt": {
+                "title": "Remova a isenção antes de excluir",
+                "body": "Uma conta isenta só pode ser excluída depois de perder a isenção e de 24 horas de suspensão."
+              },
+              "notSuspended": {
+                "title": "Suspenda a conta antes de excluir",
+                "body": "Uma conta só pode ser excluída depois de suspensa e de 24 horas de suspensão."
+              },
+              "tooSoon": {
+                "title": "Disponível para exclusão em {date}",
+                "body": "Uma conta só pode ser excluída depois de 24 horas de suspensão. A exclusão fica disponível em {date}."
+              },
+              "unavailable": {
+                "title": "Exclusão não disponível",
+                "body": "Esta conta não pode ser excluída agora."
+              }
+            }
           }
         },
         "suspend": {
@@ -4005,6 +4064,68 @@
         },
         "exempt": {
           "pageTitle": "Isenção da conta"
+        },
+        "row": {
+          "deleteAvailable": "Disponível em {date}",
+          "viewProgress": "Ver andamento",
+          "providerIncomplete": "Provedor incompleto"
+        },
+        "delete": {
+          "pageTitle": "Excluir conta"
+        },
+        "purge": {
+          "pageTitle": "Exclusão da conta",
+          "inProgressTitle": "Exclusão em andamento",
+          "failedTitle": "A exclusão falhou",
+          "stalledTitle": "Exclusão sem progresso",
+          "completedTitle": "Exclusão concluída",
+          "stalledHint": "Nenhuma etapa avançou há mais de 1 hora. Tente novamente: as etapas já concluídas não são repetidas.",
+          "completedBody": "Os dados da conta foram apagados. O registro fiscal e o histórico da exclusão foram mantidos. O endereço foi liberado.",
+          "providerWarning": "Há cobranças em aberto no provedor que não foram canceladas. Cancele-as no painel do provedor de pagamento.",
+          "reasonLabel": "Motivo",
+          "requestedAt": "Solicitada em",
+          "progressLabel": "Andamento",
+          "progress": "{done} de {total} etapas",
+          "stepsTitle": "Etapas",
+          "rootNote": "A Plataforma é a última etapa (a nona): só começa quando as outras oito terminam. Ela apaga o site e o cadastro da conta e libera o endereço.",
+          "errorLabel": "Erro",
+          "errorHint": "Código curto e nome da regra violada; nunca o texto da exceção nem dados da conta.",
+          "stepDone": "concluída",
+          "stepFailed": "falhou",
+          "stepPending": "aguardando",
+          "reasons": {
+            "OPERATOR_REQUEST": "Pedido do operador",
+            "SUSPENSION_AGE": "Suspensão antiga",
+            "SELF_SERVICE_DISCARD": "Descarte pelo gerente"
+          },
+          "steps": {
+            "BOOKING": "Reservas",
+            "CUSTOMER": "Clientes",
+            "STAFF": "Equipe",
+            "LOYALTY": "Fidelidade",
+            "NOTIFICATION": "Notificações",
+            "BILLING": "Cobrança",
+            "STORAGE": "Arquivos",
+            "PROVIDER": "Provedor de pagamento",
+            "PLATFORM": "Plataforma — etapa final"
+          },
+          "retry": "Tentar novamente",
+          "retrying": "Enviando…",
+          "back": "Voltar",
+          "backToList": "Voltar às contas",
+          "retrySuccessTitle": "Nova tentativa enviada",
+          "retrySuccessBody": "As etapas já concluídas não são repetidas.",
+          "retryFailureTitle": "Não foi possível tentar de novo",
+          "unavailableTitle": "Exclusão não encontrada",
+          "unavailableBody": "Não foi possível confirmar esta exclusão: o resultado não está disponível ou é de outra solicitação. Volte às contas e abra o andamento pela lista.",
+          "state": {
+            "IN_PROGRESS": "Excluindo… {done}/{total}",
+            "STALLED": "Sem progresso",
+            "FAILED": "Falhou",
+            "FAILED_AT": "Falhou em {step}",
+            "COMPLETED": "Concluída"
+          },
+          "unavailableBadge": "Indisponível"
         }
       },
       "prices": {

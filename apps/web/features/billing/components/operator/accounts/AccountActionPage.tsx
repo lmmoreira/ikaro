@@ -20,6 +20,7 @@ import type { BadgeTone } from '@/shared/components/ui/badge';
 import { OperatorDateField } from '../OperatorDateField';
 import { useOperatorAccount, useOperatorAccountWrite } from '../../../hooks/useOperatorAccounts';
 import {
+  deleteRefusalOf,
   earliestGraceInstant,
   endOfDayInstant,
   GRACE_TIMEZONE,
@@ -27,6 +28,9 @@ import {
   type AccountSituation,
 } from '../../../model/account-actions';
 import type { PlatformAccountAction } from '@/shells/dashboard/model/platform-route';
+import { useTenant } from '@/providers/tenant-provider';
+import { DeleteRefusal } from './DeleteRefusal';
+import { DeleteTenantForm } from './DeleteTenantForm';
 
 const LIST = '/dashboard/platform/accounts';
 const REASON_MAX = 500;
@@ -39,26 +43,29 @@ const SITUATION_TONE: Readonly<Record<AccountSituation, BadgeTone>> = {
   EXEMPT: 'violet',
 };
 
+// The delete page is a form of its own (`DeleteTenantForm`); the purge progress is another page.
+type FormAction = Exclude<PlatformAccountAction, 'delete' | 'purge'>;
+
 interface AccountActionPageProps {
   readonly tenantId: string;
-  readonly action: PlatformAccountAction;
+  readonly action: Exclude<PlatformAccountAction, 'purge'>;
   // Who is signed in, printed read-only as the audit actor. The name is the session's, never typed.
   readonly actorName: string;
 }
 
 // The word each action finishes with on the list (`?done=`): setting and clearing `exempt` differ.
-function doneKeyOf(action: PlatformAccountAction, account: BillingOperatorAccountDto): string {
+function doneKeyOf(action: FormAction, account: BillingOperatorAccountDto): string {
   return action === 'exempt' && account.exempt ? 'clearExempt' : action;
 }
 
 // The copy variant of the page: the `exempt` page reads the account's own flag.
-function variantOf(action: PlatformAccountAction, account: BillingOperatorAccountDto): string {
+function variantOf(action: FormAction, account: BillingOperatorAccountDto): string {
   return doneKeyOf(action, account);
 }
 
 interface FormProps {
   readonly account: BillingOperatorAccountDto;
-  readonly action: PlatformAccountAction;
+  readonly action: FormAction;
   readonly actorName: string;
 }
 
@@ -216,6 +223,20 @@ function ActionForm({ account, action, actorName }: Readonly<FormProps>): React.
   );
 }
 
+// The delete page shows the form only when the backend would accept it, and the refusal otherwise.
+function DeleteContent({
+  account,
+  actorName,
+}: Readonly<Omit<FormProps, 'action'>>): React.JSX.Element {
+  const { tenantId: ownTenantId } = useTenant();
+  const refusal = deleteRefusalOf(account, ownTenantId);
+  return refusal === null ? (
+    <DeleteTenantForm account={account} actorName={actorName} />
+  ) : (
+    <DeleteRefusal account={account} refusal={refusal} />
+  );
+}
+
 function Skeleton(): React.JSX.Element {
   return (
     <div
@@ -272,7 +293,11 @@ export function AccountActionPage({
   return (
     <>
       <TopbarStatusBadge label={t(`status.${situation}`)} tone={SITUATION_TONE[situation]} />
-      <ActionForm account={query.data} action={action} actorName={actorName} />
+      {action === 'delete' ? (
+        <DeleteContent account={query.data} actorName={actorName} />
+      ) : (
+        <ActionForm account={query.data} action={action} actorName={actorName} />
+      )}
     </>
   );
 }

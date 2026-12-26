@@ -73,7 +73,7 @@
 
   <!--
     COMPONENT: AccountActionPage-style page → PurgeJobPanel + PurgeStepList
-    FILE:      apps/web/features/billing/components/operator/accounts/PurgeJobPanel.tsx  (GAP — M27-S19)
+    FILE:      apps/web/features/billing/components/operator/accounts/PurgeJobPanel.tsx  (EXISTS — M27-S19)
     ROUTE:     /dashboard/platform/accounts/<tenantId>/purge?job=<purgeJobId>  (the page shows the job only when account.purgeJob.id equals ?job)
     READ:      GET /v1/billing/operator/accounts?tenantId=…  (polled every 5 s while REQUESTED / IN_PROGRESS; stops on COMPLETED / FAILED)  ·  retry: POST …/purge/retry → 202
     The topbar badge is the job state.

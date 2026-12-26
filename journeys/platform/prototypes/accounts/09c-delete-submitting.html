@@ -73,7 +73,7 @@
 
   <!--
     COMPONENT: AccountActionPage (action = delete) → DeleteTenantForm | DeleteRefusal
-    FILE:      apps/web/features/billing/components/operator/accounts/DeleteTenantForm.tsx  (GAP — M27-S19)
+    FILE:      apps/web/features/billing/components/operator/accounts/DeleteTenantForm.tsx  (EXISTS — M27-S19)
     SIBLING:   apps/web/features/billing/components/DiscardTrialPage.tsx (typed slug, destructive ConfirmPaneButtons, refusal instead of the form)
     BFF CALL:  GET /v1/billing/operator/accounts?tenantId=…  then  POST …/delete { reason, confirmSlug }  →  202 { purgeJobId, status }
     The primary is the filled red destructive button (tokens.css .btn-danger), disabled until the slug matches and the reason is filled. The topbar badge is the account situation.

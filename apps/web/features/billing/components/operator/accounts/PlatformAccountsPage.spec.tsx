@@ -217,6 +217,16 @@ describe('PlatformAccountsPage', () => {
     );
   });
 
+  it('says the deletion was requested after the delete page', async () => {
+    search.value = 'done=delete&name=Garage%20Lux';
+    answer({ pages: { 'ALL:0': makeOperatorAccountsPage([makeOperatorAccount()]) } });
+    render();
+
+    expect(await screen.findByTestId('accounts-done')).toHaveTextContent(
+      'A exclusão de Garage Lux foi solicitada. Acompanhe o andamento na lista.',
+    );
+  });
+
   it('prints the extended grace date from the URL', async () => {
     search.value = 'done=grace&name=Brilho&until=2026-12-24T02%3A59%3A59.000Z';
     answer({ pages: { 'ALL:0': makeOperatorAccountsPage([makeOperatorAccount()]) } });

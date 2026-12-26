@@ -23,7 +23,7 @@ import { AccountRow } from './AccountRow';
 
 type Filter = 'ALL' | TenantAccessStatus;
 
-const DONE_ACTIONS = ['suspend', 'unsuspend', 'grace', 'exempt', 'clearExempt'] as const;
+const DONE_ACTIONS = ['suspend', 'unsuspend', 'grace', 'exempt', 'clearExempt', 'delete'] as const;
 type DoneAction = (typeof DONE_ACTIONS)[number];
 
 function isDoneAction(value: string | null): value is DoneAction {

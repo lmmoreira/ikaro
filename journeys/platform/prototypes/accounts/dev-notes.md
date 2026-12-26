@@ -18,7 +18,7 @@ Naming: everything in code is English (`CLAUDE.md` §7). The route, the folders 
 | `apps/web/features/billing/api/operator.ts` and `operator.server.ts`, `hooks/useOperatorAccounts.ts`, `model/account-actions.ts` | ✅ EXISTS | Create: fetchers through `bffServerFetch` / `bffClient`, the per-status action rule in one function |
 | `apps/bff/src/features/billing/billing-operator.controller.ts`, `billing-operator.schemas.ts` | ✅ EXISTS | Create: `/v1/billing/operator/accounts*`, thin, forwards the backend's typed answers |
 | `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Add the keys for every string drawn here, in both locales |
-| `apps/web/e2e/` platform-owner spec | ❌ GAP | Create: owner sees the section, a manager of another tenant gets a 404 |
+| `apps/web/e2e/` platform-owner spec | ✅ EXISTS | Create: owner sees the section, a manager of another tenant gets a 404 |
 
 **Where the code lives.** The data is Billing's, so the web, BFF and backend code is in the `billing` slice (`CLAUDE.md` §11), not `platform`; "platform" is the audience and the URL. Confirm at story discovery.
 
@@ -87,15 +87,15 @@ One component, `action: 'suspend' | 'unsuspend' | 'grace' | 'exempt'`, a `/dashb
 ## Screen 7 — not available (`07-not-available.html`)
 A manager of any other tenant typing `/dashboard/platform/...` gets the app's normal not-found, so the section is not revealed. Drawn once; applies to both journeys.
 
-## M27 screens — delete, purge progress (promoted 2026-12-14, ❌ GAP until M27)
+## M27 screens — delete, purge progress (built in M27-S19)
 
-Screens `01e`, `09`, `10` (and variants; the `08` deactivate screens were drawn and then removed on 2026-12-19 with M27-S16, the operator suspends instead) were drawn in `docs/discovery/tenant-purge/prototype/` and moved here. Rules: `docs/USE_CASES.md` UC-147 (delete), UC-149 (progress and retry) and UC-132; the permanent *why* is `docs/discovery/tenant-purge/tenant-purge.md`. Nothing here is built; story names come from `plan/M27-*.md`.
+Screens `01e`, `09`, `10` (and variants; the `08` deactivate screens were drawn and then removed on 2026-12-19 with M27-S16, the operator suspends instead) were drawn in `docs/discovery/tenant-purge/prototype/` and moved here. Rules: `docs/USE_CASES.md` UC-147 (delete), UC-149 (progress and retry) and UC-132; the permanent *why* is `docs/discovery/tenant-purge/tenant-purge.md`. Built in M27-S19; the story is `plan/M27-TENANT-PURGE.md`.
 
 | File | Status | Action |
 |---|---|---|
-| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx` + `AccountRow.tsx` | ✅ EXISTS (M26-S42) | Add the row action Excluir, the job badge with progress `n/9`, "Tentar novamente" and the "provedor incompleto" badge; the row reads the new `purgeJob` field of the existing list response (no second endpoint) |
-| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` | ✅ EXISTS (M26-S42) | Add `action = delete` (shared reason field; delete adds the typed-slug field) |
-| `apps/web/features/billing/components/operator/accounts/PurgeJobPanel.tsx`, `PurgeStepList.tsx`, `DeleteTenantForm.tsx`, `DeleteRefusal.tsx` + `apps/web/app/dashboard/platform/accounts/[tenantId]/{delete,purge}/page.tsx` (thin) | ❌ GAP — M27-S19 | Create. The purge route is `…/purge?job=<purgeJobId>`: the page shows the job only when `account.purgeJob.id` equals `job` (`10g` otherwise). Polls every 5 s while in flight |
+| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx` + `AccountRow.tsx` | ✅ EXISTS (M26-S42, extended in M27-S19) | Excluir, the job badge with progress `n/9`, "Ver andamento" and the "Provedor incompleto" badge; the row reads the new `purgeJob` field of the existing list response (no second endpoint) |
+| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` | ✅ EXISTS (M26-S42, extended in M27-S19) | `action = delete` renders `DeleteTenantForm`, or `DeleteRefusal` when the backend would refuse |
+| `apps/web/features/billing/components/operator/accounts/PurgeJobPanel.tsx`, `PurgeStepList.tsx`, `DeleteTenantForm.tsx`, `DeleteRefusal.tsx` + `apps/web/app/dashboard/platform/accounts/[tenantId]/{delete,purge}/page.tsx` (thin) | ✅ EXISTS (M27-S19) | Built. The purge route is `…/purge?job=<purgeJobId>`: the page shows the job only when `account.purgeJob.id` equals `job` (`10g` otherwise). Polls every 5 s while in flight |
 | `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | New keys in both locales, English key names |
 
 **Delete (`09`, `09b`–`09i`).**

@@ -6,11 +6,13 @@ import {
   applyOperatorAdjust,
   applyOperatorSchedule,
   createOperatorPrice,
+  deleteOperatorAccount,
   getOperatorAccounts,
   getOperatorPrices,
   hideOperatorPrice,
   previewOperatorAdjust,
   previewOperatorSchedule,
+  retryOperatorPurge,
   writeOperatorAccount,
 } from './operator';
 
@@ -78,6 +80,47 @@ describe('writeOperatorAccount', () => {
     await writeOperatorAccount('exempt', { tenantId: 't/1', reason: 'why', exempt: false });
 
     expect(JSON.parse(lastRequest()?.data as string)).toEqual({ reason: 'why', exempt: false });
+  });
+});
+
+describe('deleteOperatorAccount', () => {
+  it('POSTs the reason and the typed slug, and nothing about who acts', async () => {
+    mock
+      .onPost('/billing/operator/accounts/t%2F1/delete')
+      .reply(202, { purgeJobId: 'job-1', status: 'REQUESTED' });
+
+    const answer = await deleteOperatorAccount({
+      tenantId: 't/1',
+      reason: 'LGPD',
+      confirmSlug: 'garage-lux',
+    });
+
+    expect(answer).toEqual({ purgeJobId: 'job-1', status: 'REQUESTED' });
+    expect(JSON.parse(lastRequest()?.data as string)).toEqual({
+      reason: 'LGPD',
+      confirmSlug: 'garage-lux',
+    });
+  });
+
+  it('rejects with an ApiError when the backend refuses', async () => {
+    mock
+      .onPost('/billing/operator/accounts/t1/delete')
+      .reply(409, { code: 'BILLING_PURGE_NOT_ALLOWED' });
+
+    await expect(
+      deleteOperatorAccount({ tenantId: 't1', reason: 'x', confirmSlug: 'y' }),
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('retryOperatorPurge', () => {
+  it('POSTs to the purge retry route with an empty body', async () => {
+    mock
+      .onPost('/billing/operator/accounts/t%2F1/purge/retry')
+      .reply(202, { purgeJobId: 'job-1', phase: 'REQUESTED' });
+
+    expect(await retryOperatorPurge('t/1')).toEqual({ purgeJobId: 'job-1', phase: 'REQUESTED' });
+    expect(JSON.parse(lastRequest()?.data as string)).toEqual({});
   });
 });
 
