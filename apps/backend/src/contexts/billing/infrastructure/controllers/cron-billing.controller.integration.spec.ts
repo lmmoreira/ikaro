@@ -15,7 +15,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // The daily purge sweep's cron route end to end (M27-S23): the real route publishes the trigger, the
 // harness bus (the same `TRIGGER_BUS` token the production adapter fills) delivers it to the handler
 // `BillingModule` registered, and the handler runs `RunTenantPurgeSweepJob` against the real schema.
-// The scheduler job itself is created paused; a manual trigger is a deliberate operator action.
+// The scheduler job runs the same route daily (01:00 BRT); a manual trigger runs it at once.
 describe('CronBillingController tenant purge (integration)', () => {
   let app: INestApplication;
   let ds: DataSource;
@@ -133,15 +133,18 @@ describe('CronBillingController tenant purge (integration)', () => {
 
   it('does not select a suspended tenant still inside its wait and leaves it untouched: no warning mark, no purge, no outbox row', async () => {
     const tenantId = await seedSuspended(10);
-    const expectedSelected = await selectableCount();
 
-    await request(app.getHttpServer()).post('/cron/billing-tenant-purge').expect(200);
+    await withEmptySelection(async () => {
+      expect(await selectableCount()).toBe(0);
 
-    const row = await ds.getRepository(SubscriptionEntity).findOneByOrFail({ tenantId });
-    expect(row.purgeWarning7SentAt).toBeNull();
-    expect(row.purgeRequestedAt).toBeNull();
-    expect(await findOutboxRows(ds, { tenantIds: [tenantId] })).toEqual([]);
-    expect(runLines).toHaveLength(1);
-    expect(runLines[0]).toMatchObject({ selected: expectedSelected, failed: 0 });
+      await request(app.getHttpServer()).post('/cron/billing-tenant-purge').expect(200);
+
+      const row = await ds.getRepository(SubscriptionEntity).findOneByOrFail({ tenantId });
+      expect(row.purgeWarning7SentAt).toBeNull();
+      expect(row.purgeRequestedAt).toBeNull();
+      expect(await findOutboxRows(ds, { tenantIds: [tenantId] })).toEqual([]);
+      expect(runLines).toHaveLength(1);
+      expect(runLines[0]).toMatchObject({ selected: 0, failed: 0 });
+    });
   });
 });
