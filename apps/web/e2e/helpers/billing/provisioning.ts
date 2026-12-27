@@ -8,8 +8,9 @@ import { evictTenantAccessCache } from './suspension';
 // A tenant a spec owns. The seeded tenants are shared by dozens of specs (run in parallel locally),
 // and suspension, the access cache and the feature rows are all keyed by tenant, so a scenario
 // that suspends a tenant or removes a feature provisions its own and touches nothing else.
-// Nothing deletes a tenant (there is no route), so the rows stay in the compose database under a
-// unique slug; a spec restores or removes only what it changed.
+// A spec that does not purge its tenant leaves the rows in the compose database under a unique
+// slug and restores or removes only what it changed; the tenant-purge specs erase theirs through
+// the real delete (UC-147), the discard (UC-141) or the daily sweep (UC-132).
 export interface ProvisionedTenant {
   readonly tenantId: string;
   readonly slug: string;
@@ -23,6 +24,8 @@ export interface ProvisionOptions {
   // refuses to suspend an exempt tenant, so the suspended scenario must not be.
   readonly exempt: boolean;
   readonly prefix: string;
+  // The exact slug, for a spec that reuses it after the purge; omitted, a unique one is made.
+  readonly slug?: string;
 }
 
 const PROVISION_TIMEOUT_MS = 30_000;
@@ -63,7 +66,7 @@ export async function provisionTenant(options: ProvisionOptions): Promise<Provis
   // A tenant born while the dev clock is moved outside a clock scope would start in the wrong time:
   // fail here, loudly, instead of poisoning the spec (M26-S35).
   await assertCleanClockNow();
-  const slug = uniqueSlug(options.prefix);
+  const slug = options.slug ?? uniqueSlug(options.prefix);
   const adminEmail = `admin-${slug}@e2e.example.com`;
   const name = `E2E ${slug}`;
 

@@ -55,3 +55,58 @@ export async function expectTabInBothNavs(page: Page, href: string): Promise<voi
   await expect(page.locator(`a[href="${href}"]:visible`).first()).toBeVisible();
   await page.setViewportSize(original ?? DESKTOP);
 }
+
+// The platform owner's account list and its action pages (suspend, delete, discard), shared by the
+// dashboard scenarios that drive them.
+export async function openAccountAction(
+  page: Page,
+  tenantId: string,
+  action: string,
+): Promise<void> {
+  // The list is filtered to nothing the spec controls, so go to the action page directly: it finds the account itself.
+  await page.goto(`/dashboard/platform/accounts/${tenantId}/${action}`);
+}
+
+// The list holds every tenant the other specs made, 25 to a page, so the row is looked for page by page
+// (the last control of the pagination is "next"; it is disabled on the last page).
+export async function listRowOf(page: Page, tenantId: string): Promise<Locator | null> {
+  await page.goto('/dashboard/platform/accounts');
+  const row = page.locator(`[data-testid="account-row"][data-tenant-id="${tenantId}"]`);
+  for (let visited = 0; visited < 40; visited += 1) {
+    await expect(page.getByTestId('accounts-list')).toBeVisible({ timeout: 30_000 });
+    if ((await row.count()) > 0) return row;
+    const next = page.locator('nav[aria-label]').locator('a, button').last();
+    if ((await next.count()) === 0 || (await next.getAttribute('aria-disabled')) === 'true') {
+      return null;
+    }
+    if (await next.isDisabled()) return null;
+    const read = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        response.url().includes('/billing/operator/accounts'),
+    );
+    await next.click();
+    await read;
+  }
+  return null;
+}
+
+// The platform owner deletes a suspended account through the real form (UC-147) and returns the job id
+// the request answered with. The first POST of a dev server compiles its route, so the redirect is
+// waited for with a long timeout and the answer is read from the response, never from a fixed pause.
+export async function deleteAccountAsOwner(
+  page: Page,
+  tenant: { readonly tenantId: string; readonly slug: string },
+  reason: string,
+): Promise<string> {
+  await openAccountAction(page, tenant.tenantId, 'delete');
+  await page.getByTestId('delete-slug').fill(tenant.slug);
+  await page.getByTestId('operator-reason').fill(reason);
+  const requested = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('/delete'),
+  );
+  await page.getByTestId('delete-confirm').click();
+  const { purgeJobId } = (await (await requested).json()) as { purgeJobId: string };
+  await expect(page).toHaveURL(/\/dashboard\/platform\/accounts\?done=delete/, { timeout: 30_000 });
+  return purgeJobId;
+}

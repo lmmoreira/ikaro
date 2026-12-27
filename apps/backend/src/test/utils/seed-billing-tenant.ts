@@ -39,6 +39,13 @@ export interface SeedBillingTenantOptions {
   extraCharges?: number;
   /** A valid CNPJ (check digits are validated when a signup reuses it). */
   taxId?: string;
+  /**
+   * Seed the tenant as the operator's delete finds it (M27-S24): suspended for this many hours, with
+   * NO purge job and no `purge_requested_at`, so the real request creates both. `jobId` is then ''.
+   */
+  suspendedForHours?: number;
+  /** The suspension reason when `suspendedForHours` is set (default `NON_PAYMENT`). */
+  suspensionReason?: string;
 }
 
 /**
@@ -57,17 +64,23 @@ export async function seedBillingTenant(
   const taxId = options.taxId ?? '12345678000195';
   const googleSub = `sub-${uuidv7()}`;
 
+  const requested = options.suspendedForHours === undefined;
   const job = new TenantPurgeJobEntityBuilder()
     .withTenantId(tenantId)
     .withStatus('IN_PROGRESS')
     .withReason('OPERATOR_REQUEST')
     .build();
-  await ds.getRepository(TenantPurgeJobEntity).insert(job);
+  if (requested) await ds.getRepository(TenantPurgeJobEntity).insert(job);
 
-  const subscription = new SubscriptionEntityBuilder()
-    .withTenantId(tenantId)
-    .withPurgeRequestedAt(new Date())
-    .build();
+  const subscriptionBuilder = new SubscriptionEntityBuilder().withTenantId(tenantId);
+  const subscription = (
+    requested
+      ? subscriptionBuilder.withPurgeRequestedAt(new Date())
+      : subscriptionBuilder.withSuspension(
+          options.suspensionReason ?? 'NON_PAYMENT',
+          new Date(Date.now() - options.suspendedForHours! * 3_600_000),
+        )
+  ).build();
   await ds.getRepository(SubscriptionEntity).insert(subscription);
 
   await ds
@@ -150,7 +163,7 @@ export async function seedBillingTenant(
 
   return {
     tenantId,
-    jobId: job.id,
+    jobId: requested ? job.id : '',
     subscriptionId: subscription.id,
     chargeIds: charges.map((charge) => charge.id),
     googleSub,

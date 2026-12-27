@@ -18,6 +18,23 @@ import { TenantPurgeStepEntity } from '../../contexts/billing/infrastructure/ent
 import { SubscriptionItemEntity } from '../../contexts/billing/infrastructure/entities/subscription-item.entity';
 import { SubscriptionEntity } from '../../contexts/billing/infrastructure/entities/subscription.entity';
 import { BillingPurgeModule } from '../../contexts/billing/billing-purge.module';
+import { CustomerEntity } from '../../contexts/customer/infrastructure/entities/customer.entity';
+import { StaffEntity } from '../../contexts/staff/infrastructure/entities/staff.entity';
+import { BOOKING_SCHEMA_ENTITIES } from './booking-schema-entities';
+import { BookingPurgeModule } from '../../contexts/booking/booking-purge.module';
+import { CustomerPurgeModule } from '../../contexts/customer/customer-purge.module';
+import { LoyaltyPurgeModule } from '../../contexts/loyalty/loyalty-purge.module';
+import { NotificationPurgeModule } from '../../contexts/notification/notification-purge.module';
+import { FRONTEND_REVALIDATION_PORT } from '../../contexts/platform/application/ports/frontend-revalidation.port';
+import { ChatbotMessageEntity } from '../../contexts/platform/infrastructure/entities/chatbot-message.entity';
+import { ChatbotProviderBalanceEntity } from '../../contexts/platform/infrastructure/entities/chatbot-provider-balance.entity';
+import { ChatbotSessionEntity } from '../../contexts/platform/infrastructure/entities/chatbot-session.entity';
+import { LeadFormAnswerEntity } from '../../contexts/platform/infrastructure/entities/lead-form-answer.entity';
+import { LeadFormConfigEntity } from '../../contexts/platform/infrastructure/entities/lead-form-config.entity';
+import { LeadFormSubmissionEntity } from '../../contexts/platform/infrastructure/entities/lead-form-submission.entity';
+import { PlatformModule } from '../../contexts/platform/platform.module';
+import { PlatformPurgeModule } from '../../contexts/platform/platform-purge.module';
+import { StaffPurgeModule } from '../../contexts/staff/staff-purge.module';
 import { BillingModule } from '../../contexts/billing/billing.module';
 import { HotsiteConfigEntity } from '../../contexts/platform/infrastructure/entities/hotsite-config.entity';
 import { TenantEntity } from '../../contexts/platform/infrastructure/entities/tenant.entity';
@@ -33,11 +50,17 @@ import { TenantPurgeKitModule } from '../../shared/infrastructure/purge/tenant-p
 import { TenantPurgeWorkEntity } from '../../shared/infrastructure/purge/tenant-purge-work.entity';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
 import { EVENT_BUS, EVENT_BUS_TRANSPORT } from '../../shared/ports/event-bus.port';
+import { STORAGE_SERVICE } from '../../shared/ports/storage.service.port';
+import { TENANT_SETTINGS_PORT } from '../../shared/ports/tenant-settings.port';
+import { RequestModule } from '../../shared/request/request.module';
 import { OUTBOX_PUBLISHER } from '../../shared/ports/outbox-publisher.port';
 import { IOutboxRepository, OUTBOX_REPOSITORY } from '../../shared/ports/outbox-repository.port';
 import { OutboxPublisher } from '../../shared/infrastructure/outbox/outbox-publisher';
 import { OutboxRelayService } from '../../shared/infrastructure/outbox/outbox-relay.service';
 import { FailingOnceOutboxPublisher } from '../infrastructure/failing-once-outbox-publisher';
+import { InMemoryFrontendRevalidationPort } from '../infrastructure/in-memory-frontend-revalidation.port';
+import { InMemoryStorageService } from '../infrastructure/in-memory-storage.service';
+import { InMemoryTenantSettingsPort } from '../infrastructure/in-memory-tenant-settings.port';
 import { RoutingInMemoryEventBus } from '../infrastructure/routing-in-memory-event-bus';
 import { setOutboxEnv } from './outbox-env';
 import { testCacheModule } from './test-cache-module';
@@ -75,6 +98,15 @@ export interface BillingIntegrationAppOptions {
    * already part of this app. Default false: the other specs keep their wiring.
    */
   withBillingPurge?: boolean;
+  /**
+   * Boot all nine tenant-purge participants in this one app (M27-S24): Billing's own two
+   * (BILLING and PROVIDER, implies `withBillingPurge`), and the Booking, Customer, Staff, Loyalty,
+   * Notification and Platform (STORAGE and the root) purge modules, which erase through raw SQL and
+   * need only the purge kit. Platform's chatbot and lead-form entities are registered so a spec can
+   * seed them through the Platform repositories; storage, the frontend revalidation and the tenant
+   * settings are in-memory (read them back with `app.get(STORAGE_SERVICE)`). Default false.
+   */
+  withAllPurgeParticipants?: boolean;
 }
 
 /**
@@ -94,6 +126,7 @@ export async function createBillingIntegrationApp(
     useRealOutbox = false,
     outboxConfig = {},
     withBillingPurge = false,
+    withAllPurgeParticipants = false,
   } = options;
   setOutboxEnv(outboxConfig);
 
@@ -128,6 +161,19 @@ export async function createBillingIntegrationApp(
           // BillingModule imports PlatformSettingsModule (the access resolver's tenant-info read).
           TenantEntity,
           HotsiteConfigEntity,
+          ...(withAllPurgeParticipants
+            ? [
+                ...BOOKING_SCHEMA_ENTITIES,
+                CustomerEntity,
+                StaffEntity,
+                ChatbotSessionEntity,
+                ChatbotMessageEntity,
+                ChatbotProviderBalanceEntity,
+                LeadFormConfigEntity,
+                LeadFormSubmissionEntity,
+                LeadFormAnswerEntity,
+              ]
+            : []),
         ],
         synchronize: false,
       }),
@@ -140,12 +186,33 @@ export async function createBillingIntegrationApp(
       DevClockModule.register(appEnv),
       DevBillingModule.register(appEnv),
       BillingModule,
-      ...(withBillingPurge ? [BillingPurgeModule] : []),
+      ...(withBillingPurge || withAllPurgeParticipants ? [BillingPurgeModule] : []),
+      ...(withAllPurgeParticipants
+        ? [
+            RequestModule,
+            PlatformModule,
+            PlatformPurgeModule,
+            BookingPurgeModule,
+            CustomerPurgeModule,
+            StaffPurgeModule,
+            LoyaltyPurgeModule,
+            NotificationPurgeModule,
+          ]
+        : []),
     ],
     providers: extraProviders,
   });
   if (!gatedEventBus) builder = builder.overrideProvider(EVENT_BUS).useValue(routingBus);
   builder = builder.overrideProvider(EVENT_BUS_TRANSPORT).useValue(routingBus);
+  if (withAllPurgeParticipants) {
+    builder = builder
+      .overrideProvider(STORAGE_SERVICE)
+      .useValue(new InMemoryStorageService())
+      .overrideProvider(FRONTEND_REVALIDATION_PORT)
+      .useValue(new InMemoryFrontendRevalidationPort())
+      .overrideProvider(TENANT_SETTINGS_PORT)
+      .useValue(new InMemoryTenantSettingsPort());
+  }
   if (failableOutbox) {
     builder = builder.overrideProvider(OUTBOX_PUBLISHER).useFactory({
       factory: (repo: IOutboxRepository, relay: OutboxRelayService, config: ConfigService) =>
