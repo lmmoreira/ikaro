@@ -78,12 +78,14 @@ export async function leaks(page: Page, root: string): Promise<Leak[]> {
       const container = document.querySelector(selector);
       const elements = container ? [...container.querySelectorAll('*')] : [];
       for (const element of elements) {
-        const style = getComputedStyle(element) as unknown as Record<string, string>;
+        const style = getComputedStyle(element);
+        const read = (name: string): string =>
+          style.getPropertyValue(name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
         const isSvg = element instanceof SVGElement;
         for (const [property, guard] of properties) {
           if ((property === 'fill' || property === 'stroke') && !isSvg) continue;
-          if (guard !== '' && (style[guard] === '0px' || style[guard] === 'auto')) continue;
-          const value = String(style[property] ?? '');
+          if (guard !== '' && (read(guard) === '0px' || read(guard) === 'auto')) continue;
+          const value = read(property);
           if (colourPattern.test(value) || fontPattern.test(value)) {
             const id = element.getAttribute('data-testid');
             found.push({
