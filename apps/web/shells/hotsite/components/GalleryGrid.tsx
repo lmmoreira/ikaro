@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useRef, useEffect, type CSSProperties, type ReactNode } from 'react';
+import { BRANDED_FIXED_COLOURS } from '@/shared/components/hotsite/branded-fixed-colours';
 
 interface GalleryGridProps {
   readonly children: ReactNode;
@@ -17,7 +18,7 @@ const btnStyle: CSSProperties = {
 };
 
 const closeBtnStyle: CSSProperties = {
-  backgroundColor: 'rgba(255,255,255,0.9)',
+  backgroundColor: BRANDED_FIXED_COLOURS.galleryCloseButtonSurface,
   borderRadius: '50%',
 };
 
@@ -81,7 +82,7 @@ export function GalleryGrid({
             type="button"
             onClick={() => setExpanded(true)}
             style={btnStyle}
-            className="inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
+            className="inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
           >
             {t('gallery.showMore')}
           </button>

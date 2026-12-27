@@ -36,8 +36,11 @@ export function ChatbotWidget({
 }: ChatbotWidgetProps): React.JSX.Element | null {
   const t = useTranslations('hotsite');
   const variant = data.variant ?? 'bubble';
-  const accentColor =
-    data.accentColor === 'secondary' ? 'var(--ba-secondary)' : 'var(--ba-primary)';
+  const isSecondaryAccent = data.accentColor === 'secondary';
+  const accentColor = isSecondaryAccent ? 'var(--ba-secondary)' : 'var(--ba-primary)';
+  // Text on the accent comes from the token derived for that surface (TD51-S05): a light secondary
+  // colour under the button text colour (white by default) is unreadable.
+  const accentTextColor = isSecondaryAccent ? 'var(--ba-secondary-text)' : 'var(--ba-btn-text)';
   const title = `${data.botName ?? tenantName} ${t('chatbot.titleSuffix')}`;
 
   const [status, setStatus] = useState<ConversationStatus>('checking');
@@ -157,7 +160,7 @@ export function ChatbotWidget({
         title={title}
         data-testid="chatbot-bubble-button"
         className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border-none shadow-lg"
-        style={{ backgroundColor: accentColor, color: 'var(--ba-btn-text)' }}
+        style={{ backgroundColor: accentColor, color: accentTextColor }}
       >
         {BotIcon}
       </button>
@@ -179,6 +182,7 @@ export function ChatbotWidget({
     <ChatbotPanel
       variant={variant}
       accentColor={accentColor}
+      accentTextColor={accentTextColor}
       title={title}
       displayedMessages={displayedMessages}
       isInterrupted={status === 'interrupted'}

@@ -147,7 +147,7 @@ export const INLINE_SVG_FILES: readonly string[] = [
   'features/booking/components/dashboard/bookings/reschedule/SlotConflictAlert.tsx',
   'features/booking/components/public/InvalidLinkView.tsx',
   'features/booking/components/public/PhotoUpload.tsx',
-  'features/booking/components/public/SlotPicker.tsx',
+  'features/booking/components/public/SlotPickerHotsiteView.tsx',
   'features/booking/components/public/SlotPickerView.tsx',
   'features/booking/components/public/SubmitInfoSuccessView.tsx',
   'features/customer/components/TenantOptionRow.tsx',

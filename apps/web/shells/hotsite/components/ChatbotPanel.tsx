@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import type { RefObject } from 'react';
 import type { HotsiteBusinessInfoResponse } from '@ikaro/types';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
+import { BRANDED_FIXED_COLOURS } from '@/shared/components/hotsite/branded-fixed-colours';
 import { digitsOnly } from '@/shared/utils/digits-only';
 import { BotIcon, CloseIcon, SendIcon } from './chatbot-icons';
 import type { ChatTurn } from './chatbot-widget-storage';
@@ -32,7 +33,7 @@ function FallbackCta({ business }: FallbackCtaProps): React.JSX.Element | null {
         rel="noopener noreferrer"
         data-testid="chatbot-whatsapp-cta"
         className="self-center rounded-full px-5 py-2.5 text-sm font-semibold text-white no-underline"
-        style={{ backgroundColor: '#25D366' }}
+        style={{ backgroundColor: BRANDED_FIXED_COLOURS.whatsappGreen }}
       >
         {t('chatbot.whatsappFallbackCta')}
       </a>
@@ -58,6 +59,7 @@ function FallbackCta({ business }: FallbackCtaProps): React.JSX.Element | null {
 interface ChatbotPanelProps {
   readonly variant: 'bubble' | 'inline';
   readonly accentColor: string;
+  readonly accentTextColor: string;
   readonly title: string;
   readonly displayedMessages: ChatTurn[];
   readonly isInterrupted: boolean;
@@ -75,6 +77,7 @@ interface ChatbotPanelProps {
 export function ChatbotPanel({
   variant,
   accentColor,
+  accentTextColor,
   title,
   displayedMessages,
   isInterrupted,
@@ -106,7 +109,7 @@ export function ChatbotPanel({
     >
       <div
         className="flex items-center gap-2.5 px-5 py-3.5"
-        style={{ backgroundColor: accentColor, color: 'var(--ba-btn-text)' }}
+        style={{ backgroundColor: accentColor, color: accentTextColor }}
       >
         <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/20">
           {BotIcon}
@@ -122,7 +125,7 @@ export function ChatbotPanel({
             aria-label={t('chatbot.closeButtonLabel')}
             data-testid="chatbot-close-button"
             className="border-none bg-transparent opacity-85"
-            style={{ color: 'var(--ba-btn-text)' }}
+            style={{ color: accentTextColor }}
           >
             {CloseIcon}
           </button>
@@ -146,7 +149,7 @@ export function ChatbotPanel({
             }
             style={
               turn.role === 'user'
-                ? { backgroundColor: accentColor, color: 'var(--ba-btn-text)' }
+                ? { backgroundColor: accentColor, color: accentTextColor }
                 : {
                     backgroundColor: 'var(--ba-background)',
                     borderColor: 'var(--ba-secondary)',
@@ -163,7 +166,10 @@ export function ChatbotPanel({
             <div
               data-testid="chatbot-interrupted-notice"
               className="self-center rounded-xl px-4 py-3 text-center text-[0.8125rem]"
-              style={{ backgroundColor: '#fef3c7', color: '#92400e' }}
+              style={{
+                backgroundColor: BRANDED_FIXED_COLOURS.interruptedNoticeSurface,
+                color: BRANDED_FIXED_COLOURS.interruptedNoticeText,
+              }}
             >
               {t('chatbot.interruptedMessage')}
             </div>
@@ -187,7 +193,7 @@ export function ChatbotPanel({
           }
           aria-label={t('chatbot.inputPlaceholder')}
           data-testid="chatbot-message-input"
-          className="flex-1 rounded-full border px-4 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-w-0 flex-1 rounded-full border px-4 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
           style={{
             borderColor: 'var(--ba-field-border)',
             backgroundColor: 'var(--ba-background)',
@@ -202,7 +208,7 @@ export function ChatbotPanel({
           aria-label={t('chatbot.sendButtonLabel')}
           data-testid="chatbot-send-button"
           className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border-none disabled:cursor-not-allowed disabled:opacity-40"
-          style={{ backgroundColor: accentColor, color: 'var(--ba-btn-text)' }}
+          style={{ backgroundColor: accentColor, color: accentTextColor }}
         >
           {SendIcon}
         </button>

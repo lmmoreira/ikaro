@@ -43,7 +43,7 @@ export function HotsiteAuthBarDropdown({
         <span className="flex flex-col items-start leading-tight">
           <span>{name || t('myAccount')}</span>
           <span
-            className="text-[0.6875rem] font-normal opacity-50"
+            className="text-[0.6875rem] font-normal opacity-70"
             data-testid="hotsite-auth-tenant-slug"
           >
             {slug}
@@ -80,7 +80,7 @@ export function HotsiteAuthBarDropdown({
         <a
           href={`${getPublicEnv('NEXT_PUBLIC_BFF_URL')}/auth/logout?tenantSlug=${slug}`}
           data-testid="hotsite-customer-logout-link"
-          className="block px-4 py-2.5 text-sm opacity-60"
+          className="block px-4 py-2.5 text-sm opacity-75"
           style={{ color: 'var(--ba-secondary-text, var(--ba-text))' }}
         >
           {t('signOut')}

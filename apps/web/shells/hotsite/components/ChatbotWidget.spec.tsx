@@ -125,6 +125,27 @@ describe('ChatbotWidget', () => {
       expect(screen.queryByTestId('chatbot-panel')).not.toBeInTheDocument();
     });
 
+    it.each([
+      ['primary', 'var(--ba-primary)', 'var(--ba-btn-text)'],
+      ['secondary', 'var(--ba-secondary)', 'var(--ba-secondary-text)'],
+    ] as const)(
+      'draws the %s accent with the text token derived for that surface',
+      async (accent, surface, text) => {
+        render(
+          <ChatbotWidget
+            data={makeData({ accentColor: accent })}
+            slug={SLUG}
+            business={makeBusiness()}
+            tenantName={TENANT_NAME}
+          />,
+        );
+
+        const bubble = await screen.findByTestId('chatbot-bubble-button');
+        expect(bubble.style.backgroundColor).toBe(surface);
+        expect(bubble.style.color).toBe(text);
+      },
+    );
+
     it('opens the panel on click, showing the widget title and default welcome message', async () => {
       const user = userEvent.setup();
       render(

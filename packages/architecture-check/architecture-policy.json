@@ -1204,6 +1204,13 @@
   },
   "exceptions": [
     {
+      "rule": "catalog-coverage",
+      "path": "apps/web/shared/components/hotsite/TurnstileWidget.tsx",
+      "rationale": "Renders an empty container and loads Cloudflare's script, which draws its own iframe; Ikaro draws no UI here, so a catalog entry would show a blank box and nothing a reviewer can check.",
+      "owner": "repository author",
+      "reviewBy": "2027-06-30"
+    },
+    {
       "rule": "knip-unused-dependency",
       "path": ".",
       "name": "dependency-cruiser",

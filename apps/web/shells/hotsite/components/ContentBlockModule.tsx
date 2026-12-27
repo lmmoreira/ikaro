@@ -61,7 +61,7 @@ function CtaLink({ cta }: { readonly cta: ContentBlockCta }): React.JSX.Element 
       href={`#${cta.target}`}
       data-testid="content-block-cta"
       style={btnStyle}
-      className="inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90"
+      className="inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90"
     >
       {cta.label}
     </a>

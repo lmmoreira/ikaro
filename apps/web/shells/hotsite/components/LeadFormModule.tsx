@@ -62,7 +62,7 @@ function LeadFormContent({
       </h2>
       {data.subtitle && (
         <p
-          className="mb-8 text-lg opacity-90"
+          className="mb-8 text-lg opacity-95"
           style={{ color: textColor }}
           data-testid="lead-form-subtitle"
         >

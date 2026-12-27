@@ -26,6 +26,7 @@ function baseProps(overrides?: Partial<React.ComponentProps<typeof ChatbotPanel>
   return {
     variant: 'bubble' as const,
     accentColor: '#2563eb',
+    accentTextColor: '#ffffff',
     title: 'Assistente IA',
     displayedMessages: [welcomeMessage],
     isInterrupted: false,

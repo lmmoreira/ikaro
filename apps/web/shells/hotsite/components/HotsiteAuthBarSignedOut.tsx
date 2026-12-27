@@ -66,7 +66,7 @@ export function StaffAreaLink({ slug }: { readonly slug: string }): React.JSX.El
     <a
       href={`/dashboard/login?tenantSlug=${encodeURIComponent(slug)}`}
       data-testid="hotsite-staff-link"
-      className="flex items-center gap-1.5 border-l pl-3 text-[0.8125rem] font-medium no-underline opacity-40"
+      className="flex min-h-6 items-center gap-1.5 border-l pl-3 text-[0.8125rem] font-medium no-underline opacity-70"
       style={{
         color: 'var(--ba-secondary-text, var(--ba-text))',
         borderColor: 'var(--ba-secondary-divider, rgba(17,24,39,0.12))',
@@ -104,7 +104,7 @@ export function HotsiteAuthBarSignedOut({
       <a
         href={`/${slug}/login`}
         data-testid="hotsite-login-link"
-        className="text-sm font-medium"
+        className="inline-flex min-h-6 items-center text-sm font-medium"
         style={{ color: 'var(--ba-secondary-accent, var(--ba-primary))' }}
       >
         {t('signIn')}

@@ -86,7 +86,7 @@ export function Footer({
         </div>
       </div>
       {data.tagline && (
-        <p className="mt-1 text-xs opacity-60" data-testid="footer-tagline">
+        <p className="mt-1 text-xs opacity-75" data-testid="footer-tagline">
           {data.tagline}
         </p>
       )}
@@ -95,7 +95,7 @@ export function Footer({
           href={`https://wa.me/${digitsOnly(whatsapp)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
+          className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold transition-opacity motion-reduce:transition-none hover:opacity-90"
           style={{
             backgroundColor: 'var(--ba-primary)',
             color: 'var(--ba-btn-text)',
@@ -108,7 +108,7 @@ export function Footer({
           💬 {whatsapp}
         </a>
       )}
-      <p className="mt-4 text-xs opacity-40" data-testid="footer-copyright">
+      <p className="mt-4 text-xs opacity-70" data-testid="footer-copyright">
         © {year} {tenantName}. {copyrightNote}
       </p>
     </footer>

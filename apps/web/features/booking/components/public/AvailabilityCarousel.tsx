@@ -1,15 +1,11 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
-import { PickerLoadError } from './PickerLoadError';
+import { useCallback, useEffect, useState } from 'react';
+import { AvailabilityCarouselHotsiteView } from './AvailabilityCarouselHotsiteView';
 import {
   AvailabilityCarouselView,
   type AvailabilityCarouselViewStatus,
 } from './AvailabilityCarouselView';
-import { isMonthStart } from '@/features/booking/model/day-strip';
 import type { DaySummary } from '@ikaro/types';
 import {
   fetchAvailabilitySummary,
@@ -20,8 +16,6 @@ import {
   earliestBookableDate,
   tenantToday,
 } from '@/features/booking/model/booking-window';
-import { cn } from '@/shared/utils/cn';
-import { dayCarouselLabel, dayNumber, monthMarkerLabel } from '@/shared/lib/formatting/date-utils';
 
 interface AvailabilityCarouselProps {
   readonly slug: string;
@@ -37,8 +31,6 @@ interface AvailabilityCarouselProps {
   readonly variant?: 'hotsite' | 'dashboard';
 }
 
-const SCROLL_AMOUNT_PX = 240;
-
 export function AvailabilityCarousel({
   slug,
   serviceIds,
@@ -52,12 +44,9 @@ export function AvailabilityCarousel({
   durationMinutes,
   variant = 'hotsite',
 }: AvailabilityCarouselProps): React.JSX.Element {
-  const t = useTranslations('booking');
-  const locale = useLocale();
   const [days, setDays] = useState<DaySummary[] | null>(null);
   const [error, setError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,154 +90,22 @@ export function AvailabilityCarousel({
     setRetryCount((c) => c + 1);
   }, []);
 
-  function scrollBy(amount: number) {
-    scrollRef.current?.scrollBy({ left: amount, behavior: 'smooth' });
-  }
-
-  if (variant === 'dashboard') {
-    return (
-      <AvailabilityCarouselView
-        status={getViewStatus(error, days)}
-        days={days ?? []}
-        selectedDate={selectedDate}
-        onSelectDate={onSelectDate}
-        onRetry={handleRetry}
-      />
-    );
-  }
-
-  if (error) {
-    return (
-      <PickerLoadError
-        message={t('availability.loadError')}
-        onRetry={handleRetry}
-        retryLabel={t('errors.tryAgain')}
-        variant={variant}
-      />
-    );
-  }
-
-  if (!days) {
-    return <p>{t('availability.loading')}</p>;
-  }
-
-  const fullyBooked = days.every((d) => !d.available);
+  // The two looks are separate implementations: the dashboard look is drawn by classes, the tenant
+  // hotsite look by the tenant's `--ba-*` tokens. This component owns the fetch and the clock.
+  const View = variant === 'dashboard' ? AvailabilityCarouselView : AvailabilityCarouselHotsiteView;
 
   return (
-    <div>
-      <div data-testid="day-strip" className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label={t('availability.previousDays')}
-          onClick={() => scrollBy(-SCROLL_AMOUNT_PX)}
-          className="hidden shrink-0 sm:block"
-        >
-          <ChevronLeft />
-        </button>
-
-        <div ref={scrollRef} className="flex gap-2 overflow-x-auto scroll-smooth py-1">
-          {days.map((day, index) => (
-            <Fragment key={day.date}>
-              {isMonthStart(days, index) && (
-                <MonthMarker
-                  label={monthMarkerLabel(
-                    day.date,
-                    locale,
-                    day.date.slice(0, 4) !== days[0].date.slice(0, 4),
-                  )}
-                  isFirst={index === 0}
-                />
-              )}
-              <button
-                type="button"
-                disabled={!day.available}
-                onClick={() => onSelectDate(day.date)}
-                data-testid="day-option"
-                data-date={day.date}
-                aria-pressed={day.date === selectedDate}
-                className="flex shrink-0 flex-col items-center border px-4 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                style={{
-                  borderRadius: 'var(--ba-radius)',
-                  backgroundColor: getDayBackgroundColor(day.date === selectedDate),
-                  borderColor: getDayBorderColor(day.date === selectedDate),
-                  color: getDayTextColor(day.date === selectedDate),
-                  boxShadow: getDayBoxShadow(day.date === selectedDate),
-                }}
-              >
-                <span className="text-xs">
-                  {dayCarouselLabel(day.date, index, locale, t('availability.today'))}
-                </span>
-                <span className="text-lg font-semibold">{dayNumber(day.date)}</span>
-                {/* The marker above is aria-hidden; this keeps the month in the pill's accessible
-                    name without replacing its visible text (WCAG label-in-name). */}
-                <span className="sr-only">{monthMarkerLabel(day.date, locale, false)}</span>
-              </button>
-            </Fragment>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          aria-label={t('availability.nextDays')}
-          onClick={() => scrollBy(SCROLL_AMOUNT_PX)}
-          className="hidden shrink-0 sm:block"
-        >
-          <ChevronRight />
-        </button>
-      </div>
-
-      {fullyBooked && (
-        <div className="mt-3" data-testid="fully-booked-message">
-          <BrandedFeedbackMessage title={t('availability.noSlots')} />
-        </div>
-      )}
-    </div>
+    <View
+      status={getViewStatus(error, days)}
+      days={days ?? []}
+      selectedDate={selectedDate}
+      onSelectDate={onSelectDate}
+      onRetry={handleRetry}
+    />
   );
 }
 
 function getViewStatus(error: boolean, days: DaySummary[] | null): AvailabilityCarouselViewStatus {
   if (error) return 'error';
   return days ? 'ready' : 'loading';
-}
-
-// Month context for a long strip: only existing tenant tokens (no opacity, so its contrast is the
-// tenant's own text contrast). The dashboard look is `AvailabilityCarouselView`.
-function MonthMarker({
-  label,
-  isFirst,
-}: {
-  readonly label: string;
-  readonly isFirst: boolean;
-}): React.JSX.Element {
-  const textColor = 'text-[var(--ba-text)]';
-  const dividerColor = 'border-[var(--ba-secondary)]';
-  return (
-    <span
-      data-testid="month-marker"
-      aria-hidden="true"
-      className={cn(
-        'flex shrink-0 flex-col justify-end pb-1 text-[0.7rem] font-bold uppercase tracking-wide',
-        textColor,
-        !isFirst && ['border-l pl-2', dividerColor],
-      )}
-    >
-      {label}
-    </span>
-  );
-}
-
-function getDayBackgroundColor(isSelected: boolean): string {
-  return isSelected ? 'var(--ba-primary, #2563eb)' : 'var(--ba-secondary, rgb(239 246 255))';
-}
-
-function getDayBorderColor(isSelected: boolean): string {
-  return isSelected ? 'var(--ba-primary, #2563eb)' : 'var(--ba-secondary, rgb(191 219 254))';
-}
-
-function getDayTextColor(isSelected: boolean): string {
-  return isSelected ? 'var(--ba-btn-text, #ffffff)' : 'var(--ba-primary, #1d4ed8)';
-}
-
-function getDayBoxShadow(isSelected: boolean): string {
-  return isSelected ? '0 1px 2px rgba(37, 99, 235, 0.18)' : 'none';
 }

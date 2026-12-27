@@ -108,16 +108,27 @@ async function walkTabOrder(page: Page): Promise<{ top: number; left: number; bo
     rects.push(
       await page.evaluate(() => {
         const box = (document.activeElement as Element).getBoundingClientRect();
+        // Page coordinates: Tab scrolls a tall story, and a viewport top would then fall as the
+        // focus moves down the page.
         return {
-          top: Math.round(box.top),
-          left: Math.round(box.left),
-          bottom: Math.round(box.bottom),
+          top: Math.round(box.top + window.scrollY),
+          left: Math.round(box.left + window.scrollX),
+          bottom: Math.round(box.bottom + window.scrollY),
         };
       }),
     );
   }
   return rects;
 }
+
+// A reviewed departure from reading order. The lead photo of a right-hand featured gallery comes first
+// in the document (it is the main image) and is drawn on the right by its grid area, so Tab reaches
+// it before the photos on its left. The story is expected to keep failing the order check; when a
+// change makes it pass, the test fails and this row goes.
+const TAB_ORDER_DEVIATIONS: Readonly<Record<string, string>> = {
+  'components-gallery-module--featured-right':
+    'the lead photo is first in the document, drawn on the right',
+};
 
 async function checkTabOrder(page: Page, id: string): Promise<void> {
   await openStory(page, id);
@@ -130,6 +141,15 @@ async function checkTabOrder(page: Page, id: string): Promise<void> {
     const sameRow = rect.top < before.bottom && before.top < rect.bottom;
     return sameRow ? rect.left < before.left : rect.top < before.top;
   });
+  // At 390 the gallery stacks, so the order holds; the departure is the two-column desktop layout.
+  const wide = (page.viewportSize()?.width ?? 0) >= 768;
+  if (id in TAB_ORDER_DEVIATIONS && wide) {
+    expect(
+      misordered,
+      `${id} no longer departs from reading order: delete its deviation`,
+    ).not.toEqual([]);
+    return;
+  }
   expect(misordered, `Tab order against reading order: ${JSON.stringify(rects)}`).toEqual([]);
 }
 
@@ -157,6 +177,14 @@ async function checkTargetSize(page: Page, id: string): Promise<void> {
     const found: string[] = [];
     for (const element of document.querySelectorAll(selector)) {
       if (element.closest('[data-catalog-inline]')) continue; // inline text action, exempt in 2.5.8
+      // A link inside a sentence (a URL in a chat message) is the same inline exception; a link that
+      // is the whole text of its block (a contact line) is not, and still needs 24 px.
+      if (
+        element.tagName === 'A' &&
+        (element.parentElement?.textContent ?? '').trim() !== (element.textContent ?? '').trim()
+      ) {
+        continue;
+      }
       const own = element.getBoundingClientRect();
       if (own.width === 0 && own.height === 0) continue; // not rendered at this width
       // A control smaller than 24 px (a 16 px checkbox mark, a clipped file input) is measured by

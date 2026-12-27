@@ -9,12 +9,18 @@ export async function clippedElements(page: Page): Promise<string[]> {
     for (const element of document.body.querySelectorAll('*')) {
       const style = getComputedStyle(element);
       if (style.display === 'none' || style.visibility === 'hidden') continue;
+      // The content of a closed disclosure (`<details>`) is not shown, so it cannot be clipped.
+      if (element.closest('details:not([open])') && !element.closest('summary')) continue;
       // Text kept only for assistive technology is clipped to 1 px on purpose (`sr-only`): the
       // visible label sits elsewhere, so it is not content a sighted user loses.
       if (element.classList.contains('sr-only')) continue;
       const label = element.outerHTML.slice(0, 80);
       const hides = (value: string): boolean => value === 'hidden' || value === 'clip';
-      const cutsText = style.textOverflow === 'ellipsis';
+      // A text field scrolls its own value; that is not content cut off.
+      const cutsText =
+        style.textOverflow === 'ellipsis' ||
+        element instanceof HTMLInputElement ||
+        element instanceof HTMLTextAreaElement;
       if (
         !cutsText &&
         ((hides(style.overflowX) && element.scrollWidth > element.clientWidth + 1) ||

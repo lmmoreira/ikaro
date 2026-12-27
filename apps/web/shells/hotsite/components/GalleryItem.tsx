@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import type { GalleryImage } from '@ikaro/types';
+import { BRANDED_FIXED_COLOURS } from '@/shared/components/hotsite/branded-fixed-colours';
 
 interface GalleryItemProps {
   readonly image: GalleryImage;
@@ -13,7 +14,7 @@ interface GalleryItemProps {
 
 const badgeStyle = {
   backgroundColor: 'var(--ba-primary)',
-  color: '#ffffff',
+  color: BRANDED_FIXED_COLOURS.galleryBadgeText,
   borderRadius: 'var(--ba-radius)',
 };
 
@@ -84,7 +85,9 @@ export function GalleryItem({
     <div className={wrapperClassName} style={wrapperStyle}>
       <Image
         src={image.url}
-        alt={image.caption?.trim() || t('gallery.photoAlt')}
+        // A visible caption already names the photo: repeating it as alt text is redundant for a
+        // screen reader (axe `image-redundant-alt`), so a captioned photo carries an empty alt.
+        alt={image.caption?.trim() ? '' : t('gallery.photoAlt')}
         fill
         loading={priority ? 'eager' : 'lazy'}
         priority={priority}

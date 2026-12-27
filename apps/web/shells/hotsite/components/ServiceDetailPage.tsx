@@ -187,7 +187,7 @@ export function ServiceDetailPage({
         <Link
           href={bookingHref}
           data-testid="service-book-cta"
-          className="mt-5 inline-block border-2 px-6 py-2.5 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90"
+          className="mt-5 inline-block border-2 px-6 py-2.5 font-semibold transition-all motion-reduce:transition-none hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90"
           style={buttonStyle}
         >
           {ctaLabel}
@@ -247,7 +247,7 @@ export function ServiceDetailPage({
           <p className="max-w-md text-sm opacity-80">{t('bookHint')}</p>
           <Link
             href={bookingHref}
-            className="border-2 px-6 py-2.5 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90"
+            className="border-2 px-6 py-2.5 font-semibold transition-all motion-reduce:transition-none hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90"
             style={buttonStyle}
           >
             {ctaLabel}

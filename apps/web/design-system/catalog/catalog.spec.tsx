@@ -9,6 +9,8 @@ import { BUTTON_SIZES, BUTTON_VARIANTS } from './entries/button.entry';
 import { entry as initialsAvatarEntry } from './entries/initials-avatar.entry';
 import { AVATAR_TONES } from '@/shared/components/ui/initials-avatar';
 import { catalogStories } from './stories';
+import { CUSTOM_PRESETS } from './branding';
+import { SAAS_TOKEN_CLASS, isBrandedEntry } from './branded-entries';
 
 vi.mock('next/navigation', async () => (await import('../shells/navigation-mock')).navigationMock);
 
@@ -27,10 +29,9 @@ function story(id: string): (typeof stories)[number] {
   return found;
 }
 
-const entryModules = import.meta.glob<{ entry: { htmlEquivalent?: string } }>(
-  './entries/*.entry.ts',
-  { eager: true },
-);
+const entryModules = import.meta.glob<{
+  entry: { htmlEquivalent?: string; codePaths: readonly string[] };
+}>('./entries/*.entry.ts', { eager: true });
 
 // A palette step (`bg-red-50`, `text-gray-900`) or `white`: a primitive draws semantic tokens
 // instead (docs/DESIGN_SYSTEM.md § 9. Governance). `black` is left out on purpose: the overlay
@@ -125,6 +126,90 @@ describe('the component catalog', () => {
       )
       .sort();
     expect(folders).toEqual(declared);
+  });
+
+  describe('the tenant-branded entries', () => {
+    const branded = Object.entries(entryModules).filter(([, module]) =>
+      isBrandedEntry(module.entry),
+    );
+    const folderOf = (entryFile: string): string =>
+      entryModules[entryFile]?.entry.htmlEquivalent ?? '';
+    const presetIds = CUSTOM_PRESETS.map((preset) =>
+      preset.name
+        .toLowerCase()
+        .replaceAll(/[^a-z0-9]+/g, '-')
+        .replaceAll(/^-|-$/g, ''),
+    );
+
+    it('has the 7 primitives, the 14 hotsite pieces and the 2 picker looks', () => {
+      expect(
+        branded.map(([file]) => file.replace('./entries/', '').replace('.entry.ts', '')).sort(),
+      ).toEqual(
+        [
+          'about-module',
+          'availability-carousel-hotsite',
+          'booking-cta-module',
+          'brand-card',
+          'branded-feedback-message',
+          'branded-field-feedback',
+          'branded-input',
+          'branded-muted-text',
+          'branded-panel',
+          'branded-select',
+          'branded-textarea',
+          'chatbot',
+          'contact-module',
+          'content-block-module',
+          'footer',
+          'gallery-module',
+          'hero-module',
+          'hotsite-auth-bar',
+          'lead-form-module',
+          'service-list-module',
+          'slot-picker-hotsite',
+          'testimonials-module',
+          'trial-signup-cta-module',
+        ].sort(),
+      );
+    });
+
+    it.each(branded.map(([file]) => [file] as const))(
+      '%s shows the default branding and each custom branding, and only the default has HTML',
+      (file) => {
+        const folder = folderOf(file);
+        const own = stories.filter((candidate) =>
+          candidate.id.startsWith(`components-${folder}--`),
+        );
+        const customs = own.filter((candidate) =>
+          presetIds.some((preset) => candidate.id.endsWith(`--${preset}`)),
+        );
+        expect(customs.map((candidate) => candidate.id.split('--')[1]).sort()).toEqual(
+          [...presetIds].sort(),
+        );
+        expect(customs.filter((candidate) => candidate.folder !== undefined)).toEqual([]);
+        expect(own.length - customs.length).toBeGreaterThanOrEqual(1);
+      },
+    );
+
+    it('has no dashboard token class in the stories of any branded entry', () => {
+      for (const [file] of branded) {
+        const source = readFileSync(
+          join(__dirname, file.replace('.entry.ts', '.stories.tsx')),
+          'utf8',
+        );
+        expect(source.match(SAAS_TOKEN_CLASS)?.[0], `${file} stories`).toBeUndefined();
+      }
+    });
+
+    it('catches a dashboard token class and lets a tenant token and a layout class through (negative control)', () => {
+      expect('<div className="bg-primary">').toMatch(SAAS_TOKEN_CLASS);
+      expect('<div className="text-muted-foreground">').toMatch(SAAS_TOKEN_CLASS);
+      expect('<div className="border-border">').toMatch(SAAS_TOKEN_CLASS);
+      expect('<div className="font-sans">').toMatch(SAAS_TOKEN_CLASS);
+      expect(
+        '<div className="grid max-w-sm gap-4 text-sm font-medium text-[var(--ba-text)]">',
+      ).not.toMatch(SAAS_TOKEN_CLASS);
+    });
   });
 
   describe('Button', () => {

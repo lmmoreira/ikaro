@@ -54,7 +54,7 @@ export function TrialPageFrame({
 }
 
 const BUTTON_BASE =
-  'flex min-h-12 max-w-72 flex-1 basis-56 cursor-pointer items-center justify-center border-2 px-6 py-3 text-center font-semibold no-underline transition-opacity hover:opacity-90 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 disabled:cursor-not-allowed disabled:opacity-50';
+  'flex min-h-12 max-w-72 flex-1 basis-56 cursor-pointer items-center justify-center border-2 px-6 py-3 text-center font-semibold no-underline transition-opacity motion-reduce:transition-none hover:opacity-90 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 disabled:cursor-not-allowed disabled:opacity-50';
 
 const PRIMARY_STYLE: React.CSSProperties = {
   backgroundColor: 'var(--ba-btn-bg)',

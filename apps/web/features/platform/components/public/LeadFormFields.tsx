@@ -195,7 +195,7 @@ export function LeadFormFields({
               data-testid="lead-form-submit"
               disabled={isSubmitting}
               style={btnStyle}
-              className="w-full cursor-pointer border-2 px-8 py-3 text-center font-semibold transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
+              className="w-full cursor-pointer border-2 px-8 py-3 text-center font-semibold transition-all motion-reduce:transition-none hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
             >
               {submitButtonLabel}
             </button>
