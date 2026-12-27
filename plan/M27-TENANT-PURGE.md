@@ -2092,7 +2092,7 @@ Before S23 the daily job and its alerts did not exist (`pubsub-catalog.json` had
 
 ---
 
-### M27-S24 — Spanning golden path: operator delete to erased tenant (UC-147, UC-132)
+### M27-S24 — Spanning golden path: operator delete to erased tenant (UC-147, UC-132) ✅ Done
 
 **Agent:** `fullstack-ts`
 **Complexity:** L
