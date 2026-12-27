@@ -22,6 +22,7 @@ import {
   LeadFormSubmissionBuilder,
   TenantBuilder,
 } from '../builders/platform';
+import { deleteOutboxRows } from './outbox-rows';
 import { seedBillingTenant, type SeededBillingTenant } from './seed-billing-tenant';
 import { seedBookingTenant } from './seed-booking-tenant';
 import { seedCustomerWithSub, seedCustomers } from './seed-customer-tenant';
@@ -161,11 +162,7 @@ export async function deleteTenantRowsEverywhere(
   tenantIds: readonly string[],
 ): Promise<void> {
   if (tenantIds.length === 0) return;
-  await ds.query(
-    `DELETE FROM "shared"."inbox"
-      WHERE "event_id" IN (SELECT "id" FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[]))`,
-    [tenantIds],
-  );
+  await deleteOutboxRows(ds, tenantIds);
   await ds.query(
     `DELETE FROM "loyalty"."balance_expiry_log"
       WHERE "entry_id" IN (SELECT "id" FROM "loyalty"."loyalty_entries" WHERE "tenant_id" = ANY($1::uuid[]))`,
