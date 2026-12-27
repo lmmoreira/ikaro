@@ -117,6 +117,29 @@ export async function keptBillingRows(tenantId: string): Promise<KeptBillingRows
   });
 }
 
+// Billing keeps the account and charge rows, but their personal fields and payment links are cleared.
+export async function expectBillingAnonymised(tenantId: string): Promise<void> {
+  const account = await withClient((client) =>
+    client.query(
+      `SELECT tax_id_type, tax_id, legal_name, billing_email, address, auto_billing_label,
+              terms_accepted_by FROM billing.billing_accounts WHERE tenant_id = $1`,
+      [tenantId],
+    ),
+  );
+  expect(account.rows.length, 'the billing account row is kept').toBe(1);
+  expect(Object.values(account.rows[0]).filter((value) => value !== null)).toEqual([]);
+  const links = await withClient((client) =>
+    client.query(
+      `SELECT payment_url, payment_url_expires_at, receipt_url FROM billing.charges
+        WHERE tenant_id = $1`,
+      [tenantId],
+    ),
+  );
+  for (const row of links.rows) {
+    expect(Object.values(row).filter((value) => value !== null)).toEqual([]);
+  }
+}
+
 // Billing's retained rows are still there after the erasure: every charge and charge line that
 // existed before it (fiscal retention), the subscription, and the ledger of the purge itself.
 export async function expectBillingRetained(

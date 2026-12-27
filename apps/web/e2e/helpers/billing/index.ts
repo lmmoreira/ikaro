@@ -133,6 +133,7 @@ export { formatTenantDate, atLeastDaysAfter, storageObjectsOf } from './purge-ch
 export type { KeptBillingRows } from './purge-checks';
 export type { SeededPurgeData } from './purge-seed';
 export {
+  expectBillingAnonymised,
   expectBillingRetained,
   expectNoFreeTextInAudit,
   expectSeeded,

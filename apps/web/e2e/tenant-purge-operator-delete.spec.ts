@@ -4,6 +4,7 @@ import {
   clockTest as test,
   closeActorPages,
   deleteAccountAsOwner,
+  expectBillingAnonymised,
   expectBillingRetained,
   expectNoFreeTextInAudit,
   expectSeeded,
@@ -83,6 +84,7 @@ test.describe('tenant purge: the operator deletes a suspended tenant', () => {
     expect(job?.steps.at(-1)).toBe('PLATFORM');
     await expectTenantErased(tenant.tenantId);
     await expectBillingRetained(tenant.tenantId, kept);
+    await expectBillingAnonymised(tenant.tenantId);
     await expectNoFreeTextInAudit(tenant.tenantId, typedReason);
     // The tenant's public address no longer resolves, and its row left the owner's list.
     expect((await owner.request.get(`/${tenant.slug}`)).status()).toBe(404);
