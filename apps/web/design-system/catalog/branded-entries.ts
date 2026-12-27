@@ -48,7 +48,7 @@ const TOKEN_ROLES = [
   'tone-[a-z]+-(?:tint|ink|wash|edge)',
 ].join('|');
 export const SAAS_TOKEN_CLASS = new RegExp(
-  `(?<![\\w-])(?:(?:${UTILITY_PREFIXES})-(?:${TOKEN_ROLES})(?:-foreground|-strong|-tint|-border|-text)?|font-sans)(?![\\w-])`,
+  String.raw`(?<![\w-])(?:(?:${UTILITY_PREFIXES})-(?:${TOKEN_ROLES})(?:-foreground|-strong|-tint|-border|-text)?|font-sans)(?![\w-])`,
 );
 
 // A catalogued component of the branded trees: it has a generated-HTML folder (a foundation entry,
@@ -90,7 +90,7 @@ const PALETTE_FAMILIES = [
   'lime',
 ].join('|');
 export const ENGINE_PALETTE_CLASS = new RegExp(
-  `(?<![\\w-])(?:[a-z-]+:)*(?:${UTILITY_PREFIXES}|decoration)-(?:white|black|(?:${PALETTE_FAMILIES})-\\d{2,3})(?:/\\d+)?(?![\\w-])`,
+  String.raw`(?<![\w-])(?:[a-z-]+:)*(?:${UTILITY_PREFIXES}|decoration)-(?:white|black|(?:${PALETTE_FAMILIES})-\d{2,3})(?:/\d+)?(?![\w-])`,
 );
 
 // The code files of a branded entry that only the tenant-branded hotsite draws: the dashboard look of a

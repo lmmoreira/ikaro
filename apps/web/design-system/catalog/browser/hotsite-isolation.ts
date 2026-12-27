@@ -24,7 +24,12 @@ function withoutComments(css: string): string {
 
 function declaredProperties(path: string): string[] {
   const css = withoutComments(readFileSync(path, 'utf8'));
-  return [...css.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)].map((match) => match[1] ?? '');
+  return css
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('--') && line.includes(':'))
+    .map((line) => line.slice(0, line.indexOf(':')).trim())
+    .filter((name) => /^--[a-z0-9-]+$/.test(name));
 }
 
 export function dashboardTokenNames(): string[] {
