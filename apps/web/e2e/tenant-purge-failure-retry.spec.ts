@@ -6,6 +6,7 @@ import {
   expectSeeded,
   expectTenantErased,
   expectTenantNotOperational,
+  listRowOf,
   newActorPage,
   deleteAccountAsOwner,
   operatorSuspend,
@@ -54,6 +55,10 @@ test.describe('tenant purge: a failed step is retried', () => {
     expect(await tenantRowExists(tenant.tenantId)).toBe(true);
     // A half-erased tenant stays unreachable while the job is failed.
     await expectTenantNotOperational(tenant.tenantId);
+
+    // The accounts grid names the step the job failed at.
+    const row = await listRowOf(owner, tenant.tenantId);
+    await expect(row!.getByTestId('account-purge-state')).toContainText(/Falhou em|Failed at/);
 
     await owner.goto(`/dashboard/platform/accounts/${tenant.tenantId}/purge?job=${failed!.id}`);
     const bookingStep = owner.locator('[data-testid="purge-step"][data-participant="BOOKING"]');

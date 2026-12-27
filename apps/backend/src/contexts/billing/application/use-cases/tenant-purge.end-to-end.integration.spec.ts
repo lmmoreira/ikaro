@@ -325,9 +325,12 @@ describe('the tenant purge, nine participants together (integration — real Pos
       'utf8',
     );
     const named = new Set([...doc.matchAll(/`([a-z_]+(?:\.[a-z_]+)?)`/g)].map((match) => match[1]));
-    const unnamed = (await tablesWithTenantId(ds)).filter((table) => {
+    const tables = await tablesWithTenantId(ds);
+    // A bare name stands for its table only when no other schema has a table of that name.
+    const unnamed = tables.filter((table) => {
       const name = table.split('.')[1];
-      return !named.has(table) && !named.has(name);
+      const unique = tables.filter((other) => other.split('.')[1] === name).length === 1;
+      return !named.has(table) && !(unique && named.has(name));
     });
     expect(unnamed).toEqual([]);
     // balance_expiry_log has no tenant_id, so only the map can know it.
@@ -412,7 +415,7 @@ describe('the tenant purge, nine participants together (integration — real Pos
     expect(roots).toHaveLength(1);
   }, 120_000);
 
-  it('a_crash_between_batches_resumes_when_the_request_is_redelivered', async () => {
+  it('a_crash_between_batches_resumes_at_the_last_committed_batch', async () => {
     const world = await newWorld();
     const bookingBefore = await bookingRows(world.tenantId);
     // One batch commits, the next throws: the crash lands between two batches.
@@ -439,7 +442,7 @@ describe('the tenant purge, nine participants together (integration — real Pos
     expect((await stepOrder(world.tenantId)).filter((step) => step === 'BOOKING')).toHaveLength(1);
   }, 120_000);
 
-  it('a_stalled_job_with_the_root_phase_unfinished_is_retried_by_hand', async () => {
+  it('a_stalled_job_is_retried_by_hand_including_a_lost_root_request', async () => {
     const world = await newWorld();
     revalidation.failStrictTimes = 1;
 
@@ -496,7 +499,7 @@ describe('the tenant purge, nine participants together (integration — real Pos
     ).toHaveLength(1);
   }, 120_000);
 
-  it('a_cached_suspended_answer_is_replaced_by_the_purging_denial_at_the_request', async () => {
+  it('a_stale_cached_access_answer_still_denies_a_purging_tenant', async () => {
     const world = await newWorld();
     const access = app.get<TenantAccessPort>(TENANT_ACCESS_PORT);
     expect(await access.getAccess(world.tenantId)).toMatchObject({ operational: false });

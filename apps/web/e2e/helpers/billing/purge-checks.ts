@@ -49,6 +49,8 @@ export const SEEDED_AT_E2E: readonly string[] = [
   'customer.customers',
   'staff.staff',
   'platform.hotsite_configs',
+  'loyalty.loyalty_entries',
+  'notification.notification_logs',
 ];
 
 export function unseededTables(
@@ -98,12 +100,8 @@ export function formatTenantDate(
 
 const DAY_MS = 86_400_000;
 
-// The purge was requested no earlier than `days` after the mark: read from stored timestamps, so the
-// check is about what happened and never about an absence that could simply not have been observed yet.
-export function requestedAtLeastDaysAfter(
-  markedAt: string,
-  requestedAt: string,
-  days: number,
-): boolean {
-  return Date.parse(requestedAt) - Date.parse(markedAt) >= days * DAY_MS;
+// `later` is at least `days` after `earlier`: read from stored timestamps, so a check is about what
+// happened and never about an absence that could simply not have been observed yet.
+export function atLeastDaysAfter(earlier: string, later: string, days: number): boolean {
+  return Date.parse(later) - Date.parse(earlier) >= days * DAY_MS;
 }

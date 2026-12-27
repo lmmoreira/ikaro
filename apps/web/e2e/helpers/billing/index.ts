@@ -129,7 +129,7 @@ export {
   visibleByTestId,
 } from './account-ui';
 export { addPurgeBlocker, objectExists, removePurgeBlocker, seedPurgeData } from './purge-seed';
-export { formatTenantDate, requestedAtLeastDaysAfter, storageObjectsOf } from './purge-checks';
+export { formatTenantDate, atLeastDaysAfter, storageObjectsOf } from './purge-checks';
 export type { KeptBillingRows } from './purge-checks';
 export type { SeededPurgeData } from './purge-seed';
 export {

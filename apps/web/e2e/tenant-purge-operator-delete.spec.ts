@@ -90,7 +90,10 @@ test.describe('tenant purge: the operator deletes a suspended tenant', () => {
 
     // The other tenant keeps every row and its access, and the person who belonged to both sees one.
     const survivorAfter = await tenantRowCounts(survivor.tenantId);
+    // The relay and retention cleanups move rows of the shared schema on their own; every other table
+    // of the surviving tenant keeps what it had.
     for (const [table, rows] of Object.entries(survivorBefore)) {
+      if (table.startsWith('shared.')) continue;
       expect(survivorAfter[table], table).toBeGreaterThanOrEqual(rows);
     }
     expect((await readTenantAccess(survivor.tenantId)).operational).toBe(true);

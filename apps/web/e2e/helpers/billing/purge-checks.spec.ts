@@ -6,7 +6,7 @@ import {
   objectExistsFromStatus,
   PRIVATE_BUCKET,
   PUBLIC_BUCKET,
-  requestedAtLeastDaysAfter,
+  atLeastDaysAfter,
   storageObjectsOf,
   unseededTables,
 } from './purge-checks';
@@ -119,15 +119,15 @@ test.describe('formatTenantDate', () => {
   });
 });
 
-test.describe('requestedAtLeastDaysAfter', () => {
+test.describe('atLeastDaysAfter', () => {
   const mark = '2026-03-01T12:00:00.000Z';
 
   test('is true from exactly the lead time on', () => {
-    expect(requestedAtLeastDaysAfter(mark, '2026-03-08T12:00:00.000Z', 7)).toBe(true);
-    expect(requestedAtLeastDaysAfter(mark, '2026-03-09T00:00:00.000Z', 7)).toBe(true);
+    expect(atLeastDaysAfter(mark, '2026-03-08T12:00:00.000Z', 7)).toBe(true);
+    expect(atLeastDaysAfter(mark, '2026-03-09T00:00:00.000Z', 7)).toBe(true);
   });
 
   test('is false a moment before the lead time', () => {
-    expect(requestedAtLeastDaysAfter(mark, '2026-03-08T11:59:59.999Z', 7)).toBe(false);
+    expect(atLeastDaysAfter(mark, '2026-03-08T11:59:59.999Z', 7)).toBe(false);
   });
 });
