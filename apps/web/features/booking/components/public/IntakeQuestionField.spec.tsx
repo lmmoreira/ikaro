@@ -43,7 +43,7 @@ describe('IntakeQuestionField', () => {
     expect(message).toHaveTextContent('Este campo é obrigatório.');
     expect(message?.getAttribute('style')).toContain('--ba-body-font');
     expect(input).toHaveAttribute('aria-describedby', 'intake-error-goal');
-    expect(input.className).toContain('border-red-600');
+    expect(input.className).toContain('border-[oklch(57.7%_0.245_27.325)]');
   });
 
   it('does not outline a valid question', () => {
@@ -52,7 +52,7 @@ describe('IntakeQuestionField', () => {
     );
 
     expect(screen.getByRole('textbox', { name: /Objetivo/ }).className).not.toContain(
-      'border-red-600',
+      'border-[oklch(57.7%_0.245_27.325)]',
     );
   });
 

@@ -102,7 +102,7 @@ export function GalleryGrid({
           background: 'transparent',
           border: 'none',
         }}
-        className="open:flex items-center justify-center backdrop:bg-black/80"
+        className="open:flex items-center justify-center backdrop:bg-[oklch(0%_0_0/0.8)]"
       >
         <button
           type="button"
@@ -123,7 +123,7 @@ export function GalleryGrid({
               onClick={() => setLightbox(null)}
               aria-label={t('gallery.closeAriaLabel')}
               style={closeBtnStyle}
-              className="absolute -right-3 -top-3 z-10 flex h-8 w-8 items-center justify-center shadow-lg hover:bg-white"
+              className="absolute -right-3 -top-3 z-10 flex h-8 w-8 items-center justify-center shadow-lg hover:bg-[oklch(100%_0_0)]"
             >
               ×
             </button>
@@ -140,7 +140,7 @@ export function GalleryGrid({
               }}
             />
             {lightbox.caption && (
-              <p className="mt-2 text-center text-sm text-white">{lightbox.caption}</p>
+              <p className="mt-2 text-center text-sm text-[oklch(100%_0_0)]">{lightbox.caption}</p>
             )}
           </div>
         )}

@@ -10,7 +10,12 @@ import { entry as initialsAvatarEntry } from './entries/initials-avatar.entry';
 import { AVATAR_TONES } from '@/shared/components/ui/initials-avatar';
 import { catalogStories } from './stories';
 import { CUSTOM_PRESETS } from './branding';
-import { SAAS_TOKEN_CLASS, isBrandedEntry } from './branded-entries';
+import {
+  ENGINE_PALETTE_CLASS,
+  SAAS_TOKEN_CLASS,
+  isBrandedEntry,
+  isHotsiteOnlyFile,
+} from './branded-entries';
 
 vi.mock('next/navigation', async () => (await import('../shells/navigation-mock')).navigationMock);
 
@@ -199,6 +204,30 @@ describe('the component catalog', () => {
         );
         expect(source.match(SAAS_TOKEN_CLASS)?.[0], `${file} stories`).toBeUndefined();
       }
+    });
+
+    it('reads no Tailwind palette colour in the code of a branded entry', () => {
+      const files = new Set(
+        branded.flatMap(([, module]) => module.entry.codePaths).filter(isHotsiteOnlyFile),
+      );
+      expect(files.size).toBeGreaterThan(20);
+      for (const path of files) {
+        const source = readFileSync(
+          join(__dirname, '..', '..', path.replace('apps/web/', '')),
+          'utf8',
+        );
+        expect(source.match(ENGINE_PALETTE_CLASS)?.[0], path).toBeUndefined();
+      }
+    });
+
+    it('catches a palette colour, with or without an opacity, and lets a written-out colour through (negative control)', () => {
+      expect('text-white').toMatch(ENGINE_PALETTE_CLASS);
+      expect('bg-black/50').toMatch(ENGINE_PALETTE_CLASS);
+      expect('hover:bg-amber-50').toMatch(ENGINE_PALETTE_CLASS);
+      expect('border-red-600').toMatch(ENGINE_PALETTE_CLASS);
+      expect('text-[oklch(100%_0_0)]').not.toMatch(ENGINE_PALETTE_CLASS);
+      expect('bg-[var(--ba-primary)]').not.toMatch(ENGINE_PALETTE_CLASS);
+      expect('whitespace-nowrap text-whitesmoke').not.toMatch(ENGINE_PALETTE_CLASS);
     });
 
     it('catches a dashboard token class and lets a tenant token and a layout class through (negative control)', () => {

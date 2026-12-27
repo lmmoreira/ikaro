@@ -15,8 +15,42 @@
 // A hex or colour function outside a `var(--ba-*)` fallback, a named colour, and a `var()` of anything
 // but a `--ba-*` token (a dashboard token, `var(--primary)`) always fail.
 
-const COLOUR_PROPERTIES =
-  /^(?:color|background(?:-[a-z]+)*|border(?:-[a-z]+)*|outline(?:-[a-z]+)*|box-shadow|text-shadow|fill|stroke|caret-color|accent-color|text-decoration(?:-color)?|column-rule(?:-color)?)$/;
+const COLOUR_PROPERTY_NAMES = new Set([
+  'color',
+  'box-shadow',
+  'text-shadow',
+  'fill',
+  'stroke',
+  'caret-color',
+  'accent-color',
+  'text-decoration',
+  'text-decoration-color',
+  'column-rule',
+  'column-rule-color',
+]);
+// A property whose family carries a colour: `background`, `border`, `outline` and every longhand.
+const COLOUR_PROPERTY_FAMILIES = ['background', 'border', 'outline'];
+
+function isColourProperty(property: string): boolean {
+  return (
+    COLOUR_PROPERTY_NAMES.has(property) ||
+    COLOUR_PROPERTY_FAMILIES.some(
+      (family) => property === family || property.startsWith(family + '-'),
+    )
+  );
+}
+
+// The properties a tenant's branding owns besides colour: how rounded the corners are and which font is
+// drawn. Their value is a `--ba-*` reference, never a literal length or family name, so a branded
+// component cannot ignore the tenant's choice (a literal `border-radius: 8px`). Layout geometry and the
+// type scale are the component's own and may be lengths.
+function isTenantOwnedShape(property: string): boolean {
+  return (
+    property === 'font-family' ||
+    property === 'border-radius' ||
+    (property.startsWith('border-') && property.endsWith('-radius'))
+  );
+}
 
 import { BRANDED_FIXED_COLOURS } from '../../../shared/components/hotsite/branded-fixed-colours';
 import {
@@ -65,7 +99,13 @@ const COLOUR_FUNCTION = /\b(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|co
 // are removed. Anything else left over is a named colour or a literal.
 const NEUTRAL_KEYWORD =
   /^(?:transparent|currentcolor|inherit|initial|unset|none|solid|dashed|dotted|double|auto|inset|thin|medium|thick)$/i;
-const LENGTH_OR_NUMBER = /^-?(?:\d+\.?\d*|\.\d+)(?:px|rem|em|%|vh|vw|ch|deg|s|ms)?$/;
+const UNITS = ['px', 'rem', 'em', '%', 'vh', 'vw', 'ch', 'deg', 'ms', 's'];
+const PLAIN_NUMBER = /^-?(?:\d+|\d*\.\d+)$/;
+
+function isLengthOrNumber(word: string): boolean {
+  const unit = UNITS.find((candidate) => word.endsWith(candidate));
+  return PLAIN_NUMBER.test(unit === undefined ? word : word.slice(0, -unit.length));
+}
 
 interface Scrubbed {
   /** The text with every `var(--ba-*)` (fallback included) removed. */
@@ -87,25 +127,32 @@ export function scrubTokenReferences(input: string): Scrubbed {
       break;
     }
     text += input.slice(index, start);
-    let depth = 1;
-    let end = start + 4;
-    while (end < input.length && depth > 0) {
-      if (input[end] === '(') depth += 1;
-      else if (input[end] === ')') depth -= 1;
-      end += 1;
-    }
-    const inner = input.slice(start + 4, end - 1);
-    const comma = inner.indexOf(',');
-    const name = (comma === -1 ? inner : inner.slice(0, comma)).trim();
-    if (name.startsWith('--ba-')) {
-      if (comma !== -1)
-        foreignVars.push(...scrubTokenReferences(inner.slice(comma + 1)).foreignVars);
-    } else {
-      foreignVars.push(`var(${inner})`);
-    }
+    const end = closingParenthesis(input, start + 4);
+    foreignVars.push(...foreignVarsIn(input.slice(start + 4, end - 1)));
     index = end;
   }
   return { text, foreignVars };
+}
+
+// The index just past the `)` that closes a `var(` whose arguments start at `from`.
+function closingParenthesis(input: string, from: number): number {
+  let depth = 1;
+  let end = from;
+  while (end < input.length && depth > 0) {
+    if (input[end] === '(') depth += 1;
+    else if (input[end] === ')') depth -= 1;
+    end += 1;
+  }
+  return end;
+}
+
+// The `var()`s that are not a `--ba-*` reference, in the arguments of one `var(...)`: its own name
+// and, for a `--ba-*` token, whatever its fallback holds.
+function foreignVarsIn(inner: string): string[] {
+  const comma = inner.indexOf(',');
+  const name = (comma === -1 ? inner : inner.slice(0, comma)).trim();
+  if (!name.startsWith('--ba-')) return ['var(' + inner + ')'];
+  return comma === -1 ? [] : scrubTokenReferences(inner.slice(comma + 1)).foreignVars;
 }
 
 function declarations(style: string): { property: string; value: string }[] {
@@ -142,10 +189,16 @@ function declarationViolation(property: string, value: string): string | undefin
     return `${property}: a colour literal outside a var(--ba-*) fallback`;
   }
   if (property.startsWith('--ba-')) return undefined;
-  if (COLOUR_PROPERTIES.test(property)) {
+  if (isTenantOwnedShape(property)) {
+    const literal = text
+      .split(/[\s,/]+/)
+      .filter((word) => word !== '' && word !== '0' && !NEUTRAL_KEYWORD.test(word));
+    if (literal.length > 0) return property + ': "' + literal.join(' ') + '" is not a tenant token';
+  }
+  if (isColourProperty(property)) {
     const leftover = text
       .split(/[\s,/]+/)
-      .filter((word) => word !== '' && !NEUTRAL_KEYWORD.test(word) && !LENGTH_OR_NUMBER.test(word));
+      .filter((word) => word !== '' && !NEUTRAL_KEYWORD.test(word) && !isLengthOrNumber(word));
     if (leftover.length > 0) return `${property}: "${leftover.join(' ')}" is not a tenant token`;
   }
   return undefined;

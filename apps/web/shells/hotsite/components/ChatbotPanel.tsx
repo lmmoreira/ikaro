@@ -32,7 +32,7 @@ function FallbackCta({ business }: FallbackCtaProps): React.JSX.Element | null {
         target="_blank"
         rel="noopener noreferrer"
         data-testid="chatbot-whatsapp-cta"
-        className="self-center rounded-full px-5 py-2.5 text-sm font-semibold text-white no-underline"
+        className="self-center rounded-full px-5 py-2.5 text-sm font-semibold text-[oklch(100%_0_0)] no-underline"
         style={{ backgroundColor: BRANDED_FIXED_COLOURS.whatsappGreen }}
       >
         {t('chatbot.whatsappFallbackCta')}
@@ -111,7 +111,7 @@ export function ChatbotPanel({
         className="flex items-center gap-2.5 px-5 py-3.5"
         style={{ backgroundColor: accentColor, color: accentTextColor }}
       >
-        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/20">
+        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[oklch(100%_0_0/0.2)]">
           {BotIcon}
         </div>
         <div className="min-w-0 flex-1">
@@ -144,8 +144,8 @@ export function ChatbotPanel({
             data-role={turn.role}
             className={
               turn.role === 'user'
-                ? 'max-w-[82%] self-end rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm'
-                : 'max-w-[82%] self-start rounded-2xl rounded-bl-sm border px-3.5 py-2.5 text-sm'
+                ? 'max-w-[82%] self-end rounded-[1rem] rounded-br-[0.25rem] px-3.5 py-2.5 text-sm'
+                : 'max-w-[82%] self-start rounded-[1rem] rounded-bl-[0.25rem] border px-3.5 py-2.5 text-sm'
             }
             style={
               turn.role === 'user'
@@ -165,7 +165,7 @@ export function ChatbotPanel({
           <>
             <div
               data-testid="chatbot-interrupted-notice"
-              className="self-center rounded-xl px-4 py-3 text-center text-[0.8125rem]"
+              className="self-center rounded-[0.75rem] px-4 py-3 text-center text-[0.8125rem]"
               style={{
                 backgroundColor: BRANDED_FIXED_COLOURS.interruptedNoticeSurface,
                 color: BRANDED_FIXED_COLOURS.interruptedNoticeText,

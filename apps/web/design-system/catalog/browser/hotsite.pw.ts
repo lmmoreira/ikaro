@@ -62,6 +62,26 @@ test.describe('a branded entry never resolves a dashboard token', () => {
     }
   });
 
+  test('the poison is felt by a theme radius, a theme shadow and a palette colour (negative controls)', async ({
+    page,
+  }) => {
+    await addProbe(
+      page,
+      '<p class="rounded-md border">radius</p><p style="box-shadow: var(--shadow-md)">shadow</p><p style="background-color: var(--color-red-500)">palette</p>',
+    );
+    const found = await leaks(page, '#probe');
+    for (const property of ['borderTopLeftRadius', 'boxShadow', 'backgroundColor']) {
+      expect(
+        found.some((leak) => leak.property === property),
+        property,
+      ).toBe(true);
+    }
+  });
+});
+
+test.describe('a branded entry never resolves a dashboard token: tenant tokens and the sweep', () => {
+  test.use({ viewport: VIEWPORTS.desktop });
+
   test('a tenant token is not felt by the poison (negative control)', async ({ page }) => {
     await addProbe(
       page,

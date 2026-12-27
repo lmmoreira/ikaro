@@ -68,7 +68,11 @@ describe('SlotPickerHotsiteView', () => {
     renderView({ selectedSlot: SLOTS[0] });
     const [selected, other] = screen.getAllByTestId('time-slot');
     expect(selected.getAttribute('style')).toBe('border-radius: var(--ba-radius);');
-    expect(selected).toHaveClass('border-blue-600', 'bg-blue-600', 'text-white');
+    expect(selected).toHaveClass(
+      'border-[oklch(54.6%_0.245_262.881)]',
+      'bg-[oklch(54.6%_0.245_262.881)]',
+      'text-[oklch(100%_0_0)]',
+    );
     expect(other).toHaveClass(
       'border-[var(--ba-secondary,rgb(191,219,254))]',
       'bg-[var(--ba-secondary,rgb(239,246,255))]',

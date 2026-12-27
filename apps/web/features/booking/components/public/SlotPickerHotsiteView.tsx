@@ -49,7 +49,7 @@ export function SlotPickerHotsiteView({
     return (
       <output
         data-testid="slot-picker-empty"
-        className="flex items-start gap-2.5 border border-amber-300 bg-amber-50 p-3"
+        className="flex items-start gap-2.5 border border-[oklch(87.9%_0.169_91.605)] bg-[oklch(98.7%_0.022_95.277)] p-3"
         style={{ borderRadius: 'var(--ba-radius)' }}
       >
         <svg
@@ -61,14 +61,16 @@ export function SlotPickerHotsiteView({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="mt-0.5 shrink-0 text-amber-600"
+          className="mt-0.5 shrink-0 text-[oklch(66.6%_0.179_58.318)]"
           aria-hidden="true"
         >
           <circle cx="12" cy="12" r="10" />
           <line x1="12" y1="8" x2="12" y2="12" />
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
-        <span className="text-sm font-medium text-amber-700">{t('slotPicker.noSlots')}</span>
+        <span className="text-sm font-medium text-[oklch(55.5%_0.163_48.998)]">
+          {t('slotPicker.noSlots')}
+        </span>
       </output>
     );
   }
@@ -95,7 +97,7 @@ export function SlotPickerHotsiteView({
               <span
                 aria-hidden="true"
                 data-testid="within-notice-dot"
-                className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500"
+                className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[oklch(76.9%_0.188_70.08)]"
               />
             )}
           </button>
@@ -107,8 +109,8 @@ export function SlotPickerHotsiteView({
 
 function getSlotButtonClassName(isSelected: boolean): string {
   if (isSelected) {
-    return 'border-blue-600 bg-blue-600 text-white shadow-[0_1px_2px_rgba(37,99,235,0.18)]';
+    return 'border-[oklch(54.6%_0.245_262.881)] bg-[oklch(54.6%_0.245_262.881)] text-[oklch(100%_0_0)] shadow-[0_1px_2px_rgba(37,99,235,0.18)]';
   }
 
-  return 'border-[var(--ba-secondary,rgb(191,219,254))] bg-[var(--ba-secondary,rgb(239,246,255))] text-[var(--ba-primary,#1d4ed8)] hover:bg-blue-50';
+  return 'border-[var(--ba-secondary,rgb(191,219,254))] bg-[var(--ba-secondary,rgb(239,246,255))] text-[var(--ba-primary,#1d4ed8)] hover:bg-[oklch(97%_0.014_254.604)]';
 }

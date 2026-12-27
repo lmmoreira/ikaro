@@ -89,8 +89,8 @@ describe('IntakeAttendeesList', () => {
     );
 
     const [filled, blank] = screen.getAllByTestId('intake-attendee-name');
-    expect(filled.className).not.toContain('border-red-600');
-    expect(blank.className).toContain('border-red-600');
+    expect(filled.className).not.toContain('border-[oklch(57.7%_0.245_27.325)]');
+    expect(blank.className).toContain('border-[oklch(57.7%_0.245_27.325)]');
   });
 });
 

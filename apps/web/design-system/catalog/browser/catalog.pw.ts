@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type IndexEntry, STORIES, VIEWPORTS, openStory } from './catalog-helpers';
 import { clippedElements } from './clipped-elements';
+import { measureTargets, undersized } from './target-size';
 
 // The catalog's real-browser checks (TD78 Story 6): what jsdom cannot see (colour contrast, sizes,
 // reflow, forced colors, pointer modes). Every story of the built catalog, at 390 and 1280. The
@@ -173,36 +174,8 @@ async function checkFocusIndicator(page: Page, id: string): Promise<void> {
 
 async function checkTargetSize(page: Page, id: string): Promise<void> {
   await openStory(page, id);
-  const small = await page.evaluate((selector) => {
-    const found: string[] = [];
-    for (const element of document.querySelectorAll(selector)) {
-      if (element.closest('[data-catalog-inline]')) continue; // inline text action, exempt in 2.5.8
-      // A link inside a sentence (a URL in a chat message) is the same inline exception; a link that
-      // is the whole text of its block (a contact line) is not, and still needs 24 px.
-      if (
-        element.tagName === 'A' &&
-        (element.parentElement?.textContent ?? '').trim() !== (element.textContent ?? '').trim()
-      ) {
-        continue;
-      }
-      const own = element.getBoundingClientRect();
-      if (own.width === 0 && own.height === 0) continue; // not rendered at this width
-      // A control smaller than 24 px (a 16 px checkbox mark, a clipped file input) is measured by
-      // the <label> a user taps: clicking it activates the control.
-      const label =
-        element.closest('label') ??
-        (element.id ? document.querySelector(`label[for="${CSS.escape(element.id)}"]`) : null);
-      const box =
-        (own.width < 24 || own.height < 24) && label ? label.getBoundingClientRect() : own;
-      if (box.width < 24 || box.height < 24) {
-        found.push(
-          `${element.outerHTML.slice(0, 60)} ${Math.round(box.width)}x${Math.round(box.height)}`,
-        );
-      }
-    }
-    return found;
-  }, FOCUSABLE);
-  expect(small).toEqual([]);
+  const targets = await page.evaluate(measureTargets, FOCUSABLE);
+  expect(targets.map(undersized).filter((found) => found !== undefined)).toEqual([]);
 }
 
 const COLOUR_PROPERTIES = new Set([

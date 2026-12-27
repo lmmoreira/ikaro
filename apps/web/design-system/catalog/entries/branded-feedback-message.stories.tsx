@@ -32,7 +32,7 @@ function AllStates(): React.JSX.Element {
   );
 }
 
-export const Error: Story = {
+const ErrorStory: Story = {
   render: () => (
     <BrandedFrame>
       <div className="max-w-md">
@@ -43,6 +43,9 @@ export const Error: Story = {
     </BrandedFrame>
   ),
 };
+
+// Exported as `Error` (the story id `…--error`); the local name does not shadow the global.
+export { ErrorStory as Error };
 
 export const Success: Story = {
   render: () => (

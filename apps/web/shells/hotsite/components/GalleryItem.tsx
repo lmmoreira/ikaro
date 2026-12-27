@@ -100,7 +100,7 @@ export function GalleryItem({
         </span>
       )}
       {image.caption && (
-        <p className="absolute inset-x-0 bottom-0 truncate bg-black/50 px-2 py-1 text-xs text-white">
+        <p className="absolute inset-x-0 bottom-0 truncate bg-[oklch(0%_0_0/0.5)] px-2 py-1 text-xs text-[oklch(100%_0_0)]">
           {image.caption}
         </p>
       )}

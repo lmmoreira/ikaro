@@ -30,7 +30,7 @@ export const PINNED_NOW_MS = Date.parse('2026-01-15T12:00:00.000Z');
 
 class PinnedDate extends Date {
   constructor(value?: number | string | Date) {
-    super(value === undefined ? PINNED_NOW_MS : value);
+    super(value ?? PINNED_NOW_MS);
   }
 
   static override now(): number {
@@ -92,7 +92,7 @@ export const SESSION_ANSWERS: Readonly<Record<string, SessionAnswer>> = {
 
 function requestUrl(input: Parameters<typeof fetch>[0]): URL {
   const raw = input instanceof Request ? input.url : input.toString();
-  return new URL(raw, 'http://catalog.invalid');
+  return new URL(raw, 'https://catalog.invalid');
 }
 
 function jsonResponse(body: unknown): Response {

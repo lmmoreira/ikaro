@@ -98,7 +98,7 @@ describe('SubmitInfoForm', () => {
     const response = screen.getByTestId('response-input');
     expect(response).toHaveAttribute('aria-invalid', 'true');
     expect(response).toHaveFocus();
-    expect(response.className).toContain('border-red-600');
+    expect(response.className).toContain('border-[oklch(57.7%_0.245_27.325)]');
     const message = document.getElementById(response.getAttribute('aria-describedby') ?? '');
     expect(message).toHaveTextContent('Informe sua resposta antes de enviar.');
     expect(message?.closest('[role]')).toBeNull();

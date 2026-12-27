@@ -45,7 +45,7 @@ describe('ContactField', () => {
     const input = screen.getByTestId('lead-form-name');
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAttribute('aria-describedby', 'name-error');
-    expect(input.className).toContain('border-red-600');
+    expect(input.className).toContain('border-[oklch(57.7%_0.245_27.325)]');
     expect(screen.getByText('Campo obrigatório')).toHaveAttribute('id', 'name-error');
   });
 
@@ -54,7 +54,7 @@ describe('ContactField', () => {
 
     const input = screen.getByTestId('lead-form-name');
     expect(input).not.toHaveAttribute('aria-invalid');
-    expect(input.className).not.toContain('border-red-600');
+    expect(input.className).not.toContain('border-[oklch(57.7%_0.245_27.325)]');
   });
 
   it('does not render an error element when error is undefined', () => {

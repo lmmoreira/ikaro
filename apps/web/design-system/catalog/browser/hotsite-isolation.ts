@@ -3,42 +3,87 @@ import { join } from 'node:path';
 import { type Page } from '@playwright/test';
 import { isBrandedEntry } from '../branded-entries';
 
-// What the tenant-branded entries must never resolve: a dashboard token, the custom properties
-// `app/globals.css` declares (colour roles, tone pairs, the `--color-*` aliases and `--font-sans`).
-// Each one is overridden with a sentinel of its own type; a branded story that reads one then shows a
-// sentinel in a computed style (TD78 Story 10, docs/DESIGN_SYSTEM.md § 15).
+// What the tenant-branded entries must never resolve: a dashboard token or a Tailwind theme token.
+// The inventory is both stylesheets the app compiles: the custom properties `app/globals.css`
+// declares (colour roles, tone pairs, the `--color-*` aliases, `--font-sans`, `--radius`) and the
+// ones Tailwind's own `theme.css` declares (the colour palette, `--radius-*`, `--shadow-*`, the font
+// stacks). Each one is overridden with a sentinel of its own type; a branded story that reads one then
+// shows a sentinel in a computed style (TD78 Story 10, docs/DESIGN_SYSTEM.md § 15).
 const APP_ROOT = join(__dirname, '..', '..', '..');
 
-export function dashboardTokenNames(): string[] {
-  const css = readFileSync(join(APP_ROOT, 'app', 'globals.css'), 'utf8').replace(
-    /\/\*[\s\S]*?\*\//g,
-    '',
-  );
-  return [...new Set([...css.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)].map((match) => match[1]))];
+function withoutComments(css: string): string {
+  let rest = css;
+  let result = '';
+  for (let start = rest.indexOf('/*'); start !== -1; start = rest.indexOf('/*')) {
+    const end = rest.indexOf('*/', start + 2);
+    result += rest.slice(0, start);
+    rest = end === -1 ? '' : rest.slice(end + 2);
+  }
+  return result + rest;
 }
 
-// One distinct sentinel per token: a colour is `rgb(7, 13, n)`, a font family a family no font has.
-// A token whose type is neither (none today) is reported, not skipped silently.
-const COLOUR_SENTINEL = (index: number): string => `rgb(7, 13, ${index})`;
-const FONT_SENTINEL = '"zz-sentinel-font"';
-const SENTINEL_FONT_FAMILY = /zz-sentinel-font/;
-const SENTINEL_COLOUR = /rgba?\(7, 13, \d+/;
+function declaredProperties(path: string): string[] {
+  const css = withoutComments(readFileSync(path, 'utf8'));
+  return [...css.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)].map((match) => match[1] ?? '');
+}
 
-export function poisonCss(names: readonly string[]): { css: string; untyped: string[] } {
-  const untyped: string[] = [];
+export function dashboardTokenNames(): string[] {
+  const theme = require.resolve('tailwindcss/theme.css');
+  const names = [
+    ...declaredProperties(join(APP_ROOT, 'app', 'globals.css')),
+    ...declaredProperties(theme),
+  ];
+  return [...new Set(names)];
+}
+
+type TokenKind = 'colour' | 'font' | 'radius' | 'shadow' | 'exempt';
+
+// The families of theme token that no branded component draws a tenant-owned thing with: a size, a
+// weight, a spacing step or an easing is the same on every hotsite. Anything neither listed here nor
+// typed below is reported, so a new token family is decided, not skipped silently.
+const EXEMPT_TOKEN =
+  /^--(?:font-weight|text|tracking|leading|blur|spacing|breakpoint|container|ease|animate|perspective|aspect|default-(?:mono-)?font-(?:feature|variation))(?:-|$)/;
+const FONT_TOKEN = /^--(?:font-(?!weight)|default-(?:mono-)?font-family$)/;
+const RADIUS_TOKEN = /^--radius(?:-|$)/;
+const SHADOW_TOKEN = /^--(?:shadow|inset-shadow|drop-shadow|text-shadow)(?:-|$)/;
+const COLOUR_TOKEN = /^--(?:color-)?[a-z]/;
+
+export function tokenKind(name: string): TokenKind {
+  if (FONT_TOKEN.test(name)) return 'font';
+  if (RADIUS_TOKEN.test(name)) return 'radius';
+  if (SHADOW_TOKEN.test(name)) return 'shadow';
+  if (EXEMPT_TOKEN.test(name)) return 'exempt';
+  return COLOUR_TOKEN.test(name) ? 'colour' : 'exempt';
+}
+
+// One sentinel per token type: a colour is `rgb(7, 13, n)`, a font family a family no font has, a
+// radius a length no branding uses, a shadow a shadow in a sentinel colour.
+const COLOUR_SENTINEL = (index: number): string => `rgb(7, 13, ${index % 256})`;
+const FONT_SENTINEL = '"zz-sentinel-font"';
+const RADIUS_SENTINEL = '13.37px';
+const SHADOW_SENTINEL = '0 0 0 1px rgb(7, 13, 250)';
+export const SENTINEL_FONT_FAMILY = /zz-sentinel-font/;
+export const SENTINEL_COLOUR = /rgba?\(7, 13, \d+/;
+export const SENTINEL_RADIUS = /13\.37px/;
+
+const SENTINEL_VALUE: Record<Exclude<TokenKind, 'colour' | 'exempt'>, string> = {
+  font: FONT_SENTINEL,
+  radius: RADIUS_SENTINEL,
+  shadow: SHADOW_SENTINEL,
+};
+
+export function poisonCss(names: readonly string[]): { css: string; exempt: string[] } {
+  const exempt: string[] = [];
   const declarations = names.map((name, index) => {
-    if (name === '--font-sans') return `${name}: ${FONT_SENTINEL} !important;`;
-    if (
-      /^--(?:color-)?[a-z]/.test(name) &&
-      !name.startsWith('--radius') &&
-      !name.startsWith('--spacing')
-    ) {
-      return `${name}: ${COLOUR_SENTINEL(index)} !important;`;
+    const kind = tokenKind(name);
+    if (kind === 'exempt') {
+      exempt.push(name);
+      return '';
     }
-    untyped.push(name);
-    return '';
+    const value = kind === 'colour' ? COLOUR_SENTINEL(index) : SENTINEL_VALUE[kind];
+    return `${name}: ${value} !important;`;
   });
-  return { css: `html:root { ${declarations.join(' ')} }`, untyped };
+  return { css: `html:root { ${declarations.join(' ')} }`, exempt };
 }
 
 export interface Leak {
@@ -60,57 +105,73 @@ const PROPERTIES = [
   ['borderLeftColor', 'borderLeftWidth'],
   ['outlineColor', 'outlineWidth'],
   ['boxShadow', ''],
+  ['textShadow', ''],
+  ['filter', ''],
   ['textDecorationColor', 'textDecorationThickness'],
   ['fill', ''],
   ['stroke', ''],
   ['fontFamily', ''],
+  ['borderTopLeftRadius', ''],
+  ['borderTopRightRadius', ''],
+  ['borderBottomRightRadius', ''],
+  ['borderBottomLeftRadius', ''],
 ] as const;
 
-// Walks every element below `root` (never `root` itself: it is the page's own container and takes
-// the page's colour) and reports each computed value that carries a sentinel. Run in the page, so the
-// values are the browser's own normalised ones.
+interface Reading {
+  readonly element: string;
+  readonly property: string;
+  readonly value: string;
+  readonly undrawn: boolean;
+}
+
+// Reads the computed value of every property of every element below `selector` (never the root
+// itself: it is the page's own container and takes the page's colour). Run in the page, so the values
+// are the browser's own normalised ones; the verdict is taken in Node.
+function readStyles(args: {
+  readonly selector: string;
+  readonly properties: readonly (readonly [string, string])[];
+}): Reading[] {
+  const readings: Reading[] = [];
+  const container = document.querySelector(args.selector);
+  for (const element of container ? [...container.querySelectorAll('*')] : []) {
+    const style = getComputedStyle(element);
+    const read = (name: string): string =>
+      style.getPropertyValue(name.replaceAll(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()));
+    const testId = (element as HTMLElement | SVGElement).dataset.testid;
+    const label = element.tagName.toLowerCase() + (testId ? '[' + testId + ']' : '');
+    const isSvg = element instanceof SVGElement;
+    for (const [property, guard] of args.properties) {
+      const paintOnly = property === 'fill' || property === 'stroke';
+      const guarded = guard !== '' && ['0px', 'auto'].includes(read(guard));
+      readings.push({
+        element: label,
+        property,
+        value: read(property),
+        undrawn: (paintOnly && !isSvg) || guarded,
+      });
+    }
+  }
+  return readings;
+}
+
+const SENTINEL = [SENTINEL_COLOUR, SENTINEL_FONT_FAMILY, SENTINEL_RADIUS];
+
 export async function leaks(page: Page, root: string): Promise<Leak[]> {
-  return page.evaluate(
-    ({ selector, properties, colour, font }) => {
-      const colourPattern = new RegExp(colour);
-      const fontPattern = new RegExp(font);
-      const found: { element: string; property: string; value: string }[] = [];
-      const container = document.querySelector(selector);
-      const elements = container ? [...container.querySelectorAll('*')] : [];
-      for (const element of elements) {
-        const style = getComputedStyle(element);
-        const read = (name: string): string =>
-          style.getPropertyValue(name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
-        const isSvg = element instanceof SVGElement;
-        for (const [property, guard] of properties) {
-          if ((property === 'fill' || property === 'stroke') && !isSvg) continue;
-          if (guard !== '' && (read(guard) === '0px' || read(guard) === 'auto')) continue;
-          const value = read(property);
-          if (colourPattern.test(value) || fontPattern.test(value)) {
-            const id = element.getAttribute('data-testid');
-            found.push({
-              element: `${element.tagName.toLowerCase()}${id ? `[${id}]` : ''}`,
-              property,
-              value,
-            });
-          }
-        }
-      }
-      return found;
-    },
-    {
-      selector: root,
-      properties: PROPERTIES.map((entry) => [...entry]),
-      colour: SENTINEL_COLOUR.source,
-      font: SENTINEL_FONT_FAMILY.source,
-    },
-  );
+  const readings = await page.evaluate(readStyles, {
+    selector: root,
+    properties: PROPERTIES.map((entry) => [...entry] as [string, string]),
+  });
+  return readings
+    .filter(
+      (reading) => !reading.undrawn && SENTINEL.some((pattern) => pattern.test(reading.value)),
+    )
+    .map(({ element, property, value }) => ({ element, property, value }));
 }
 
 export async function poison(page: Page): Promise<string[]> {
-  const { css, untyped } = poisonCss(dashboardTokenNames());
+  const { css, exempt } = poisonCss(dashboardTokenNames());
   await page.addStyleTag({ content: css });
-  return untyped;
+  return exempt;
 }
 
 // The folders of the branded entries, read from the entry files themselves (never listed by hand).

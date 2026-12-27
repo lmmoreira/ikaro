@@ -22,6 +22,18 @@ describe('the inline style rule of the generated catalog HTML', () => {
     expect(violations('font-weight: var(--ba-heading-weight, 700);')).toEqual([]);
   });
 
+  it('holds radius and font family to a tenant token, and lets layout geometry be a length', () => {
+    expect(
+      violations('border-radius: var(--ba-radius); font-family: var(--ba-heading-font);'),
+    ).toEqual([]);
+    expect(violations('border-radius: var(--ba-btn-radius, var(--ba-radius));')).toEqual([]);
+    expect(violations('width: 28px; height: 1.75rem; font-size: 13px; gap: 8px;')).toEqual([]);
+    expect(violations('border-radius: 8px;')).not.toEqual([]);
+    expect(violations('border-top-left-radius: 50%;')).not.toEqual([]);
+    expect(violations('font-family: Georgia, serif;')).not.toEqual([]);
+    expect(violations('border-radius: 0;')).toEqual([]);
+  });
+
   it('rejects a hex, a colour function and a named colour (negative controls)', () => {
     expect(violations('color: #fff;')).not.toEqual([]);
     expect(violations('background-color: rgb(1, 2, 3);')).not.toEqual([]);
