@@ -25,15 +25,16 @@ variables {
     cron-billing-self-heal                  = "projects/ikaro-test/topics/ikaro-cron-billing-self-heal"
     cron-billing-reminders                  = "projects/ikaro-test/topics/ikaro-cron-billing-reminders"
     cron-billing-provider-events-purge      = "projects/ikaro-test/topics/ikaro-cron-billing-provider-events-purge"
+    cron-billing-tenant-purge               = "projects/ikaro-test/topics/ikaro-cron-billing-tenant-purge"
   }
 }
 
-run "all_fourteen_jobs_exist_with_correct_cadence_and_topic" {
+run "all_fifteen_jobs_exist_with_correct_cadence_and_topic" {
   command = plan
 
   assert {
-    condition     = length(google_cloud_scheduler_job.cron) == 14
-    error_message = "Exactly 14 cron jobs must exist: reminders, loyalty-expiry, loyalty-expiry-warning, outbox-relay, chatbot-retention-purge, chatbot-balance-poll, lead-form-retention, resource-occupancy-retention-purge, billing-issue-charges, billing-status-sweep, billing-reconcile, billing-self-heal, billing-reminders, billing-provider-events-purge."
+    condition     = length(google_cloud_scheduler_job.cron) == 15
+    error_message = "Exactly 15 cron jobs must exist: reminders, loyalty-expiry, loyalty-expiry-warning, outbox-relay, chatbot-retention-purge, chatbot-balance-poll, lead-form-retention, resource-occupancy-retention-purge, billing-issue-charges, billing-status-sweep, billing-reconcile, billing-self-heal, billing-reminders, billing-provider-events-purge, billing-tenant-purge."
   }
 
   assert {
@@ -149,6 +150,14 @@ run "all_fourteen_jobs_exist_with_correct_cadence_and_topic" {
   }
 
   assert {
+    condition = (
+      google_cloud_scheduler_job.cron["ikaro-cron-billing-tenant-purge"].schedule == "0 4 * * *" &&
+      google_cloud_scheduler_job.cron["ikaro-cron-billing-tenant-purge"].pubsub_target[0].topic_name == var.cron_topic_ids["cron-billing-tenant-purge"]
+    )
+    error_message = "ikaro-cron-billing-tenant-purge must fire daily at 04:00 UTC (01:00 in Sao Paulo), before issue-charges at 04:30, the provider-events purge at 05:30 and the reminders at 11:00, against the cron-billing-tenant-purge topic (M27-S23)."
+  }
+
+  assert {
     condition = alltrue([
       for job in google_cloud_scheduler_job.cron : job.time_zone == "UTC"
     ])
@@ -196,7 +205,20 @@ run "only_jobs_in_paused_job_keys_are_paused" {
   }
 
   assert {
-    condition     = length(google_cloud_scheduler_job.cron) == 14
+    condition     = length(google_cloud_scheduler_job.cron) == 15
     error_message = "An unknown key in paused_job_keys must be harmless (no extra job)."
+  }
+}
+
+run "the_tenant_purge_job_is_not_paused_when_its_key_is_not_listed" {
+  command = plan
+
+  variables {
+    paused_job_keys = ["ikaro-cron-billing-issue-charges"]
+  }
+
+  assert {
+    condition     = google_cloud_scheduler_job.cron["ikaro-cron-billing-tenant-purge"].paused == false
+    error_message = "A paused list that omits the tenant purge key must not pause it: the purge sweep runs unless its key is listed."
   }
 }

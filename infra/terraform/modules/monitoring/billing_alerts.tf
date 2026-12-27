@@ -15,9 +15,9 @@
 # by Cloud Monitoring, not by `terraform validate` or `terraform test`: apply to staging and trigger
 # each alert once before trusting it (docs/RUNBOOKS.md § Simulate an incident, step 8).
 #
-# One shape differs from the rest of the module: the four "billing job did not run" metric and
-# policy pairs are `for_each` over a locals map, because they are four resources that differ in
-# only a few values.
+# Two shapes differ from the rest of the module: the five "billing job did not run" and the four
+# purge-signal metric and policy pairs are `for_each` over locals maps, because each is a set of
+# resources that differ in only a few values.
 
 locals {
   billing_web_service = var.cloud_run_services["web"].service_name
@@ -35,15 +35,20 @@ locals {
     missing_template  = "billing-email-not-received"
     dispute_opened    = "dispute-opened"
     job_did_not_run   = "billing-job-did-not-run"
+    # The four operational purge signals (M27-S23), one `####` heading each in docs/RUNBOOKS.md.
+    purge_job_failed          = "purge-job-failed-or-stalled"
+    purge_provider_incomplete = "purge-provider-incomplete"
+    payment_during_purge      = "payment-during-a-purge"
+    purge_warning_failed      = "purge-warning-email-failed"
   }
   billing_runbook_links = {
     for key, slug in local.billing_runbook_slugs : key => "${var.runbook_base_url}#${slug}"
   }
 
-  # The four jobs the "did not run" alert covers. `window` is the job's period plus slack: Cloud
+  # The five jobs the "did not run" alert covers. `window` is the job's period plus slack: Cloud
   # Monitoring caps an alerting policy's alignment period at 25 hours, so a daily job gets 25 h.
-  # The policy is disabled while the job is in the env root's `paused_job_keys` (production keeps all
-  # six paused until M26-S39), so a job paused on purpose never pages.
+  # The policy is disabled while the job is in the env root's `paused_job_keys` (production keeps
+  # every billing job paused until M26-S39), so a job paused on purpose never pages.
   billing_job_alerts = {
     issue = {
       scheduler_job = "ikaro-cron-billing-issue-charges"
@@ -69,7 +74,63 @@ locals {
       window        = var.billing_hourly_job_window_seconds
       title         = "reconcile (hourly)"
     }
+    # The daily purge sweep (M27-S23). The run line is logged even when the run failed, so a missing
+    # line means the handler never ran. Paused in both environments until its activation stories.
+    purge = {
+      scheduler_job = "ikaro-cron-billing-tenant-purge"
+      message       = "billing_tenant_purge_run"
+      window        = var.billing_daily_job_window_seconds
+      title         = "tenant purge (daily)"
+    }
   }
+
+  # The operational purge signals (M27-S23): one log line each, one metric and one policy each. They
+  # stay enabled while the sweep's scheduler job is paused: the manual delete, the discard and a
+  # retry run whatever the cron does, so a failure there must page. A line is matched by the field
+  # that is its contract: `message` when the message is the bare name, `event` when the message
+  # carries a sentence after it, and the name prefix of the message for the one line with neither.
+  billing_purge_alerts = {
+    job_failed = {
+      title       = "job failed"
+      filter      = "resource.type=\"cloud_run_revision\" AND jsonPayload.message=\"billing_purge_job_failed\""
+      description = "A tenant purge job was marked FAILED (billing_purge_job_failed: tenantId, purgeJobId, participant, a short code and the constraint name, never the exception)."
+      condition   = "A purge job was marked FAILED"
+      body        = "A tenant purge job was marked FAILED: a participant hit a permanent error (the line names the participant and a short code; the exception is in that participant's own error log). Nothing retries it by itself: fix the cause, then retry from the grid or the operator script. A dead-lettered purge message pages through the shared DLQ alert and has the same runbook."
+      runbook     = "purge_job_failed"
+      severity    = null
+    }
+    provider_incomplete = {
+      title       = "provider incomplete"
+      filter      = "resource.type=\"cloud_run_revision\" AND jsonPayload.event=\"billing_purge_provider_incomplete\""
+      description = "A purge's PROVIDER step completed with charges still open at the provider (billing_purge_provider_incomplete: found, cancelled, paid, unresolved)."
+      condition   = "A purge's provider step finished with unresolved charges"
+      body        = "The PROVIDER step of a tenant purge completed with charges still open at the provider (paid, ambiguous or not cancelled). The erasure goes on, but an operator must reconcile and cancel them by hand in the provider dashboard."
+      runbook     = "purge_provider_incomplete"
+      severity    = null
+    }
+    payment_during_purge = {
+      title       = "payment during a purge"
+      filter      = "resource.type=\"cloud_run_revision\" AND jsonPayload.message:\"billing_payment_during_purge\""
+      description = "A payment landed after a tenant's purge was requested (billing_payment_during_purge: the message carries a sentence after the name, so it is matched by its prefix)."
+      condition   = "A payment landed during a purge"
+      body        = "A payment landed after a tenant's purge was requested. It is recorded and the purge continues; Ikaro performs no refunds, so an operator returns the money by hand from the provider dashboard."
+      runbook     = "payment_during_purge"
+      severity    = null
+    }
+    warning_failed = {
+      title       = "warning e-mail failed"
+      filter      = "resource.type=\"cloud_run_revision\" AND jsonPayload.event=\"notification_purge_warning_failed\""
+      description = "The seven-day purge warning e-mail failed to send (notification_purge_warning_failed: the `event` field is the contract, the message text differs)."
+      condition   = "The purge warning e-mail failed"
+      body        = "The seven-day purge warning e-mail failed to send. Pub/Sub retries it, and it does not hold the purge, so check the notification log and, if the tenant must not be purged yet, set it exempt."
+      runbook     = "purge_warning_failed"
+      severity    = "WARNING"
+    }
+  }
+
+  # Every subscription of a purge topic: the shared DLQ alert (modules/monitoring main.tf) already
+  # matches them all, so there is no purge policy; the dashboard tile reads the same subscriptions.
+  billing_purge_dlq_pattern = "ikaro-(TenantPurge.*|cron-billing-tenant-purge-.*)-dlq-inspect"
 
   # The metrics an alert policy reads: the time_sleep in main.tf waits for each of them, because an
   # alert created in the same apply as its metric can 404 for up to ten minutes.
@@ -88,6 +149,7 @@ locals {
       billing_dispute_opened_id        = google_logging_metric.billing_dispute_opened.id
     },
     { for key, metric in google_logging_metric.billing_job_run : "billing_job_run_${key}_id" => metric.id },
+    { for key, metric in google_logging_metric.billing_purge_signal : "billing_purge_signal_${key}_id" => metric.id },
   )
 
   billing_metric_type_prefix = "logging.googleapis.com/user"
@@ -768,6 +830,67 @@ resource "google_monitoring_alert_policy" "billing_job_did_not_run" {
 }
 
 # ---------------------------------------------------------------------------
+# Tenant purge: the operational signals (M27-S23), one metric and one policy per signal
+# ---------------------------------------------------------------------------
+
+resource "google_logging_metric" "billing_purge_signal" {
+  for_each = local.billing_purge_alerts
+
+  project     = var.project_id
+  name        = "ikaro-${var.environment}-billing-purge-${replace(each.key, "_", "-")}"
+  description = each.value.description
+  filter      = each.value.filter
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+resource "google_monitoring_alert_policy" "billing_purge_signal" {
+  for_each = local.billing_purge_alerts
+
+  project      = var.project_id
+  display_name = "Ikaro ${var.environment} — billing purge ${each.value.title}"
+  combiner     = "OR"
+  severity     = each.value.severity
+  # Always enabled, never tied to billing_paused_scheduler_jobs: these lines are written by the
+  # manual delete, the discard and a retry too, which run whatever the scheduler job does.
+  enabled = true
+
+  depends_on = [time_sleep.log_metric_propagation]
+
+  conditions {
+    display_name = each.value.condition
+
+    condition_threshold {
+      filter = join(" AND ", [
+        "resource.type=\"cloud_run_revision\"",
+        "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_purge_signal[each.key].name}\"",
+      ])
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [google_monitoring_notification_channel.email.id]
+  user_labels           = var.labels
+
+  documentation {
+    content   = "${each.value.body} Runbook: ${local.billing_runbook_links[each.value.runbook]}"
+    mime_type = "text/markdown"
+  }
+}
+
+# ---------------------------------------------------------------------------
 # Billing dashboard: the KPI numbers (never a worklist) and the alert states
 # ---------------------------------------------------------------------------
 
@@ -836,6 +959,7 @@ locals {
       google_monitoring_alert_policy.billing_dispute_opened.name,
     ],
     [for policy in google_monitoring_alert_policy.billing_job_did_not_run : policy.name],
+    [for policy in google_monitoring_alert_policy.billing_purge_signal : policy.name],
   )
 
   billing_dashboard_widgets = [
@@ -979,6 +1103,65 @@ locals {
       logsPanel = {
         filter        = "resource.type=\"cloud_run_revision\" AND jsonPayload.message=\"billing_kpi_daily\""
         resourceNames = ["projects/${var.project_id}"]
+      }
+    },
+    {
+      title = "Tenant purge runs, per day"
+      xyChart = {
+        dataSets = [
+          {
+            timeSeriesQuery = {
+              timeSeriesFilter = {
+                filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_job_run["purge"].name}\""
+                aggregation = {
+                  alignmentPeriod    = "86400s"
+                  perSeriesAligner   = "ALIGN_SUM"
+                  crossSeriesReducer = "REDUCE_SUM"
+                }
+              }
+            }
+            plotType = "STACKED_BAR"
+          }
+        ]
+      }
+    },
+    {
+      title = "Tenant purge signals, per day (failed, provider incomplete, payment during a purge, warning failed)"
+      xyChart = {
+        dataSets = [
+          for key, metric in google_logging_metric.billing_purge_signal : {
+            timeSeriesQuery = {
+              timeSeriesFilter = {
+                filter = "metric.type=\"${local.billing_metric_type_prefix}/${metric.name}\""
+                aggregation = {
+                  alignmentPeriod    = "86400s"
+                  perSeriesAligner   = "ALIGN_SUM"
+                  crossSeriesReducer = "REDUCE_SUM"
+                }
+              }
+            }
+            plotType = "STACKED_BAR"
+          }
+        ]
+      }
+    },
+    {
+      title = "Tenant purge DLQ depth (undelivered messages)"
+      xyChart = {
+        dataSets = [
+          {
+            timeSeriesQuery = {
+              timeSeriesFilter = {
+                filter = "resource.type=\"pubsub_subscription\" AND resource.label.subscription_id=monitoring.regex.full_match(\"${local.billing_purge_dlq_pattern}\") AND metric.type=\"pubsub.googleapis.com/subscription/num_undelivered_messages\""
+                aggregation = {
+                  alignmentPeriod  = "60s"
+                  perSeriesAligner = "ALIGN_MAX"
+                }
+              }
+            }
+            plotType = "LINE"
+          }
+        ]
       }
     },
     {
