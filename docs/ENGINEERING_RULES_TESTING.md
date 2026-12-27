@@ -501,6 +501,7 @@ A zero-length assertion passes for the wrong reason as easily as the right one. 
 - **Read the same sink the world wires**: `world.outbox.published` for an in-memory outbox, the `shared.outbox` table only where the real `TypeOrmOutboxPublisher` is wired. Check how the world constructs the publisher before writing the query.
 - **Show the assertion can fail**: before trusting an absence check, run it once against a case where the thing is present (or delete the production line and see it go red). A "no X happened" test with no matching "X happens" test beside it is the shape that hides this.
 - Same trap for any "nothing was written" check on a table, a file or a queue the test setup replaces with a fake.
+- **An E2E cannot assert an absence for asynchronous work that leaves nothing the runner can read.** A cron route returns once its trigger is published, not once the job has consumed it (`docs/API_CONTRACTS.md`, the cron routes), and a run that finds nothing writes no row, so "the sweep did nothing" asserted after the call passes whether the run finished, never started or never will. Pin the negative where the run is observable (a use-case spec for its outcome, a selector spec for who is selected), and let the E2E assert the positive side from stored timestamps, for example that a warning mark is stamped no earlier than day 83. M27-S24: the day-82 sweep boundary.
 
 ## A web spec that joins by `requirementId` gives both sides the same id — `requirementOf` mints a fresh one on every call
 
