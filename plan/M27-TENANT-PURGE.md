@@ -2021,7 +2021,7 @@ The same job also selects a tenant suspended with the reason `SELF_DISCARD` once
 
 ## Wave 6 — Operations and spanning verification
 
-### M27-S23 — Daily selection trigger, scheduler job, alerts and runbooks (infra)
+### M27-S23 — Daily selection trigger, scheduler job, alerts and runbooks (infra) ✅ Done
 
 **Agent:** `devops + backend-ts`
 **Complexity:** L
