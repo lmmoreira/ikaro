@@ -3419,7 +3419,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ---
 
-### **UC-141: Manager Discards a Never-Paid Tenant (Self-Service)** — *slice G (M27, planned)*
+### **UC-141: Manager Discards a Never-Paid Tenant (Self-Service)** — *slice G (M27; backend and BFF route built in M27-S16b, the page in M27-S20, the end-to-end path proven in M27-S24)*
 
 - **Actor:** Staff (`MANAGER`)
 - **Preconditions:** The subscription has `has_ever_paid = false`, is not `exempt`, is `TRIALING` or `SUSPENDED` (`NON_PAYMENT` or `CANCELED`; not `OPERATOR`) and has no job in flight. `canDiscard` is true in the billing summary. The page is reachable while suspended, because the discard route is assigned the manager-billing suspension policy (`docs/API_CONTRACTS.md` § Billing — Manager API).
