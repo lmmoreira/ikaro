@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { AppLogger } from '../../../../shared/observability/app-logger';
 import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
 import { SLEEPER } from '../../../../shared/ports/sleeper.port';
 import {
@@ -30,17 +33,34 @@ import { FRONTEND_REVALIDATION_PORT } from '../../../platform/application/ports/
 import { PlatformModule } from '../../../platform/platform.module';
 import { InMemoryFrontendRevalidationPort } from '../../../../test/infrastructure/in-memory-frontend-revalidation.port';
 import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
+import type { ChargeFact } from '../helpers/charge-fact';
+import { ApplyChargeFactService } from '../services/apply-charge-fact.service';
+import { ListOperatorAccountsUseCase } from './list-operator-accounts.use-case';
+import { SweepTenantPurgeUseCase } from './sweep-tenant-purge.use-case';
 import { OperatorDeleteTenantUseCase } from './operator-delete-tenant.use-case';
 import { RetryTenantPurgeUseCase } from './retry-tenant-purge.use-case';
 import type { IBookingTenantEraser } from '../../../booking/application/ports/booking-tenant-eraser.port';
 
 const OPERATOR = '0192f5a0-0000-7000-8000-0000000000a1';
 
+const PAID: ChargeFact = {
+  type: 'PAID',
+  method: 'PIX',
+  paidAt: new Date(),
+  receiptUrl: 'https://receipt.example.test/late',
+};
+
 // A BOOKING eraser that delegates to the real one and, when told, fails the way the database does:
 // class 23 (an integrity error: permanent) or 55P03 (lock not available: transient).
 class FlakyBookingEraser implements IBookingTenantEraser {
   real!: IBookingTenantEraser;
-  failWith: { code: string; times: number } | null = null;
+  failWith: { code: string; times: number; after?: number } | null = null;
+  private passed = 0;
+
+  reset(): void {
+    this.failWith = null;
+    this.passed = 0;
+  }
 
   deleteBatch(...args: Parameters<IBookingTenantEraser['deleteBatch']>): Promise<number> {
     this.maybeFail();
@@ -53,6 +73,11 @@ class FlakyBookingEraser implements IBookingTenantEraser {
 
   private maybeFail(): void {
     if (!this.failWith || this.failWith.times <= 0) return;
+    // `after` lets that many batches commit first: the failure then lands between two batches.
+    if (this.passed < (this.failWith.after ?? 0)) {
+      this.passed += 1;
+      return;
+    }
     this.failWith.times -= 1;
     throw Object.assign(new Error('injected failure'), { code: this.failWith.code });
   }
@@ -89,7 +114,7 @@ describe('the tenant purge, nine participants together (integration — real Pos
   });
 
   afterEach(() => {
-    booking.failWith = null;
+    booking.reset();
     revalidation.failStrictTimes = 0;
   });
 
@@ -109,12 +134,14 @@ describe('the tenant purge, nine participants together (integration — real Pos
     return world;
   }
 
-  // Delivers every unpublished outbox row, then what the handlers published in turn, until quiet.
+  // Delivers this tenant's own unpublished outbox rows, then what the handlers published in turn,
+  // until quiet. Naming the ids keeps the sweep off rows another spec left in the shared database.
   async function drain(tenantId: string): Promise<void> {
     for (let round = 0; round < 40; round += 1) {
-      await relay.relay();
       const rows = await findOutboxRows(ds, { tenantIds: [tenantId] });
-      if (rows.every((row) => row.publishedAt !== null)) return;
+      const pending = rows.filter((row) => row.publishedAt === null).map((row) => row.id);
+      if (pending.length === 0) return;
+      await relay.relay(pending);
     }
     throw new Error('the outbox did not go quiet');
   }
@@ -154,11 +181,71 @@ describe('the tenant purge, nine participants together (integration — real Pos
   const tenantRowExists = async (tenantId: string): Promise<boolean> =>
     (await countTenantRows(ds, 'platform.tenants', tenantId)) === 1;
 
+  const bookingRows = async (tenantId: string): Promise<number> =>
+    Object.entries(await snapshot(tenantId))
+      .filter(([table]) => table.startsWith('booking.'))
+      .reduce((sum, [, count]) => sum + count, 0);
+
+  // balance_expiry_log has no tenant_id: it is reached through its loyalty entries.
+  const loyaltyEntryIds = async (tenantId: string): Promise<string[]> =>
+    (
+      (await ds.query(`SELECT "id" FROM "loyalty"."loyalty_entries" WHERE "tenant_id" = $1`, [
+        tenantId,
+      ])) as Array<{ id: string }>
+    ).map((row) => row.id);
+
+  const expiryLogRows = async (entryIds: string[]): Promise<number> =>
+    (
+      (await ds.query(
+        `SELECT count(*)::int AS "n" FROM "loyalty"."balance_expiry_log" WHERE "entry_id" = ANY($1::uuid[])`,
+        [entryIds],
+      )) as Array<{ n: number }>
+    )[0].n;
+
+  const accountsOfSub = async (table: string, tenantId: string, sub: string): Promise<number> => {
+    const [schema, name] = table.split('.');
+    const [row] = (await ds.query(
+      `SELECT count(*)::int AS "n" FROM "${schema}"."${name}" WHERE "tenant_id" = $1 AND "google_oauth_id" = $2`,
+      [tenantId, sub],
+    )) as Array<{ n: number }>;
+    return row.n;
+  };
+
+  // The audit rows survive the purge with their payloads cleared; DELETE_TENANT keeps the fixed code.
+  const expectAuditAnonymised = async (tenantId: string): Promise<void> => {
+    const audit = (await ds.query(
+      `SELECT "action", "payload" FROM "billing"."operator_audit" WHERE "tenant_id" = $1`,
+      [tenantId],
+    )) as Array<{ action: string; payload: Record<string, unknown> }>;
+    expect(audit.map((row) => row.action)).toContain('DELETE_TENANT');
+    for (const row of audit) {
+      expect(row.payload).toEqual(
+        row.action === 'DELETE_TENANT' ? { reason: 'OPERATOR_REQUEST' } : {},
+      );
+    }
+  };
+
+  const chargeRow = async (tenantId: string, chargeId: string) =>
+    (
+      (await ds.query(
+        `SELECT "status", "provider_charge_id" AS "providerChargeId" FROM "billing"."charges" WHERE "tenant_id" = $1 AND "id" = $2`,
+        [tenantId, chargeId],
+      )) as Array<{ status: string; providerChargeId: string | null }>
+    )[0];
+
+  const subscriptionRow = async (tenantId: string) =>
+    (
+      (await ds.query(
+        `SELECT "status", "purge_requested_at" AS "purgeRequestedAt" FROM "billing"."subscriptions" WHERE "tenant_id" = $1`,
+        [tenantId],
+      )) as Array<{ status: string; purgeRequestedAt: Date | null }>
+    )[0];
+
   it('erases_every_context_and_keeps_the_documented_rows', async () => {
     const world = await newWorld();
-    const bystander = await newWorld({ sharedSub: world.sharedSub });
     const before = await snapshot(world.tenantId);
-    const bystanderBefore = await snapshot(bystander.tenantId);
+    const entryIds = await loyaltyEntryIds(world.tenantId);
+    expect(await expiryLogRows(entryIds)).toBeGreaterThan(0);
 
     await request(world);
     await drain(world.tenantId);
@@ -169,29 +256,82 @@ describe('the tenant purge, nine participants together (integration — real Pos
       if (table in KEPT_TABLES) continue;
       expect(after[table]).toBe(0);
     }
+    expect(await expiryLogRows(entryIds)).toBe(0);
     expect(after['billing.charges']).toBe(before['billing.charges']);
     expect(after['billing.charge_lines']).toBe(before['billing.charge_lines']);
     expect(after['billing.subscriptions']).toBe(1);
     expect(await tenantRowExists(world.tenantId)).toBe(false);
-    // Tenant isolation: the second tenant, and the person who is a customer and staff at both.
+  }, 120_000);
+
+  it('a_second_tenant_with_the_same_kinds_of_rows_is_untouched', async () => {
+    const world = await newWorld();
+    const bystander = await newWorld();
+    const bystanderBefore = await snapshot(bystander.tenantId);
+
+    await request(world);
+    await drain(world.tenantId);
+
     expect(await snapshot(bystander.tenantId)).toEqual(bystanderBefore);
     expect(await tenantRowExists(bystander.tenantId)).toBe(true);
+    expect(await jobOf(bystander.tenantId)).toBeUndefined();
+  }, 120_000);
+
+  it('a_customer_and_a_staff_member_at_both_tenants_keep_the_other_tenants_rows', async () => {
+    const world = await newWorld();
+    const bystander = await newWorld({ sharedSub: world.sharedSub });
+    const accounts = async (tenantId: string) => ({
+      customer: await accountsOfSub('customer.customers', tenantId, world.sharedSub),
+      staff: await accountsOfSub('staff.staff', tenantId, world.sharedSub),
+    });
+    expect(await accounts(world.tenantId)).toEqual({ customer: 1, staff: 1 });
+    expect(await accounts(bystander.tenantId)).toEqual({ customer: 1, staff: 1 });
+
+    await request(world);
+    await drain(world.tenantId);
+
+    expect(await accounts(world.tenantId)).toEqual({ customer: 0, staff: 0 });
+    expect(await accounts(bystander.tenantId)).toEqual({ customer: 1, staff: 1 });
+  }, 120_000);
+
+  it('the_kept_rows_carry_the_documented_marks_and_the_completion_is_logged_once', async () => {
+    const log = jest.spyOn(AppLogger.prototype, 'log').mockImplementation();
+    try {
+      const world = await newWorld();
+      await request(world);
+      await drain(world.tenantId);
+
+      const completed = log.mock.calls.filter(([message]) => message === 'tenant_purge_completed');
+      expect(completed).toHaveLength(1);
+      expect(completed[0][1]).toMatchObject({
+        tenantId: world.tenantId,
+        reason: 'OPERATOR_REQUEST',
+        correlationId: 'corr-span',
+      });
+      expect((await subscriptionRow(world.tenantId)).purgeRequestedAt).not.toBeNull();
+      await expectAuditAnonymised(world.tenantId);
+    } finally {
+      log.mockRestore();
+    }
   }, 120_000);
 
   it('the_data_map_covers_every_table_with_a_tenant_id_in_every_schema', async () => {
-    // A new schema with a tenant_id table has no purge participant yet: this fails until it has one
-    // and the data map (docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md) lists it.
-    const schemas = new Set((await tablesWithTenantId(ds)).map((table) => table.split('.')[0]));
-    expect([...schemas].sort()).toEqual([
-      'billing',
-      'booking',
-      'customer',
-      'loyalty',
-      'notification',
-      'platform',
-      'shared',
-      'staff',
-    ]);
+    // The migrated database is the source, so a table created by any means is seen: a new table
+    // fails this until a participant erases it or the map lists it as kept.
+    const doc = readFileSync(
+      resolve(
+        __dirname,
+        '../../../../../../../docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md',
+      ),
+      'utf8',
+    );
+    const named = new Set([...doc.matchAll(/`([a-z_]+(?:\.[a-z_]+)?)`/g)].map((match) => match[1]));
+    const unnamed = (await tablesWithTenantId(ds)).filter((table) => {
+      const name = table.split('.')[1];
+      return !named.has(table) && !named.has(name);
+    });
+    expect(unnamed).toEqual([]);
+    // balance_expiry_log has no tenant_id, so only the map can know it.
+    expect(named.has('balance_expiry_log')).toBe(true);
   });
 
   it('every_data_map_table_is_seeded_or_listed', async () => {
@@ -240,16 +380,7 @@ describe('the tenant purge, nine participants together (integration — real Pos
     expect(
       links.every((row: Record<string, unknown>) => Object.values(row).every((v) => v === null)),
     ).toBe(true);
-    const audit = (await ds.query(
-      `SELECT "action", "payload" FROM "billing"."operator_audit" WHERE "tenant_id" = $1`,
-      [world.tenantId],
-    )) as Array<{ action: string; payload: Record<string, unknown> }>;
-    expect(audit.length).toBeGreaterThan(0);
-    for (const row of audit) {
-      expect(row.payload).toEqual(
-        row.action === 'DELETE_TENANT' ? { reason: 'OPERATOR_REQUEST' } : {},
-      );
-    }
+    await expectAuditAnonymised(world.tenantId);
   }, 120_000);
 
   it('a_permanent_failure_of_booking_fails_the_job_at_once_and_retry_completes_it', async () => {
@@ -273,6 +404,7 @@ describe('the tenant purge, nine participants together (integration — real Pos
 
     expect((await jobOf(world.tenantId))?.status).toBe('COMPLETED');
     expect(await stepOrder(world.tenantId)).toHaveLength(9);
+    await expectAuditAnonymised(world.tenantId);
     const roots = await findOutboxRows(ds, {
       tenantIds: [world.tenantId],
       eventName: 'TenantPurgeRootRequested',
@@ -282,11 +414,16 @@ describe('the tenant purge, nine participants together (integration — real Pos
 
   it('a_crash_between_batches_resumes_when_the_request_is_redelivered', async () => {
     const world = await newWorld();
-    booking.failWith = { code: '55P03', times: 1 };
+    const bookingBefore = await bookingRows(world.tenantId);
+    // One batch commits, the next throws: the crash lands between two batches.
+    booking.failWith = { code: '55P03', times: 1, after: 1 };
 
     await request(world);
     await drain(world.tenantId);
     expect((await jobOf(world.tenantId))?.status).toBe('IN_PROGRESS');
+    const midway = await bookingRows(world.tenantId);
+    expect(midway).toBeGreaterThan(0);
+    expect(midway).toBeLessThan(bookingBefore);
 
     const job = await jobOf(world.tenantId);
     await eventBus.publish(
@@ -298,6 +435,8 @@ describe('the tenant purge, nine participants together (integration — real Pos
     await drain(world.tenantId);
 
     expect((await jobOf(world.tenantId))?.status).toBe('COMPLETED');
+    expect(await bookingRows(world.tenantId)).toBe(0);
+    expect((await stepOrder(world.tenantId)).filter((step) => step === 'BOOKING')).toHaveLength(1);
   }, 120_000);
 
   it('a_stalled_job_with_the_root_phase_unfinished_is_retried_by_hand', async () => {
@@ -345,9 +484,9 @@ describe('the tenant purge, nine participants together (integration — real Pos
     );
     await drain(world.tenantId);
 
-    expect(job?.status).toBe('COMPLETED');
+    expect((await jobOf(world.tenantId))?.status).toBe('COMPLETED');
     expect(await stepOrder(world.tenantId)).toEqual(stepsBefore);
-    expect((await findOutboxRows(ds, { tenantIds: [world.tenantId] })).length).toBe(outboxBefore);
+    expect(await findOutboxRows(ds, { tenantIds: [world.tenantId] })).toHaveLength(outboxBefore);
     // The tenant is gone: a repeated delete is "not found", never a second job.
     await expect(request(world)).rejects.toBeInstanceOf(BillingTenantNotFoundError);
     expect(
@@ -384,4 +523,154 @@ describe('the tenant purge, nine participants together (integration — real Pos
       expect(await jobOf(world.tenantId)).toBeUndefined();
     }
   });
+
+  it('a_duplicate_request_creates_one_job', async () => {
+    const world = await newWorld();
+
+    await Promise.allSettled([request(world), request(world)]);
+    await drain(world.tenantId);
+
+    const jobs = (await ds.query(
+      `SELECT "status" FROM "billing"."tenant_purge_jobs" WHERE "tenant_id" = $1`,
+      [world.tenantId],
+    )) as Array<{ status: string }>;
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].status).toBe('COMPLETED');
+  }, 120_000);
+
+  it('a_redelivered_event_cannot_restore_the_raw_input', async () => {
+    const world = await newWorld();
+    await request(world);
+    await drain(world.tenantId);
+    const job = await jobOf(world.tenantId);
+
+    await eventBus.publish(
+      new TenantPurgeRequestedEventBuilder()
+        .withTenantId(world.tenantId)
+        .withPurgeJobId(job!.id)
+        .build(),
+    );
+    await drain(world.tenantId);
+
+    await expectAuditAnonymised(world.tenantId);
+    const [account] = await ds.query(
+      `SELECT "legal_name", "billing_email", "tax_id" FROM "billing"."billing_accounts" WHERE "tenant_id" = $1`,
+      [world.tenantId],
+    );
+    expect(Object.values(account).every((value) => value === null)).toBe(true);
+  }, 120_000);
+
+  it('a_late_event_after_the_participant_finished_recreates_nothing', async () => {
+    const world = await newWorld();
+    await request(world);
+    await drain(world.tenantId);
+
+    // A webhook for a charge the PROVIDER step cancelled arrives after the purge completed.
+    await app.get(ApplyChargeFactService, { strict: false }).execute({
+      tenantId: world.tenantId,
+      chargeId: world.billing.chargeIds[1],
+      fact: PAID,
+      recipientEmail: 'billing@example.test',
+      correlationId: 'corr-late',
+    });
+
+    // The payment may add a kept row (an outbox event); no erased table gets a row back.
+    const after = await snapshot(world.tenantId);
+    for (const table of Object.keys(after)) {
+      if (table in KEPT_TABLES) continue;
+      expect({ table, rows: after[table] }).toEqual({ table, rows: 0 });
+    }
+    expect(await tenantRowExists(world.tenantId)).toBe(false);
+  }, 120_000);
+
+  it('an_ambiguous_invoice_resolves_before_provider_cancellation', async () => {
+    const world = await newWorld();
+    const chargeId = world.billing.chargeIds[1];
+    const providerChargeId = (await chargeRow(world.tenantId, chargeId)).providerChargeId!;
+    // The creation call timed out: the provider holds the invoice, the charge never stored its id.
+    await ds.query(
+      `UPDATE "billing"."charges"
+          SET "provider_charge_id" = NULL, "provider_creation_status" = 'PENDING',
+              "provider_creation_attempts" = 1,
+              "provider_creation_last_attempt_at" = now() - interval '1 hour'
+        WHERE "tenant_id" = $1 AND "id" = $2`,
+      [world.tenantId, chargeId],
+    );
+
+    await request(world);
+    await drain(world.tenantId);
+
+    expect((await jobOf(world.tenantId))?.status).toBe('COMPLETED');
+    const charge = await chargeRow(world.tenantId, chargeId);
+    expect(charge.providerChargeId).toBe(providerChargeId);
+    expect((await fake.fetchChargeStatus(providerChargeId)).state).toBe('CANCELED');
+  }, 120_000);
+
+  it('a_real_payment_recovery_during_the_purge_keeps_the_subscription_untouched', async () => {
+    const warn = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
+    try {
+      const world = await newWorld();
+      const chargeId = world.billing.chargeIds[1];
+      const providerChargeId = (await chargeRow(world.tenantId, chargeId)).providerChargeId!;
+      const subscriptionBefore = await subscriptionRow(world.tenantId);
+      // The customer paid at the provider before the purge reached the charge.
+      fake.simulatePayment(providerChargeId, 'PIX');
+
+      await request(world);
+      await drain(world.tenantId);
+
+      expect((await jobOf(world.tenantId))?.status).toBe('COMPLETED');
+      expect((await chargeRow(world.tenantId, chargeId)).status).toBe('PAID');
+      const subscriptionAfter = await subscriptionRow(world.tenantId);
+      expect(subscriptionAfter.status).toBe(subscriptionBefore.status);
+      expect(subscriptionAfter.purgeRequestedAt).not.toBeNull();
+      expect(
+        warn.mock.calls.filter(([message]) => String(message).startsWith('billing_payment_during')),
+      ).toHaveLength(1);
+    } finally {
+      warn.mockRestore();
+    }
+  }, 120_000);
+
+  it('the_seven_day_warning_wording_for_operator_and_payment_suspensions', async () => {
+    const sweep = app.get(SweepTenantPurgeUseCase, { strict: false });
+    const warnings: Array<Record<string, unknown>> = [];
+    for (const reason of ['NON_PAYMENT', 'OPERATOR']) {
+      const world = await newWorld({ suspendedForHours: 176 * 24, suspensionReason: reason });
+
+      const result = await sweep.execute({ tenantId: world.tenantId, correlationId: 'corr-sweep' });
+
+      expect(result.outcome).toBe('WARNED');
+      const [row] = await findOutboxRows(ds, {
+        tenantIds: [world.tenantId],
+        eventName: 'TenantPurgeWarning',
+      });
+      warnings.push(row.payload.data);
+    }
+    // One text for every reason: the event carries the date and the lead time, never why.
+    expect(Object.keys(warnings[0]).sort()).toEqual(Object.keys(warnings[1]).sort());
+    expect(Object.keys(warnings[0])).not.toContain('reason');
+    expect(warnings.map((data) => data['daysBefore'])).toEqual([7, 7]);
+  }, 120_000);
+
+  it('the_first_poll_of_a_finished_job_is_terminal', async () => {
+    const list = app.get(ListOperatorAccountsUseCase, { strict: false });
+    const world = await newWorld();
+    await request(world);
+    await drain(world.tenantId);
+
+    const exact = await list.execute({ tenantId: world.tenantId, limit: 10, offset: 0 });
+
+    expect(exact.items).toHaveLength(1);
+    expect(exact.items[0].purgeJob).toMatchObject({
+      status: 'COMPLETED',
+      completedParticipants: 9,
+      totalParticipants: 9,
+      stalled: false,
+    });
+    expect(exact.items[0].canDelete).toBe(false);
+    // The ordinary list no longer shows the purged tenant.
+    const ordinary = await list.execute({ limit: 100, offset: 0 });
+    expect(ordinary.items.map((item) => item.tenantId)).not.toContain(world.tenantId);
+  }, 120_000);
 });

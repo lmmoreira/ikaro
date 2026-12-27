@@ -3,7 +3,9 @@ import {
   addPurgeBlocker,
   clockTest as test,
   closeActorPages,
+  expectSeeded,
   expectTenantErased,
+  expectTenantNotOperational,
   newActorPage,
   deleteAccountAsOwner,
   operatorSuspend,
@@ -33,6 +35,7 @@ test.describe('tenant purge: a failed step is retried', () => {
     test.setTimeout(420_000);
     const tenant = await provisionTenant({ exempt: false, prefix: 'e2e-purge-d' });
     const data = await seedPurgeData(browser, tenant);
+    await expectSeeded(tenant.tenantId);
     await addPurgeBlocker(tenant.tenantId, data.bookingId);
     await operatorSuspend(tenant.tenantId);
     await clock.advance({ hours: 25 });
@@ -49,6 +52,8 @@ test.describe('tenant purge: a failed step is retried', () => {
     expect(failed?.steps).not.toContain('BOOKING');
     expect(failed?.steps).not.toContain('PLATFORM');
     expect(await tenantRowExists(tenant.tenantId)).toBe(true);
+    // A half-erased tenant stays unreachable while the job is failed.
+    await expectTenantNotOperational(tenant.tenantId);
 
     await owner.goto(`/dashboard/platform/accounts/${tenant.tenantId}/purge?job=${failed!.id}`);
     const bookingStep = owner.locator('[data-testid="purge-step"][data-participant="BOOKING"]');

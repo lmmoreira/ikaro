@@ -3,12 +3,16 @@ import {
   clockTest as test,
   closeActorPages,
   expectBillingRetained,
+  expectSeeded,
   expectTenantErased,
+  keptBillingRows,
   operatorSuspend,
   provisionTenant,
   publishBillingCron,
   purgeWarningsOf,
   readPurgeJob,
+  readPurgeWarningMark,
+  requestedAtLeastDaysAfter,
   seedPurgeData,
   waitForPurge,
 } from './helpers/billing';
@@ -20,7 +24,7 @@ import {
 test.afterEach(closeActorPages);
 
 test.describe('tenant purge: the daily sweep', () => {
-  test('a never-paid tenant is erased once its retention is over, and not a day before', async ({
+  test('a never-paid tenant is warned on day 83 and erased seven days later', async ({
     browser,
     clock,
   }) => {
@@ -28,26 +32,27 @@ test.describe('tenant purge: the daily sweep', () => {
     const tenant = await provisionTenant({ exempt: false, prefix: 'e2e-purge-c' });
     await seedPurgeData(browser, tenant);
     await operatorSuspend(tenant.tenantId);
+    await expectSeeded(tenant.tenantId);
+    const kept = await keptBillingRows(tenant.tenantId);
 
-    await clock.advance({ days: 80 });
-    await publishBillingCron('billing-tenant-purge');
-    expect(
-      await readPurgeJob(tenant.tenantId),
-      'nothing is purged inside the retention',
-    ).toBeNull();
-    expect(await purgeWarningsOf(tenant.tenantId), 'no warning before its window').toBe(0);
-
-    // Seven days before the deadline the sweep warns the manager; it never erases in the same run.
-    await clock.advance({ days: 4 });
+    // Day 83 is the first day the warning is due for a never-paid tenant (90 days less the 7 of
+    // notice). The sweep warns, and never erases in the run that warns: both are read from rows that
+    // survive, and the warning log row is read now because the purge erases it with the rest.
+    await clock.advance({ days: 83 });
     await publishBillingCron('billing-tenant-purge');
     await expect.poll(() => purgeWarningsOf(tenant.tenantId), { timeout: 30_000 }).toBe(1);
-    expect(await readPurgeJob(tenant.tenantId), 'the warning does not erase').toBeNull();
+    const mark = await readPurgeWarningMark(tenant.tenantId);
+    expect(mark, 'the warning mark is on the subscription').not.toBeNull();
+    expect(await readPurgeJob(tenant.tenantId), 'the warning run does not erase').toBeNull();
 
     await clock.advance({ days: 7 });
     await publishBillingCron('billing-tenant-purge');
     await waitForPurge(tenant.tenantId, 'COMPLETED');
-    expect((await readPurgeJob(tenant.tenantId))?.reason).toBe('SUSPENSION_AGE');
+    const job = await readPurgeJob(tenant.tenantId);
+    expect(job?.reason).toBe('SUSPENSION_AGE');
+    // The purge was requested only once the seven days of notice had passed.
+    expect(requestedAtLeastDaysAfter(mark!, job!.requestedAt, 7)).toBe(true);
     await expectTenantErased(tenant.tenantId);
-    await expectBillingRetained(tenant.tenantId);
+    await expectBillingRetained(tenant.tenantId, kept);
   });
 });

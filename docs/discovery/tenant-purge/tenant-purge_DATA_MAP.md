@@ -29,6 +29,7 @@ Legend: **Erase** = delete every row where `tenant_id = X`. **Keep** = retained 
 | CDN caches of public hotsite images | edge cache | the CDN's TTL |
 | Cloud Logging, DLQ messages | operational logs carry `tenant_id`, no PII by rule; the `tenant_purge_completed` ledger line is kept on purpose | log retention; DLQ until drained |
 | Billing fiscal rows (above) | tax law | the accountant's retention years |
+| `billing.tenant_purge_jobs`, `billing.tenant_purge_steps`, `shared.tenant_purge_work` | the purge's own ledger: the job, each recorded step and each participant's verified result; no personal data | kept with the job (the spanning integration spec checks every table with a `tenant_id` against this map) |
 | Planned M27 work and evidence | Remove settled external-operation rows, transient cursor and captured slug. Keep verified job results, unresolved IDs and independent protected authorization/completion objects. | Through restore horizon and open cases, final evidence retention pending owner decision |
 
 ## Rules every participant follows

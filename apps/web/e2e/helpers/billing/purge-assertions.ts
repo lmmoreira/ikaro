@@ -1,23 +1,39 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { withClient } from '../db/e2e-db';
-import { objectExists, storageObjectsOf } from './purge-seed';
+import {
+  erasedTablesHoldingRows,
+  missingKeptRows,
+  storageObjectsOf,
+  unseededTables,
+  type KeptBillingRows,
+} from './purge-checks';
+import { objectExists } from './purge-seed';
+import { readTenantAccess } from './suspension';
 
 // What the tenant-purge specs (M27-S24) assert about the database and storage after the erasure.
 // Reads only; each assertion is per tenant, because the daily sweep acts on every due tenant of the
 // stack and a count of jobs would be wrong.
 
-// Billing keeps its fiscal and ledger rows and the shared infrastructure tables keep the purge's own
-// bookkeeping (`docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md`); every other schema is erased.
-const KEPT_SCHEMAS: ReadonlySet<string> = new Set(['billing', 'shared']);
+const WEB_URL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000';
 
 export type PurgeJobStatus = 'REQUESTED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
 
-export async function readPurgeJob(
-  tenantId: string,
-): Promise<{ id: string; status: PurgeJobStatus; reason: string; steps: string[] } | null> {
+export async function readPurgeJob(tenantId: string): Promise<{
+  id: string;
+  status: PurgeJobStatus;
+  reason: string;
+  requestedAt: string;
+  steps: string[];
+} | null> {
   return withClient(async (client) => {
-    const jobs = await client.query<{ id: string; status: PurgeJobStatus; reason: string }>(
-      `SELECT id, status, reason FROM billing.tenant_purge_jobs WHERE tenant_id = $1
+    const jobs = await client.query<{
+      id: string;
+      status: PurgeJobStatus;
+      reason: string;
+      requestedAt: string;
+    }>(
+      `SELECT id, status, reason, requested_at::text AS "requestedAt"
+         FROM billing.tenant_purge_jobs WHERE tenant_id = $1
         ORDER BY requested_at DESC LIMIT 1`,
       [tenantId],
     );
@@ -73,10 +89,7 @@ export async function tenantRowExists(tenantId: string): Promise<boolean> {
 // Every erased context is empty for the tenant, the tenant row and its slug are gone, and no storage
 // object of the tenant is left in either bucket.
 export async function expectTenantErased(tenantId: string): Promise<void> {
-  const counts = await tenantRowCounts(tenantId);
-  const leftovers = Object.entries(counts).filter(
-    ([table, rows]) => !KEPT_SCHEMAS.has(table.split('.')[0]) && rows > 0,
-  );
+  const leftovers = erasedTablesHoldingRows(await tenantRowCounts(tenantId));
   expect(leftovers, 'tables still holding rows of the purged tenant').toEqual([]);
   expect(await tenantRowExists(tenantId)).toBe(false);
   for (const object of storageObjectsOf(tenantId)) {
@@ -84,12 +97,69 @@ export async function expectTenantErased(tenantId: string): Promise<void> {
   }
 }
 
-// Billing's retained rows are still there after the erasure: the charges (fiscal retention) and the
-// ledger of the purge itself.
-export async function expectBillingRetained(tenantId: string): Promise<void> {
+// The ids of the charges and charge lines Billing keeps for fiscal retention, read BEFORE the purge so
+// the check afterwards compares what existed, not whatever is left. A trial with no charges gives
+// empty lists, which is a valid expectation.
+export async function keptBillingRows(tenantId: string): Promise<KeptBillingRows> {
+  return withClient(async (client) => {
+    const charges = await client.query<{ id: string }>(
+      `SELECT id FROM billing.charges WHERE tenant_id = $1 ORDER BY id`,
+      [tenantId],
+    );
+    const lines = await client.query<{ id: string }>(
+      `SELECT id FROM billing.charge_lines WHERE tenant_id = $1 ORDER BY id`,
+      [tenantId],
+    );
+    return {
+      charges: charges.rows.map((row) => row.id),
+      chargeLines: lines.rows.map((row) => row.id),
+    };
+  });
+}
+
+// Billing's retained rows are still there after the erasure: every charge and charge line that
+// existed before it (fiscal retention), the subscription, and the ledger of the purge itself.
+export async function expectBillingRetained(
+  tenantId: string,
+  before: KeptBillingRows,
+): Promise<void> {
+  expect(missingKeptRows(before, await keptBillingRows(tenantId))).toEqual([]);
   const counts = await tenantRowCounts(tenantId);
   expect(counts['billing.tenant_purge_jobs']).toBe(1);
   expect(counts['billing.subscriptions']).toBe(1);
+}
+
+// The tables the seed reaches hold rows BEFORE the purge, so the emptiness check afterwards cannot
+// pass on a seed that silently stopped working.
+export async function expectSeeded(tenantId: string): Promise<void> {
+  expect(
+    unseededTables(await tenantRowCounts(tenantId)),
+    'tables the seed was meant to fill and did not',
+  ).toEqual([]);
+}
+
+// The moment the seven-day warning was recorded on the subscription: the row survives the purge, so
+// it proves a warning was (or was never) sent after the notification logs are erased.
+export async function readPurgeWarningMark(tenantId: string): Promise<string | null> {
+  return withClient(async (client) => {
+    const result = await client.query<{ mark: string | null }>(
+      `SELECT purge_warning_7_sent_at::text AS mark FROM billing.subscriptions WHERE tenant_id = $1`,
+      [tenantId],
+    );
+    return result.rows[0]?.mark ?? null;
+  });
+}
+
+// From the request on the backend refuses every route of the tenant, billing included, and the
+// access answer says the tenant is not operational.
+export async function expectTenantSuspendedAnswer(page: Page, path: string): Promise<void> {
+  const response = await page.request.get(`${WEB_URL}${path}`);
+  expect(response.status(), `GET ${path}`).toBe(403);
+  expect(await response.text()).toContain('TENANT_SUSPENDED');
+}
+
+export async function expectTenantNotOperational(tenantId: string): Promise<void> {
+  expect((await readTenantAccess(tenantId)).operational).toBe(false);
 }
 
 // The seven-day warning is a notification log row of the tenant; the purge erases the tenant's logs

@@ -3,13 +3,16 @@ import {
   clockTest as test,
   closeActorPages,
   expectBillingRetained,
+  expectSeeded,
   expectTenantErased,
+  formatTenantDate,
+  keptBillingRows,
   newActorPage,
   openBillingPage,
   paneButton,
   readPurgeJob,
   publishBillingCron,
-  purgeWarningsOf,
+  readPurgeWarningMark,
   seedPurgeData,
   signInFirstManager,
   signUpThroughUi,
@@ -40,6 +43,8 @@ test.describe('tenant purge: the manager discards a trial', () => {
       adminEmail: identity.email,
     });
 
+    await expectSeeded(tenantId);
+    const kept = await keptBillingRows(tenantId);
     await openBillingPage(page);
     await paneButton(page, 'discard').click();
     await page.getByTestId('discard-slug').fill(identity.slug);
@@ -51,21 +56,24 @@ test.describe('tenant purge: the manager discards a trial', () => {
     const { purgeAt } = (await (await discarded).json()) as { purgeAt: string };
     await expect(page.getByTestId('discard-closing')).toBeVisible();
 
+    // The suspended billing page names the date the discard answered with, in the tenant's own format
+    // (a self-signup tenant is Brazilian: São Paulo time, DD/MM/YYYY).
     await openBillingPage(page);
-    await expect(page.getByTestId('billing-retention')).toBeVisible();
-    expect(new Date(purgeAt).getTime()).toBeGreaterThan(Date.now());
-
-    // Before the date the sweep leaves the tenant alone.
-    await publishBillingCron('billing-tenant-purge');
-    expect(await readPurgeJob(tenantId)).toBeNull();
+    await expect(page.getByTestId('billing-retention')).toContainText(
+      formatTenantDate(purgeAt, 'America/Sao_Paulo', 'DD/MM/YYYY'),
+    );
 
     await clock.advance({ hours: 25 });
     await publishBillingCron('billing-tenant-purge');
-    expect(await purgeWarningsOf(tenantId), 'a discard is never warned about').toBe(0);
     await waitForPurge(tenantId, 'COMPLETED');
-    expect((await readPurgeJob(tenantId))?.reason).toBe('SELF_SERVICE_DISCARD');
+    const job = await readPurgeJob(tenantId);
+    expect(job?.reason).toBe('SELF_SERVICE_DISCARD');
+    // The sweep honoured the date shown, never an earlier one: read from the stored request time.
+    expect(Date.parse(job!.requestedAt)).toBeGreaterThanOrEqual(Date.parse(purgeAt));
+    // A discard is never warned about: the mark lives on the subscription, which the purge keeps.
+    expect(await readPurgeWarningMark(tenantId)).toBeNull();
     await expectTenantErased(tenantId);
-    await expectBillingRetained(tenantId);
+    await expectBillingRetained(tenantId, kept);
 
     // The same tax id starts a new trial once the first one is erased.
     const again = { ...uniqueSignupIdentity('e2e-purge-b2'), cpf: identity.cpf };

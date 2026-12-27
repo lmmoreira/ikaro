@@ -2,6 +2,7 @@ import { request as playwrightRequest, type Browser, type Page } from '@playwrig
 import { withClient } from '../db/e2e-db';
 import { uniqueTestEmail } from '../auth';
 import type { ProvisionedTenant } from './provisioning';
+import { objectExistsFromStatus, storageObjectsOf } from './purge-checks';
 import {
   completeBooking,
   newActorPage,
@@ -19,28 +20,14 @@ import {
 // optional blocker table of the failure spec.
 
 const GCS = process.env.GCS_EMULATOR_HOST ?? 'http://localhost:4443';
-export const PRIVATE_BUCKET = process.env.GCS_BUCKET_NAME ?? 'ikaro-local';
-export const PUBLIC_BUCKET = process.env.GCS_PUBLIC_BUCKET_NAME ?? 'ikaro-local-public';
 
 export interface SeededPurgeData {
   readonly managerPage: Page;
+  readonly customerPage: Page;
   readonly bookingId: string;
   readonly customerEmail: string;
   readonly staffEmail: string;
   readonly objectNames: readonly string[];
-}
-
-// The tenant's own prefix in the private bucket, and the upload staging area (`tmp/<tenant>/`), each
-// in the bucket its path lives in (`docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md`, STORAGE).
-export function storageObjectsOf(tenantId: string): ReadonlyArray<{
-  readonly bucket: string;
-  readonly name: string;
-}> {
-  return [
-    { bucket: PRIVATE_BUCKET, name: `tenants/${tenantId}/e2e-purge/private.txt` },
-    { bucket: PUBLIC_BUCKET, name: `tenants/${tenantId}/e2e-purge/public.txt` },
-    { bucket: PRIVATE_BUCKET, name: `tmp/${tenantId}/e2e-purge/staged.txt` },
-  ];
 }
 
 // The GCS emulator is not the BFF, so these two calls use a request context of their own, like
@@ -64,7 +51,7 @@ export async function objectExists(bucket: string, name: string): Promise<boolea
     const response = await context.get(
       `${GCS}/storage/v1/b/${bucket}/o/${encodeURIComponent(name)}`,
     );
-    return response.ok();
+    return objectExistsFromStatus(response.status());
   } finally {
     await context.dispose();
   }
@@ -92,6 +79,7 @@ export async function seedPurgeData(
     await putObject(object.bucket, object.name);
   return {
     managerPage,
+    customerPage,
     bookingId: booking.bookingId,
     customerEmail,
     staffEmail,
