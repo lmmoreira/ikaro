@@ -75,13 +75,13 @@ export function HotsiteAuthBar({
           <BrandMark logoUrl={logoUrl} tenantName={tenantName} />
           <div
             data-testid="hotsite-auth-bar-skeleton"
-            className="h-3.5 w-24 animate-pulse rounded"
+            className="h-3.5 w-24 animate-pulse motion-reduce:animate-none rounded"
             style={{ backgroundColor: 'var(--ba-text)', opacity: 0.15 }}
           />
         </div>
         <HotsiteNavigation items={navigation} slug={slug} cta={navigationCta} />
         <div
-          className="h-3.5 w-16 animate-pulse rounded"
+          className="h-3.5 w-16 animate-pulse motion-reduce:animate-none rounded"
           style={{ backgroundColor: 'var(--ba-text)', opacity: 0.15 }}
         />
       </header>
@@ -119,7 +119,7 @@ export function HotsiteAuthBar({
             <Link
               href="/dashboard"
               data-testid="hotsite-staff-authenticated-link"
-              className="flex items-center gap-1.5 text-[0.8125rem] font-medium no-underline"
+              className="flex min-h-6 items-center gap-1.5 text-[0.8125rem] font-medium no-underline"
               style={{ color: 'var(--ba-secondary-text, var(--ba-text))' }}
             >
               <BriefcaseIcon />
@@ -128,7 +128,7 @@ export function HotsiteAuthBar({
             <a
               href={`${getPublicEnv('NEXT_PUBLIC_BFF_URL')}/auth/logout?tenantSlug=${slug}`}
               data-testid="hotsite-staff-logout-link"
-              className="text-[0.8125rem] font-medium no-underline opacity-60"
+              className="inline-flex min-h-6 items-center text-[0.8125rem] font-medium no-underline opacity-75"
               style={{ color: 'var(--ba-secondary-text, var(--ba-text))' }}
             >
               {t('signOut')}

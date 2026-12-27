@@ -43,7 +43,7 @@ const secondaryBtnStyle: React.CSSProperties = {
   color: HERO_TEXT,
   borderColor: HERO_TEXT,
   borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
-  opacity: 0.85,
+  opacity: 0.95,
 };
 
 function HeroTextContent({
@@ -63,14 +63,14 @@ function HeroTextContent({
     <>
       {data.eyebrow && <SectionEyebrow text={data.eyebrow} />}
       <h1
-        className={`mb-4 font-bold ${large ? 'text-5xl sm:text-7xl' : 'text-4xl sm:text-5xl'}`}
+        className={`mb-4 font-bold wrap-anywhere ${large ? 'text-5xl sm:text-7xl' : 'text-4xl sm:text-5xl'}`}
         style={headingStyle}
       >
         {data.title}
       </h1>
       {data.subtitle && (
         <p
-          className="mb-8 text-lg opacity-90 sm:text-xl"
+          className="mb-8 text-lg opacity-95 sm:text-xl"
           style={{ color: HERO_TEXT }}
           data-testid="hero-subtitle"
         >
@@ -82,7 +82,7 @@ function HeroTextContent({
           <a
             href={ctaHref}
             style={primaryBtnStyle}
-            className="inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
+            className="inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
           >
             {data.ctaLabel}
           </a>
@@ -91,7 +91,7 @@ function HeroTextContent({
           <a
             href={secondaryHref}
             style={secondaryBtnStyle}
-            className="inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-100"
+            className="inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:opacity-100"
             data-testid="hero-secondary-cta"
           >
             {data.secondaryCtaLabel}

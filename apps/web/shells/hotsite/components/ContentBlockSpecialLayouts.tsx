@@ -30,7 +30,7 @@ export function TrustGridTiles({ items, copy, tints }: TrustGridTilesProps): Rea
             >
               {String(index + 1).padStart(2, '0')}
             </span>
-            <p className="mt-3 font-semibold">{item.label}</p>
+            <p className="mt-3 font-semibold wrap-anywhere">{item.label}</p>
             {item.description && <p className="mt-1 text-sm opacity-80">{item.description}</p>}
           </li>
         ))}

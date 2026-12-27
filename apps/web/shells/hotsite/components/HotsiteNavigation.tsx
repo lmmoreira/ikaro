@@ -15,7 +15,8 @@ function itemHref(slug: string, item: HotsiteNavigationItem): string {
   return item.target === 'home' ? `/${slug}` : `/${slug}#${item.target}`;
 }
 
-const LINK_CLASS = 'text-[0.8125rem] font-medium no-underline hover:opacity-70';
+const LINK_CLASS =
+  'inline-flex min-h-6 items-center text-[0.8125rem] font-medium no-underline hover:opacity-70';
 
 // The NAVIGATION module's links, rendered inside the one top bar (HotsiteAuthBar and the editor
 // preview's signed-out bar) — never as a second header. Hrefs are absolute to the home page

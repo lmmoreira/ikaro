@@ -459,7 +459,7 @@ describe('BookingCtaModule left-aligned image panel', () => {
       expect(link.style.color).toBe('var(--ba-btn-text)');
       expect(link.style.borderColor).toBe('var(--ba-btn-border)');
       expect(link.className).toBe(
-        'inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90',
+        'inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90',
       );
     });
 

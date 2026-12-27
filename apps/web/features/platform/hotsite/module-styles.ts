@@ -132,9 +132,9 @@ const SURFACE_BUTTON_STYLE: React.CSSProperties = {
 };
 
 const BRANDED_BUTTON_CLASS =
-  'inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90';
+  'inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90';
 const SURFACE_BUTTON_CLASS =
-  'inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90';
+  'inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:opacity-90';
 
 export function sectionButton(onSurface: boolean): {
   readonly style: React.CSSProperties;
@@ -160,5 +160,6 @@ export const SECONDARY_BAND_BUTTON: {
     borderColor: 'var(--ba-secondary-accent, var(--ba-secondary-text))',
     borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
   },
-  className: 'inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90',
+  className:
+    'inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:opacity-90',
 };

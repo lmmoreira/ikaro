@@ -13,6 +13,10 @@ export const DURATIONS: readonly { readonly name: string; readonly use: string }
 export const TRANSITIONS: readonly { readonly name: string; readonly use: string }[] = [
   { name: 'transition', use: 'The default property set, 150 ms.' },
   { name: 'transition-all', use: 'Several properties at once.' },
+  {
+    name: 'transition-none',
+    use: 'Under reduced motion (`motion-reduce:transition-none`): the change is instant.',
+  },
   { name: 'transition-colors', use: 'Hover and focus colour changes: the common case.' },
   { name: 'transition-opacity', use: 'A fade.' },
   { name: 'transition-shadow', use: 'A lifted card.' },
@@ -25,6 +29,10 @@ export const TRANSITIONS: readonly { readonly name: string; readonly use: string
 
 export const ANIMATIONS: readonly { readonly name: string; readonly use: string }[] = [
   { name: 'animate-pulse', use: 'A loading placeholder (skeleton).' },
+  {
+    name: 'animate-none',
+    use: 'Under reduced motion (`motion-reduce:animate-none`): the placeholder stands still.',
+  },
 ];
 
 export const entry: CatalogEntry = {
@@ -35,7 +43,7 @@ export const entry: CatalogEntry = {
     'A colour change takes the default 150 ms (`transition-colors`); a sheet or a scrim takes `duration-200`.',
     'No easing utility is used: every transition takes the default curve.',
     'The only looping animation is the loading placeholder (`animate-pulse`), a loading indicator.',
-    'No file guards motion with `motion-reduce:` or `motion-safe:` today; the browser spec fails a control that animates anything but a brief colour change under `prefers-reduced-motion: reduce`.',
+    'Only the tenant-facing hotsite and public booking files guard motion with `motion-reduce:` (a hover that fades opacity is `motion-reduce:transition-none`, the loading placeholder `motion-reduce:animate-none`); the dashboard files hold without a guard. The browser spec fails a control that animates anything but a brief colour change under `prefers-reduced-motion: reduce`.',
     'Never carry meaning in motion alone.',
   ],
   variants: ['durations', 'transitions', 'easings', 'animations'],

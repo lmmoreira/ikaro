@@ -29,7 +29,10 @@ describe('BrandedTextarea', () => {
     render(<BrandedTextarea data-testid="area" invalid />);
 
     const area = screen.getByTestId('area');
-    expect(area).toHaveClass('border-red-600', 'ring-red-600');
+    expect(area).toHaveClass(
+      'border-[oklch(57.7%_0.245_27.325)]',
+      'ring-[oklch(57.7%_0.245_27.325)]',
+    );
     expect(area).toHaveAttribute('aria-invalid', 'true');
     expect(area.style.borderColor).toBe('');
   });

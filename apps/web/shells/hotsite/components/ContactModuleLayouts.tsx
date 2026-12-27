@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import type React from 'react';
 import type { ContactModuleData, HotsiteBusinessInfoResponse } from '@ikaro/types';
 import { digitsOnly } from '@/shared/utils/digits-only';
+import { BRANDED_FIXED_COLOURS } from '@/shared/components/hotsite/branded-fixed-colours';
 
 // Split out of ContactModule.tsx to keep it under the file-length cap — the two display-style
 // layouts (list vs. icon-cards), their shared IconRow presentational piece, and the
@@ -36,7 +37,7 @@ function makeIconBoxStyle(cardBg: string): React.CSSProperties {
     width: 40,
     height: 40,
     backgroundColor: cardBg,
-    border: '1px solid rgba(128,128,128,0.25)',
+    border: BRANDED_FIXED_COLOURS.contactIconBorder,
     borderRadius: 'var(--ba-radius)',
     display: 'flex',
     alignItems: 'center',
@@ -59,8 +60,8 @@ function IconRow({ icon, label, children, cardBg }: IconRowProps): React.JSX.Ele
       <div style={makeIconBoxStyle(cardBg)} aria-hidden="true">
         {icon}
       </div>
-      <div>
-        <div className="mb-0.5 text-xs uppercase tracking-wide opacity-60">{label}</div>
+      <div className="min-w-0 wrap-anywhere">
+        <div className="mb-0.5 text-xs uppercase tracking-wide opacity-75">{label}</div>
         <div className="text-sm font-semibold">{children}</div>
       </div>
     </div>
@@ -94,7 +95,7 @@ export function ListLayout({
   const waLabel = data.whatsappCtaLabel ?? t('contact.whatsappLabel');
 
   return (
-    <div className="flex flex-col gap-3 text-sm">
+    <div className="flex flex-col gap-3 text-sm wrap-anywhere">
       {showAddress && address && <p>{formatAddress(address)}</p>}
       {showPhone && <p>{business.phone}</p>}
       {showEmail && <p>{business.email}</p>}
@@ -104,7 +105,7 @@ export function ListLayout({
           target="_blank"
           rel="noopener noreferrer"
           style={linkStyle}
-          className="font-semibold underline"
+          className="inline-flex min-h-6 items-center self-start font-semibold underline"
         >
           {waLabel}
         </a>
@@ -115,7 +116,7 @@ export function ListLayout({
           target="_blank"
           rel="noopener noreferrer"
           style={linkStyle}
-          className="underline"
+          className="inline-flex min-h-6 items-center self-start underline"
         >
           Instagram
         </a>
@@ -126,7 +127,7 @@ export function ListLayout({
           target="_blank"
           rel="noopener noreferrer"
           style={linkStyle}
-          className="underline"
+          className="inline-flex min-h-6 items-center self-start underline"
         >
           Facebook
         </a>
@@ -176,7 +177,7 @@ export function IconCardsLayout({
             target="_blank"
             rel="noopener noreferrer"
             style={linkStyle}
-            className="font-semibold underline"
+            className="inline-flex min-h-6 items-center self-start font-semibold underline"
           >
             {waLabel}
           </a>
@@ -189,7 +190,7 @@ export function IconCardsLayout({
             target="_blank"
             rel="noopener noreferrer"
             style={linkStyle}
-            className="underline"
+            className="inline-flex min-h-6 items-center self-start underline"
           >
             Instagram
           </a>
@@ -202,7 +203,7 @@ export function IconCardsLayout({
             target="_blank"
             rel="noopener noreferrer"
             style={linkStyle}
-            className="underline"
+            className="inline-flex min-h-6 items-center self-start underline"
           >
             Facebook
           </a>

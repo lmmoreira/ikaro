@@ -32,7 +32,7 @@ export function TestimonialsCarousel({ children }: TestimonialsCarouselProps): R
             onClick={goToPrevious}
             aria-label={t('testimonials.previousAriaLabel')}
             style={navButtonStyle}
-            className="border-2 px-4 py-2 font-semibold transition-all hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
+            className="border-2 px-4 py-2 font-semibold transition-all motion-reduce:transition-none hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
           >
             ‹
           </button>
@@ -44,7 +44,7 @@ export function TestimonialsCarousel({ children }: TestimonialsCarouselProps): R
             onClick={goToNext}
             aria-label={t('testimonials.nextAriaLabel')}
             style={navButtonStyle}
-            className="border-2 px-4 py-2 font-semibold transition-all hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
+            className="border-2 px-4 py-2 font-semibold transition-all motion-reduce:transition-none hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
           >
             ›
           </button>

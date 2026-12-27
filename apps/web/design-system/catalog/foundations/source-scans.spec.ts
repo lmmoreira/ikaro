@@ -175,8 +175,12 @@ describe('the real source against the foundation tables', () => {
     expect(diffAgainstTable(motion.transitions, names(TRANSITIONS))).toEqual(none);
     expect(diffAgainstTable(motion.animations, names(ANIMATIONS))).toEqual(none);
     expect(motion.easings).toEqual([]);
-    // The motion entry says no file guards motion with motion-reduce: or motion-safe:.
-    expect(motion.reducedMotionGuards).toEqual([]);
+    // The motion entry says only the tenant-facing hotsite and public booking files guard motion with
+    // motion-reduce: (TD78 Story 10); a dashboard file never does, its checks hold without a guard.
+    const tenantFacing =
+      /^(?:shells\/hotsite\/|features\/(?:booking|platform|billing)\/components\/public\/|features\/platform\/hotsite\/)/;
+    expect(motion.reducedMotionGuards.filter((path) => !tenantFacing.test(path))).toEqual([]);
+    expect(motion.reducedMotionGuards.length).toBeGreaterThan(0);
   });
 
   it('finds the raw palette steps feature code draws', () => {

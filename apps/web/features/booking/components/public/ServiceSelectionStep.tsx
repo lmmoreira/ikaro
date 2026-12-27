@@ -170,7 +170,7 @@ export function ServiceSelectionStep({
           onClick={handleNext}
           data-testid="step-next"
           style={btnStyle}
-          className="cursor-pointer border-2 px-8 py-3 font-semibold transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="cursor-pointer border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isLoading ? tc('loading') : tc('next')}
         </button>

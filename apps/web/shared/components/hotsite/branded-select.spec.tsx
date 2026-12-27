@@ -46,7 +46,10 @@ describe('BrandedSelect', () => {
     );
 
     const select = screen.getByTestId('select');
-    expect(select).toHaveClass('border-red-600', 'ring-red-600');
+    expect(select).toHaveClass(
+      'border-[oklch(57.7%_0.245_27.325)]',
+      'ring-[oklch(57.7%_0.245_27.325)]',
+    );
     expect(select).toHaveAttribute('aria-invalid', 'true');
     expect(select.style.borderColor).toBe('');
   });

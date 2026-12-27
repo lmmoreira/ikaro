@@ -70,7 +70,7 @@ describe('sectionButton', () => {
         borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
       },
       className:
-        'inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90',
+        'inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90',
     });
   });
 
@@ -82,7 +82,8 @@ describe('sectionButton', () => {
         borderColor: 'var(--ba-section-text)',
         borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
       },
-      className: 'inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90',
+      className:
+        'inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:opacity-90',
     });
   });
 });

@@ -54,7 +54,7 @@ describe('brandedFieldProps', () => {
   it('adds the red outline and aria-invalid together, so the two cannot disagree', () => {
     const props = brandedFieldProps({ invalid: true });
 
-    expect(props.className).toContain('border-red-600');
+    expect(props.className).toContain('border-[oklch(57.7%_0.245_27.325)]');
     expect(props['aria-invalid']).toBe(true);
     expect(props.style.borderColor).toBeUndefined();
   });

@@ -52,7 +52,7 @@ function CalendarDayButton({ day, modifiers, style, ...rest }: DayButtonProps): 
       type="button"
       data-testid="calendar-day"
       data-date={day.isoDate}
-      className="flex h-9 w-9 items-center justify-center text-base font-semibold transition-opacity hover:opacity-80"
+      className="flex h-9 w-9 items-center justify-center text-base font-semibold transition-opacity motion-reduce:transition-none hover:opacity-80"
       style={{ ...style, borderRadius: 'var(--ba-radius)', ...getDayButtonStyle(modifiers) }}
     >
       {day.date.getDate()}

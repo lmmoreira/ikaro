@@ -62,7 +62,7 @@ export function LeadFormLoginRequiredGate({
           <Link
             href={`/${slug}/login?returnTo=${encodeURIComponent(returnTo)}`}
             data-testid="lead-form-login-required-cta"
-            className="border-2 px-8 py-3 font-semibold transition-all hover:opacity-90"
+            className="border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:opacity-90"
             style={primaryBtnStyle}
           >
             {t('leadForm.loginRequiredCta')}

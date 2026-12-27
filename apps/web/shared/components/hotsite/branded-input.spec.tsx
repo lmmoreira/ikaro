@@ -22,7 +22,7 @@ describe('BrandedInput', () => {
     const field = screen.getByTestId('field');
     expect(field).toHaveClass('border', 'w-full', 'px-3');
     expect(field.className).toContain('placeholder:[color:var(--ba-secondary-muted');
-    expect(field).not.toHaveClass('border-red-600');
+    expect(field).not.toHaveClass('border-[oklch(57.7%_0.245_27.325)]');
     expect(field).not.toHaveAttribute('aria-invalid');
   });
 
@@ -30,7 +30,10 @@ describe('BrandedInput', () => {
     render(<BrandedInput data-testid="field" invalid />);
 
     const field = screen.getByTestId('field');
-    expect(field).toHaveClass('border-red-600', 'ring-red-600');
+    expect(field).toHaveClass(
+      'border-[oklch(57.7%_0.245_27.325)]',
+      'ring-[oklch(57.7%_0.245_27.325)]',
+    );
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field.style.borderColor).toBe('');
   });

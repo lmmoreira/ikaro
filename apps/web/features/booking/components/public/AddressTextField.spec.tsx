@@ -42,7 +42,7 @@ describe('AddressTextField', () => {
     const input = screen.getByLabelText('Rua');
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAttribute('aria-describedby', 'address-message');
-    expect(input.className).toContain('border-red-600');
+    expect(input.className).toContain('border-[oklch(57.7%_0.245_27.325)]');
   });
 
   it('leaves a valid field unmarked even when given a message id', () => {
@@ -59,7 +59,7 @@ describe('AddressTextField', () => {
     const input = screen.getByLabelText('Rua');
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(input).not.toHaveAttribute('aria-describedby');
-    expect(input.className).not.toContain('border-red-600');
+    expect(input.className).not.toContain('border-[oklch(57.7%_0.245_27.325)]');
   });
 
   it('hands the input to the form for focus', () => {

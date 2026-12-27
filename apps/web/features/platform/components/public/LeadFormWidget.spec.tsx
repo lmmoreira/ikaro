@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { BRANDED_FIELD_INVALID_CLASS } from '@/shared/components/hotsite/branded-field-feedback';
 import { clearPublicEnv, renderWithIntl, stubPublicEnv } from '@/test-utils';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -178,7 +179,7 @@ describe('LeadFormWidget — guest happy path (GUEST_AND_CUSTOMER)', () => {
     const name = screen.getByTestId('lead-form-name');
     expect(name).toHaveFocus();
     expect(name).toHaveAttribute('aria-invalid', 'true');
-    expect(name.className).toContain('border-red-600');
+    expect(name.className).toContain(BRANDED_FIELD_INVALID_CLASS);
     const message = document.getElementById(name.getAttribute('aria-describedby') ?? '');
     expect(message).toHaveTextContent('Informe seu nome.');
     expect(screen.getByTestId('lead-form-question')).toHaveAttribute('aria-invalid', 'true');

@@ -1,12 +1,3 @@
 {
-  "uncataloguedComponents": [
-    "apps/web/shared/components/hotsite/TurnstileWidget.tsx",
-    "apps/web/shared/components/hotsite/branded-feedback-message.tsx",
-    "apps/web/shared/components/hotsite/branded-field-feedback.tsx",
-    "apps/web/shared/components/hotsite/branded-input.tsx",
-    "apps/web/shared/components/hotsite/branded-muted-text.tsx",
-    "apps/web/shared/components/hotsite/branded-panel.tsx",
-    "apps/web/shared/components/hotsite/branded-select.tsx",
-    "apps/web/shared/components/hotsite/branded-textarea.tsx"
-  ]
+  "uncataloguedComponents": []
 }

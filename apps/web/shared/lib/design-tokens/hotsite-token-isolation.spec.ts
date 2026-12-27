@@ -92,8 +92,8 @@ const ALLOWED_UI_IMPORTS: Record<string, readonly string[]> = {
     'select',
     'time-picker',
   ],
-  'features/booking/components/public/PickerLoadError.tsx': ['feedback-message'],
-  // The dashboard-only views of the two pickers (TD78 Story 9); the hotsite containers do not use it.
+  // The dashboard-only views of the two pickers (TD78 Story 9); the hotsite look is the separate
+  // `*HotsiteView` pair (TD78 Story 10), which imports no `ui/` primitive.
   'features/booking/components/public/AvailabilityCarouselView.tsx': ['feedback-message'],
   'features/booking/components/public/SlotPickerView.tsx': ['feedback-message'],
 };

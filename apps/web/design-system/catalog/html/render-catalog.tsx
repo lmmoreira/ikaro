@@ -15,8 +15,17 @@ export function normaliseIds(html: string): string {
   for (const [, id] of html.matchAll(/\sid="([^"]+)"/g)) {
     if (!names.has(id)) names.set(id, `ds-id-${names.size + 1}`);
   }
-  let result = html;
-  for (const [id, name] of names) result = result.split(id).join(name);
+  // An id is renamed wherever it appears, so a derived id (`<id>-error`) follows it. A class value is
+  // left alone: a section id `gallery` must not rewrite the class `gallery-featured-grid`.
+  const parts = html.split(/(class="[^"]*")/);
+  const result = parts
+    .map((part, index) => {
+      if (index % 2 === 1) return part;
+      let renamed = part;
+      for (const [id, name] of names) renamed = renamed.split(id).join(name);
+      return renamed;
+    })
+    .join('');
   return result;
 }
 

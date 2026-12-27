@@ -234,7 +234,7 @@ describe('PersonalInfoStep', () => {
       const name = screen.getByTestId('input-name');
       expect(name).toHaveAttribute('aria-invalid', 'true');
       expect(name).toHaveAttribute('aria-describedby', message.id);
-      expect(name.className).toContain('border-red-600');
+      expect(name.className).toContain('border-[oklch(57.7%_0.245_27.325)]');
       expect(name).toHaveFocus();
     });
 

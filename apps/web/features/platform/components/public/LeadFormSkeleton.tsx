@@ -18,9 +18,18 @@ export function LeadFormSkeleton({ title }: { readonly title: string }): React.J
       >
         <h1 className="sr-only">{title}</h1>
         <div className="space-y-3">
-          <div className="h-6 w-2/3 animate-pulse rounded" style={skeletonStyle} />
-          <div className="h-10 w-full animate-pulse rounded" style={skeletonStyle} />
-          <div className="h-10 w-full animate-pulse rounded" style={skeletonStyle} />
+          <div
+            className="h-6 w-2/3 animate-pulse motion-reduce:animate-none rounded"
+            style={skeletonStyle}
+          />
+          <div
+            className="h-10 w-full animate-pulse motion-reduce:animate-none rounded"
+            style={skeletonStyle}
+          />
+          <div
+            className="h-10 w-full animate-pulse motion-reduce:animate-none rounded"
+            style={skeletonStyle}
+          />
         </div>
       </div>
     </main>

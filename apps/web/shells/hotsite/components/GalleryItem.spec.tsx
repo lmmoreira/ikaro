@@ -14,6 +14,21 @@ function makeImage(overrides?: Partial<GalleryImage>): GalleryImage {
 }
 
 describe('GalleryItem', () => {
+  it('gives a captioned photo an empty alt, since the visible caption already names it', () => {
+    const { container } = renderWithIntl(
+      <GalleryItem image={makeImage({ caption: 'Antes: capô com marcas' })} layout="grid" />,
+    );
+
+    expect(screen.getByText('Antes: capô com marcas')).toBeInTheDocument();
+    expect(container.querySelector('img')).toHaveAttribute('alt', '');
+  });
+
+  it('gives an uncaptioned photo the generic alt text', () => {
+    const { container } = renderWithIntl(<GalleryItem image={makeImage()} layout="grid" />);
+
+    expect(container.querySelector('img')?.getAttribute('alt')).toBeTruthy();
+  });
+
   it('renders a fixed square box for layout: grid, regardless of width/height', () => {
     const { container } = renderWithIntl(
       <GalleryItem image={makeImage({ width: 400, height: 900 })} layout="grid" />,

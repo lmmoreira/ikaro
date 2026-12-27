@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useRef, useEffect, type CSSProperties, type ReactNode } from 'react';
+import { BRANDED_FIXED_COLOURS } from '@/shared/components/hotsite/branded-fixed-colours';
 
 interface GalleryGridProps {
   readonly children: ReactNode;
@@ -17,7 +18,7 @@ const btnStyle: CSSProperties = {
 };
 
 const closeBtnStyle: CSSProperties = {
-  backgroundColor: 'rgba(255,255,255,0.9)',
+  backgroundColor: BRANDED_FIXED_COLOURS.galleryCloseButtonSurface,
   borderRadius: '50%',
 };
 
@@ -81,7 +82,7 @@ export function GalleryGrid({
             type="button"
             onClick={() => setExpanded(true)}
             style={btnStyle}
-            className="inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
+            className="inline-block border-2 px-8 py-3 font-semibold transition-all motion-reduce:transition-none hover:opacity-90 hover:bg-[var(--ba-btn-hover-bg)]"
           >
             {t('gallery.showMore')}
           </button>
@@ -101,7 +102,7 @@ export function GalleryGrid({
           background: 'transparent',
           border: 'none',
         }}
-        className="open:flex items-center justify-center backdrop:bg-black/80"
+        className="open:flex items-center justify-center backdrop:bg-[oklch(0%_0_0/0.8)]"
       >
         <button
           type="button"
@@ -122,7 +123,7 @@ export function GalleryGrid({
               onClick={() => setLightbox(null)}
               aria-label={t('gallery.closeAriaLabel')}
               style={closeBtnStyle}
-              className="absolute -right-3 -top-3 z-10 flex h-8 w-8 items-center justify-center shadow-lg hover:bg-white"
+              className="absolute -right-3 -top-3 z-10 flex h-8 w-8 items-center justify-center shadow-lg hover:bg-[oklch(100%_0_0)]"
             >
               ×
             </button>
@@ -139,7 +140,7 @@ export function GalleryGrid({
               }}
             />
             {lightbox.caption && (
-              <p className="mt-2 text-center text-sm text-white">{lightbox.caption}</p>
+              <p className="mt-2 text-center text-sm text-[oklch(100%_0_0)]">{lightbox.caption}</p>
             )}
           </div>
         )}

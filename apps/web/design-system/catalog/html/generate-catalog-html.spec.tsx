@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { classesInStylesheet, unresolvedClasses } from '../../css/stylesheet-classes';
+import { isBrandedEntry } from '../branded-entries';
+import { hardCodedHex, inlineStyleViolations } from './inline-style-rule';
 import {
   normaliseIds,
   renderCatalogFiles,
@@ -39,18 +41,15 @@ function committedFiles(directory: string): string[] {
   );
 }
 
-const HEX_COLOUR = /#[0-9a-f]{3,8}\b/i;
-
-// What a user types into a field is data, not styling: the colour field holds `#2563eb` as its
-// value and placeholder. A hex anywhere else (a class, a style, text) is still a hard-coded colour.
-function withoutFieldText(html: string): string {
-  return html.replace(/\s(?:value|placeholder)="[^"]*"/g, '');
-}
+const entryModules = import.meta.glob<{
+  entry: { htmlEquivalent?: string; codePaths: readonly string[] };
+}>('../entries/*.entry.ts', { eager: true });
 
 // The drift guard for the catalog's HTML equivalents: the committed files are what the real
 // components render now. A component, a token or a story changed without
 // `pnpm design-system:catalog-html` fails here.
-describe('generated catalog HTML', () => {
+// Every test renders the whole catalog (about 600 stories), well over the default 10 s.
+describe('generated catalog HTML', { timeout: 120_000 }, () => {
   it('equals the committed files (or writes them when DESIGN_SYSTEM_WRITE=1)', () => {
     const files = renderCatalogFiles();
     if (WRITE) {
@@ -73,9 +72,9 @@ describe('generated catalog HTML', () => {
   });
 
   it('ignores a hex in a field value but not a hex anywhere else (negative control)', () => {
-    expect(withoutFieldText('<input value="#2563eb" placeholder="#fff">')).not.toMatch(HEX_COLOUR);
-    expect(withoutFieldText('<p class="text-[#2563eb]">x</p>')).toMatch(HEX_COLOUR);
-    expect(withoutFieldText('<p>#2563eb</p>')).toMatch(HEX_COLOUR);
+    expect(hardCodedHex('<input value="#2563eb" placeholder="#fff">')).toBeUndefined();
+    expect(hardCodedHex('<p class="text-[#2563eb]">x</p>')).toBeDefined();
+    expect(hardCodedHex('<p>#2563eb</p>')).toBeDefined();
   });
 
   it('strips a data-driven style only on its own element, and nothing else (negative control)', () => {
@@ -114,16 +113,31 @@ describe('generated catalog HTML', () => {
     expect(runs[2]).toEqual(runs[0]);
   });
 
-  it('has one file per story, none empty, and no inline colour or style attribute', () => {
+  // A tenant-branded entry is drawn by the tenant's `--ba-*` tokens, so its HTML may carry the inline
+  // styles `inline-style-rule.ts` allows; every other entry carries none (a class draws it).
+  const brandedFolders = new Set(
+    Object.values(entryModules).flatMap(({ entry }) =>
+      isBrandedEntry(entry) && entry.htmlEquivalent !== undefined ? [entry.htmlEquivalent] : [],
+    ),
+  );
+
+  it('has one file per story, none empty, and no hard-coded colour or untokenised style', () => {
     const files = renderCatalogFiles().filter((file) => file.path.endsWith('.html'));
     expect(files.length).toBeGreaterThanOrEqual(25);
     for (const file of files) {
       expect(file.content.trim().length, `${file.path} is empty`).toBeGreaterThan(0);
-      expect(file.content, `${file.path} has a style attribute`).not.toMatch(/\sstyle="/);
-      expect(withoutFieldText(file.content), `${file.path} has a hex colour`).not.toMatch(
-        HEX_COLOUR,
-      );
+      if (brandedFolders.has(file.path.split('/')[0] ?? '')) {
+        expect(inlineStyleViolations(file.content), `${file.path} has a style`).toEqual([]);
+      } else {
+        expect(file.content, `${file.path} has a style attribute`).not.toMatch(/\sstyle="/);
+      }
+      expect(hardCodedHex(file.content), `${file.path} has a hex colour`).toBeUndefined();
     }
+  });
+
+  it('treats the 23 branded entries as branded and a SaaS entry as not', () => {
+    expect(brandedFolders.size).toBe(23);
+    expect(brandedFolders.has('badge')).toBe(false);
   });
 
   it('generates no HTML for a foundation story, and leaves the component files as they are', () => {
@@ -211,6 +225,14 @@ describe('generated catalog HTML', () => {
       const html = '<div id="radix-a" aria-labelledby="radix-b"></div><h2 id="radix-b"></h2>';
       expect(normaliseIds(html)).toBe(
         '<div id="ds-id-1" aria-labelledby="ds-id-2"></div><h2 id="ds-id-2"></h2>',
+      );
+    });
+
+    it('keeps a derived id in step but never rewrites a class that contains an id (negative control)', () => {
+      const html =
+        '<section id="gallery" aria-describedby="gallery-hint"></section><p id="gallery-hint"></p><div class="gallery-featured-grid"></div>';
+      expect(normaliseIds(html)).toBe(
+        '<section id="ds-id-1" aria-describedby="ds-id-1-hint"></section><p id="ds-id-1-hint"></p><div class="gallery-featured-grid"></div>',
       );
     });
   });

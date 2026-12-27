@@ -30,7 +30,7 @@ export function ServiceDetailUnavailable({
       <p className="mb-6 text-lg opacity-75">{t('notFoundBody')}</p>
       <Link
         href={`/${slug}#service-list`}
-        className="border-2 px-6 py-2.5 font-semibold transition-all hover:opacity-90"
+        className="border-2 px-6 py-2.5 font-semibold transition-all motion-reduce:transition-none hover:opacity-90"
         style={{
           backgroundColor: 'var(--ba-btn-bg)',
           color: 'var(--ba-btn-text)',

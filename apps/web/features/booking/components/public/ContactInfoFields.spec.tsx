@@ -61,7 +61,7 @@ describe('ContactInfoFields', () => {
 
     const phone = screen.getByTestId('input-phone');
     expect(phone).toHaveAttribute('aria-describedby', 'contact-message');
-    expect(phone.className).toContain('border-red-600');
+    expect(phone.className).toContain('border-[oklch(57.7%_0.245_27.325)]');
     expect(screen.getByTestId('input-name')).not.toHaveAttribute('aria-describedby');
     expect(registerField).toHaveBeenCalledWith('name');
     expect(registerField).toHaveBeenCalledWith('email');
