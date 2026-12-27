@@ -436,6 +436,8 @@ M23-S36 replaced ten specs with four, and dropped 23 points of function coverage
 
 SonarCloud gates on ≤ 3% duplicated lines on **new code**. A private method duplicated across two use cases easily pushes past this threshold.
 
+**Catalog entry data files are excluded.** `sonar.cpd.exclusions` in `sonar-project.properties` skips `apps/web/design-system/catalog/entries/*.entry.ts`: those files are data (state lists and sample props), and every entry repeats the same shape by design. Only the `.entry.ts` files are excluded; a duplicated block in a `.stories.tsx`, a catalog helper or a component still counts.
+
 | Situation | Wrong ❌ | Correct ✅ |
 |-----------|---------|-----------|
 | Admin-email logic duplicated in two notification use cases | `private sendAdminEmail(...)` method in each use case (~18+ lines each) | Call `dispatchTemplatesToMany()` on `BaseNotificationUseCase` (`docs/AGENT_PATTERNS.md` #21); the use cases don't carry their own dispatch/log flow |
