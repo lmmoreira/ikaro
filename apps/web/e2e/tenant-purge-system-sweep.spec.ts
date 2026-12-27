@@ -44,8 +44,8 @@ test.describe('tenant purge: the daily sweep', () => {
     await expect.poll(() => purgeWarningsOf(tenant.tenantId), { timeout: 30_000 }).toBe(1);
     const mark = await readPurgeWarningMark(tenant.tenantId);
     expect(mark, 'the warning mark is on the subscription').not.toBeNull();
-    // Nothing was marked before day 83: the mark is stamped by the dev clock, so a sweep that warned
-    // on day 82 would carry an instant earlier than the real time before the advance plus 83 days.
+    // The mark is stamped by the dev clock at day 83 or later (the day-82 side of the boundary is
+    // pinned in the sweep use case and selector specs, where a run is observable).
     expect(atLeastDaysAfter(beforeAdvance, mark!, 83)).toBe(true);
     expect(await readPurgeJob(tenant.tenantId), 'the warning run does not erase').toBeNull();
 

@@ -40,51 +40,39 @@ export function erasedTablesHoldingRows(counts: Readonly<Record<string, number>>
 // Every table of an erased schema must hold a row before the purge or be listed here with the reason
 // the E2E seed cannot fill it, so an emptiness check afterwards can never pass because a table was
 // never seeded. A table in neither place fails the guard: a new table is either seeded or listed.
+const FLAT_SERVICE = 'the E2E seed books a flat service with no resources, legs or intake form';
+const NO_RECURRING_OR_ALERT =
+  'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)';
+const NEEDS_LLM_PROVIDER =
+  'a chatbot session needs the language-model provider; the integration spec seeds it';
+const NEEDS_TURNSTILE_FORM =
+  'a lead-form submission needs a Turnstile challenge and a configured form; the integration spec seeds it';
+
 export const NOT_SEEDED_AT_E2E: Readonly<Record<string, string>> = {
-  'booking.service_resource_requirements':
-    'the E2E seed books a flat service with no resources, legs or intake form',
-  'booking.service_resource_requirement_pool':
-    'the E2E seed books a flat service with no resources, legs or intake form',
-  'booking.service_legs':
-    'the E2E seed books a flat service with no resources, legs or intake form',
-  'booking.service_leg_resource_requirements':
-    'the E2E seed books a flat service with no resources, legs or intake form',
-  'booking.service_leg_resource_requirement_pool':
-    'the E2E seed books a flat service with no resources, legs or intake form',
-  'booking.service_class_resource_pool':
-    'the E2E seed books a flat service with no resources, legs or intake form',
-  'booking.service_booking_intake_schema':
-    'the E2E seed books a flat service with no resources, legs or intake form',
+  'booking.service_resource_requirements': FLAT_SERVICE,
+  'booking.service_resource_requirement_pool': FLAT_SERVICE,
+  'booking.service_legs': FLAT_SERVICE,
+  'booking.service_leg_resource_requirements': FLAT_SERVICE,
+  'booking.service_leg_resource_requirement_pool': FLAT_SERVICE,
+  'booking.service_class_resource_pool': FLAT_SERVICE,
+  'booking.service_booking_intake_schema': FLAT_SERVICE,
   'booking.booking_attendees': 'the seeded booking has one customer and no extra attendees',
   'booking.booking_quote_revisions': 'the seeded booking is never re-quoted',
-  'booking.schedule_closures':
-    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
-  'booking.schedule_openings':
-    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
-  'booking.recurring_booking_schedules':
-    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
-  'booking.recurring_booking_schedule_resource_assignments':
-    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
-  'booking.future_commitment_exceptions':
-    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
-  'booking.availability_alerts':
-    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
-  'booking.availability_alert_notification_attempts':
-    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
+  'booking.schedule_closures': NO_RECURRING_OR_ALERT,
+  'booking.schedule_openings': NO_RECURRING_OR_ALERT,
+  'booking.recurring_booking_schedules': NO_RECURRING_OR_ALERT,
+  'booking.recurring_booking_schedule_resource_assignments': NO_RECURRING_OR_ALERT,
+  'booking.future_commitment_exceptions': NO_RECURRING_OR_ALERT,
+  'booking.availability_alerts': NO_RECURRING_OR_ALERT,
+  'booking.availability_alert_notification_attempts': NO_RECURRING_OR_ALERT,
   'loyalty.loyalty_redemptions':
     'a redemption needs a customer to reach the points threshold; the seed earns one entry only',
-  'platform.chatbot_sessions':
-    'a chatbot session needs the language-model provider; the integration spec seeds it',
-  'platform.chatbot_messages':
-    'a chatbot session needs the language-model provider; the integration spec seeds it',
-  'platform.lead_form_configs':
-    'a lead-form submission needs a Turnstile challenge and a configured form; the integration spec seeds it',
-  'platform.lead_form_submissions':
-    'a lead-form submission needs a Turnstile challenge and a configured form; the integration spec seeds it',
-  'platform.lead_form_submission_question_refs':
-    'a lead-form submission needs a Turnstile challenge and a configured form; the integration spec seeds it',
-  'platform.lead_form_answers':
-    'a lead-form submission needs a Turnstile challenge and a configured form; the integration spec seeds it',
+  'platform.chatbot_sessions': NEEDS_LLM_PROVIDER,
+  'platform.chatbot_messages': NEEDS_LLM_PROVIDER,
+  'platform.lead_form_configs': NEEDS_TURNSTILE_FORM,
+  'platform.lead_form_submissions': NEEDS_TURNSTILE_FORM,
+  'platform.lead_form_submission_question_refs': NEEDS_TURNSTILE_FORM,
+  'platform.lead_form_answers': NEEDS_TURNSTILE_FORM,
 };
 
 export function unseededAndUnlisted(
