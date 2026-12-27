@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import {
   clockTest,
@@ -9,6 +9,8 @@ import {
   readScheduledVersions,
   readTenantAccess,
   signInAsOwnerManager,
+  listRowOf,
+  openAccountAction,
 } from './helpers/billing';
 
 // UC-111 / UC-112 / UC-137 from the dashboard (M26-S42): the platform owner's manager runs the operator
@@ -44,35 +46,6 @@ async function pickEarliestDay(page: Page, testId: string): Promise<string> {
   const chosen = await page.getByTestId(testId).getAttribute('data-value');
   if (chosen === null || chosen === '') throw new Error(`${testId} kept no day`);
   return chosen;
-}
-
-async function openAccountAction(page: Page, tenantId: string, action: string): Promise<void> {
-  // The list is filtered to nothing the spec controls, so go to the action page directly: it finds the account itself.
-  await page.goto(`/dashboard/platform/accounts/${tenantId}/${action}`);
-}
-
-// The list holds every tenant the other specs made, 25 to a page, so the row is looked for page by page
-// (the last control of the pagination is "next"; it is disabled on the last page).
-async function listRowOf(page: Page, tenantId: string): Promise<Locator | null> {
-  await page.goto('/dashboard/platform/accounts');
-  const row = page.locator(`[data-testid="account-row"][data-tenant-id="${tenantId}"]`);
-  for (let visited = 0; visited < 40; visited += 1) {
-    await expect(page.getByTestId('accounts-list')).toBeVisible({ timeout: 30_000 });
-    if ((await row.count()) > 0) return row;
-    const next = page.locator('nav[aria-label]').locator('a, button').last();
-    if ((await next.count()) === 0 || (await next.getAttribute('aria-disabled')) === 'true') {
-      return null;
-    }
-    if (await next.isDisabled()) return null;
-    const read = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'GET' &&
-        response.url().includes('/billing/operator/accounts'),
-    );
-    await next.click();
-    await read;
-  }
-  return null;
 }
 
 test.describe('platform owner: "Somente Ikaro"', () => {

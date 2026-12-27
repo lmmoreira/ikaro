@@ -48,7 +48,8 @@ export type BillingCron =
   | 'billing-reconcile'
   | 'billing-self-heal'
   | 'billing-reminders'
-  | 'billing-provider-events-purge';
+  | 'billing-provider-events-purge'
+  | 'billing-tenant-purge';
 
 export async function publishBillingCron(cron: BillingCron): Promise<void> {
   await backendCall<{ ok: boolean }>('POST', `/cron/${cron}`, 'internal', {});

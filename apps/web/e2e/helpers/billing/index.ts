@@ -119,9 +119,33 @@ export {
 export type { SeededBooking } from './tenant-seed';
 export {
   accountPath,
+  deleteAccountAsOwner,
   expectClientSessionKept,
   expectPageNewMenu,
   expectTabInBothNavs,
+  listRowOf,
   markClientSession,
+  openAccountAction,
   visibleByTestId,
 } from './account-ui';
+export { addPurgeBlocker, objectExists, removePurgeBlocker, seedPurgeData } from './purge-seed';
+export { formatTenantDate, atLeastDaysAfter, storageObjectsOf } from './purge-checks';
+export type { KeptBillingRows } from './purge-checks';
+export type { SeededPurgeData } from './purge-seed';
+export {
+  expectBillingAnonymised,
+  expectBillingRetained,
+  expectNoFreeTextInAudit,
+  expectSeeded,
+  expectTenantErased,
+  expectTenantNotOperational,
+  expectTenantSuspendedAnswer,
+  keptBillingRows,
+  purgeWarningsOf,
+  readPurgeJob,
+  readPurgeWarningMark,
+  tenantRowCounts,
+  tenantRowExists,
+  waitForPurge,
+} from './purge-assertions';
+export type { PurgeJobStatus } from './purge-assertions';

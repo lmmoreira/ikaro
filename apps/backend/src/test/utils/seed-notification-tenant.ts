@@ -7,6 +7,16 @@ export interface NotificationRowCounts {
   notification_templates: number;
 }
 
+/** One tenant-owned template (the one `tenant_id = X` row the NOTIFICATION purge step erases). */
+export async function seedNotificationTemplate(ds: DataSource, tenantId: string): Promise<void> {
+  await ds.query(
+    `INSERT INTO "notification"."notification_templates"
+       ("id", "tenant_id", "trigger_event", "channel", "locale", "subject", "body")
+     VALUES ($1, $2, 'booking-approved-customer', 'EMAIL', 'pt-BR', 'Assunto', 'Corpo')`,
+    [uuidv7(), tenantId],
+  );
+}
+
 /**
  * Seeds `count` notification logs for a tenant with one INSERT … SELECT over a uuidv7 array, so a
  * spec can put more than one purge batch (500 rows) in the table without 1,000 round trips. Each
