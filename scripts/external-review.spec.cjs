@@ -104,6 +104,21 @@ test('dry run: the default reviewer is Codex and the prompt keeps the pgrep cont
   assert.match(prompt, /review-pr-855/);
 });
 
+test('Codex runs at high reasoning effort unless told otherwise, and Claude never gets the flag', () => {
+  const sb = sandbox();
+  const command = (r) => r.out.split('\n').find((l) => l.startsWith('command:'));
+  assert.match(command(run(pr('--dry-run'), base(sb))), /-c model_reasoning_effort=high/);
+  assert.match(
+    command(run(discovery(sb, '--dry-run'), base(sb))),
+    /-c model_reasoning_effort=high/,
+  );
+  const lowered = run(pr('--dry-run'), base(sb, { EXTERNAL_REVIEW_CODEX_EFFORT: 'medium' }));
+  assert.match(command(lowered), /-c model_reasoning_effort=medium/);
+  assert.doesNotMatch(command(lowered), /model_reasoning_effort=high/);
+  const claude = run(discovery(sb, '--reviewer', 'claude', '--dry-run'), base(sb));
+  assert.doesNotMatch(command(claude), /model_reasoning_effort/);
+});
+
 test('Codex first, always: both kinds default to Codex, and Claude is chosen only explicitly', () => {
   const sb = sandbox();
   const pr1 = run(

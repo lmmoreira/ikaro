@@ -45,7 +45,9 @@
 #   EXTERNAL_REVIEW_WATCH_SECONDS   how long a launch is watched for an early death (default 12)
 #   EXTERNAL_REVIEW_TIMEOUT         `--wait` ceiling in seconds (default 1500)
 #   EXTERNAL_REVIEW_CODEX_BIN / EXTERNAL_REVIEW_CLAUDE_BIN   binaries to run (default codex / claude)
-#   EXTERNAL_REVIEW_CODEX_ARGS      extra `codex exec` arguments
+#   EXTERNAL_REVIEW_CODEX_EFFORT    reasoning effort passed to `codex exec` (default high: a review at the
+#                                   low effort of a personal config stopped before finishing, PR #992)
+#   EXTERNAL_REVIEW_CODEX_ARGS      extra `codex exec` arguments (after the effort, so a `-c` here wins)
 #   EXTERNAL_REVIEW_CLAUDE_ARGS     replaces the default `claude -p` permission arguments
 #   EXTERNAL_REVIEW_CLAUDE_TOKEN_FILE   file holding a Claude OAuth token (`claude setup-token`) for the
 #                                   headless reviewer. A shell alias that exports CLAUDE_CODE_OAUTH_TOKEN does
@@ -66,6 +68,7 @@ LOG_DIR="${EXTERNAL_REVIEW_LOG_DIR:-/tmp}"
 WATCH_SECONDS="${EXTERNAL_REVIEW_WATCH_SECONDS:-12}"
 WAIT_TIMEOUT="${EXTERNAL_REVIEW_TIMEOUT:-1500}"
 CODEX_BIN="${EXTERNAL_REVIEW_CODEX_BIN:-codex}"
+CODEX_EFFORT="${EXTERNAL_REVIEW_CODEX_EFFORT:-high}"
 CLAUDE_BIN="${EXTERNAL_REVIEW_CLAUDE_BIN:-claude}"
 
 die_usage() {
@@ -314,7 +317,7 @@ cmd_dispatch() {
   local -a argv
   if [ "$reviewer" = codex ]; then
     # shellcheck disable=SC2206
-    argv=("$CODEX_BIN" exec -C "$cwd" ${EXTERNAL_REVIEW_CODEX_ARGS:-} "$prompt")
+    argv=("$CODEX_BIN" exec -C "$cwd" -c "model_reasoning_effort=${CODEX_EFFORT}" ${EXTERNAL_REVIEW_CODEX_ARGS:-} "$prompt")
   else
     local tools="Read,Grep,Glob,Write,Bash(git:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(mktemp:*),Bash(rm:*)"
     [ "$kind" = pr-review ] && tools="${tools},Bash(gh:*)"
