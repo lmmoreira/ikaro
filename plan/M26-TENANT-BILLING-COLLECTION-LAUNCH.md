@@ -3458,7 +3458,7 @@ The go / no-go for charging real customers. The story is complete when each item
 
 **Files to create/modify:**
 - `docs/RUNBOOKS.md` (modify — the launch checklist as-built)
-- `infra/terraform/envs/prod/main.tf` (modify — empty `local.paused_billing_scheduler_jobs` (line ~21), the one list that feeds both `paused_job_keys` and the monitoring module's `billing_paused_scheduler_jobs`, for the staged turn-on; `module "monitoring"` and `PLATFORM_OWNER_TENANT_SLUG` are already there, no edit)
+- `infra/terraform/envs/prod/main.tf` (modify — empty `local.paused_billing_scheduler_jobs` (line ~21; it holds seven keys, the six M26 jobs and `ikaro-cron-billing-tenant-purge` from M27-S23, so the daily tenant purge sweep is enabled here too and its first `billing_tenant_purge_run` line is observed), the one list that feeds both `paused_job_keys` and the monitoring module's `billing_paused_scheduler_jobs`, for the staged turn-on; `module "monitoring"` and `PLATFORM_OWNER_TENANT_SLUG` are already there, no edit)
 - `plan/M27-*.md`, `plan/M28-*.md` (create — the follow-up gate and the M28 checkpoint skeleton; neither exists today; M29 and M30 get a one-line status)
 - `apps/web/app/[slug]/ikaro-trial/terms/page.tsx`, `apps/web/app/[slug]/ikaro-trial/privacy/page.tsx` (modify — created by S33 as `noindex` placeholders; this story supplies the final legal text for the version, owner-supplied, through `apps/web/features/billing/legal/terms-texts.ts` (modify), the `(locale, version)` map S33 builds)
 - `docs/DATA_RETENTION_AND_PRIVACY.md` (modify — the fiscal retention period in years, from the accountant, before the first real charge)

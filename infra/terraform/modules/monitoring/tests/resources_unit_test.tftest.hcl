@@ -446,8 +446,8 @@ run "paused_jobs_disable_their_own_did_not_run_alert_and_the_reconcile_failing_a
 }
 
 run "the_purge_did_not_run_alert_is_disabled_while_paused_and_the_operational_purge_alerts_are_not" {
-  # A job in the paused list never writes its run line (the tenant purge sweep is not listed today, M27-S23,
-  # but the module supports it): its missed-run alert must not page, but the manual delete, the discard and a retry write the failure, provider
+  # A job in the paused list never writes its run line (production lists the tenant purge sweep, M27-S23):
+  # its missed-run alert must not page, but the manual delete, the discard and a retry write the failure, provider
   # and payment lines whatever the cron does, so those four alerts stay on.
   command = plan
 
