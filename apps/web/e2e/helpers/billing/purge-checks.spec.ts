@@ -8,7 +8,7 @@ import {
   PUBLIC_BUCKET,
   atLeastDaysAfter,
   storageObjectsOf,
-  unseededTables,
+  unseededAndUnlisted,
 } from './purge-checks';
 
 // Unit specs of the decisions behind the tenant-purge assertions (M27-S24): they run without the
@@ -65,17 +65,30 @@ test.describe('erasedTablesHoldingRows', () => {
   });
 });
 
-test.describe('unseededTables', () => {
-  test('names a required table with no row, and a table the count does not know', () => {
-    const counts = { 'booking.services': 1, 'booking.bookings': 0 };
+test.describe('unseededAndUnlisted', () => {
+  const counts = {
+    'booking.services': 1,
+    'booking.bookings': 0,
+    'chatbot.sessions': 0,
+    'billing.charges': 0,
+    'shared.outbox': 0,
+  };
 
-    expect(unseededTables(counts, ['booking.services', 'booking.bookings', 'staff.staff'])).toEqual(
-      ['booking.bookings', 'staff.staff'],
-    );
+  test('names an erased table with no row that is not listed, and ignores the kept schemas', () => {
+    expect(unseededAndUnlisted(counts, {})).toEqual(['booking.bookings', 'chatbot.sessions']);
   });
 
-  test('passes when every required table has a row', () => {
-    expect(unseededTables({ 'booking.services': 2 }, ['booking.services'])).toEqual([]);
+  test('a listed table is accepted whatever its count', () => {
+    expect(
+      unseededAndUnlisted(counts, {
+        'booking.bookings': 'reason',
+        'chatbot.sessions': 'reason',
+      }),
+    ).toEqual([]);
+  });
+
+  test('a table that has rows needs no entry', () => {
+    expect(unseededAndUnlisted({ 'booking.services': 2 }, {})).toEqual([]);
   });
 });
 

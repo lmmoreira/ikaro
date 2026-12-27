@@ -37,27 +37,66 @@ export function erasedTablesHoldingRows(counts: Readonly<Record<string, number>>
     .map(([table]) => table);
 }
 
-// The tables the E2E seed reaches through the product's own routes. Each must hold a row before the
-// purge, so an emptiness check afterwards can never pass because the seed silently stopped working.
-// A table the runner has no route to seed (chatbot, lead form) is covered by the spanning
-// integration spec, which checks every table of the migrated schema against its own seeded-or-listed
-// guard.
-export const SEEDED_AT_E2E: readonly string[] = [
-  'booking.services',
-  'booking.bookings',
-  'booking.booking_lines',
-  'customer.customers',
-  'staff.staff',
-  'platform.hotsite_configs',
-  'loyalty.loyalty_entries',
-  'notification.notification_logs',
-];
+// Every table of an erased schema must hold a row before the purge or be listed here with the reason
+// the E2E seed cannot fill it, so an emptiness check afterwards can never pass because a table was
+// never seeded. A table in neither place fails the guard: a new table is either seeded or listed.
+export const NOT_SEEDED_AT_E2E: Readonly<Record<string, string>> = {
+  'booking.service_resource_requirements':
+    'the E2E seed books a flat service with no resources, legs or intake form',
+  'booking.service_resource_requirement_pool':
+    'the E2E seed books a flat service with no resources, legs or intake form',
+  'booking.service_legs':
+    'the E2E seed books a flat service with no resources, legs or intake form',
+  'booking.service_leg_resource_requirements':
+    'the E2E seed books a flat service with no resources, legs or intake form',
+  'booking.service_leg_resource_requirement_pool':
+    'the E2E seed books a flat service with no resources, legs or intake form',
+  'booking.service_class_resource_pool':
+    'the E2E seed books a flat service with no resources, legs or intake form',
+  'booking.service_booking_intake_schema':
+    'the E2E seed books a flat service with no resources, legs or intake form',
+  'booking.booking_attendees': 'the seeded booking has one customer and no extra attendees',
+  'booking.booking_quote_revisions': 'the seeded booking is never re-quoted',
+  'booking.schedule_closures':
+    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
+  'booking.schedule_openings':
+    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
+  'booking.recurring_booking_schedules':
+    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
+  'booking.recurring_booking_schedule_resource_assignments':
+    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
+  'booking.future_commitment_exceptions':
+    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
+  'booking.availability_alerts':
+    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
+  'booking.availability_alert_notification_attempts':
+    'the seed has no recurring reservation, closure, opening or availability alert (their routes need their own setup; the integration spec seeds them)',
+  'loyalty.loyalty_redemptions':
+    'a redemption needs a customer to reach the points threshold; the seed earns one entry only',
+  'platform.chatbot_sessions':
+    'a chatbot session needs the language-model provider; the integration spec seeds it',
+  'platform.chatbot_messages':
+    'a chatbot session needs the language-model provider; the integration spec seeds it',
+  'platform.lead_form_configs':
+    'a lead-form submission needs a Turnstile challenge and a configured form; the integration spec seeds it',
+  'platform.lead_form_submissions':
+    'a lead-form submission needs a Turnstile challenge and a configured form; the integration spec seeds it',
+  'platform.lead_form_submission_question_refs':
+    'a lead-form submission needs a Turnstile challenge and a configured form; the integration spec seeds it',
+  'platform.lead_form_answers':
+    'a lead-form submission needs a Turnstile challenge and a configured form; the integration spec seeds it',
+};
 
-export function unseededTables(
+export function unseededAndUnlisted(
   counts: Readonly<Record<string, number>>,
-  required: readonly string[] = SEEDED_AT_E2E,
+  notSeeded: Readonly<Record<string, string>> = NOT_SEEDED_AT_E2E,
 ): string[] {
-  return required.filter((table) => (counts[table] ?? 0) === 0);
+  return Object.entries(counts)
+    .filter(
+      ([table, rows]) =>
+        !KEPT_SCHEMAS.has(table.split('.')[0]) && rows === 0 && !(table in notSeeded),
+    )
+    .map(([table]) => table);
 }
 
 // The ids of the Billing rows the purge keeps (fiscal retention), read before the purge.

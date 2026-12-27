@@ -4,7 +4,7 @@ import {
   erasedTablesHoldingRows,
   missingKeptRows,
   storageObjectsOf,
-  unseededTables,
+  unseededAndUnlisted,
   type KeptBillingRows,
 } from './purge-checks';
 import { objectExists } from './purge-seed';
@@ -129,12 +129,12 @@ export async function expectBillingRetained(
   expect(counts['billing.subscriptions']).toBe(1);
 }
 
-// The tables the seed reaches hold rows BEFORE the purge, so the emptiness check afterwards cannot
-// pass on a seed that silently stopped working.
+// Every erased table holds a row BEFORE the purge or is listed with its reason, so the emptiness check
+// afterwards cannot pass on a table nobody seeded.
 export async function expectSeeded(tenantId: string): Promise<void> {
   expect(
-    unseededTables(await tenantRowCounts(tenantId)),
-    'tables the seed was meant to fill and did not',
+    unseededAndUnlisted(await tenantRowCounts(tenantId)),
+    'tables with no row before the purge that are not on the not-seeded list',
   ).toEqual([]);
 }
 
