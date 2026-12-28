@@ -1235,7 +1235,7 @@ High-deliverability free tier (3k–10k emails/month) suitable at MVP scale; sta
 
 ---
 
-## 10. PAYMENT PROVIDERS: Asaas (BRL) + Stripe (USD) behind one port *(planned, Billing milestone)*
+## 10. PAYMENT PROVIDERS: Asaas (BRL) + Stripe (USD) behind one port *(Asaas built; Stripe is M28, `plan/M28-STRIPE-US.md`)*
 
 **Added 2026-10-29** (promoted from the tenant-billing discovery; at that date nothing under `contexts/billing` existed. Today the `BillingProviderPort`, the fake adapter and the contract suite (M25-S14), the aggregates and the operator routes are built; the Asaas webhook event normalizer and the Asaas secrets exist, the live Asaas adapter is M26, and the Stripe adapter is M28, reserved until a Stripe account exists).
 

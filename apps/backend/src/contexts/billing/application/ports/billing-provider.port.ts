@@ -130,7 +130,7 @@ export interface BillingProviderPort {
   reenableWebhookQueue(merchantProfileKey: string): Promise<void>;
   /**
    * Normalises an inbound webhook body: local, no network, stateless. It does not authenticate the
-   * request (the Asaas token check is the BFF's; a Stripe adapter verifies its signature here).
+   * request (the BFF checks the Asaas token and the Stripe signature, M28).
    * Throws `InvalidProviderWebhookError` for a body it cannot read.
    */
   parseWebhook(rawBody: string, headers: WebhookHeaders): NormalizedProviderEvent;
