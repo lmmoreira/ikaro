@@ -531,12 +531,13 @@ function registerWebhookCases(create: CreateHarness, add: AddCase): void {
     const { providerChargeId } = await newCharge(harness);
     await scenario(harness, 'pay')(providerChargeId, harness.fixtures.paymentMethod);
     const deliveries = await scenario(harness, 'drain')();
-    const delivery = deliveries
-      .filter(
-        (candidate) =>
-          harness.provider.parseWebhook(candidate.body, candidate.headers).type !== 'Ignored',
-      )
-      .at(-1);
+    // The last delivery that reads as an event: a provider may send ignorable ones before it.
+    let delivery: ContractDelivery | undefined;
+    for (const candidate of deliveries) {
+      if (harness.provider.parseWebhook(candidate.body, candidate.headers).type !== 'Ignored') {
+        delivery = candidate;
+      }
+    }
     if (!delivery) throw new Error('the payment produced no webhook that normalises to an event');
 
     const first = harness.provider.parseWebhook(delivery.body, delivery.headers);
