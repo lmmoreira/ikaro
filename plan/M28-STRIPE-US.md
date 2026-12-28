@@ -1,0 +1,448 @@
+# M28 — Tenant Billing: Stripe / US (staging, Stripe test mode)
+
+**Phase:** Local Development
+**Goal:** Give Billing a second provider behind the same `BillingProviderPort` so a US tenant can sign up, be issued a USD hosted Stripe Invoice, pay it and be shown the tax Stripe computed, all on **staging against Stripe test mode and `USD_FAKE`**. Preparation only: no US tenant exists, no Stripe account is live, production is untouched.
+**Depends on:** M26 (the money loop, `BillingProviderPort`, the registry, the contract suite, the Asaas adapter and weekly job, the manager billing page, self-signup) and M27 (the purge data map, which `charge_tax_lines` joins).
+**Blocks:** a later US production-activation story, synchronised with M17-S37 and M26-S39 (see Known open items), and M29 (automatic collection).
+**Design rationale:** `docs/discovery/stripe-us/stripe-us.md` (the permanent *why*). Canonical docs it was promoted into: `docs/USE_CASES.md` UC-113, 114, 118, 127, 128 (amended, no new UC), `docs/DOMAIN_MODEL.md` § Billing, `docs/DATABASE_SCHEMA.md` § `charge_tax_lines` (the canonical shape; the discovery's `line_no` key is superseded). **Where this file and the discovery differ** (BFF-only signature check, no `line_no` key, new `tax_amount_minor` and nullable `amount_minor` columns instead of an existing `tax_minor`, no address at signup, `invoice.payment_failed` ignored, an unknown webhook target writing no inbox row, the optional-EIN eligibility policy), this file and the canonical docs win; the discovery keeps its history, `docs/API_CONTRACTS.md` § Billing, `docs/TECH_STACK_DECISIONS.md` § 10, `docs/RUNBOOKS.md`.
+
+## Non-Goals
+- No saved-card auto-charge (M29) and no Stripe Billing subscriptions (Ikaro issues its own charges).
+- No ACH, no USD payouts, no US legal entity.
+- No tax filing or registration in code: registrations are a Stripe-dashboard and accountant task.
+- No refund tool: refunds stay manual in the Stripe dashboard (RUNBOOKS).
+- No USD price change (the seeded list stays).
+- **No production activation.** The adapter code serves `USD_STRIPE_LIVE` in production when its secret is set (as `BRL_ASAAS_LIVE` does), but no production secret is created and nothing is observed in production here.
+- No new aggregate, event, UC or prototype.
+
+## Known open items
+1. **Production gate (carried, owner: the author of the US production-activation story).** Adding `'US'` to `SIGNUP_SUPPORTED_COUNTRIES` (S09) also opens US signup in production. Production has no deploy yet (M17-S37 deferred), so nothing opens today; before production activation that story must verify no US trial is created in production without a working `USD_STRIPE_LIVE` secret and webhook, and must own the live smoke charge, as M26-S39 does for `BRL_ASAAS_LIVE`.
+2. **Finalization-failure hold storage (DEFERRABLE, carried by S07).** Default: the charge stays unissued, the manager is asked for the address through `BILLING_ADDRESS_REQUIRED`, the next issue-job run retries, no new charge status. How it is stored is decided at S07's discovery after reading how the recovery-charge hold works.
+3. **US sales-tax decision (accountant) and real Stripe fees / BRL conversion fee (founder).** Until then zero tax is collected and the +40% list is unconfirmed; staging only.
+4. **Stripe test account and keys (founder)** before S01 starts.
+5. **SDK or a hand-written HTTP client (S05 `[DESIGN]`).** Decided at S05's discovery with the probe's evidence (Asaas used a hand-written client over the shared resilient dispatchers).
+6. **`charges.amount_minor` for a provider-finalized charge (S04 `[DESIGN]`, DEFERRABLE).** Default: follow `docs/DATABASE_SCHEMA.md` slice E, which relaxes `amount_minor` to nullable until the provider finalizes; S04's discovery confirms that against every reader of `amountMinor` (BR is never null) or picks the alternative of storing the subtotal and overwriting once at finalization.
+7. **Optional second staging run with a test-mode tax registration (founder, dashboard step).** Without it S11 observes zero tax only; non-zero tax lines are then covered by recorded fixtures (S05, S07) and stated as not observed live.
+8. **`invoice.payment_failed` (DEFERRABLE, S05 and S08).** Default: it normalizes to `Ignored` (logged) because a `send_invoice` invoice stays open and payable; it goes overdue through the existing due-date sweep. S01's probe confirms or changes it. No normalized "payment failed" fact exists today (`provider-events.ts`).
+
+## Build order
+
+| Wave | Stories |
+|---|---|
+| 0 | S01 probe and provider doc |
+| 1 | S02 contract suite, port shape and `USD_FAKE`; S03 secrets and guard |
+| 2 | S04 tax schema (needs S02's port shape) |
+| 3 | S05 `StripeBillingProvider`, normalizer and weekly Stripe leg |
+| 4 | S06 Stripe webhook route and processor routing |
+| 5 | S07 tax on the charge and a rejected address |
+| 6 | S08 operator, simulator and US recipes; S09 US signup backend and BFF |
+| 7 | S10 US web |
+| 8 | S11 staging golden path and stale-reference sweep |
+
+```mermaid
+graph TD
+  S01 --> S02 & S03
+  S02 --> S04
+  S02 & S04 & S03 --> S05 --> S06
+  S04 & S05 & S06 --> S07
+  S06 & S07 --> S09
+  S07 & S09 & S08 --> S10
+  S02 & S06 --> S08
+  S03 & S06 & S07 & S08 & S09 & S10 --> S11
+```
+
+**Milestone-level decisions (Decisions log):** the Stripe signature is verified **in the BFF only**, with the secret held there, exactly as the Asaas token is (`docs/API_CONTRACTS.md` § Provider webhooks); the backend adapter's `parseWebhook` only normalizes, and the webhook processor selects the adapter by the delivery's provider (today it always uses the BR one, `provider-webhook-processor.service.ts:124`); the fake is a provider-flavoured instance chosen by the registry, like the BR fake; S04 owns the whole tax schema (`tax_amount_minor`, the relaxed `amount_minor`, `charge_tax_lines` keyed `jurisdiction` + `tax_type`, **retained** on purge for fiscal reasons); no `feature_prices.tax_behavior` column (the per-country fact stays in `CountrySpec`); US signup collects no address (as BR does), the manager completes it on the billing page; `OTHER` stays typed and is never sent as `us_ein`; ZIP+4 stays accepted; no shared-clock advance in staging. One provider-adapter pattern (Strategy per provider, one shared contract suite), no new abstraction; tax is computed by Stripe at finalization and stored as an immutable `charge_tax_lines` snapshot; BR must stay byte-identical (`taxMinor = 0`, no tax lines, existing BR specs unchanged and green); `KEYS_WITHOUT_ADAPTER_YET` ends **empty**; every registry caller keeps the M26 rule (background `tryResolve` + skip-and-log, request path `resolve`).
+
+**Rollout rule:** no US trial can exist before the whole charge lifecycle ships: S09 (which enables US signup) depends on S06 and S07, so the intermediate states (S06 recording a finalization failure with no hold yet) are unreachable by any real tenant.
+
+**Spanning scenario (owned by S11):** a US manager signs up on staging → trial → the issue job creates a Stripe Invoice → the manager opens the hosted link and pays with a test card → the signed webhook lands → the charge is paid → the billing page shows the US shape and the tax lines → a manual refund and a test dispute are observed. Observation side: S10 supplies the signup and billing-page views, S07 the tax-line data.
+
+
+---
+
+### M28-S01 — Stripe test-mode probe and the Stripe provider doc **[GATE]**
+
+**Agent:** `backend-ts`
+**Complexity:** M
+**Docs to load:** `docs/discovery/stripe-us/stripe-us.md` §2, §4 (CAND-08), §8; `docs/ASAAS_PROVIDER.md` (the shape and legend to mirror); `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` §2; `docs/TECH_STACK_DECISIONS.md` § 10. PAYMENT PROVIDERS; `plan/M25-TENANT-BILLING-FOUNDATION.md` M25-S01 (the probe precedent); `docs/STORY_SCHEMA.md` § Draft readiness gate.
+**Dependencies:** none in the repo. **External prerequisite (owner: founder): a Stripe account in test mode and a restricted test secret key, shared out of band.** Never commit a key; the repo is public.
+**Pattern:** Documentation spike, the M25-S01 form: observe first, write the facts, label each. The legend is the Asaas one: **V** documented, **I** inferred, **NF** not found, **O** observed in test mode on a stated date, plus an explicit **NR** (not reproducible in test mode: the attempted setup, the reason, the source, the downstream consequence and the owner or gate). An **O** is not a production confirmation.
+
+**Description:**
+Open the Stripe test account and run the flow before any code. Record in a new canonical provider doc under `docs/` (`STRIPE_PROVIDER`, same shape as `docs/ASAAS_PROVIDER.md`) one **end-to-end run** (create customer and invoice, finalize, hosted payment with a test card, the signed deliveries, an authoritative re-read of the invoice, sanitized, dated) and a **per-check result** for each of: invoice lifecycle and every event payload (`invoice.finalized`, `invoice.paid`, `invoice.payment_failed`, `invoice.finalization_failed`, `invoice.voided`, `charge.refunded`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`); `send_invoice` versus the hosted page (expiry and regeneration, for UC-119); `automatic_tax` with no registrations (zero tax, the breakdown shape including jurisdiction, tax type and rate); an invalid location (`customer_tax_location_invalid`, `invoice.finalization_failed`) and whether the **same draft invoice can be finalized after the customer's address is fixed**; ZIP and ZIP+4 and state validation; `tax_code` `txcd_10103001`; paid-invoice void; idempotency-key retry after a lost response, **and the primitives S05's recovery needs**: per-invoice-item idempotent create and its recovery after an ambiguous failure, pagination of invoice items and of invoices found by `metadata`, eventual visibility of a just-created object in a search, and the idempotency key's expiry; the `us_ein` tax-id type; signature header format and tolerance; the webhook endpoint's disable behaviour and what the API exposes for account health; how a card could be saved (input for M29). Fees and the BRL conversion fee stay open (they need the real account). The doc ends with a **"what this changes for S02–S11"** table. Every divergence from the discovery's assumptions is corrected in the affected canonical docs in the same change (`docs/API_CONTRACTS.md`, `docs/DATABASE_SCHEMA.md`, `docs/TECH_STACK_DECISIONS.md`, `docs/DOMAIN_MODEL.md`, whichever restate it), and in the affected story text of this file; one that cannot be fixed yet blocks the dependent stories until its owner decides.
+
+**Backend use case steps:** none. **Backend HTTP surface:** none. **New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- the Stripe provider doc under `docs/`, named `STRIPE_PROVIDER` (new; it does not exist until this story ships) with the sanitized payload samples as an appendix (no key, no real customer data, no signing material)
+- `docs/README.md` (modify: the index row, `:51` says Stripe has no doc), `docs/ASAAS_PROVIDER.md` (modify: its `:3` scope line), `docs/TESTING_STRATEGY.md` (modify: `:891` points at the discovery until Stripe has its own doc)
+- `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` (modify: add the pointer to the doc; the superseded `TaxCalculationPort` note is already there, keep it as history)
+- `docs/TECH_STACK_DECISIONS.md` § 10 (modify: the doc is now real)
+- `plan/M28-STRIPE-US.md` (modify: the corrections to S02–S11 the probe requires)
+
+**Acceptance criteria — product:**
+- [ ] A Stripe test account exists and one full test-mode invoice flow was run and recorded; no US tenant, no production change.
+
+**Acceptance criteria — technical:**
+- [ ] Every item in the per-check list above has an **O** result with the sanitized payload, or an **NR** entry with its setup, reason, source, consequence and owner. A documentation citation alone is **V**, never **O**.
+- [ ] The "what this changes" table exists and every row is either applied (canonical doc and story text corrected) or carried as a blocking gate with an owner.
+- [ ] Manual review plus Gitleaks: no secret, key, signing secret, real card or personal data in the doc or appendix.
+- [ ] The three stale pointers (`docs/README.md`, `docs/ASAAS_PROVIDER.md`, `docs/TESTING_STRATEGY.md`) now name the doc; `pnpm architecture-check` (incl. `doc-link-integrity`) clean.
+- [ ] Coverage and `tsc`: n/a (docs only).
+
+---
+
+### M28-S02 — Extend the contract suite, widen the tax shape and make `USD_FAKE` Stripe-faithful
+
+**Agent:** `backend-ts`
+**Complexity:** L
+**Docs to load:** the Stripe provider doc (S01), `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock, `docs/ENGINEERING_RULES_TESTING.md` § Billing provider tests, `docs/API_CONTRACTS.md` § Provider port.
+**Dependencies:** M28-S01.
+**Pattern:** Contract-first: the shared suite gains the Stripe cases before any adapter exists; the fake is a provider-flavoured instance selected by the registry (like the BR fake), brought up to the suite. Strategy per provider, one suite for every implementation.
+
+**Description:**
+Widen the port's customer identity so the adapter receives the **tax-id type and our account id** (today `ProviderCustomerIdentity` carries neither, `billing-provider.port.ts:10-22`, and `provider-charge-creation.service.ts:248-267` does not pass them): an `OTHER` value must be distinguishable from an `EIN`, and the account reference must reach the provider; propagate and test it for both providers. Widen `ProviderTaxBreakdown` so each line carries `jurisdiction`, `taxType` and `rateBasisPoints` (the shipped shape has none, but `docs/API_CONTRACTS.md` requires them in its charge history item). Extend `billing-provider.contract.ts` first with the Stripe cases from the probe: the `automatic_tax` breakdown (a taxable and a zero-tax fixture), finalized-invoice event sequences, `invoice.finalization_failed` (normalizes to `ChargeFinalizationFailed`), void of an open versus a paid invoice, provider-specific assumptions in the suite (the CNPJ identity, Asaas payment sequences) moved behind declared capabilities and per-provider fixtures so both suites pass for real reasons, auto-billing declared unsupported, duplicate and out-of-order delivery. Define the **synchronous** finalization-failure contract here too: `createCharge` raises a typed `ProviderFinalizationFailedError` that carries the provider's draft invoice identity (and the reason class), so S07 can retain and retry it durably; the shape is fixed by the suite before S05 implements it, informed by S01's probe. Add the normalized fact **`ChargeFinalizationFailed`** (the asynchronous path) to `provider-events.ts` here (the fake, the suite, S05's normalizer and S06's processor all use it, so every story merges green). Then make a **USD fake instance** (the current `FakeBillingProvider` is the BR fake: it is the registry that throws `ProviderNotSupportedError` for `USD_FAKE`, `billing-provider.registry.ts:16-20`) with its own webhook shape and scenario state, register `USD_FAKE`, and generalise the BR-only fake harness (`fake-billing-provider.harness.ts`) and the tagging audit to cover the expanded registry. `refund` is declared as a capability, not faked. `BRL_FAKE` behaviour is unchanged. Signature verification is **not** a provider-port case: it lives in the BFF (S06).
+
+**Backend use case steps:** none. **Backend HTTP surface:** none. **New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/billing/application/ports/billing-provider.port.ts` (modify: `ProviderTaxBreakdown` lines gain jurisdiction, tax type, rate) and `docs/API_CONTRACTS.md` § Provider port
+- `apps/backend/src/test/contracts/billing-provider.contract.ts` and `billing-provider.contract-cases*.ts` (modify: Stripe cases from the declarative registry; the fake and the adapter agree)
+- `apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts` (+ `.spec.ts`), `fake-billing.types.ts`, `fake-charge-rules.ts` (modify: the instance is provider-flavoured), `fake-stripe-webhook.emitter.ts` (new, next to `fake-asaas-webhook.emitter.ts`)
+- `apps/backend/src/test/contracts/fake-billing-provider.harness.ts` (modify: not BR-only; two instances hold independent state) and the existing tagging audit `asaas-billing.provider.contract.tagging.spec.ts` (modify or mirror for the fakes)
+- `apps/backend/src/contexts/billing/application/ports/billing-provider.port.ts` identity fields and `provider-charge-creation.service.ts` (+ spec) (modify: the type and account id), `apps/backend/src/contexts/billing/domain/provider-events.ts` (modify: `ChargeFinalizationFailed`), `billing.module.ts` (modify: the two-instance composition)
+- `apps/backend/src/contexts/billing/infrastructure/providers/billing-provider.registry.ts` (+ `.spec.ts`) and `billing-provider.registry.coverage.spec.ts` (modify: `USD_FAKE` served, removed from the allow-list)
+- `apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.contract.spec.ts` (the shared-suite wiring) and `fake-billing.provider.contract.integration.spec.ts` (modify: the USD leg; the assertion at `:36` that USD is unsupported is replaced, BR behavioural coverage kept) and `billing-provider.registry.spec.ts` (its `it.each` block at `:34-40` asserts "has no adapter yet" for `USD_FAKE`, `BRL_ASAAS_SANDBOX` and `USD_STRIPE_TEST`: only the `USD_FAKE` row is replaced, the others stay until S05)
+- `docs/TESTING_STRATEGY.md` (modify)
+
+**Acceptance criteria — product:**
+- [ ] A local US subscription can be issued a charge against `USD_FAKE` whose provider answer carries the tax breakdown; nothing for a Brazilian tenant changes. (Storing it is S04/S07, showing it is S07/S10.)
+
+**Acceptance criteria — technical:**
+- Unit: [ ] the whole suite passes for `BRL_FAKE` unchanged and for `USD_FAKE`; [ ] a **taxable** fixture (a positive tax rate; `EXCLUSIVE` alone does not guarantee tax) returns non-empty `tax.lines` with jurisdiction, type and rate, a zero-tax one returns empty lines; [ ] a paid invoice cannot be voided (`ChargeAlreadyPaidError`); [ ] `findChargeByReference` returns every match for the reference (the reference is the charge id, unique across tenants: the port has no tenant argument, so isolation is by id, stated and not tested as a filter).
+- Integration: [ ] `fake-billing.provider.contract.integration.spec.ts` issues a US charge through the real issue path (a product-path test for the product criterion above); the real-inbox webhook leg for USD is S06's, which makes the processor provider-aware.
+- Tenant isolation: [ ] the existing fake tenancy cases pass for the USD instance.
+- [ ] **BR non-regression:** BR behaviour and its coverage are preserved; only the two assertions that USD is unsupported change. Two fake instances keep independent state (a test proves a charge in one is invisible to the other).
+- [ ] The identity's tax-id type and account id reach both providers' `ensureCustomer` (test for `EIN` and `OTHER`).
+- [ ] `registry.coverage.spec.ts`: `USD_FAKE` no longer in the allow-list.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+---
+
+### M28-S03 — Stripe secrets, provider-config guard and env contract **[infra]**
+
+**Agent:** `devops + backend-ts`
+**Complexity:** M
+**Docs to load:** `infra/terraform/README.md` § New-resource PR-sequencing playbook and § IAM binding review discipline, `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration, `docs/RUNBOOKS.md` § Billing (secret rotation), M26-S01 and M26-S37 (the same shape for Asaas).
+**Dependencies:** M28-S01.
+**Pattern:** The Asaas configuration path: a Secret Manager entry per key, a factory provider over `ConfigService`, a guard that refuses a live key outside production, `env-contract` as the single schema.
+
+**Description:**
+Add `stripe-secret-key` (backend) and `stripe-webhook-secret` (**BFF**, where the signature is verified, S06) **the way Asaas is provisioned** (M26-S01): the containers live in the shared `base_secret_ids`, so they exist in **both** projects; the Foundation grants and the `secret_env_vars` wiring are added in **both** env roots (inert in production while `bootstrap_mode` is true); **only the staging value is populated here** (Stripe test values), and populating the production value, and checking it is non-empty before `bootstrap_mode` ends, is an item of the later production-activation story (a zero-version production secret would otherwise fail a deploy). **The founder also creates the staging webhook endpoint in the Stripe test dashboard** (URL: the staging web origin plus `/v1/public/billing/webhooks/stripe`, events as S01 lists them) and stores that endpoint's signing secret as the `stripe-webhook-secret` value; deliveries fail until S06 merges, which is harmless in test mode. Foundation and env roots must change together (`env-contract` is all-or-nothing, `infra/terraform/README.md`). Follow the playbook's safe three-PR sequence with the populate step on its own line: `gcloud secrets versions add` right after the accessor-grant PR, because a zero-version secret fails exactly like a missing grant. Add a key-prefix check beside `provider-config.guard.ts` (the guard today decides on the merchant-profile key, `provider-config.guard.ts:3-25`, and never sees an API key) so a configured Stripe key is checked by environment mode (a `sk_live_` key refused outside production, a test key refused in production), proven through the factory in `billing-config.providers.ts` with a real configured key and not only the guard in isolation, `billing-config.providers.ts`, the backend and BFF env validation and `.env.example`. The weekly Stripe leg and its repository secret move to S05, which is the story that can run it.
+
+**Backend use case steps:** none. **Backend HTTP surface:** none. **New migration / i18n keys / env vars / feature flags:** env vars `STRIPE_SECRET_KEY` (backend), `STRIPE_WEBHOOK_SECRET` (BFF); no migration, i18n or flag.
+
+**Files to create/modify:**
+- `infra/terraform/modules/secrets/main.tf` (`base_secret_ids`), `infra/terraform/foundation/modules/runtime-identities/main.tf` and `foundation/envs/{staging,prod}/main.tf`, `infra/terraform/envs/{staging,prod}/main.tf`, `infra/terraform/SECRETS.md` (modify)
+- `apps/backend/src/config/env.validation.ts` (+ spec), `apps/bff/src/config/env.validation.ts` (+ spec) (modify)
+- `apps/backend/src/contexts/billing/infrastructure/providers/provider-config.guard.ts` (+ `.spec.ts`), `apps/backend/src/contexts/billing/infrastructure/config/billing-config.providers.ts` (modify)
+- `apps/backend/.env.example` and the BFF env example (modify)
+- `docs/RUNBOOKS.md`, `docs/ENGINEERING_RULES_INFRA.md` (modify)
+
+**Acceptance criteria — product:**
+- [ ] Staging can read the Stripe test keys and a staging webhook endpoint exists with its signing secret stored; production gains inert, empty containers and wiring only (no live key, no live endpoint).
+
+**Acceptance criteria — technical:**
+- Unit: [ ] guard: a live key outside production refused, a test key in production refused, a missing key allowed (the adapter is then simply not served: skip-and-log); [ ] env-contract specs cover both variables in the right app only.
+- [ ] No secret value or signing secret in a log or error.
+- [ ] `terraform fmt`, `validate` and the module `terraform test` suites pass; Checkov and tfsec clean on the change.
+
+**IAM / permissions:** `secretAccessor` for the backend runtime service account on `stripe-secret-key` and for the BFF runtime service account on `stripe-webhook-secret`, in both projects (as Asaas); only the staging values are populated; no Pub/Sub, no new topic.
+**Live-verification check (phase by phase, never all in the first PR):** after PR1 and its apply, `gcloud secrets describe` shows both containers in staging; after PR2, the grants resolve (`gcloud secrets get-iam-policy`); after the populate step, `gcloud secrets versions list` shows an enabled version of each; after PR3 merges and deploys, the backend and BFF revisions are healthy with the secrets mounted (no `secret_env_vars` hazard).
+**PR sequence:** 3 PRs per the playbook's safe row: (1) secret containers, (2) the accessor grants, (3) the app wiring (`secret_env_vars`, env contract, guard) after the populate step. `infra-app-mix-ok` is stated at discovery from the actual diff.
+
+---
+
+### M28-S04 — Tax schema: `charges.tax_amount_minor`, the relaxed `amount_minor` and `charge_tax_lines`
+
+**Agent:** `backend-ts`
+**Complexity:** L
+**Docs to load:** `docs/DATABASE_SCHEMA.md` § Schema: `billing` (`charges` slice E columns at `:1414-1416`, `charge_tax_lines` at `:1455`, the BILLING purge step at `:1512`), `docs/DOMAIN_MODEL.md` § Charge, `docs/ENGINEERING_RULES_BACKEND.md` § A wholesale-replaced child collection and § Migration backfills, `docs/ANTI_PATTERNS.md` § A plain `ALTER TABLE`, `docs/DEFINITION_OF_DONE.md` § Migration history — pre-production exception.
+**Dependencies:** M28-S01 (what the breakdown carries), M28-S02 (the widened port shape).
+**Pattern:** Expand-only migration; an immutable child collection of the `Charge` aggregate, the same shape as `charge_lines` (composite FK, tenant-first, written once). The canonical doc, not the discovery, is the schema.
+
+**Description:**
+One expand migration adds the slice-E persistence (`docs/DATABASE_SCHEMA.md:1284`: "`tax_amount_minor` etc. do not exist until slice E"): `charges.tax_amount_minor` (BIGINT, nullable, the immutable tax snapshot written once at finalization), the relaxation of `charges.amount_minor` to nullable for a charge the provider finalizes (**`[DESIGN]`, Known open items 6**: S04's discovery confirms nullable against every reader of `amountMinor`, BR is never null, or picks store-subtotal-then-overwrite), and the new `billing.charge_tax_lines` table exactly as the canonical doc specifies (`tenant_id`, `charge_id`, `jurisdiction`, `tax_type`, `rate_basis_points` nullable, `amount_minor`, `provider_calculation_id`; PK `(tenant_id, charge_id, jurisdiction, tax_type)`; composite FK `(tenant_id, charge_id)`). A `CHECK`, if any, on an existing live table follows the `NOT VALID` + `VALIDATE` split. The `Charge` aggregate carries the tax lines and `taxMinor`, validated to sum; the repository writes them with the charge and reads them back. **Purge:** `charge_tax_lines` is **kept**, like `charges` and `charge_lines`, for fiscal reasons (the BILLING step anonymizes in place, `docs/DATABASE_SCHEMA.md:1512`); S04 makes the purge data map and its spec say so and adds nothing that deletes them. No `feature_prices.tax_behavior` column (the per-country fact stays in `CountrySpec.taxBehavior`, M26-S23).
+
+**Backend use case steps:** none (persistence only). **Backend HTTP surface:** none. **New migration / i18n keys / env vars / feature flags:** one migration (next free global timestamp across every context, re-checked at discovery); no i18n, env or flag.
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/billing/infrastructure/migrations/<next free timestamp>-AddChargeTaxSchema.ts` (new)
+- `apps/backend/src/contexts/billing/infrastructure/entities/charge.entity.ts` (modify), `charge-tax-line.entity.ts` (new), `apps/backend/src/contexts/billing/billing-entities.ts` (modify)
+- `apps/backend/src/contexts/billing/domain/charge-tax-line.ts` (+ `.spec.ts`) (new), `charge.aggregate.ts` (+ specs), `charge.types.ts` (modify)
+- `apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-charge.mapper.ts`, `typeorm-charge.repository.ts`, `typeorm-charge.operator-summary.ts` (+ specs) (modify)
+- `apps/backend/src/contexts/billing/domain/billing-purge-tables.ts` and the BILLING purge-step spec (modify: the table is listed as retained)
+- `apps/backend/src/test/integration-global-setup.ts` and the persistence-bypass registrations (modify), the charge builder (modify: tax lines default empty)
+- `docs/DATABASE_SCHEMA.md` (modify: the columns and table are now created), `docs/DOMAIN_MODEL.md` (verify)
+
+**Acceptance criteria — product:**
+- [ ] No visible change; existing charges read back with no tax lines and unchanged amounts.
+
+**Acceptance criteria — technical:**
+- Unit: [ ] the aggregate rejects tax lines whose sum differs from `taxMinor`; [ ] BR charges keep `taxMinor = 0`, no lines and a non-null amount.
+- Integration: [ ] a charge with two tax lines round-trips; [ ] the composite FK rejects a line pointing at another tenant's charge; [ ] a snapshot is written once and a rollback of the surrounding transaction leaves none.
+- Tenant isolation: [ ] tenant B cannot read tenant A's tax lines through the repository.
+- [ ] **Retention:** after the BILLING purge step the tenant's `charge_tax_lines` rows still exist (extends the purge spec) and nothing deletes them.
+- [ ] **Every reader of `amountMinor` is enumerated and its behaviour for an unfinalized (null) amount is specified and tested** (known readers: `typeorm-charge.operator-summary.ts:52` turns null into zero, `billing-summary.helper.ts:187-188` dereferences it); BR amounts are never null.
+- [ ] Existing rows: verified by a real-environment before/after check recorded in the story (a charge written before the migration reads back identical), not a migration spec (`docs/ENGINEERING_RULES_TESTING.md` § Migration specs); the normal repository tests are kept.
+- [ ] Migration follows `docs/ENGINEERING_RULES_BACKEND.md`; the `docs/DATABASE_SCHEMA.md` rows match it.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+---
+
+### M28-S05 — `StripeBillingProvider`, its event normalizer and the weekly Stripe leg **[GATE]**
+
+**Agent:** `backend-ts + devops`
+**Complexity:** L
+**Docs to load:** the Stripe provider doc (S01), `docs/TECH_STACK_DECISIONS.md` § 10, `docs/TESTING_STRATEGY.md` § Testing the billing provider, `docs/ENGINEERING_RULES_BACKEND.md` § OpenRouter chatbot outbound HTTP resilience — connect-timeout, retry classification, and provider selection, `docs/API_CONTRACTS.md` § Provider port, `docs/USE_CASES.md` UC-114 A5 and UC-119, M26-S37 (the Asaas adapter this mirrors).
+**Dependencies:** M28-S01, M28-S02 (contract suite and tax shape), M28-S04 (what the charge stores), M28-S03 (config, secrets, guard).
+**Pattern:** Adapter implementing `BillingProviderPort` (Strategy per provider); the same contract suite runs against the fake and the adapter; a scheduled workflow runs the test-mode leg.
+
+**Description:**
+Implement the port against Stripe. `ensureCustomer` (the tax-id type and account id arrive through S02's widened identity): the stored customer id updates, else look up by our reference **before** creating and recover from a first-call race or timeout (the port's rule, `billing-provider.port.ts:100-105`); the US address; the EIN sent as `us_ein` **only** when the identity's type is `EIN` (`OTHER` is never sent as `us_ein`); our tenant and account ids in `metadata`. `createCharge`: a Stripe Invoice with our line items, `tax_code` `txcd_10103001`, `automatic_tax`, `collection_method = send_invoice`, our charge id as the idempotency key and in `metadata`, then finalize; because it is several Stripe requests, each step is idempotent and a failure **between steps resumes from the invoice found by reference**: S01 proves the primitives and this story specifies and tests the recovery algorithm per step (an ambiguous per-line create, pagination, eventual visibility, an expired idempotency key; several matches are allowed by the port, `billing-provider.port.ts:121-128`) so no duplicate line, invoice or half-finalized bill results; returns `providerChargeId`, the hosted URL, the total and the breakdown with jurisdiction, type and rate. `fetchChargeStatus`; `cancelCharge` (void; a paid invoice raises `ChargeAlreadyPaidError` after a re-read); `regeneratePaymentLink` per the probe's expiry result (UC-119's expired-link recovery proven, not assumed); `findChargeByReference` (every match); `readAccountHealth` and `reenableWebhookQueue` as the probe found them (mapped, or "not applicable" documented). `parseWebhook` **only normalizes** (the signature was verified by the BFF): `invoice.paid`, `invoice.payment_failed`, `invoice.voided`, `charge.refunded`, `refund.*`, `charge.dispute.*` map to the existing facts, `invoice.finalization_failed` maps to `ChargeFinalizationFailed` (added in S02), and `invoice.payment_failed` to `Ignored` per Known open items 8. A synchronous finalization failure in `createCharge` raises S02's `ProviderFinalizationFailedError` carrying the draft invoice's identity (tested). The normalizer only maps; the state outcomes (a partial refund or an open dispute does not suspend, a confirmed full reversal does, except the first invoice during a trial, `docs/RUNBOOKS.md:420`) are proven by S06's integration tests through the processor, per `docs/USE_CASES.md` UC-114 A5. `invoice.payment_failed` follows Known open items 8.
+Register `USD_STRIPE_TEST` outside production and `USD_STRIPE_LIVE` in production when `STRIPE_SECRET_KEY` is set (the same adapter, like `BRL_ASAAS_LIVE`); with S02's `USD_FAKE` the registry then serves **every key reachable in each environment** (local `USD_FAKE`, staging `USD_STRIPE_TEST`, production `USD_STRIPE_LIVE`) and `KEYS_WITHOUT_ADAPTER_YET` is **empty**. Append the adapter path to every `externalSideEffectPorts` entry except `parseWebhook`. Every request has an explicit timeout; no secret, tax id or URL in a log or error. Add the Stripe leg to `weekly-billing-contract.yml` with one repository secret (the test key); the leg is not a required check.
+
+**Backend use case steps:** none (adapter). **Backend HTTP surface:** none. **New migration / i18n keys / env vars / feature flags:** none (env from S03); a `package.json` change only if the SDK is chosen (`[DESIGN]`, Known open items 5); one GitHub repository secret (manual step stated explicitly).
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/billing/infrastructure/providers/stripe-billing.provider.ts` (new) with `stripe-billing.provider.customer.spec.ts`, `.charge.spec.ts`, `.status.spec.ts`, `stripe-http.client.ts` (+ `.spec.ts`) or the SDK wrapper, `stripe-payload.mapper.ts`, `stripe-recorded-fixtures.ts`
+- `apps/backend/src/contexts/billing/infrastructure/providers/stripe-event-normalizer.ts` (+ `.spec.ts`) (new)
+- `apps/backend/src/contexts/billing/infrastructure/providers/stripe-billing.provider.contract.spec.ts` and `.contract.tagging.spec.ts` (new: the test-mode harness, runs only when the env is present) and `apps/backend/src/test/contracts/stripe-test-billing-provider.harness.ts` (new)
+- `apps/backend/src/contexts/billing/infrastructure/providers/billing-provider.registry.ts` (+ `.spec.ts`) and `billing-provider.registry.coverage.spec.ts` (modify: allow-list empty)
+- `apps/backend/src/contexts/billing/billing.module.ts` (modify: wiring)
+- `packages/architecture-check/architecture-policy.json` (modify: the adapter path on each `externalSideEffectPorts` entry)
+- `.github/workflows/weekly-billing-contract.yml` (modify: the Stripe leg)
+- the Stripe provider doc, `docs/TESTING_STRATEGY.md`, `docs/CI_CD_PIPELINE.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/API_CONTRACTS.md` § Provider port, `docs/RUNBOOKS.md` (the repository-secret rotation entry) (modify)
+
+**Acceptance criteria — product:**
+- [ ] A US charge created at Stripe test mode returns a payable hosted link and a total with its tax; proven by the workflow's live leg (create, fetch the invoice as `open`, GET the hosted URL and get a page, void), not by fixtures alone. Nothing changes for Brazilian tenants.
+
+**Acceptance criteria — technical:**
+- Unit: [ ] `ensureCustomer` with and without a stored id, lookup-before-create, race and timeout recovery, `EIN` → `us_ein` and `OTHER` never; [ ] `createCharge`: line items, `automatic_tax`, `send_invoice`, the idempotency key, no drift in minor units, and a failure **after each step** resumes without a duplicate invoice; [ ] void of a paid invoice → `ChargeAlreadyPaidError`; [ ] the normalizer's full table, duplicate and out-of-order delivery, partial refund and open dispute do not suspend, confirmed full reversal does, `invoice.finalization_failed` → `ChargeFinalizationFailed`; [ ] the auto-billing methods answer unsupported, reference lookup pages through every match, account health is mapped as the probe found; [ ] no secret, tax id or URL in any error or log line; [ ] every request has an explicit timeout.
+- Integration: [ ] the contract suite passes for `USD_STRIPE_TEST` with the harness present and skips cleanly without it.
+- Tenant isolation: [ ] lookups key on the charge id and the tenant and account `metadata`, never on a name.
+- [ ] **BR non-regression:** the Asaas specs are unchanged and green.
+- [ ] `registry.coverage.spec.ts`: the allow-list is **empty**, every key reachable per environment is served.
+- [ ] The Stripe leg ran green **before PR2's merge review** on a revision holding both the adapter and the workflow (dispatched from PR2's branch with the test secret) and again after the merge: record each run id and the executed-case count (the skip guard in `weekly-billing-contract.yml`), not only "green"; if it cannot run before the merge it is a stuck condition, reported.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit`, lint and `architecture-check` clean.
+
+**IAM / permissions:** one GitHub repository secret (the Stripe test key only); no cloud IAM change.
+**Live-verification check:** `gh workflow run weekly-billing-contract.yml --ref <pr2-branch>` before PR2's merge review, then from `main` after it; the run log shows the Stripe cases by name and a non-zero executed count.
+**PR sequence:** 2 PRs: PR1 (app) the adapter, normalizer, registry and policy, reviewed with the harness run locally against the staging test key (command recorded in the PR); PR2 (devops, workflow only) the weekly leg and the repository secret. The pre-merge workflow run is **PR2's gate**: PR2's branch is cut from `main` after PR1 merged, so a dispatch from it holds both the adapter and the Stripe leg; the post-merge run from `main` is an additional check.
+
+---
+
+### M28-S06 — Stripe webhook: BFF route with signature check, provider-aware processor, finalization-failure fact
+
+**Agent:** `backend-ts + bff-ts`
+**Complexity:** M
+**Docs to load:** the Stripe provider doc, `docs/BFF_ARCHITECTURE.md` § Module & Controller Naming Conventions, `docs/API_CONTRACTS.md` § Provider webhooks and § Internal backend endpoints, `docs/DOMAIN_EVENTS.md` (billing), M26-S04 (the Asaas webhook this mirrors).
+**Dependencies:** M28-S05.
+**Pattern:** Public provider-called BFF controller in its own file that authenticates the delivery and forwards JSON to the internal route; the adapter normalizes; the existing inbox dedupe by provider event id.
+
+**Description:**
+Add `POST /v1/public/billing/webhooks/stripe` in its own controller file. **The BFF verifies the signature** (`Stripe-Signature`, HMAC-SHA256 over `t.payload` of the **raw body**, 5-minute tolerance, timing-safe, `STRIPE_WEBHOOK_SECRET`), exactly where the Asaas token is checked; **the live BFF parser reads JSON for every webhook path before the controller runs (`body-limits.ts:17-42`), so the route gets its own bounded (64 KB) raw-byte path**, Asaas behaviour unchanged, and a test pins that the bytes reaching the check are the bytes Stripe sent, **through the public web gateway too** (`apps/web/app/v1/[...path]/route.ts:52-79`). A bad, stale or missing signature answers **`401`** and forwards nothing; success is exactly **`200`** after the transaction commits (never `201`/`204`); a duplicate, an unknown target and an event Ikaro does not act on are acknowledged `200` (an unknown target writes no inbox row), as the canonical contract states (`docs/API_CONTRACTS.md` § Provider webhooks). The BFF forwards the JSON to `POST /internal/billing/webhooks/stripe` (a new provider slug in `WEBHOOK_PROVIDER_BY_SLUG` and `WebhookProviderSlugSchema`). **The processor is made provider-aware:** `ProviderWebhookProcessorService.parse` resolves the adapter of the delivery's own provider, no longer always the BR one (`provider-webhook-processor.service.ts:124`); an `InvalidProviderWebhookError` there now means an authenticated but malformed body, which stays acknowledged `200` and reconciled, because the BFF already authenticated it (UC-114 A8). The canonical UC-114 main flow, which says the raw body is forwarded, is updated to this trust boundary. The normalized fact `ChargeFinalizationFailed` (S02) reaches the processor, which **logs and acknowledges it without writing an inbox row**, so a redelivery after S07 ships is still processed (an inbox row would make it a `DUPLICATE`); the hold is S07's. Until S07 the unissued charge is retried by the issue job and no real tenant can reach this state (Rollout rule). Revisit `PaymentChargeback` and `NormalizedChargeStatus` against the probe's dispute payload and change them only if a Stripe field is needed.
+
+**Backend use case steps:** none new; `process-provider-webhook.use-case.ts` is reused. **Backend HTTP surface:** extends the existing `InternalBillingWebhookController` (`internal/billing/webhooks/:provider`) with the `stripe` slug and the processor change; exact shape confirmed at `/story-discovery`. **BFF endpoint spec:** `POST /v1/public/billing/webhooks/stripe`, `@Public()`, `@SkipThrottle()`, `@HttpCode(200)`, header `Stripe-Signature`, `401` on a failed check, no `@BypassWebOnlyGuard()`. **New migration / i18n keys / env vars / feature flags:** none (env from S03).
+
+**Files to create/modify:**
+- `apps/bff/src/features/billing/billing.stripe-webhook.public.controller.ts` (+ `.spec.ts`, `.component.spec.ts`) (new: its own file like the Asaas one), the raw-body setup for that route (modify the BFF bootstrap or module), `apps/bff/src/features/billing/billing.module.ts` (modify)
+- `apps/backend/src/contexts/billing/infrastructure/controllers/internal-billing-webhook.controller.ts` (+ spec) and the slug map and schema (modify)
+- `apps/backend/src/contexts/billing/application/services/provider-webhook-processor.service.ts` (+ specs) (modify: provider-aware parse)
+- `apps/backend/src/contexts/billing/domain/provider-events.ts` and `apply-charge-fact.service.ts` (+ spec) (modify: the processor logs and acknowledges the fact, no state change)
+- `apps/bff/src/shared/http/body-limits.ts` (+ spec) (modify: the route-specific raw path)
+- `apps/web/app/v1/[...path]/route.ts` (+ spec) (verify, modify only if the bytes are not preserved)
+- `apps/backend/http/billing/webhooks.http` and `apps/bff/http/billing/webhooks.http` (modify: a signed example)
+- `docs/USE_CASES.md` UC-114 (the main flow's raw-body forwarding sentence), `docs/API_CONTRACTS.md` (the `stripe` route is now built), `docs/DOMAIN_EVENTS.md`, the Stripe provider doc, and the public-route allow-list where the Asaas route is listed (modify)
+
+**Acceptance criteria — product:**
+- [ ] A paid Stripe test invoice marks the charge paid on staging (observed by S11).
+
+**Acceptance criteria — technical:**
+- Unit (BFF): [ ] valid, bad, stale and missing signature (`401`, nothing forwarded); [ ] a body over 64 KB is refused; [ ] a regression test proves the bytes checked are the bytes sent, and the Asaas route is unchanged; [ ] `200` and the headers on success.
+- Unit (backend): [ ] the processor parses with the adapter of the delivery's provider (a Stripe body is never parsed by the BR adapter, an Asaas body never by Stripe's); [ ] the full event table; duplicate and out-of-order delivery; an unknown event ignored; an unknown target acknowledged with no inbox row; [ ] `ChargeFinalizationFailed` is recorded and acknowledged.
+- Integration: [ ] a Stripe-shaped fixture through the real inbox turns a charge paid exactly once and is a no-op on redelivery; [ ] a partial refund and an open dispute leave the subscription active and a confirmed full reversal suspends it (except the first invoice during a trial, `docs/RUNBOOKS.md:420`), each with a mismatched amount or reference rejected and a redelivery harmless; [ ] a validly signed malformed or non-object body is acknowledged `200`; [ ] a backend or database failure answers non-2xx so Stripe retries.
+- Tenant isolation: [ ] an event whose invoice metadata names tenant A can only affect tenant A's charge.
+- [ ] No secret or signature value in a log or error. **BR non-regression:** the Asaas webhook specs are unchanged and green.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+---
+
+### M28-S07 — Store tax on the charge, handle a rejected address at finalization and show tax on every read
+
+**Agent:** `backend-ts + bff-ts`
+**Complexity:** L
+**Docs to load:** `docs/USE_CASES.md` UC-113 (A7, `:2840`, the trial-end wording), UC-115, UC-117, `docs/BUSINESS_LOGIC_REFERENCE.md` § Billing (the recovery-charge hold), `docs/API_CONTRACTS.md` § Billing — Manager API, `docs/ENGINEERING_RULES_BACKEND.md` § Transactions, the Stripe provider doc.
+**Dependencies:** M28-S04, M28-S05, M28-S06.
+**Pattern:** Reuse the charge-creation service; the provider call stays outside `txManager.run()`; one canonical read endpoint extended, no second one (CLAUDE.md §8).
+
+**Description:**
+Carry the provider's breakdown into the charge: `provider-charge-creation.service.ts` stores `taxMinor`, the tax lines and the finalized total (the US total includes tax; BR stays zero and untouched). Handle a rejected billing address at finalization (`ChargeFinalizationFailed` from S06, a create-time `customer_tax_location_invalid`): no new charge status is added, the manager is warned and asked to fix the address, and the next issue-job run retries. **How the hold is stored is the `[DEFERRABLE]` item** (Known open items 2): decided at this story's discovery after reading `period-charge-issuer.service.ts:105-148` (a pending charge is inserted **before** the provider is called, so UC-113 A7's "a trial with this failure has no charge" wording at `docs/USE_CASES.md:2840` is reconciled with the chosen behaviour and the persisted-unissued row is tested; the trial-end and first-plan behaviour and the warning stay as documented, `subscription-sweep-rules.service.ts:173-183`), how `get-billing-summary.use-case.ts:179` decides `addressRequired` (presence only today: it must also reflect a provider rejection) and the retained **draft invoice** (reuse it if S01 showed it can be finalized after the address fix, otherwise cancel and replace it, with reconciliation). **The early-paid-webhook race** is required reading and a required test: a Stripe payment arriving before the charge is READY must not fail `charge-status-verification.ts:18` for amount (the provider total includes tax, the local charge still carries the subtotal); the story specifies how the finalized total is independently established and how a premature delivery recovers (redelivery or reconcile), and does not weaken the amount or reference checks; **every caller of the shared verifier is covered** (webhook, reconcile, sweep `sweep-one-subscription.use-case.ts:148-180`, cancellation). **The discovery must produce a state table** covering: the durable identity of the retained draft (S02's `ProviderFinalizationFailedError` carries the draft's identity; the retry query excludes a charge that already has a `providerChargeId`, `typeorm-charge.job-queries.ts:44-50`, and the issuer has already advanced its due date, `period-charge-issuer.service.ts:111-116,146-147`), retry eligibility and the lease, stale and duplicate failure events (attempt-aware, so a stale event cannot reassert a hold after the address is corrected), an address update while provider I/O is in flight, crash recovery between steps, and both entry points (first plan and recovery charge). No plausible implementation may strand an invoice or leave two payable ones. The manager reads keep UC-117's division: the **summary** shows the total with tax, the **charge history** shows the jurisdiction lines.
+
+**Backend use case steps:**
+1. Issue (existing `issue-charge-for-subscription`): create the charge locally, call the provider outside the transaction, store the finalized total, `taxMinor` and tax lines in one transaction.
+2. Finalization rejected: record the hold per the discovery decision, surface `addressRequired` on the summary read, leave the charge unissued.
+3. Next issue-job run after the address changes: retry per the retained-draft decision.
+4. Paid webhook before READY: apply per the ordering decision.
+
+**Backend HTTP surface:** extends the existing manager charge-history read (`GET /v1/billing/charges`, backend and BFF, manager role, tenant from the JWT) and the billing summary read (`GET /v1/billing/summary`) with the tax fields, response shapes as `docs/API_CONTRACTS.md` § Billing — Manager API; no new route. **New migration / i18n keys / env vars / feature flags:** none expected; an i18n key only if the address-required copy needs a US variant (decided at discovery, both locales).
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/billing/application/services/provider-charge-creation.service.ts` (+ spec), `period-charge-issuer.service.ts` (+ spec), `apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-charge.job-queries.ts` (+ spec) (modify)
+- `apps/backend/src/contexts/billing/application/helpers/billing-summary.helper.ts` (modify: `:83-91,178-198` read the stored tax instead of zero) and the operator summary reader (modify)
+- `apps/backend/src/contexts/billing/application/services/apply-charge-fact.service.ts` (+ spec) and `application/helpers/charge-status-verification.ts` (+ spec) (modify)
+- `apps/backend/src/contexts/billing/application/use-cases/issue-charge-for-subscription.use-case.ts`, `get-billing-summary.use-case.ts` and the manager charge-history use case (+ specs) (modify)
+- `apps/bff/src/features/billing/billing.schemas.ts` (`:130` rejects non-empty tax lines) and `billing.mapper.ts` (`:201` hardcodes them) (+ specs) (modify)
+- `packages/types/src/billing.dto.ts` (the charge history item type; `BillingOpenChargeDto` keeps its shape) (modify)
+- `apps/backend/http/billing/billing.http` and `apps/bff/http/billing/billing.http` (modify)
+- `docs/API_CONTRACTS.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/USE_CASES.md` UC-113 A7 (modify)
+
+**Acceptance criteria — product:**
+- [ ] A US charge with zero tax has no tax lines and a total equal to its subtotal; one with tax shows its total with tax in the summary and each jurisdiction line in the charge history (UC-117's division, no new summary field).
+- [ ] A US manager whose address Stripe cannot use sees a warning and the way to fix it, and the charge is issued on the next run after the fix.
+
+**Acceptance criteria — technical:**
+- Unit: [ ] tax lines and total stored with the charge, summing to `taxMinor`; [ ] zero tax → no lines; [ ] a rejected address leaves no new status and sets the address-required answer; [ ] the BFF schema and mapper pass a non-empty `taxLines` through; the summary helper no longer hardcodes zero for US.
+- Integration (against the USD fake): [ ] issue, reject finalization, the **persisted unissued row** and the warning, fix the address, reissue; [ ] a tax snapshot is immutable and round-trips through the database; [ ] **early-paid webhook before READY** applies correctly with amount and reference checks intact; [ ] a retained-draft case per the decision.
+- Tenant isolation: [ ] tenant B cannot read tenant A's tax lines through the manager read.
+- [ ] **BR non-regression:** BR charges unchanged (`taxMinor = 0`, no lines, amounts equal); existing BR specs green.
+- [ ] The storage of the hold follows the discovery decision (Known open items 2); the default above applies until then.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+---
+
+### M28-S08 — Operator and simulator US variants
+
+**Agent:** `backend-ts + devops`
+**Complexity:** S
+**Docs to load:** `docs/USE_CASES.md` UC-138, `docs/RUNBOOKS.md` § Billing, `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock.
+**Dependencies:** M28-S02, M28-S06 (the simulator's events go through the provider-aware processor).
+**Pattern:** Extend the dev-billing simulator and the seed recipes; no new surface.
+
+**Description:**
+UC-138's US variants carried from M26-S13: the simulate and clock tooling works for `USD_FAKE`. The simulator can drive a **paid** and a **disputed** US invoice through the fake Stripe emitter and the normal processor. A **failed** payment follows Known open items 8: `invoice.payment_failed` is `Ignored` and the invoice goes overdue through the existing due-date sweep, which the dev clock drives; the story asserts that state, and changes it only if S01's probe says otherwise. The simulator controller and DTO (`simulate-provider-event.dto.ts`) select the provider's fake instance for the tenant's charge (S02 provides the two-instance composition; `dev-billing.module.ts:30` injects one fake today). UC-138's US **with- and without-address** recipes are created in the shared E2E helper (`apps/web/e2e/helpers/billing/`, absent today) and the runbook, and a test uses them. The seed recipes and `scripts/billing-*.sh` gain a US row. The RUNBOOKS refund and dispute entries (corrected at promotion) are verified, not rewritten.
+
+**Backend HTTP surface:** reuses the dev-only simulator routes. **New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/billing/infrastructure/dev-billing.module.ts` and the simulator controller and use case (+ specs) (modify: `USD_FAKE`)
+- `apps/backend/src/contexts/billing/infrastructure/controllers/**` simulator DTO and controller (+ specs) (modify)
+- `apps/web/e2e/helpers/billing/**` (new: the US recipes)
+- `apps/backend/http/billing/dev-billing.http`, `dev-clock.http` (modify)
+- `apps/backend/src/test/utils/seed-billing-tenant.ts` and `scripts/billing-*.sh` seed recipes (modify: a US row), `docs/RUNBOOKS.md`, `docs/TESTING_STRATEGY.md` (modify)
+
+**Acceptance criteria — product:**
+- [ ] An operator can simulate a paid and a disputed US invoice, and an overdue one through the dev clock, and see each reach its normal outcome; the US with- and without-address recipes exist and work.
+
+**Acceptance criteria — technical:**
+- Unit/Integration: [ ] each simulated outcome drives the same normalized path as the real webhook, through the processor; [ ] the overdue case asserts the charge and subscription state, not only that a call was made; [ ] both providers' simulations are covered together; [ ] the simulator is unreachable in production (existing guard spec extended).
+- Tenant isolation: [ ] simulation is scoped to the named tenant's charge.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+---
+
+### M28-S09 — US signup (backend and BFF)
+
+**Agent:** `backend-ts + bff-ts`
+**Complexity:** S
+**Docs to load:** `docs/USE_CASES.md` UC-127 (A3 trial eligibility, A7 country gate), UC-113, `docs/API_CONTRACTS.md` § Billing — Public Signup API (BFF, no JWT), `packages/i18n/src/country-defaults.ts`, `docs/ERROR_CATALOG.md`.
+**Dependencies:** M28-S06 and M28-S07 (the webhook and the whole charge lifecycle must exist before a US trial can be created), M28-S05.
+**Pattern:** Extend the existing validation; no new endpoint. **US signup collects no address**, exactly like Brazilian signup: the manager completes the address on the billing page before the first charge, and the existing address-required notice covers it.
+
+**Description:**
+Add `'US'` to `SIGNUP_SUPPORTED_COUNTRIES` (it also gates the public price list, `list-selectable-prices.use-case.ts:60`, so the seeded USD list becomes visible and stays net of tax). The US signup carries the country and an **optional, typed** tax id. **Eligibility policy (decided 2026-12-28):** with no tax id the trial check is Google-only (one trial per Google account); with one supplied the existing tax-id check also applies; an id added later on the billing page does not retroactively change a trial already granted. The public contract (`docs/API_CONTRACTS.md` signup, which today requires the id) and UC-127 (`docs/USE_CASES.md:3105`) are updated to this in the same change, with tests for absent, supplied and later-added ids (S10 tests the form side). A supplied id is an `EIN` of nine digits (the validation already exists, `tax-id.vo.ts:43-47`; discovery lists only the real gaps in the signup schemas), and `OTHER` stays accepted and typed, never sent to Stripe as `us_ein` (S05 does the mapping): the type must travel from the BFF signup schema through the internal registration controller and DTO to the value object (`reserve-signup-registration.dto.ts:8`, `internal-billing-registration.controller.ts:57`, `tax-id.vo.ts:57`), with an end-to-end persistence test. ZIP+4 stays accepted in the shared US pattern (no narrowing; the probe may only add a requirement). Widen the `tax_id_type` CHECK only if S01 showed a new type is needed (expand-only, `NOT VALID` + `VALIDATE`). Correct the stale JSDoc at `billing-constants.ts:96-100`. **Production note (Known open items 1):** adding `'US'` opens US signup wherever the code runs; production has no deploy today and the production-activation story owns the gate. **Rollout:** S09 enables the backend before S10's UI exists; an already-open Brazilian signup page and any non-UI caller are unaffected (tested).
+
+**Backend use case steps:** reuse `reserve-signup-registration`, `get-signup-eligibility` and `list-selectable-prices` with US. **Backend HTTP surface:** reuses the existing registration and prices endpoints; the BFF signup schema (`signup.public.schemas.ts`) accepts the US country and the optional typed tax id; exact gaps at discovery. **New migration / i18n keys / env vars / feature flags:** error-code keys in both locales only if a code is added; a migration only if S01 requires a new `tax_id_type`.
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/billing/domain/billing-constants.ts` (+ spec) (modify)
+- `apps/backend/src/contexts/billing/application/use-cases/reserve-signup-registration.use-case.ts`, `get-signup-eligibility.use-case.ts`, `list-selectable-prices.use-case.ts` (+ specs) (modify, as the gaps need)
+- `apps/bff/src/features/platform/signup.public.schemas.ts`, `signup.public.controller.ts`, `signup.service.ts` (+ specs) (modify)
+- `packages/validation/src/billing.ts` (+ spec) (modify only for real gaps), `packages/types/src/error-codes.ts` and `packages/i18n/locales/{pt-BR,en}/errors.json` (only if a code is added)
+- `apps/backend/src/contexts/billing/infrastructure/controllers/internal-billing-registration.controller.ts` and `reserve-signup-registration.dto.ts` (+ specs) (modify: the tax-id type)
+- `apps/backend/http/billing/registrations.http` and `prices.http` (modify)
+- `docs/USE_CASES.md` UC-127, `docs/API_CONTRACTS.md` (modify)
+
+**Acceptance criteria — product:**
+- [ ] A guest can start a US trial with the country and an optional EIN; an invalid EIN gets a field error; Brazil is unchanged.
+
+**Acceptance criteria — technical:**
+- Unit: [ ] EIN of 9 digits accepted, 8 or 10 rejected, the EIN optional; [ ] `OTHER` accepted and typed; [ ] ZIP+4 still accepted by the shared US pattern; [ ] `SIGNUP_SUPPORTED_COUNTRIES` contains both; the US price list is returned net of tax.
+- Integration: [ ] a US registration reserves and releases and a US trial is created; [ ] a Brazilian signup issued before the change still completes.
+- Tenant isolation: [ ] one tenant's registration cannot be claimed by another.
+- [ ] **BR non-regression:** BR signup behaviour is unchanged and its specs green; the one spec asserting US is unsupported (`list-selectable-prices.use-case.spec.ts:214`) is updated.
+- [ ] A typed `OTHER` and an `EIN` each persist with their type through to the billing account.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+---
+
+### M28-S10 — US signup and manager billing page (web)
+
+**Agent:** `web-ts`
+**Complexity:** M
+**Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives, `journeys/manager/prototypes/billing/dev-notes.md`, `journeys/guest/prototypes/ikaro-trial/dev-notes.md`, `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys.
+**Dependencies:** M28-S07, M28-S09, M28-S08 (it owns the reusable US recipes, taxable and zero-tax states included, that S10's E2E uses).
+**Pattern:** Extend the built components with the shared primitives; no new layout; the code wins over a stale prototype.
+
+**Description:**
+Offer the United States in the signup country selector with the optional EIN field. **One shared country drives both the price list and the submission** (BR stays the default), the tax-id mask follows the country (`useTrialSignupForm.ts:99` applies the BR mask today), and the price request and the post can never disagree after a country change or a price-fetch failure; show the manager billing page's US shape: four tabs (no automatic-collection tab), tax-exclusive labels, each invoice's tax lines and a total with tax, the pre-invoice "+ imposto calculado na cobrança" label until an invoice exists, and a zero-tax invoice with no tax lines. The US address (state, ZIP incl. ZIP+4) is entered on the billing page's existing address fields. Check with `/prototype` that the guest US screens draw the optional EIN and that the manager prototype draws the US address fields and tax lines; a stale prototype is corrected in this story.
+
+**Backend HTTP surface:** none (reads S07's extended charge read and S09's signup). **Prototype references:** `journeys/manager/prototypes/billing/`, `journeys/guest/prototypes/ikaro-trial/02b-ikaro-trial-details-us.html`, `04g-signup-us-selected.html`. **New migration / i18n keys / env vars / feature flags:** new i18n keys in both locales, English key names.
+
+**Files to create/modify:**
+- `apps/web/features/platform/api/signup.ts`, the signup form and country selector components, `apps/web/features/billing/model/trial-signup-form.ts`, `components/public/TrialPriceTable.tsx`, `api/public-prices.ts` (+ specs) (modify)
+- `apps/web/features/billing/components/BillingPage.tsx`, `BillingChargesTab.tsx`, `BillingAddressFields.tsx`, `BillingPlanTab.tsx` (+ specs) (modify) and a tax-lines component (new, with spec)
+- `packages/i18n/locales/{pt-BR,en}/web.json` (modify)
+- `apps/web/e2e/**` signup and billing specs and helpers, including the seed recipe for a US tenant (modify)
+- `journeys/**` prototype and `dev-notes.md` only where the check finds drift (modify)
+
+**Acceptance criteria — product:**
+- [ ] A guest can choose United States and complete the US signup; a US manager sees four tabs, "+ imposto calculado na cobrança" before an invoice, each invoice's tax lines and a total with tax, and no tax lines on a zero-tax invoice.
+- [ ] The Brazilian signup and billing page are unchanged.
+
+**Acceptance criteria — technical:**
+- Unit: [ ] the signup form per country with the EIN optional, the mask following the country, and the country-change and price-failure paths; [ ] the signup's retry, release and trial-eligibility paths (UC-127) for a US visitor; [ ] the tax-lines component renders zero, one and several lines; [ ] the US labels and totals render; [ ] no hardcoded copy.
+- E2E: [ ] a US signup path; [ ] a US billing page path with a tax line and one without (each new state touched by a scenario, using the seed recipe).
+- Tenant isolation: [ ] the signup and the charge reads are covered by S09 and S07's backend and BFF isolation tests; the web adds no data access of its own.
+- [ ] Both locales complete; axe on the new components.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+---
+
+### M28-S11 — Staging US golden path and stale-reference sweep **[GATE]**
+
+**Agent:** `devops + fullstack-ts`
+**Complexity:** M
+**Docs to load:** `docs/DEFINITION_OF_DONE.md` § stale-reference sweep (the discovery-supersession and symbol searches), `docs/RUNBOOKS.md` § Staging (the shared clock, tenant deletion), M26-S43 and M27-S25 (the staging live-verification and two-day drill forms), the Stripe provider doc.
+**Dependencies:** M28-S06, M28-S07, M28-S03 (the staging endpoint), M28-S09, M28-S10, M28-S08.
+**Pattern:** A checklist gate: every item a verifiable fact with a named check; no feature code. Like M27-S25 it spans two days.
+
+**Description:**
+Run the spanning scenario on staging against Stripe test mode with a **disposable** US tenant (never `elviodentista` or `smassagem`): self-signup, the manager enters a US address on the billing page, the issue job is **triggered manually** (the staging clock is shared and forward-only, so it is **not** advanced; if the trial makes the tenant ineligible, the run waits for natural eligibility or uses a tenant provisioned for it, decided at discovery), the hosted link is paid with a test card, the signed webhook lands and the charge is paid, the billing page shows the US shape with **zero tax** (no registrations). The optional founder step (Known open items 7) adds a test-mode registration to observe non-zero tax lines live; without it, non-zero tax is stated as covered by fixtures only. Then a manual full or partial refund in the Stripe dashboard and a test dispute, with the **expected local outcome and alert** per fixture written first, and the tenant's **subscription state stated beforehand** because the first invoice during a trial is the documented exception (`docs/RUNBOOKS.md:420`): a partial refund and an open dispute do not suspend; a confirmed full reversal does outside that exception; the dispute alert fires. Then the stale-reference sweep: grep the literal phrases (`until M28`, `no adapter`, `USD_FAKE throws`, `Stripe is M28`) **and** the symbols and concepts (`ProviderNotSupportedError` for US, `KEYS_WITHOUT_ADAPTER_YET`, "planned, not yet built" for the stripe route, slice E markers) across `docs/`, `journeys/`, `plan/`, `.claude/commands/`, `.copilot/context.md` and code comments, and correct each to the shipped state; the discovery doc keeps its history. **Cleanup:** delete the disposable tenant through the supported path (24 hours of suspension, then the purge); its fiscal rows (`charges`, `charge_lines`, `charge_tax_lines`) are retained by design and recorded as such. **Not exercised and stated so:** production, `USD_STRIPE_LIVE`, real fees and tax registrations.
+
+**Files to create/modify:**
+- the docs, journeys, plan text and command files the sweep finds, `plan/M28-STRIPE-US.md` (evidence), the Stripe provider doc (observations) (modify)
+
+**Acceptance criteria — product:**
+- [ ] The scenario passes on staging with evidence recorded in this story (invoice id, charge id, webhook event id, screenshots); the disposable tenant is deleted after the supported wait and its retained rows noted.
+
+**Acceptance criteria — technical:**
+- [ ] The refund and dispute outcomes match the expectations written beforehand, including the alert.
+- [ ] The sweep's literal and symbol searches return none, or each remaining hit is justified in the story.
+- [ ] No production resource is touched; `USD_STRIPE_LIVE` is recorded as not exercised and carried to the production-activation story.
+- [ ] The weekly Stripe workflow's latest run id and executed-case count are recorded (S05's bar).
+- [ ] `pnpm architecture-check` clean.
+
+**IAM / permissions:** none (read-only `gcloud` and Stripe test-dashboard access by the operator).
+**Live-verification check:** the scenario itself on staging with a Stripe test card, plus read-only `gcloud` log reads for the webhook and issue-job lines; no clock advance.
+**PR sequence:** PR1, docs only: the evidence and every doc, journey, plan and command-file correction the sweep finds. PR2, only if the sweep finds a stale `.ts` comment (S09 already fixed the known `billing-constants.ts` one): a comment-only code change with its own `/pre-pr`, so PR1 stays docs-only.

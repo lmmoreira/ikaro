@@ -1563,7 +1563,7 @@ TD38 Story A (staging) is merged and verified live: BFF's ingress locked to inte
 
 ### M17-S37 — Production activation + first tenant
 
-**Note (2026-12-13):** production activation is deferred by the owner. **M26-S39** (Billing launch readiness, the production go/no-go) is blocked on this story and on M17-S36 until it lands; M26's staging-only live checks were split out into M26-S43 and do not wait for it.
+**Note (2026-12-13):** production activation is deferred by the owner. **M26-S39** (Billing launch readiness, the production go/no-go) is blocked on this story and on M17-S36 until it lands; M26's staging-only live checks were split out into M26-S43 and do not wait for it. US production items (Stripe live secret and webhook, the US-signup gate, the `USD_STRIPE_LIVE` smoke charge): see the Known open items of `plan/M28-STRIPE-US.md`, item 1.
 
 **Agent:** `devops` + `backend-ts`
 **Complexity:** L
