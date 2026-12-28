@@ -5,7 +5,7 @@
 
 **Audience:** any engineer or AI agent writing code against Stripe. **Scope:** Stripe only (USD, billed from Ikaro's Brazilian account). The M28 milestone is `plan/M28-STRIPE-US.md`; the permanent rationale is `docs/discovery/stripe-us/stripe-us.md`.
 
-**Provenance.** M28-S01 ran the whole flow in the Ikaro Stripe **test-mode** account on **2026-12-28**: plain REST calls (`curl` and Python over HTTPS, the way the adapter will call Stripe), a webhook endpoint registered through the API and pointed at a `cloudflared` quick tunnel to a local listener that verified every delivery with the algorithm the BFF will use, and a headless browser that paid the hosted invoice page with a test card. Scripts, listener, tunnel and the endpoint stayed out of the repository (the endpoint was deleted afterwards). A short second run on the same day, during the PR review, added the read-only charge, PaymentIntent and dispute reads and a second endpoint registered with an explicit `api_version` (§ 1 (items 7 and 17)). Every observed result below is labelled **O** with that date.
+**Provenance.** M28-S01 ran the whole flow in the Ikaro Stripe **test-mode** account on **2026-12-28**: plain REST calls (`curl` and Python over HTTPS, the way the adapter will call Stripe), a webhook endpoint registered through the API and pointed at a `cloudflared` quick tunnel to a local listener that verified every delivery with the algorithm the BFF will use, and a headless browser that paid the hosted invoice page with a test card. Scripts, listener, tunnel and the endpoint stayed out of the repository (the endpoint was deleted afterwards). A short second run on the same day, during the PR review, added the read-only charge, PaymentIntent and dispute reads a second endpoint registered with an explicit `api_version`, a test clock moved 35 days and the hosted URLs opened in a browser (§ 1 (items 7, 16 and 17)). Every observed result below is labelled **O** with that date.
 
 **Labels.** **V** = stated in Stripe's documentation, not run here. **I** = inferred. **NF** = not found. **O** = observed in test mode on 2026-12-28. **NR** = not reproducible in test mode: the attempted setup, the reason, the source, the downstream consequence and the owner or gate are written beside it. **An O result is not a production confirmation:** test mode has no real money, the account is not activated (`charges_enabled: false`, card payments `inactive`), and anything that decides money is re-confirmed in the live account before activation (§ 4).
 
@@ -27,12 +27,12 @@ These are the places where the run contradicted or settled an earlier assumption
 8. **A send_invoice invoice that is not paid stays `open`; there is no `invoice.overdue`.** After a test clock was advanced three days past the due date the invoice was still `open` and no `invoice.overdue` event arrived; a failed payment attempt (`invoice.payment_failed`) also leaves it `open`. Overdue is Ikaro's own due-date sweep (Known open item 8 of the plan, confirmed).
 9. **A paid invoice cannot be voided and a refund does not change the invoice.** `POST /v1/invoices/{id}/void` on a paid invoice answers 400 "Invoices with `paid` payments cannot be voided" (no machine code, so `ChargeAlreadyPaidError` is decided by a re-read of the status, as for Asaas); on a void invoice it answers 400 "You can only pass in open invoices". After a partial and then a full refund the invoice stayed `status: paid`, `amount_paid` unchanged: the refund state lives on the charge and in `refund.*`.
 10. **A lost dispute leaves the invoice `paid`.** `charge.dispute.created` (`needs_response`), `charge.dispute.updated` (`under_review`) and `charge.dispute.closed` (`won` or `lost`) arrive in order; the invoice is `paid` before and after, so a lost dispute is applied from `charge.dispute.closed` with `status: lost`, not from an invoice event. The dispute fee observed was R$ 55,00 (`5500` in the BRL balance transaction), as on Stripe's Brazil pricing page.
-11. **Invoice search is eventually consistent; listing by customer is not.** `GET /v1/invoices/search?query=metadata['chargeId']:'…'` returned no result for the first ~9 seconds and one result about a minute later; `GET /v1/invoices?customer=…` returned the new invoice at once. Recovery after an ambiguous failure lists the customer's invoices and filters on `metadata.chargeId`; search is never the recovery path.
+11. **Invoice search is eventually consistent; listing by customer is not.** `GET /v1/invoices/search?query=metadata['chargeId']:'…'` returned no result at 7, 10 and 14 seconds after the create and one at 117 seconds (appendix); `GET /v1/invoices?customer=…` listed the new invoice on its first call, 17 seconds after the create. Recovery after an ambiguous failure lists the customer's invoices and filters on `metadata.chargeId`; search is never the recovery path.
 12. **Idempotency works per request and is strict.** A repeated `POST /v1/invoiceitems` with the same key and parameters returned the same item with `Idempotent-Replayed: true`; the same key with different parameters answered 400 ("Keys for idempotent requests can only be used with the same parameters"). The 24-hour expiry of a key is **V** only (NR: it needs a day).
 13. **Without tax Stripe validates no address.** A customer with state `ZZ` and ZIP `ABCDE` was accepted and its invoice finalized `open`; a customer with no address at all was created. Address validation stays Ikaro's (the shared `CountrySpec`).
 14. **A `us_ein` tax id is validated by shape and stays unverified.** `12-3456789` was accepted with `verification.status: unavailable`; `123` answered 400 `tax_id_invalid`. A `br_cnpj` id could be added to the same customer. `OTHER` is never sent as `us_ein`.
 15. **A zero-total invoice finalizes straight to `paid`** (and emits `invoice.paid`), so a free line set must not be sent to Stripe as a charge.
-16. **Hosted payment works from the hosted page.** The finalized invoice's `hosted_invoice_url` is stable across reads, the page shows "Pay with card" (with an optional "Save payment details" checkbox, input for M29), and paying it with the test card `4242 4242 4242 4242` moved the invoice to `paid` with `invoice.finalized`, `charge.succeeded`, `invoice.paid`, `invoice.payment_succeeded` and `invoice.updated` delivered, in that order of first appearance (`invoice.paid` before `invoice.payment_succeeded`).
+16. **Hosted payment works from the hosted page, and the hosted URL is not constant.** The page shows "Pay with card" (with an optional "Save payment details" checkbox, input for M29), and paying it with the test card `4242 4242 4242 4242` moved the invoice to `paid` with `invoice.finalized`, `charge.succeeded`, `invoice.paid`, `invoice.payment_succeeded` and `invoice.updated` delivered, in that order of first appearance (`invoice.paid` before `invoice.payment_succeeded`). `hosted_invoice_url` changed over one invoice's life: five distinct values were read (the finalize response, the first read, a read after the page was opened, a read after payment, a read after the refunds) and one change happened with no browser interaction at all (the 35-day clock run, § 2 (row 15)); reads taken within a minute of each other were identical, and every earlier value, opened after payment, still rendered the same invoice. So the adapter stores the URL it got at creation, never treats a stored value as dead or as the current one, and `regeneratePaymentLink` re-reads the invoice and returns the current value (the values themselves are never recorded: they carry a token).
 17. **`fetchChargeStatus` reads the charge and the dispute for a refund or a chargeback, not only the invoice.** The processor applies `PaymentRefunded` or `PaymentChargeback` only when the re-read says `REFUNDED` or `CHARGEBACK` (`provider-event-fact.ts:23-26`), and the invoice stays `paid` after both (items 9 and 10). The reads that give the state were run (**O**, appendix): `GET /v1/invoices/{id}?expand[]=payments.data.payment.payment_intent` returns the invoice's status and amount and the PaymentIntent with its `latest_charge` id (a fifth level, down to the charge, answers 400: four is the limit); `GET /v1/charges/{latest_charge}` returns `amount_refunded`, `refunded` (true once `amount_refunded` equals `amount`; the first partial refund showed `1000` of `6800` and `false`) and `disputed` with the `dispute` id; `GET /v1/disputes?payment_intent=` returns the dispute `status`. A charge with a **won** dispute still says `disputed: true`, so only a dispute `status` of `lost` means `CHARGEBACK`; `needs_response` and `under_review` are an open dispute on a charge that is still `PAID` (`NormalizedChargeStatus.disputeOpen`) and `won` changes nothing. So `fetchChargeStatus` is two reads for a paid or refunded charge and three when the charge is disputed, and the invoice's own `metadata.chargeId` gives `externalReference`.
 
 ---
@@ -50,15 +50,15 @@ Each row: the check, the result, and what it means for the adapter. Ids, the acc
 | 5 | `charge.dispute.created`, `.updated`, `.closed` (won and lost) | **O** `needs_response` → `under_review` → `won` / `lost`; the invoice stays `paid`; fee R$ 55,00 | `PaymentDisputeOpened` on created and updated, `PaymentChargeback` on closed with `lost`, nothing on closed with `won` |
 | 6 | `invoice.finalization_failed`, `customer_tax_location_invalid`, draft retry after an address fix, ZIP and state validation under tax | **NR-2** | The plan's finalization-failure path is deferred with the tax work: no `ChargeFinalizationFailed` fact, no hold, no `ProviderFinalizationFailedError` in M28 |
 | 7 | `automatic_tax` breakdown (jurisdiction, tax type, rate) with and without registrations; `tax_code` `txcd_10103001` | **NR-3** | No tax lines, `taxMinor` stays 0; deferred with the tax work |
-| 8 | `send_invoice` versus the hosted page: expiry and regeneration (UC-119) | **O** the URL is stable across reads and no `invoice.sent` event follows a finalize with `auto_advance=false` (it appears only after `POST /v1/invoices/{id}/send`, so Ikaro delivers the link itself); **NR-4** the page's expiry | `regeneratePaymentLink` re-reads the invoice and returns its `hosted_invoice_url`; an expired page needs the live account (G4) |
+| 8 | `send_invoice` versus the hosted page: regeneration and `invoice.sent` (UC-119) | **O** the URL changes between reads but every earlier value kept rendering the invoice (§ 1 (item 16), appendix); a finalize with `auto_advance=false` produced no `invoice.sent`, which arrived only after `POST /v1/invoices/{id}/send`, so Ikaro delivers the link itself (appendix); **NR-4** the page's expiry in real time | `regeneratePaymentLink` re-reads the invoice and returns its current `hosted_invoice_url`; an expiring page needs the live account (G4) |
 | 9 | Paid-invoice void; open void; double void | **O** § 1 (item 9) | `ChargeAlreadyPaidError` by re-read |
 | 10 | Idempotency retry after a lost response; per-invoice-item idempotent create | **O** § 1 (item 12) | Every create sends `Idempotency-Key` built from our charge id and the step |
-| 11 | Recovery primitives: pagination of invoice items and invoices, search visibility, key expiry | **O** `limit` / `starting_after` / `has_more` on invoices, invoice items and invoice lines; search lag (§ 1 (item 11)); **NR-5** key expiry (a day) | Recovery lists by customer and filters on metadata |
+| 11 | Recovery primitives: pagination of invoice items and invoices, search visibility, key expiry | **O** `limit` / `starting_after` / `has_more` on invoices, invoice items and invoice lines; search lag (§ 1 (item 11)); all with excerpts in the appendix; **NR-5** key expiry (a day) | Recovery lists by customer and filters on metadata |
 | 12 | `us_ein` tax id | **O** § 1 (item 14) | Sent only for an `EIN` identity |
 | 13 | Signature header format and tolerance | **O** § 1 (item 6); the 5-minute tolerance is **V** (the algorithm and the timestamp age were checked, a stale delivery was not forced) | The BFF check: HMAC-SHA256 over `t.payload` of the raw body, timing-safe, reject beyond 300 s |
-| 14 | Webhook endpoint disable behaviour and account health | **O** the endpoint object has `status` (`enabled`) and `enabled_events`, and no queue or failure counter; **NR-6** the automatic disabling after sustained failures; no account-health endpoint exists beyond `GET /v1/account` (`charges_enabled`, `capabilities`) | `readAccountHealth` maps the webhook endpoint's `status` and `charges_enabled`; `reenableWebhookQueue` is "not applicable" unless the live check shows a re-enable call (G6) |
-| 15 | Test clocks on standalone invoices | **O** a test clock attached to a customer advanced three days; its `send_invoice` invoice stayed `open` and no event arrived | A clock does not drive overdue for this invoice shape; staging does not rely on it (the plan already forbids advancing the shared clock) |
-| 16 | How a card could be saved (input for M29) | **O** the hosted page offers "Save payment details"; a Checkout Session in `setup` mode (`allowed_payment_method_types: ['card']`) and a billing-portal session were created over REST; **NR-7** the saved-card charge itself | Not built in M28 |
+| 14 | Webhook endpoint disable behaviour and account health | **O** the endpoint object has `status` (`enabled`) and `enabled_events`, and no queue or failure counter; **NR-6** the automatic disabling after sustained failures; no account-health endpoint exists beyond `GET /v1/account` (`charges_enabled`, `capabilities`; excerpt in the appendix) | `readAccountHealth` maps the webhook endpoint's `status` and `charges_enabled`; `reenableWebhookQueue` is "not applicable" unless the live check shows a re-enable call (G6) |
+| 15 | Test clocks on standalone (non-subscription) invoices | **O** a customer attached to a test clock: its `send_invoice` invoice (due after one day) stayed `open` after the clock moved 3 days, with no `invoice.overdue` or any other event, and a second one stayed `open` after 35 days with the hosted page still showing "Pay with card" (appendix) | A clock moves such an invoice's time but does not make it overdue or expire its page, so staging does not rely on it (the plan already forbids advancing the shared clock) |
+| 16 | How a card could be saved (input for M29) | **O** the hosted page offers "Save payment details"; a Checkout Session in `setup` mode (the `payment_method_types` parameter answers 400, `allowed_payment_method_types: ['card']` works) and a billing-portal session were created over REST (appendix); **NR-7** the saved-card charge itself | Not built in M28 |
 | 17 | `invoice.overdue` | **O** (negative) no event after a test clock passed the due date, and the invoice stayed `open` (§ 1 (item 8)); **NR-8** whether it fires for another invoice shape or on the live account | Overdue stays Ikaro's due-date sweep |
 | 18 | Duplicate and out-of-order delivery | **NR-9** | The contract suite covers both with fixtures; the processor dedupes by event id |
 | 19 | A webhook endpoint pinned to an explicit API version | **O** `POST /v1/webhook_endpoints` with `api_version` returned it and a read back showed it; five signed deliveries on it carried it, and only its `enabled_events` arrived; an unknown version answers 400 (§ 1 (item 7)) | S03 registers every endpoint with the adapter's version constant |
@@ -73,12 +73,36 @@ One entry per **NR** above, each with the setup that was tried or would be neede
 | NR-1 | `refund.failed` | A refund that fails (an insufficient balance, a closed charge) | Every test-mode refund succeeded; none can be made to fail | Stripe docs (**V**: the event exists) | Normalized to `Ignored` with a log | G5, live account |
 | NR-2 | `invoice.finalization_failed`, `customer_tax_location_invalid`, draft retry, ZIP and state validation under tax | `automatic_tax` on an invoice with a bad US location | `stripe_tax_inactive` (§ 1 (item 1)): no invoice reaches location validation | Stripe docs (**V**, § 3 S5) | No finalization-failure path in M28 | G3, the later US tax decision |
 | NR-3 | Tax breakdown and the effect of `tax_code` | `automatic_tax` with and without registrations | The account country is unsupported; `tax_code` was accepted on an item with `automatic_tax` off and has no effect there | Stripe docs (**V**) | No tax lines, `taxMinor` 0 | G3 |
-| NR-4 | Hosted page expiry and regeneration after the due date | Advance time past due on a standalone invoice | A test clock drives only a customer's billing objects and a standalone invoice has none (row 15); expiry is real time | Stripe docs (**V**: 30 days after due) | `regeneratePaymentLink` re-reads and returns the stable URL | G4, live account |
+| NR-4 | Hosted page expiry in real time | Advance a customer's clock far past due and open the page (done: 35 days, the page still showed the invoice with "Pay with card") | Test time did not expire the page; Stripe's own expiry (**V**: 30 days after due) either runs on real time or is not tied to a clock, so only the live account can show it | Stripe docs (**V**) | `regeneratePaymentLink` re-reads and returns the current URL; no expiry is assumed or handled | G4, live account |
 | NR-5 | Idempotency key expiry (24 hours) | Replay a key after a day | Needs a real day; test mode keeps no faster clock for it | Stripe docs (**V**) | Recovery after a long gap lists the customer's invoices and filters on `metadata.chargeId` instead of replaying a key | S05 tests it with a fixture |
 | NR-6 | Webhook endpoint auto-disable and re-enable | Failing responses for days at a real URL | Needs days of failures; the endpoint object has no failure counter | Stripe docs (**V**) | `readAccountHealth` reads the endpoint `status`; `reenableWebhookQueue` is "not applicable" | G6, live account |
 | NR-7 | Saved-card charge (`charge_automatically`) | Charge a stored default payment method | Out of M28's scope: a Checkout `setup` session and a billing-portal session were created but never completed | Stripe docs (**V**) | Not built in M28 | M29's probe |
 | NR-8 | `invoice.overdue` for another invoice shape or on the live account | A `send_invoice` invoice past due on a test clock (done: no event, status `open`) | Test mode shows only the negative for this shape | Stripe docs (**V**: the event exists) | Overdue is Ikaro's due-date sweep, which never depends on the event | G5, live account |
 | NR-9 | Duplicate and out-of-order delivery | Make the endpoint answer 5xx, or resend an event | None happened in 85 deliveries (every one answered 200); forcing one with a 5xx was not run | Stripe docs (**V**) | The contract suite covers both with fixtures; the processor dedupes by event id | G5, live account |
+
+### Event dispositions for the normalizer
+
+What `parseWebhook` does with each Stripe event the probe saw, recorded here from the observations so that M28-S05 implements a complete table (S05 may refine a row with its own tests). `Ignored` means the normalizer returns `Ignored` and the delivery is logged.
+
+| Stripe event | Seen | Disposition | Reason |
+|---|---|---|---|
+| `invoice.paid` | **O** | `PaymentConfirmed` | The paid signal; the processor re-reads the invoice before applying it |
+| `invoice.payment_succeeded` | **O** | `Ignored` | Repeats `invoice.paid` for the same payment |
+| `invoice.created`, `invoice.updated`, `invoice.finalized` | **O** | `Ignored` | The adapter's own calls already returned the result; `invoice.updated` alone fires on almost every step |
+| `invoice.payment_failed` | **O** | `Ignored` | The invoice stays `open` and payable (§ 1 (item 8)); Known open items 8 of the plan |
+| `invoice.payment_action_required` | **O** | `Ignored` | Seen only on the Pix attempt of an invoice with no pinned payment methods; a card-only invoice authenticates on the hosted page and stays `open` |
+| `invoice.voided` | **O** | `PaymentCancelled` | Our cancel is a void; a void from the dashboard has the same meaning |
+| `invoice.marked_uncollectible` | **O** | `Ignored` | No Ikaro fact corresponds to it: write-off and overdue are Ikaro's own sweep, and the charge stays open until the sweep or a cancel acts; the log shows an operator's dashboard action |
+| `invoice.sent` | **O** | `Ignored` | It follows only `POST /v1/invoices/{id}/send`, which the adapter never calls: Ikaro delivers the link itself |
+| `invoice.deleted` | **O** | `Ignored` | Only a draft can be deleted, so the creation sequence did not finish; recovery lists the customer's invoices by `metadata.chargeId` and creates it again |
+| `invoice.overdue` | **NR-8** | `Ignored` if it ever arrives | Never delivered; overdue is Ikaro's due-date sweep |
+| `invoice.finalization_failed` | **NR-2** | `Ignored` if it ever arrives | Tax-only; deferred with the tax work |
+| `charge.succeeded` | **O** | `Ignored` | The paid signal is `invoice.paid`; the charge carries `invoice: null` |
+| `charge.refunded`, `refund.created`, `refund.updated` | **O** | `PaymentPartiallyRefunded` or `PaymentRefunded` | They describe the same refund; the processor resolves our invoice through the PaymentIntent and the re-read of the charge decides (§ 1 (items 5 and 17)) |
+| `refund.failed` | **NR-1** | `Ignored` | Never delivered |
+| `charge.dispute.created`, `charge.dispute.updated` | **O** | `PaymentDisputeOpened` | An open dispute never changes access |
+| `charge.dispute.closed` | **O** | `PaymentChargeback` when `lost`, nothing when `won` | § 1 (item 10) |
+
 
 
 ---
@@ -112,7 +136,7 @@ Carried from `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` § 2 (S
 | G1 | USD presentment to US cards from a BR account, the FX spread and fee, real payout timing | No real money in test mode |
 | G2 | The exact US card fees (international +2%, FX) so the list absorbs them | The account is not activated |
 | G3 | US tax: a US entity (Atlas) or another tax source, the accountant's nexus and registration decision, and what Stripe Tax returns for it | Stripe Tax is unavailable to a BR account (§ 1 (item 1)) |
-| G4 | Hosted-invoice page expiry and regeneration after the due date | Time cannot be advanced for a standalone invoice (§ 2 (rows 8 and 15)) |
+| G4 | Hosted-invoice page expiry and regeneration after the due date | A test clock moved an invoice 35 days and the page still did not expire (§ 2 (rows 8 and 15), NR-4) |
 | G5 | `refund.failed`, duplicate and out-of-order delivery, a live dispute through to funds movement | Not producible in test mode |
 | G6 | Webhook endpoint auto-disable after sustained failures, and whether it can be re-enabled by API | Needs days of failures against a real URL |
 | G7 | Activate the account (`charges_enabled`, `card_payments` capability) | The account is a fresh sandbox |
@@ -871,6 +895,135 @@ Test-mode excerpts, 2026-12-28, trimmed to the fields the adapter reads. Hosted 
     "v1"
    ]
   }
- ]
+ ],
+ "recovery: invoice search by metadata (eventually consistent)": {
+  "query": "metadata['chargeId']:'<our charge id>'",
+  "attempts": [
+   {
+    "seconds_after_the_invoice_was_created": 7,
+    "results": 0
+   },
+   {
+    "seconds_after_the_invoice_was_created": 10,
+    "results": 0
+   },
+   {
+    "seconds_after_the_invoice_was_created": 14,
+    "results": 0
+   },
+   {
+    "seconds_after_the_invoice_was_created": 117,
+    "results": 1
+   },
+   {
+    "seconds_after_the_invoice_was_created": 137,
+    "results": 1
+   }
+  ]
+ },
+ "recovery: list by customer and keyset pagination (limit, starting_after, has_more)": {
+  "GET /v1/invoices?customer=&limit=2": {
+   "returned": 2,
+   "has_more": true
+  },
+  "GET /v1/invoices?customer=&limit=2&starting_after=<last id of page 1>": {
+   "returned": 2,
+   "has_more": true
+  },
+  "GET /v1/invoices?customer=&limit=100": {
+   "returned": 8,
+   "has_more": false
+  },
+  "GET /v1/invoiceitems?invoice=&limit=1": {
+   "returned": 1,
+   "has_more": true
+  },
+  "GET /v1/invoices/{id}/lines?limit=1": {
+   "returned": 1,
+   "has_more": true
+  }
+ },
+ "events around POST /v1/invoices/{id}/send (one invoice, in delivery order)": {
+  "event types": [
+   "invoice.created",
+   "invoice.updated",
+   "invoice.updated",
+   "invoice.finalized",
+   "invoice.sent"
+  ],
+  "seconds from the finalize call to the send call": 3,
+  "invoice.sent event created (seconds after the send call)": -1,
+  "note": "no invoice.sent between finalize and send; the finalize call used auto_advance=false"
+ },
+ "test clock: a customer on a clock, a send_invoice invoice past its due date": {
+  "setup": "clock frozen at T; the customer attached to it; invoice usd, card only, days_until_due 1, finalized with auto_advance=false",
+  "advance by 3 days": {
+   "days": 3,
+   "invoice.status after": "open",
+   "events delivered for the invoice": [
+    "invoice.created",
+    "invoice.updated",
+    "invoice.updated",
+    "invoice.finalized"
+   ],
+   "invoice.overdue delivered": false
+  },
+  "advance by 35 days (a second invoice, no endpoint registered)": {
+   "days": 35,
+   "invoice.status after": "open",
+   "due_date was (days after finalize)": 1,
+   "hosted page rendered before and after the advance": "the invoice with \"Pay with card\"; no expired or overdue text; the URL value changed across the advance and both values rendered the same page"
+  }
+ },
+ "hosted invoice URL over one invoice's life (the values are never recorded: they carry a token)": {
+  "distinct values read": 5,
+  "read at": [
+   "the finalize response",
+   "the first read (open)",
+   "a read after the page was opened in a browser (open)",
+   "a read after payment (paid)",
+   "a read after the refunds (paid)"
+  ],
+  "reads taken within a minute of each other": "identical",
+  "every earlier value, opened in a browser after payment": "rendered the same invoice (US$ 68.00, paid)",
+  "a value changed with no browser interaction": "yes: the 35-day clock run (finalize response versus the read after the advance)"
+ },
+ "checkout session mode=setup (a way to save a card, input for M29)": {
+  "with payment_method_types": {
+   "http": 400,
+   "message": "The `payment_method_types` parameter is no longer supported when creating a Checkout Session. To limit this session to specific payment methods (for example, card only), use `allowed_payment_method_types`. To remove specific payment methods from your Dashboard"
+  },
+  "with allowed_payment_method_types: [\"card\"]": {
+   "http": 200,
+   "object": "checkout.session",
+   "mode": "setup",
+   "session status": "open",
+   "payment_method_types": [
+    "card"
+   ],
+   "currency": "usd",
+   "url": "omitted (carries a token)"
+  },
+  "billing portal session": {
+   "http": 200,
+   "object": "billing_portal.session",
+   "url": "omitted (carries a token)"
+  }
+ },
+ "account excerpt (GET /v1/account; id, email and URLs omitted)": {
+  "object": "account",
+  "type": "standard",
+  "country": "BR",
+  "default_currency": "brl",
+  "charges_enabled": false,
+  "payouts_enabled": false,
+  "details_submitted": true,
+  "capabilities": {
+   "boleto_payments": "inactive",
+   "card_payments": "inactive",
+   "pix_payments": "inactive",
+   "transfers": "inactive"
+  }
+ }
 }
 ```
