@@ -622,8 +622,11 @@ describe('FakeBillingProvider (the USD flavour)', () => {
     const brazil = setup().fake;
     const { fake: unitedStates } = usSetup();
     const { providerCustomerId } = await brazil.ensureCustomer('tenant-1', IDENTITY, null);
-    await brazil.createCharge(input(providerCustomerId));
+    const { providerChargeId } = await brazil.createCharge(input(providerCustomerId));
 
+    await expect(unitedStates.fetchChargeStatus(providerChargeId)).rejects.toMatchObject({
+      reason: 'NOT_FOUND',
+    });
     await expect(unitedStates.findChargeByReference('ref-1', providerCustomerId)).resolves.toEqual(
       [],
     );
