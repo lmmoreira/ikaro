@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -186,7 +186,10 @@ describe('PlatformPricesPage', () => {
     api.getOperatorPrices.mockReturnValue(new Promise(() => undefined));
     render();
 
-    expect(screen.getByTestId('prices-skeleton')).toBeInTheDocument();
+    const skeleton = screen.getByTestId('prices-skeleton');
+    expect(skeleton).toHaveAttribute('aria-busy', 'true');
+    expect(within(skeleton).getByText('Carregando...')).toHaveClass('sr-only');
+    expect(skeleton.querySelector('.animate-pulse')).not.toBeNull();
   });
 
   it('shows a retryable load error', async () => {
@@ -206,7 +209,13 @@ describe('PlatformPricesPage', () => {
     api.getOperatorPrices.mockResolvedValue({ countryCode: 'BR', currency: 'BRL', items: [] });
     render();
 
-    expect(await screen.findByTestId('prices-empty')).toHaveTextContent('Nenhum preço neste país.');
+    const empty = await screen.findByTestId('prices-empty');
+    expect(empty).toHaveTextContent('Nenhum preço neste país.');
+    expect(within(empty).getByText('Nenhum preço neste país.')).toHaveClass(
+      'text-sm',
+      'font-semibold',
+      'text-foreground',
+    );
   });
 
   it('speaks English in the English locale', async () => {

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { StaffServiceResponse } from '@ikaro/types';
 import { FloatingCreateButton } from '@/shared/components/ui/floating-create-button';
-import { ListCard, ListCardMessage, ListCardRows } from '@/shared/components/ui/list-card';
+import { ListCard, ListCardEmpty, ListCardRows } from '@/shared/components/ui/list-card';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { ServiceCard } from './ServiceCard';
@@ -71,7 +71,7 @@ export function ServiceListPage({
       </ListCardRows>
     );
   } else {
-    body = <ListCardMessage>{emptyMessage}</ListCardMessage>;
+    body = <ListCardEmpty title={emptyMessage} />;
   }
 
   return (

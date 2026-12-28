@@ -171,7 +171,21 @@ describe('ResourceListPage', () => {
     useResourcesMock.mockReturnValue({ data: { items: [] }, isLoading: false });
     renderWithIntl(<ResourceListPage />);
 
-    expect(screen.getByText('Nenhum recurso encontrado.')).toBeInTheDocument();
+    expect(screen.getByTestId('resource-list-empty')).toHaveTextContent(
+      'Nenhum recurso encontrado.',
+    );
+  });
+
+  it('shows the list skeleton, inside the card under the filters, while loading', () => {
+    useResourcesMock.mockReturnValue({ data: undefined, isLoading: true });
+    renderWithIntl(<ResourceListPage />);
+
+    const card = screen.getByTestId('resource-list-card');
+    expect(within(card).getByTestId('resource-list-skeleton')).toHaveAttribute('aria-busy', 'true');
+    expect(within(card).getByText('Carregando...')).toHaveClass('sr-only');
+    expect(within(card).getByTestId('resource-status-filters')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum recurso encontrado.')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('resource-list-empty')).not.toBeInTheDocument();
   });
 
   it('shows a distinct error state on fetch failure instead of the empty state', () => {

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { StaffListItem, StaffStatus } from '@ikaro/types';
 import { FloatingCreateButton } from '@/shared/components/ui/floating-create-button';
-import { ListCard, ListCardMessage, ListCardRows } from '@/shared/components/ui/list-card';
+import { ListCard, ListCardEmpty, ListCardRows } from '@/shared/components/ui/list-card';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { MemberRow } from './MemberRow';
@@ -108,7 +108,7 @@ export function TeamListPage({
             ))}
           </ListCardRows>
         ) : (
-          <ListCardMessage>{t('empty')}</ListCardMessage>
+          <ListCardEmpty title={t('empty')} />
         )}
       </ListCard>
 

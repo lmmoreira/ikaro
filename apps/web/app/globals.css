@@ -164,6 +164,15 @@
   }
 }
 
+/* A page with the fixed mobile action bar: the browser scrolls a control reached by keyboard to the edge
+   of the viewport, which is under the bar and the bottom nav. The padding keeps that control above
+   both. It moves no pixel: it only decides where a focus scroll stops. */
+@media (max-width: 1023.98px) {
+  html:has([data-mobile-action-bar]) {
+    scroll-padding-bottom: 14rem;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

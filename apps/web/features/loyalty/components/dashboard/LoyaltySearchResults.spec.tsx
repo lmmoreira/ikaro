@@ -34,15 +34,16 @@ describe('LoyaltySearchResults', () => {
         errorMessage={null}
         onRetry={vi.fn()}
         retryLabel="Tentar novamente"
+        loadingLabel="Carregando..."
         isRecent={false}
         pointsBadge={pointsBadge}
         t={fakeT}
       />,
     );
 
-    expect(
-      container.querySelectorAll('.animate-pulse, [class*="bg-gray-100"]').length,
-    ).toBeGreaterThan(0);
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
+    expect(screen.getByText('Carregando...')).toHaveClass('sr-only');
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
@@ -57,6 +58,7 @@ describe('LoyaltySearchResults', () => {
         errorMessage="Falha ao buscar"
         onRetry={onRetry}
         retryLabel="Tentar novamente"
+        loadingLabel="Carregando..."
         isRecent={false}
         pointsBadge={pointsBadge}
         t={fakeT}
@@ -85,6 +87,7 @@ describe('LoyaltySearchResults', () => {
         errorMessage={null}
         onRetry={vi.fn()}
         retryLabel="Tentar novamente"
+        loadingLabel="Carregando..."
         isRecent={false}
         pointsBadge={pointsBadge}
         t={fakeT}
@@ -107,6 +110,7 @@ describe('LoyaltySearchResults', () => {
         errorMessage={null}
         onRetry={vi.fn()}
         retryLabel="Tentar novamente"
+        loadingLabel="Carregando..."
         isRecent={false}
         pointsBadge={pointsBadge}
         t={fakeT}
@@ -128,6 +132,7 @@ describe('LoyaltySearchResults', () => {
         errorMessage={null}
         onRetry={vi.fn()}
         retryLabel="Tentar novamente"
+        loadingLabel="Carregando..."
         isRecent={false}
         pointsBadge={pointsBadge}
         t={fakeT}
@@ -148,6 +153,7 @@ describe('LoyaltySearchResults', () => {
         errorMessage={null}
         onRetry={vi.fn()}
         retryLabel="Tentar novamente"
+        loadingLabel="Carregando..."
         isRecent={false}
         pointsBadge={pointsBadge}
         t={fakeT}
@@ -157,7 +163,7 @@ describe('LoyaltySearchResults', () => {
     const circle = screen
       .getByText('noResultsTitle')
       .parentElement?.querySelector('svg')?.parentElement;
-    expect(circle).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(circle).toHaveClass('bg-muted', 'text-muted-foreground');
     expect(circle).not.toHaveClass('text-gray-400');
   });
 
@@ -170,6 +176,7 @@ describe('LoyaltySearchResults', () => {
         errorMessage={null}
         onRetry={vi.fn()}
         retryLabel="Tentar novamente"
+        loadingLabel="Carregando..."
         isRecent
         pointsBadge={pointsBadge}
         t={fakeT}
@@ -189,6 +196,7 @@ describe('LoyaltySearchResults', () => {
         errorMessage={null}
         onRetry={vi.fn()}
         retryLabel="Tentar novamente"
+        loadingLabel="Carregando..."
         isRecent={false}
         pointsBadge={pointsBadge}
         t={fakeT}

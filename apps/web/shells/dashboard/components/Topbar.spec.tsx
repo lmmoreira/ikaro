@@ -169,6 +169,16 @@ describe('Topbar', () => {
     expect(screen.getByRole('banner')).toHaveClass('h-[3.375rem]');
   });
 
+  it('keeps the back link at least 24 px high and the date in the readable muted colour (the browser checks fail both otherwise)', () => {
+    vi.mocked(usePathname).mockReturnValue('/dashboard/scheduling-exceptions/exc-1/reschedule');
+    render(<Topbar tenantName="Lavacar BH" userName="Ana" />);
+
+    expect(screen.getByTestId('topbar-back-button')).toHaveClass('min-h-6');
+    const date = screen.getByRole('banner').querySelector('.lg\\:inline');
+    expect(date).toHaveClass('text-muted-foreground');
+    expect(date).not.toHaveClass('text-gray-900/50');
+  });
+
   it('renders the tenant name on mobile', () => {
     render(<Topbar tenantName="Lavacar BH" userName="Ana Pereira" />);
 

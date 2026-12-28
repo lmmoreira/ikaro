@@ -184,7 +184,7 @@ export function LeadFormSearchPanel({
               className="h-10 pl-9"
             />
           </div>
-          <p className="text-xs text-gray-400">{t('basicModeHint')}</p>
+          <p className="text-xs text-muted-foreground">{t('basicModeHint')}</p>
         </div>
       ) : (
         <div className="space-y-1.5">
@@ -199,7 +199,7 @@ export function LeadFormSearchPanel({
             addRowLabel={t('advancedFiltersAddRow')}
             andLabel={t('advancedFiltersAndLabel')}
           />
-          <p className="text-xs text-gray-400">{t('advancedFiltersMaxHint')}</p>
+          <p className="text-xs text-muted-foreground">{t('advancedFiltersMaxHint')}</p>
         </div>
       )}
 

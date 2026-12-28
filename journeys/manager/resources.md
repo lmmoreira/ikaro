@@ -70,6 +70,9 @@ Folder: `manager/prototypes/resources/` — relocated from `docs/discovery/multi
 | `index.html` | Navigation hub | — | ✅ Criado |
 | `01-resources-list.html` | Lista de recursos, agrupada por tipo | CAND-41 | ✅ Criado (`ResourceListPage`) |
 | `02-criar-recurso.html` | Criar recurso — formulário (tipo STAFF/ROOM/EQUIPMENT com campos dinâmicos) | CAND-01 | ✅ Criado (`ResourceCreateForm`) |
+| `01b-resources-loading.html` | Lista — carregando (skeleton) | — | ✅ Criado (`ListCardSkeleton`) |
+| `01c-resources-empty.html` | Lista — nenhum recurso | — | ✅ Criado (`ListCardEmpty`) |
+| `01d-resources-load-error.html` | Lista — erro ao carregar, com "Tentar novamente" | — | ✅ Criado (`FeedbackMessage`) |
 | `02b-criar-recurso-erro.html` | Criar recurso — erro (staff já vinculado / sem horário) | CAND-01 A1/A2 | ✅ Criado (inline error state) |
 | `dev-notes.md` | Implementation handoff (routes, BFF contracts, form fields) | — | ✅ Criado |
 
