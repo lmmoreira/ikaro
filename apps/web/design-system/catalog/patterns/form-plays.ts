@@ -39,6 +39,31 @@ export function releaseFocus(): void {
   if (!hadTabIndex) body.removeAttribute('tabindex');
 }
 
+// Types a new name into the settings form, which turns it dirty.
+export async function typeTenantName(canvasElement: HTMLElement, name: string): Promise<void> {
+  const field = await within(canvasElement).findByLabelText('Nome do estabelecimento *');
+  await userEvent.clear(field);
+  await userEvent.type(field, name);
+  releaseFocus();
+}
+
+// Saves the settings form and waits for the pane to carry the outcome (or for the button to be
+// disabled while the request is still pending).
+export async function saveSettingsForm(
+  canvasElement: HTMLElement,
+  outcome: 'feedback' | 'pending',
+): Promise<void> {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByTestId('settings-submit-desktop'));
+  if (outcome === 'feedback') await canvas.findByTestId('form-feedback');
+  else
+    await waitFor(() => {
+      if (!(canvas.getByTestId('settings-submit-desktop') as HTMLButtonElement).disabled)
+        throw new Error('the settings form is not submitting');
+    });
+  releaseFocus();
+}
+
 // Renames the tenant in the settings form and saves, so the form reaches the outcome its stubbed
 // transport answers with.
 export async function renameTenantAndSave(canvasElement: HTMLElement, name: string): Promise<void> {

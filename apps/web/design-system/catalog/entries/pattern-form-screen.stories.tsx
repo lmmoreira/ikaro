@@ -1,14 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { ResourceCreateForm } from '@/features/booking/components/dashboard/resources/ResourceCreateForm';
 import { SettingsForm } from '@/features/platform/components/settings/SettingsForm';
-import { SettingsActionPane } from '@/features/platform/components/settings/SettingsFormActions';
 import { BffStub, type BffRoutes } from '../patterns/bff-stub';
 import { STAFF_OPTIONS, TENANT_SETTINGS } from '../patterns/fixtures';
 import {
   pickRoomType,
   renameTenantAndSave,
   saveResourceForm,
+  saveSettingsForm,
   typeResourceName,
+  typeTenantName,
 } from '../patterns/form-plays';
 import { TopbarFrame } from '../patterns/topbar-frame';
 import { entry } from './pattern-form-screen.entry';
@@ -77,65 +78,71 @@ export const CreateServerError: Story = {
   },
 };
 
-function SettingsPane({
-  dirty = false,
-  isSubmitting = false,
-  feedback = null,
-}: {
-  readonly dirty?: boolean;
-  readonly isSubmitting?: boolean;
-  readonly feedback?: Parameters<typeof SettingsActionPane>[0]['feedback'];
-}): React.JSX.Element {
-  return (
-    <form className="max-w-sm" onSubmit={(event) => event.preventDefault()}>
-      <p className="mb-3 text-sm text-muted-foreground">
-        The pane of a settings form: beside the form on desktop, the fixed bar on mobile.
-      </p>
-      <SettingsActionPane
-        isSubmitting={isSubmitting}
-        dirty={dirty}
-        onDiscard={() => undefined}
-        feedback={feedback}
-      />
-    </form>
-  );
-}
-
-export const SettingsClean: Story = { render: () => <SettingsPane /> };
-export const SettingsDirty: Story = { render: () => <SettingsPane dirty /> };
-export const SettingsSubmitting: Story = { render: () => <SettingsPane dirty isSubmitting /> };
-export const SettingsSaved: Story = {
-  render: () => (
-    <SettingsPane feedback={{ variant: 'success', title: 'Configura\u00e7\u00f5es salvas.' }} />
-  ),
+const SETTINGS_SAVED: BffRoutes = {
+  'PATCH /tenants/settings': { data: TENANT_SETTINGS },
+  'PATCH /tenants': { data: { name: 'Lava R\u00e1pido Norte' } },
 };
-// The settings were saved and the tenant rename was not: the real settings form says so in the pane
-// and carries the reason under the name, which keeps what was typed.
-export const SettingsPartialFailure: Story = {
-  parameters: { nextjs: { navigation: { pathname: '/dashboard/settings' } } },
-  render: () => (
-    <BffStub
-      routes={{
-        'PATCH /tenants/settings': { data: TENANT_SETTINGS },
-        'PATCH /tenants': { status: 404, data: { code: 'PLATFORM_TENANT_NOT_FOUND' } },
-      }}
-    >
+
+// The real settings form with the transport answering as the state needs.
+function SettingsScreen({ routes }: { readonly routes: BffRoutes }): React.JSX.Element {
+  return (
+    <BffStub routes={routes}>
       <TopbarFrame>
         <SettingsForm initial={TENANT_SETTINGS} />
       </TopbarFrame>
     </BffStub>
+  );
+}
+
+const SETTINGS_PARAMETERS = { nextjs: { navigation: { pathname: '/dashboard/settings' } } };
+
+export const SettingsClean: Story = {
+  parameters: SETTINGS_PARAMETERS,
+  render: () => <SettingsScreen routes={{}} />,
+};
+export const SettingsDirty: Story = {
+  parameters: SETTINGS_PARAMETERS,
+  render: () => <SettingsScreen routes={{}} />,
+  play: async ({ canvasElement }) => typeTenantName(canvasElement, 'Lava R\u00e1pido Norte'),
+};
+export const SettingsSubmitting: Story = {
+  parameters: SETTINGS_PARAMETERS,
+  render: () => <SettingsScreen routes={{ 'PATCH /tenants/settings': 'pending' }} />,
+  play: async ({ canvasElement }) => {
+    await typeTenantName(canvasElement, 'Lava R\u00e1pido Norte');
+    await saveSettingsForm(canvasElement, 'pending');
+  },
+};
+export const SettingsSaved: Story = {
+  parameters: SETTINGS_PARAMETERS,
+  render: () => <SettingsScreen routes={SETTINGS_SAVED} />,
+  play: async ({ canvasElement }) => {
+    await typeTenantName(canvasElement, 'Lava R\u00e1pido Norte');
+    await saveSettingsForm(canvasElement, 'feedback');
+  },
+};
+// The settings were saved and the tenant rename was not: the real settings form says so in the pane
+// and carries the reason under the name, which keeps what was typed.
+export const SettingsPartialFailure: Story = {
+  parameters: SETTINGS_PARAMETERS,
+  render: () => (
+    <SettingsScreen
+      routes={{
+        'PATCH /tenants/settings': { data: TENANT_SETTINGS },
+        'PATCH /tenants': { status: 404, data: { code: 'PLATFORM_TENANT_NOT_FOUND' } },
+      }}
+    />
   ),
   play: async ({ canvasElement }) => renameTenantAndSave(canvasElement, 'Lava R\u00e1pido Norte'),
 };
 
 export const SettingsError: Story = {
+  parameters: SETTINGS_PARAMETERS,
   render: () => (
-    <SettingsPane
-      dirty
-      feedback={{
-        variant: 'error',
-        title: 'N\u00e3o foi poss\u00edvel salvar as configura\u00e7\u00f5es.',
-      }}
-    />
+    <SettingsScreen routes={{ 'PATCH /tenants/settings': { status: 500, data: {} } }} />
   ),
+  play: async ({ canvasElement }) => {
+    await typeTenantName(canvasElement, 'Lava R\u00e1pido Norte');
+    await saveSettingsForm(canvasElement, 'feedback');
+  },
 };

@@ -90,6 +90,33 @@ const NAVIGATION_FILES = [
   'form-action-pane',
 ];
 
+// Resolves once the page has stopped changing for a moment: a pattern story's data arrives through
+// stubbed requests after the first paint, with no signal of its own to wait on.
+function untilQuiet(root: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    const observer = new MutationObserver(() => restart());
+    let quiet: ReturnType<typeof setTimeout>;
+    const limit = setTimeout(finish, 5000);
+    function finish(): void {
+      clearTimeout(quiet);
+      clearTimeout(limit);
+      observer.disconnect();
+      resolve();
+    }
+    function restart(): void {
+      clearTimeout(quiet);
+      quiet = setTimeout(finish, 200);
+    }
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+    restart();
+  });
+}
+
 describe('the component catalog', () => {
   afterEach(() => cleanup());
 
@@ -101,7 +128,13 @@ describe('the component catalog', () => {
   it.each(stories.map((story) => [story.id, story] as const))(
     '%s renders and passes axe (colour contrast is checked in the browser)',
     async (_id, story) => {
+      // A pattern state is reached by a play, and a list state once its stubbed data has arrived:
+      // axe checks the state the story names, not the first render.
+      const named = story.play !== undefined || story.id.startsWith('patterns-');
+      if (named) setPathname(story.pathname ?? '/');
       const { container } = render(<story.Story />);
+      if (story.play !== undefined) await story.play(container);
+      if (named) await untilQuiet(container.ownerDocument.body);
       expect(container.ownerDocument.body.textContent?.trim().length).toBeGreaterThan(0);
       expect(await axe(container.ownerDocument.body)).toHaveNoViolations();
     },
@@ -885,7 +918,7 @@ describe('the patterns (TD78 Story 11)', () => {
     it('shows a saved settings form as a status message in the pane', async () => {
       await show('patterns-form-screen--settings-saved');
       const pane = screen.getByTestId('action-pane-desktop');
-      expect(within(pane).getByRole('status')).toHaveTextContent('Configurações salvas.');
+      expect(within(pane).getByRole('status')).toHaveTextContent('Configurações salvas!');
     });
 
     it('says in the pane that the settings were saved and the rename was not, and keeps the typed name marked', async () => {
