@@ -44,6 +44,8 @@ const RADIX_LAYER_PROPERTIES = new Set([
   'display',
   'flex-direction',
   'overflow',
+  'overflow-x',
+  'overflow-y',
   'box-sizing',
   'max-height',
   'outline',
