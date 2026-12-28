@@ -54,7 +54,7 @@ export function DiscardRefusal({
 }: Readonly<DiscardRefusalProps>): React.JSX.Element {
   const t = useTranslations('dashboard.billing.discard');
   return (
-    <div className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0">
+    <div className="grid grid-cols-1 gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0">
       <Card data-testid="discard-refusal">
         <CardContent className="space-y-2 p-5 lg:p-6">
           <h2 className="text-sm font-semibold text-gray-900">{t('notAllowed.title')}</h2>

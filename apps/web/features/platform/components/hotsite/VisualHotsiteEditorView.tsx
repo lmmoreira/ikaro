@@ -186,7 +186,7 @@ export function VisualHotsiteEditorView({
         onPublish={onPublish}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
         <section
           aria-label={t('visual.previewLabel')}
           data-testid="visual-preview"

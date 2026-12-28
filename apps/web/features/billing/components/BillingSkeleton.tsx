@@ -16,7 +16,7 @@ export function BillingSkeleton(): React.JSX.Element {
           <div key={tab} className="h-8 w-24 animate-pulse rounded-md bg-gray-100" />
         ))}
       </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
           {[0, 1, 2].map((card) => (
             <div key={card} className="h-32 animate-pulse rounded-lg bg-gray-100" />

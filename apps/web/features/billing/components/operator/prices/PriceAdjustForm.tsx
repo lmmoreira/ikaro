@@ -79,7 +79,7 @@ export function PriceAdjustForm({
         event.preventDefault();
         onSubmit();
       }}
-      className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0"
+      className="grid grid-cols-1 gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0"
     >
       <Card>
         <CardContent className="space-y-4 p-5 lg:p-6">

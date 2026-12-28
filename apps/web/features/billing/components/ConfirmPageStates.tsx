@@ -8,7 +8,7 @@ export function ConfirmSkeleton({ testId }: Readonly<{ testId: string }>): React
   const t = useTranslations('dashboard.billing.page');
   return (
     <div
-      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]"
+      className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]"
       aria-busy="true"
       data-testid={testId}
     >

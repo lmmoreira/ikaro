@@ -72,7 +72,7 @@ export function PriceSchedulePreview({
 }: Readonly<PriceSchedulePreviewProps>): React.JSX.Element {
   const t = useTranslations('dashboard.platform.prices.schedule');
   return (
-    <div className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0">
+    <div className="grid grid-cols-1 gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0">
       <Card>
         <CardContent className="space-y-3 p-5 lg:p-6">
           <h2 className="text-sm font-semibold text-gray-900">{t('previewTitle')}</h2>
