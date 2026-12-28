@@ -245,6 +245,11 @@ function outcomeOf(event: NormalizedProviderEvent): string {
   return event.type === 'PaymentUnresolved' ? event.resolvesTo : event.type;
 }
 
+/** The provider's own names of the events that mean nothing to Ikaro (`invoice.finalized`, ...). */
+function ignoredNamesOf(events: readonly NormalizedProviderEvent[]): string[] {
+  return events.flatMap((event) => (event.type === 'Ignored' ? [event.providerEventName] : []));
+}
+
 /** The webhooks produced since the last drain, parsed, with the ones that mean nothing to Ikaro kept. */
 async function drainAllEvents(
   harness: BillingProviderContractHarness,
@@ -949,10 +954,13 @@ function registerInvoiceLifecycleCases(create: CreateHarness, add: AddCase): voi
     await scenario(harness, 'pay')(providerChargeId, harness.fixtures.paymentMethod);
     const atPayment = await drainAllEvents(harness);
 
+    // The invoice is finalized at creation and means nothing yet: named, so an empty delivery fails.
     expect(atCreation.every((event) => event.type === 'Ignored')).toBe(true);
+    expect(ignoredNamesOf(atCreation)).toContain('invoice.finalized');
+    // The invoice is paid once. The provider does not promise an order within one payment, so the
+    // repeats of that payment (the invoice's own succeeded event) are asserted present, not first or last.
     expect(atPayment.filter((event) => event.type === 'PaymentConfirmed')).toHaveLength(1);
-    // The repeats of the same payment (the charge, the invoice's own succeeded event) mean nothing more.
-    expect(atPayment.filter((event) => event.type === 'Ignored').length).toBeGreaterThan(0);
+    expect(ignoredNamesOf(atPayment)).toContain('invoice.payment_succeeded');
     expect(atPayment.every((event) => ['Ignored', 'PaymentConfirmed'].includes(event.type))).toBe(
       true,
     );
