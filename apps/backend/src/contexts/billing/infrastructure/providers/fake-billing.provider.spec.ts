@@ -379,6 +379,24 @@ describe('FakeBillingProvider', () => {
     });
   });
 
+  describe('refunding (the Brazilian flavour)', () => {
+    it('never runs out of partial refunds: an Asaas event carries no amount, so a partial is only a flag (as before M28)', async () => {
+      const { fake } = setup();
+      const id = await charge(fake);
+      fake.simulatePayment(id, 'CARD');
+
+      for (let refund = 0; refund < 8; refund += 1) {
+        expect(() => fake.simulateRefund(id, 'PARTIAL')).not.toThrow();
+      }
+
+      await expect(fake.fetchChargeStatus(id)).resolves.toMatchObject({
+        state: 'PARTIALLY_REFUNDED',
+      });
+      expect(() => fake.simulateRefund(id, 'FULL')).not.toThrow();
+      await expect(fake.fetchChargeStatus(id)).resolves.toMatchObject({ state: 'REFUNDED' });
+    });
+  });
+
   describe('cancelling', () => {
     it.each([
       ['paid', () => undefined],

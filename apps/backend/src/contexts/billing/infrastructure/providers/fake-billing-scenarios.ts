@@ -120,11 +120,14 @@ export abstract class FakeBillingScenarios {
     const refundMinor =
       kind === 'FULL'
         ? remaining
-        : Math.min(
-            Math.max(1, Math.floor(charge.amountMinor / PARTIAL_REFUND_DIVISOR)),
-            remaining - 1,
+        : Math.max(
+            0,
+            Math.min(
+              Math.max(1, Math.floor(charge.amountMinor / PARTIAL_REFUND_DIVISOR)),
+              remaining - 1,
+            ),
           );
-    if (refundMinor <= 0) {
+    if (refundMinor <= 0 && this.flavour.cumulativeRefunds) {
       throw new FakeScenarioNotApplicableError(
         `The fake cannot refund charge ${charge.id} partially: ${remaining} is left`,
       );

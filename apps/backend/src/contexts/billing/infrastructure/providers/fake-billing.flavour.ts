@@ -29,6 +29,12 @@ export interface FakeFlavour {
   readonly supportsAutoBilling: boolean;
   /** Whether a refund or dispute event names only the provider's payment id, so it has to be looked up. */
   readonly eventsNamePayment: boolean;
+  /**
+   * Whether the provider's refund events carry the cumulative amount refunded, so the fake keeps the sum
+   * and refuses a partial refund that would leave nothing (Stripe's `amount_refunded`). Asaas's events
+   * carry no amount: its fake never refuses a partial refund, as before M28.
+   */
+  readonly cumulativeRefunds: boolean;
   /** What a payer can pay with: every Asaas method, a card only on a Stripe invoice (§ 1 (item 4)). */
   readonly paymentMethods: readonly PaymentMethod[];
   createEmitter(clock: IClock): FakeWebhookEmitter;
@@ -48,6 +54,7 @@ export const BR_FAKE_FLAVOUR: FakeFlavour = {
   merchantProfileKey: MERCHANT_PROFILE_KEYS.BRL_FAKE,
   supportsAutoBilling: true,
   eventsNamePayment: false,
+  cumulativeRefunds: false,
   paymentMethods: ['PIX', 'BOLETO', 'CARD'],
   createEmitter: (clock) => new FakeAsaasWebhookEmitter(clock),
   assertCustomer: () => undefined,
@@ -67,6 +74,7 @@ export const US_FAKE_FLAVOUR: FakeFlavour = {
   merchantProfileKey: MERCHANT_PROFILE_KEYS.USD_FAKE,
   supportsAutoBilling: false,
   eventsNamePayment: true,
+  cumulativeRefunds: true,
   paymentMethods: ['CARD'],
   createEmitter: (clock) => new FakeStripeWebhookEmitter(clock),
   assertCustomer: (identity) => {
