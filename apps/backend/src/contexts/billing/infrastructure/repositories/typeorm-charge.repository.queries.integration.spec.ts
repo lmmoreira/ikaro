@@ -65,13 +65,22 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
   // the trial index), so a caller names the indexes the planner may use and every other
   // non-constraint index of those tables is dropped. The plan is made in a transaction that is
   // rolled back, and Postgres DDL is transactional.
+  // Constraint indexes survive that drop. Every job selector probes the subscriptions (the purge
+  // filter): on tiny statistics the planner drove such a join by reading the whole of
+  // `UQ_billing_charges_tenant_id`, at the cost of the named index. So plain index scans are off (a
+  // bitmap scan needs an index condition or a partial predicate, not a full index read) and so are
+  // nested loops (which would look one side up through a constraint index, a row at a time). The
+  // history page has no such join and passes its own setting.
   const explain = (
     query: SelectQueryBuilder<ChargeEntity>,
     only: OnlyIndexSpec | readonly OnlyIndexSpec[],
-    planner?: ExplainOptions['planner'],
+    planner: ExplainOptions['planner'] = { indexscan: 'off', nestloop: 'off' },
   ): Promise<ExplainedPlan> => {
     const [sql, parameters] = query.getQueryAndParameters();
-    return explainPlan(dataSource, sql, parameters, { onlyIndex: only, planner });
+    return explainPlan(dataSource, sql, parameters, {
+      onlyIndex: only,
+      planner,
+    });
   };
   const charges = (keep: string): OnlyIndexSpec => ({ table: 'billing.charges', keep });
 
@@ -445,6 +454,9 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
         await explain(
           buildPageQuery(manager, t.tenantId, { limit: 10, offset: 0 }),
           charges('IDX_billing_charges_history'),
+          // `UQ_billing_charges_tenant_id` serves the same `tenant_id` filter but none of the
+          // order, so it needs a full sort: with sorts off only the history index is left.
+          { sort: 'off' },
         ),
       ).toUseIndex('IDX_billing_charges_history');
       expect(
@@ -510,24 +522,14 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
       ).toUseIndex('IDX_billing_charges_paid_recent');
       // The trial index narrows the subscriptions, the charge's own unique index finds each one's
       // open charge: neither side is a scan of the whole table.
-      // On the statistics of a near-empty table (an autovacuum ANALYZE after other specs' rows,
-      // TD73) the subscription side costs the same through its tenant unique index and through the
-      // trial index, which no cost setting separates and a constraint index cannot be dropped. With
-      // plain index scans off only a bitmap scan can use an index condition, so the trial index is
-      // the one path that serves the `trial_ends_at` predicate. Both tables name their index: after
-      // 200 other charges were analysed a hash join read the subscriptions through
-      // `IDX_billing_subscriptions_status_past_due_since`, a competitor on the side of the join
-      // the old call did not touch. And with a few other charges analysed the planner drove the join
-      // from the charges and looked each subscription up through `UQ_billing_subscriptions_tenant`,
-      // a constraint index nothing can drop, so nested loops are off too: the subscriptions side is
-      // then left with the trial index and nothing else.
+      // Both tables name their index: a competitor on the subscriptions side ties the same way
+      // (`UQ_billing_subscriptions_tenant`, `IDX_billing_subscriptions_status_past_due_since`, TD73).
       const trialPlan = await explain(
         buildOpenTrialChargesQuery(chargeRepo, new Date('2030-01-01T00:00:00Z'), 10, after),
         [
           charges('UQ_billing_charges_period'),
           { table: 'billing.subscriptions', keep: 'IDX_billing_subscriptions_trial_ends_at' },
         ],
-        { indexscan: 'off', nestloop: 'off' },
       );
       expect(trialPlan).toUseIndex('IDX_billing_subscriptions_trial_ends_at');
       expect(trialPlan).toUseIndex('UQ_billing_charges_period');
