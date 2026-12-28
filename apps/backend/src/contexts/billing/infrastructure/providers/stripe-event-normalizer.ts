@@ -100,9 +100,9 @@ function disputeClosed(
 ): NormalizedProviderEvent {
   const status = dispute['status'];
   // Only a lost dispute reverses the payment; a won one leaves the charge as it was (§ 1 (item 10)).
-  return status === 'lost'
-    ? unresolved(base, 'PaymentChargeback', dispute, 'amount')
-    : ignored(base, `${eventName}:${typeof status === 'string' ? status : 'unknown'}`);
+  if (status === 'lost') return unresolved(base, 'PaymentChargeback', dispute, 'amount');
+  const statusName = typeof status === 'string' ? status : 'unknown';
+  return ignored(base, `${eventName}:${statusName}`);
 }
 
 /**

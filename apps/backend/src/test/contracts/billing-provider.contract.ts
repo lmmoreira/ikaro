@@ -64,6 +64,8 @@ export interface ContractScenarios {
   failPayment(providerChargeId: string): Promise<void>;
   /** A dispute is won: the charge stays paid and the provider sends a closing event. */
   winDispute(providerChargeId: string): Promise<void>;
+  /** The provider comes to hold a second charge under the charge's reference (two creation attempts that both landed). */
+  duplicateCharge(providerChargeId: string): Promise<void>;
 }
 
 /**
@@ -435,6 +437,30 @@ function registerChargeCases(create: CreateHarness, add: AddCase): void {
     },
   );
 
+  // TD64: two creation attempts that both landed leave two charges under one reference.
+  add(
+    'finds every charge that carries the reference, however many the provider holds',
+    async () => {
+      const harness = await create();
+      const providerCustomerId = await customerOf(harness);
+      const input = chargeInput(harness, providerCustomerId);
+      const first = await harness.provider.createCharge(input);
+
+      await scenario(harness, 'duplicateCharge')(first.providerChargeId);
+      const found = await harness.provider.findChargeByReference(
+        input.externalReference,
+        providerCustomerId,
+      );
+
+      expect(found).toHaveLength(2);
+      expect(new Set(found.map((charge) => charge.providerChargeId)).size).toBe(2);
+      expect(found.map((charge) => charge.providerChargeId)).toContain(first.providerChargeId);
+      expect(found.every((charge) => charge.externalReference === input.externalReference)).toBe(
+        true,
+      );
+    },
+  );
+
   add(
     'creates a charge with a return URL whether the provider accepts the callback or refuses it',
     async () => {
@@ -510,7 +536,8 @@ function registerWebhookCases(create: CreateHarness, add: AddCase): void {
         (candidate) =>
           harness.provider.parseWebhook(candidate.body, candidate.headers).type !== 'Ignored',
       )
-      .slice(-1)[0];
+      .at(-1);
+    if (!delivery) throw new Error('the payment produced no webhook that normalises to an event');
 
     const first = harness.provider.parseWebhook(delivery.body, delivery.headers);
     const again = harness.provider.parseWebhook(delivery.body, delivery.headers);
@@ -681,7 +708,7 @@ function registerDeliveryCases(create: CreateHarness, add: AddCase): void {
     // refund names (the charge or its payment) is the provider's.
     expect(events.map(outcomeOf)).toEqual([
       'PaymentRefunded',
-      ...Array<string>(paidEvents).fill('PaymentConfirmed'),
+      ...new Array<string>(paidEvents).fill('PaymentConfirmed'),
     ]);
   });
 
@@ -885,6 +912,13 @@ function registerPaymentKeyedCases(create: CreateHarness, add: AddCase): void {
     expect((await harness.provider.fetchChargeStatus(paid.providerChargeId)).state).toBe(
       'CHARGEBACK',
     );
+    // The dispute names no customer, so the payment lookup is how the charge is found: it answers
+    // with the customer the event lacked.
+    await expect(harness.provider.findChargeByPayment(opened.providerPaymentId)).resolves.toEqual({
+      providerChargeId: paid.providerChargeId,
+      chargeReference: paid.externalReference,
+      providerCustomerId: paid.providerCustomerId,
+    });
   });
 }
 

@@ -379,6 +379,30 @@ describe('FakeBillingProvider', () => {
     });
   });
 
+  describe('a duplicate charge (the TD64 case)', () => {
+    it('leaves two charges under one reference, each with an id of its own, while create stays idempotent', async () => {
+      const { fake } = setup();
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
+      const first = await fake.createCharge(input(providerCustomerId));
+
+      fake.simulateDuplicateCharge(first.providerChargeId);
+      const found = await fake.findChargeByReference('ref-1', providerCustomerId);
+
+      expect(found).toHaveLength(2);
+      expect(new Set(found.map((charge) => charge.providerChargeId)).size).toBe(2);
+      expect(found.map((charge) => charge.state)).toEqual(['PENDING', 'PENDING']);
+      await expect(fake.createCharge(input(providerCustomerId))).resolves.toMatchObject({
+        providerChargeId: first.providerChargeId,
+      });
+    });
+
+    it('refuses to duplicate a charge it never issued', () => {
+      const { fake } = setup();
+
+      expect(() => fake.simulateDuplicateCharge('pay_never_issued')).toThrow();
+    });
+  });
+
   describe('refunding (the Brazilian flavour)', () => {
     it('never runs out of partial refunds: an Asaas event carries no amount, so a partial is only a flag (as before M28)', async () => {
       const { fake } = setup();
@@ -617,6 +641,18 @@ describe('FakeBillingProvider (the USD flavour)', () => {
     await expect(brazil.createCharge(input('cus_of_the_usd_fake'))).rejects.toMatchObject({
       reason: 'NOT_FOUND',
     });
+  });
+
+  it('holds a duplicate charge as its own invoice with its own PaymentIntent', async () => {
+    const { fake } = usSetup();
+    const first = await usCharge(fake);
+
+    fake.simulateDuplicateCharge(first.providerChargeId);
+    const found = await fake.findChargeByReference('ref-1', first.providerCustomerId);
+
+    expect(found).toHaveLength(2);
+    expect(new Set(found.map((charge) => charge.providerChargeId)).size).toBe(2);
+    expect(found.every((charge) => charge.providerChargeId.startsWith('in_'))).toBe(true);
   });
 
   it('keeps the BRL fake accepting a customer with no email: only the USD flavour requires one', async () => {

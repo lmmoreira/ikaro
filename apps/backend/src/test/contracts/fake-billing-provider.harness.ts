@@ -126,6 +126,7 @@ export function fakeBillingHarness(
       customerIdentity: async (providerCustomerId) => fake.customerIdentityOf(providerCustomerId),
       failPayment: async (id) => fake.simulatePaymentFailure(id),
       winDispute: async (id) => fake.simulateDisputeWon(id),
+      duplicateCharge: async (id) => fake.simulateDuplicateCharge(id),
     },
   };
 }

@@ -86,6 +86,7 @@ export const CONTRACT_CASES: readonly ContractCaseRow[] = [
   live(
     'finds a charge by its external reference, with its status, and finds none for an unknown one',
   ),
+  fakeOnly('finds every charge that carries the reference, however many the provider holds'),
   live(
     'creates a charge with a return URL whether the provider accepts the callback or refuses it',
   ),

@@ -15,7 +15,7 @@ interface EventOptions {
 
 function event(type: string, object: Record<string, unknown>, options: EventOptions = {}): string {
   return JSON.stringify({
-    id: options.id ?? `evt_rec_${type.replace(/\./g, '_')}`,
+    id: options.id ?? `evt_rec_${type.replaceAll('.', '_')}`,
     object: 'event',
     api_version: STRIPE_RECORDED_API_VERSION,
     created: options.created ?? CREATED,

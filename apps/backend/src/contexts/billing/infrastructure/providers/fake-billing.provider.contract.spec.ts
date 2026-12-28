@@ -12,7 +12,21 @@ const NOW = new Date('2026-11-11T12:00:00.000Z');
 
 // Each fake flavour runs the whole suite its capabilities allow; the audit (`...contract.tagging.spec`)
 // proves that together they play every case and that no case is skipped except by a declared capability.
+// The Stripe-shaped capabilities the BRL fake does not have: its provider's events name the charge.
+const STRIPE_ONLY_CAPABILITIES = ['emailRequired', 'invoiceLifecycle', 'paymentKeyedEvents'];
+
 describe('FakeBillingProvider against the contract suite', () => {
+  // The BRL fake runs the suite as before the USD flavour existed: nothing Asaas does is narrowed
+  // (auto-billing, the R$ 5 minimum, location and due-date checks, the tax id, Pix and boleto).
+  it('keeps every capability the BRL fake had: only the Stripe-shaped ones are off', () => {
+    const off = Object.entries(BR_FAKE_CONTRACT_FLAVOUR.capabilities)
+      .filter(([, on]) => !on)
+      .map(([name]) => name)
+      .sort((a, b) => a.localeCompare(b));
+
+    expect(off).toEqual(STRIPE_ONLY_CAPABILITIES);
+  });
+
   runBillingProviderContract(
     'FakeBillingProvider (BRL_FAKE)',
     () => {

@@ -241,15 +241,41 @@ export class FakeBillingProvider extends FakeBillingScenarios implements Billing
       this.identityByCustomer.get(input.providerCustomerId),
       this.clock.now(),
     );
+    const charge = this.buildCharge({
+      customerId: input.providerCustomerId,
+      externalReference: input.externalReference,
+      amountMinor: input.lines.reduce((sum, line) => sum + line.amountMinor, 0),
+      dueDate: input.dueDate,
+    });
+    this.enqueue({ kind: 'CREATED' }, charge);
+    return charge;
+  }
+
+  /**
+   * A second charge under the same reference, as when two creation attempts with different
+   * idempotency keys both landed at the provider (the TD64 case): the reference lookup then answers
+   * with both, and the port's own create stays idempotent.
+   */
+  simulateDuplicateCharge(providerChargeId: string): void {
+    const original = this.chargeOrThrow(providerChargeId);
+    const duplicate = this.buildCharge({
+      customerId: original.customerId,
+      externalReference: original.externalReference,
+      amountMinor: original.amountMinor,
+      dueDate: original.dueDate,
+    });
+    this.enqueue({ kind: 'CREATED' }, duplicate);
+  }
+
+  private buildCharge(
+    fields: Pick<FakeCharge, 'customerId' | 'externalReference' | 'amountMinor' | 'dueDate'>,
+  ): FakeCharge {
     // A Stripe invoice (`in_`) and its PaymentIntent (`pi_`) are two ids; an Asaas payment is both.
     const id = this.newId(this.flavour.eventsNamePayment ? 'in' : 'pay');
     const charge: FakeCharge = {
       id,
       paymentId: this.flavour.eventsNamePayment ? this.newId('pi') : id,
-      customerId: input.providerCustomerId,
-      externalReference: input.externalReference,
-      amountMinor: input.lines.reduce((sum, line) => sum + line.amountMinor, 0),
-      dueDate: input.dueDate,
+      ...fields,
       paymentUrl: `${FAKE_PAYMENT_URL_BASE}/${id.replace(/^(pay|in)_/, '')}`,
       state: 'PENDING',
       paymentMethod: null,
@@ -258,7 +284,6 @@ export class FakeBillingProvider extends FakeBillingScenarios implements Billing
       refundedMinor: 0,
     };
     this.charges.set(id, charge);
-    this.enqueue({ kind: 'CREATED' }, charge);
     return charge;
   }
 }

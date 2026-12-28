@@ -101,8 +101,9 @@ export class FakeStripeWebhookEmitter implements FakeWebhookEmitter {
 
   /** A refund carries only its own amount: it cannot tell a partial refund from a full one. */
   private refundObject(charge: FakeCharge, refundMinor: number): JsonRecord {
+    const seed = `refund:${charge.id}:${charge.refundedMinor}`;
     return {
-      id: `re_${this.idPart(`refund:${charge.id}:${charge.refundedMinor}`)}`,
+      id: `re_${this.idPart(seed)}`,
       object: 'refund',
       charge: chargeIdOf(charge),
       payment_intent: charge.paymentId,
@@ -114,8 +115,9 @@ export class FakeStripeWebhookEmitter implements FakeWebhookEmitter {
 
   /** A dispute names the charge and the PaymentIntent, never the customer (§ 1 (item 5)). */
   private disputeObject(charge: FakeCharge, status: string): JsonRecord {
+    const seed = `dispute:${charge.id}`;
     return {
-      id: `du_${this.idPart(`dispute:${charge.id}`)}`,
+      id: `du_${this.idPart(seed)}`,
       object: 'dispute',
       status,
       amount: charge.amountMinor,
@@ -128,8 +130,9 @@ export class FakeStripeWebhookEmitter implements FakeWebhookEmitter {
 
   private deliver(eventName: string, object: JsonRecord): FakeWebhookDelivery {
     this.sequence += 1;
+    const seed = `event:${this.sequence}`;
     const body = {
-      id: `evt_${this.idPart(`event:${this.sequence}`)}`,
+      id: `evt_${this.idPart(seed)}`,
       object: 'event',
       type: eventName,
       api_version: FAKE_STRIPE_API_VERSION,
