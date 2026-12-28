@@ -60,7 +60,7 @@ graph TD
 
 ---
 
-### M28-S01 — Stripe test-mode probe and the Stripe provider doc **[GATE]**
+### M28-S01 — Stripe test-mode probe and the Stripe provider doc **[GATE]** ✅ Done
 
 **Agent:** `backend-ts`
 **Complexity:** M
