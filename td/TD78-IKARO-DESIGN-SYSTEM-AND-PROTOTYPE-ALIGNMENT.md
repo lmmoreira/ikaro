@@ -763,7 +763,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ### Story 12 — Catalog: shells
 **Agent:** frontend-ts
-**Complexity:** M
+**Complexity:** L (raised at discovery 2026-12-28 from M: five entries, a skip link on two shells, the More sheet rebuilt on `ui/dialog`, shared dialog motion)
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
 **Dependencies:** TD78-S11
 **Pattern:** composition of shells from catalogued patterns; documented context boundaries.
@@ -771,18 +771,48 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Description:** Catalog the three shells (dashboard with sidebar, topbar, bottom nav and sheet in `apps/web/shells/dashboard/`; customer account in `apps/web/features/customer/components/` (`CustomerShell`, `CustomerTopbar`, `CustomerBottomNav`, `CustomerTabNav`) per Story 3's decision on where it lives; hotsite in `apps/web/shells/hotsite/`) and the shared `ShellNavLink`, at desktop and mobile, including the platform "Somente Ikaro" section (a dashboard variant), with the chrome states prototypes need (active item, topbar status badge, drill-down page without bottom nav, floating create button). This is where the README Part 4 CSS gotchas (`.topbar-avatar`, `.topbar-brand`, `.week-nav`, bottom nav on drill-down pages) become shell behaviour documented once and generated, not rediscovered per prototype.
 
 **Prototype references:** `journeys/shared/dashboard-shell.html`, `customer-dashboard.html`, `hotsite.html`, `journeys/platform/prototypes/`.
-**New migration / i18n keys / env vars / feature flags:** none.
-**Files to create/modify:**
-- `apps/web/design-system/catalog/` shell entries; `apps/web/shells/`, `apps/web/features/customer/components/` and `apps/web/shared/components/ShellNavLink.tsx` files only where a defect is proven (or where Story 3 decided the customer shell moves).
+**New migration / i18n keys / env vars / feature flags:** one i18n key (`common.skipToContent`, both locales) and one for the More sheet's dialog name (`dashboard.nav.moreSheetTitle`, both locales; namespace verified at implementation); no migration, env var or flag.
+**Files to create/modify (locked at discovery, 2026-12-28):**
+- Create, catalog: `apps/web/design-system/catalog/entries/shell-{dashboard,customer-account,hotsite,nav-link,skip-link}.entry.ts` and `.stories.tsx` (title `Shells/<Name>`, no `htmlEquivalent`; each carries the freshness deviation: `catalog-coverage` does not scan shells, Story 20 owns that); `apps/web/design-system/catalog/browser/shells.pw.ts`; `apps/web/design-system/shells/hotsite-frame.tsx` (pure TSX: hotsite root + auth bar + footer + fixtures, no Vitest or RTL import).
+- Modify, catalog: `catalog-entry.ts` (`shell: { context, partials }`, `missingEntryFields`), `catalog-entry.spec.ts`, `catalog.spec.tsx`, `browser/hotsite.pw.ts` and `browser/hotsite-isolation.ts` (select the hotsite shell stories though the entry has no `htmlEquivalent`, assert the four ids), `browser/catalog.pw.ts` (only for a proven reviewed deviation), `entries/foundation-layering.entry.ts` and `entries/foundation-motion.entry.ts` (new stacking and motion), `entries/dialog-family.entry.ts` and its stories (motion).
+- Modify, generator: `design-system/shells/variants.ts` (one fixed drill-down variant per `BottomNav` family, from one table), `render-shells.tsx` (use `hotsite-frame.tsx`; capture the open sheet's portal output for `sheet=open`), `shells.spec.tsx` (partition by variant kind), `pages/expand-shells.spec.ts` (exact-attrs expansion, unknown route throws), `design-system/README.md`; regenerate `design-system/shells/**` and `shells.manifest.json` (hotsite partials must stay identical to the pre-change `git diff`, additions and deletions included).
+- Modify, production: create `apps/web/shared/components/SkipLink.tsx` + `.spec.tsx`; `shells/dashboard/components/DashboardShell.tsx` (+ `.spec.tsx`) and `features/customer/components/CustomerShell.tsx` (+ `.spec.tsx`): skip link first, `main` gets `id="main-content"`, the customer `main` also `tabIndex={-1}`; `shells/dashboard/components/MoreSheet.tsx` rebuilt on `ui/dialog` (+ `MoreSheet.spec.tsx`, `BottomNav.spec.tsx`, `BottomNav.tsx` only if its trigger changes); `shared/components/ui/dialog.tsx` and `ui/alert-dialog.tsx` (+ specs): shared enter/exit motion, off under reduced motion; `app/globals.css` (keyframes and `--animate-*` tokens, if `hotsite-token-isolation.spec.ts` stays green); `packages/i18n/locales/{pt-BR,en}/web.json`.
+- Modify, docs: `docs/DESIGN_SYSTEM.md` (§11 bypass-blocks item, §14 open items, §15 Shells paragraph, the Part 4 disposition table), `td/TD78-…md` Stories 13 and 15 (carry-forward line).
+- Modify, E2E: `apps/web/e2e/resources-manage.spec.ts` (keyboard skip-link step; the sheet's closed-state assertions become the unmounted lifecycle; keep the guarded-navigation handoff) and `apps/web/e2e/my-account-bookings.spec.ts` (customer skip-link step).
+- Verify-only: `journeys/README.md` (Stories 16 and 17 own it), `shells/hotsite/**`, `shared/components/hotsite/**` (must not change), `ShellNavLink.tsx`.
 
 **Acceptance criteria — product:**
 - [ ] Each shell has desktop and mobile entries with its states and the context it belongs to.
-- [ ] Each README Part 4 CSS gotcha is either absorbed into a generated shell behaviour or explicitly marked obsolete.
+- [ ] Each README Part 4 CSS gotcha is either absorbed into a generated shell behaviour or explicitly marked obsolete (table in `docs/DESIGN_SYSTEM.md`).
+- [ ] A keyboard user reaches a "skip to content" link first on the dashboard and customer shells and lands in the page content; the hotsite is unchanged, its missing link recorded as a deviation and open item.
+- [ ] The More sheet closes on Escape, takes focus when it opens, gives it back to "Mais" and blocks the page behind it; every sheet and dialog opens and closes with the same motion, none under reduced motion.
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] Shell smoke + axe (landmarks, skip link, focus order) at both breakpoints; specs for any modified shell.
-- E2E: none unless production behaviour changes.
-- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+  - [ ] `catalog-entry.spec.ts`: the five `Shells/` entries are pinned; each `shell.context` is one of dashboard, customer-account, hotsite or shared, `shell.partials` names existing folders, none has `htmlEquivalent`, an empty `shell` field is reported by `missingEntryFields`.
+  - [ ] `catalog.spec.tsx`: every `Shells/` story renders in jsdom from the real components and has no generated HTML folder.
+  - [ ] `SkipLink.spec.tsx`: href `#main-content`, text in both locales; `DashboardShell.spec.tsx` and `CustomerShell.spec.tsx`: the skip link is the first focusable element and `main` carries the id (customer also `tabIndex -1`).
+  - [ ] `shells.spec.tsx`: top-level, sheet-open and drill-down variants asserted separately; every dashboard and customer variant starts with the skip link; no hotsite variant has one; each drill-down family has no `nav.fixed`, and a back link only where the bare shell resolves one (team detail and loyalty detail get their provider state in the fixture); the `sheet=open` variants contain the real dialog, overlay and items and exactly one slot, with no stale `aria-hidden` on the page.
+  - [ ] `expand-shells.spec.ts`: a directive with the exact drill-down attrs expands with its slot; an unknown route throws and lists the known ones.
+  - [ ] `MoreSheet.spec.tsx`: dialog role with a localized name, Escape and backdrop close, focus enters and returns to "Mais", items, lock marks and disabled entries as before, `more-sheet-panel` kept, content absent when closed; `ui/dialog` and `ui/alert-dialog` specs: enter and exit classes, none under reduced motion.
+- Integration: none (no backend).
+- Tenant isolation: not applicable (no tenant data); the hotsite token isolation is the browser check below.
+- Browser (`pnpm design-system:catalog:check`):
+  - [ ] `shells.pw.ts`: at 1280 the sidebar and its identity footer are visible, the bottom nav and the topbar avatar are not; at 390 the reverse; the drill-down story has no bottom nav; the floating create button sits above the bottom nav at 390 and is not visible at 1280; the week navigation shows its month row; the customer shell shows its tab nav from 1024 and its bottom nav below, brand visible on desktop.
+  - [ ] `shells.pw.ts`: first Tab reveals the skip link above the sticky topbar, Enter moves focus into `main`, the next Tab continues inside it, at 390 and 1280, in both shells; the link is hidden again when blurred and is at least 24 px.
+  - [ ] `shells.pw.ts`: axe on the dashboard and customer shell stories with `landmark-one-main`, `page-has-heading-one` and `region` enabled, at both viewports.
+  - [ ] `shells.pw.ts`: the More sheet at 390: name, focus entry, Tab and Shift+Tab stay inside, Escape and backdrop close, focus returns to "Mais"; at 1280 the button is not visible; open and close run with an animation, and none under `prefers-reduced-motion`.
+  - [ ] `hotsite.pw.ts`: the four hotsite shell story ids are in the swept set, the poison sweep passes and its negative control still fails on a dashboard token.
+  - [ ] A before/after comparison of the More sheet (closed and open, 390 and 1280) and of the booking action sheet and one centred dialog recorded in the PR, with the intended motion change named.
+- E2E: the existing `resources-manage.spec.ts` (dashboard, mobile sheet path included) and `my-account-bookings.spec.ts` (customer) gain a keyboard skip-link step and keep their other assertions; run both locally (`pnpm infra:e2e`) before the PR.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean; `pnpm design-system:shells:check` clean with the hotsite partials identical to the pre-change diff.
+
+**Resolved during story-discovery (2026-12-28):**
+- **Pattern:** plain composition of the real shell components inside Storybook stories (the Story 11 pattern entries) — force: the catalog must show real chrome states without a copy that drifts; no new abstraction (a shared bottom-sheet is promoted at its third use, `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model).
+- **Decisions:** 1. Skip link → added to the dashboard and customer shells, hotsite left out as a documented deviation and open item (decided by: user; reviewer verified WCAG 2.4.1 is met by landmarks but a skip link is the keyboard-user practice). 2. Typed `shell: { context, partials }` field on `CatalogEntry` (user). 3. Mapping generated nav hrefs to prototype entry pages deferred to Stories 13 to 15, the `#` gotcha marked obsolete as a hand-copy defect; carry-forward lines added to Stories 13 and 15 (user). 4. Drill-down partials are fixed fixture variants, one per `BottomNav` family from a single table (user chose fixed fixtures; per-family author, reviewer-accepted). 5. One pure shared hotsite frame for generator and story (reviewer-accepted). 6. The More sheet is rebuilt on `ui/dialog` with `BookingActionSheetShell`'s recipe, controlled state and the opener-focus-return hook, a visually hidden localized title, `more-sheet-panel` kept (user). 7. Dialog motion: one reduced-motion-aware enter and exit in `ui/dialog` and `ui/alert-dialog` for every dialog and sheet, chosen as the best long-term design over matching the instant booking sheets (user). 8. `catalog-coverage` is not extended to shells; Story 20 owns it (author; reviewer agreed). 9. E2E is a keyboard step in the two existing specs, no new standalone test (reviewer-accepted).
+- **Design review:** shell entries → plain stories on real components, second adapter n/a; skip link → `shared/components/SkipLink.tsx` used by two shells, next change (hotsite) is one line; More sheet → `ui/dialog` + controlled state; dialog motion → keyframes in `globals.css`, next change is a new dialog variant needing no motion code. Not a hot path.
+- **Out of scope / Non-goals:** a hotsite skip link; mapping nav hrefs to prototype pages (Stories 13 to 15); extending `catalog-coverage` to shells (Story 20); promoting a shared bottom-sheet primitive; any change under `shells/hotsite` or `shared/components/hotsite`.
+- **Independent review:** Codex, 3 rounds (round 3 on the More sheet rebuild), final `VERDICT: CHANGES_REQUESTED` on the delta, all 16 Important findings (7, 4 and 5 per round) accepted and applied, 0 rejected; the 3 rounds exceed the usual 2 because round 3 reviewed a design the user changed after round 2.
+- **Not verified:** that Tailwind v4 `@theme` keyframes drive Radix `Presence` exit in this app; that new `--animate-*` tokens keep `hotsite-token-isolation.spec.ts` green; that the two stacked dialogs (sheet then unsaved-changes) hand focus over cleanly; that `InformationCompletionPrompt` is not a third bottom-sheet; whether `ui/dialog` consumers' specs rely on instant unmount.
 
 ---
 
@@ -794,6 +824,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; `journeys/README.md`; `docs/STORY_SCHEMA.md`; Story 1 inventory format.
 **Dependencies:** TD78-S04, TD78-S11
 **Pattern:** single machine-readable source generating human views.
+**Carried from Story 12 (discovery 2026-12-28):** the generated shell partials link to production routes (`/dashboard/bookings`), not to prototype pages; mapping each generated nav href to its journey's prototype entry page (the old `#`/self-loop gotcha, `journeys/README.md` Part 4) is a manifest field this story defines (each journey's entry page) so the expansion step can rewrite hrefs.
 
 **Description:** Define a small manifest per journey (location decided in Story 3: next to the journey `.md` in `journeys/<actor>/`) recording: journey id, actor, design context, lifecycle state, UCs, story ids, prototype location (legacy `journeys/` path or `prototypes/` path), and per screen: file, state name (catalog pattern state), component and path, EXISTS/GAP, notes. A generator builds the prototype `index.html` hub, the README index table and the journey's pages table from it, so status is written once. Pilot on two journeys (one shipped, one planned, chosen from Story 1) without editing their screen HTML.
 
@@ -843,6 +874,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; Stories 11–12 patterns and shells; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
 **Dependencies:** TD78-S02, TD78-S12, TD78-S13
 **Pattern:** composition of real components with fixtures, exported to static review output.
+**Carried from Story 12 (discovery 2026-12-28):** the generated shell partials link to production routes (`/dashboard/bookings`), not to prototype pages; mapping each generated nav href to its journey's prototype entry page (the old `#`/self-loop gotcha, `journeys/README.md` Part 4) is applied by the authoring path's expansion step using the Story 13 manifest.
 
 **Description:** Implement the tier (b) path exactly as Story 2's record decides: a prototype screen written as TSX that composes catalogued components and shells with fixture data, with a provider wrapper (locale, tenant, router stubs) and a static export so reviewers without a dev server can open it. Pilot on one **planned** journey chosen from Story 1, covering its happy path and the unhappy-path states from the pattern catalog, with the manifest (Story 13) mapping each screen. **If Story 2 recorded that tier (b) is not viable, this story instead delivers the documented HTML-against-generated-CSS authoring path (partials, generated classes, a screen template) and the pilot uses that; the story states which branch was taken.** Missing components surface as explicit `GAP` entries, never look-alikes.
 
