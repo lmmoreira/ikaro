@@ -152,7 +152,7 @@ function ActionForm({ account, action, actorName }: Readonly<FormProps>): React.
     <form
       onSubmit={(event) => void onSubmit(event)}
       noValidate
-      className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0"
+      className="grid grid-cols-1 gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0"
     >
       <Card>
         <CardContent className="space-y-4 p-5 lg:p-6">
@@ -242,7 +242,7 @@ function Skeleton(): React.JSX.Element {
     <div
       aria-busy="true"
       data-testid="account-action-skeleton"
-      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]"
+      className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]"
     >
       <div className="h-72 animate-pulse rounded-lg bg-gray-100" />
       <div className="hidden h-32 animate-pulse rounded-lg bg-gray-100 lg:block" />

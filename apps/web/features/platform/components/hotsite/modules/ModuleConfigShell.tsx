@@ -38,7 +38,7 @@ export function ModuleConfigShell({
 
   return (
     <div className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Card>
           <CardContent className="p-5 lg:p-6">
             <p className="mb-4 text-sm text-gray-500" data-testid="module-config-draft-note">

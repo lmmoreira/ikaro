@@ -29,7 +29,7 @@ export function NewBookingStepLayout({
   const t = useTranslations('dashboard.newBooking.actions');
 
   return (
-    <div className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-0">
+    <div className="grid grid-cols-1 gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-0">
       <div className="min-w-0 space-y-4">{children}</div>
       <ActionPane
         desktopTop={summary}

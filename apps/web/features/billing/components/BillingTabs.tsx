@@ -84,7 +84,7 @@ export function BillingTabs({ summary, talkToUsHref }: BillingTabsProps): React.
         ) : (
           <div
             className={cn(
-              'grid gap-6',
+              'grid grid-cols-1 gap-6',
               hasPane && 'lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start',
             )}
           >
