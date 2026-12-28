@@ -19,7 +19,7 @@ Billing resolves a US tenant to `USD_FAKE` locally and `USD_STRIPE_LIVE` in prod
 3. **Tax: tax-agnostic adapter.** Every charge is created with `automatic_tax` and the catalog `taxBehavior = EXCLUSIVE` (already read by the provider since M26-S23); the adapter stores whatever breakdown Stripe returns. With no tax registrations Stripe returns zero tax, so launch works either way; the accountant's decision only turns registrations on in the Stripe dashboard, plus any display change.
 4. **Scope: everything ships to staging against Stripe test mode** (`USD_STRIPE_TEST`), including US signup. Production opening is separate: no feature flag (production does not exist yet, decision 9).
 5. **Probe first.** M28's first story opens a Stripe **test-mode** account (owner: the founder), observes, and writes `docs/STRIPE_PROVIDER.md` (labels V / O / I, same shape as `docs/ASAAS_PROVIDER.md`) **before** the contract suite or the adapter. M26-S37 learned the opposite order the hard way.
-6. **`invoice.finalization_failed` holds the charge as "address required"** (reuse the existing held-for-identity state, `ADDRESS_REQUIRED`): the charge stays unissued, the manager is asked to fix the billing address, and the next issue-job run retries. No new charge status.
+6. **`invoice.finalization_failed` leaves the charge unissued and asks for the billing address**: the manager is asked to fix the address (the existing error `BILLING_ADDRESS_REQUIRED`, `billing-domain.error.ts:345`, which today describes a recovery charge "held until the tax id and the address are saved"), and the next issue-job run retries. **Correction (docs audit, 2026-12-28):** `ADDRESS_REQUIRED` is an error code, not a charge state; no "held" status exists (`ChargeStatus` is `PENDING | PAID | OVERDUE | FAILED | CANCELED | REFUNDED | CHARGEBACK`, `ChargeProviderCreationStatus` is `PENDING | READY | FAILED`, `charge.types.ts:15,24`). The intent (no new charge status) stands; **how the hold is stored is decided at the story discovery of the adapter story** after reading how the recovery-charge hold works today.
 7. **USD prices already exist.** M25-S04's `SeedFeaturePrices` inserts the US list (the BR amounts + 40%, the owner's call) in every environment. M28 seeds nothing; real fees may change it later through the operator price route (UC-112, with its notice rule).
 8. **Order of work** (from the M26 hand-off): probe → contract suite extended first (signature verification inside `parseWebhook`, the `automatic_tax` breakdown, finalized-invoice event sequences) → Stripe-faithful `USD_FAKE` → `StripeBillingProvider` (append its path to `externalSideEffectPorts`) → `USD_STRIPE_TEST` run weekly against test mode → revisit `PaymentChargeback` / `NormalizedChargeStatus` → remove each key from `KEYS_WITHOUT_ADAPTER_YET` as its adapter registers, leaving the allow-list empty.
 9. **Production is synchronised later.** Production stories (live secret, live webhook, opening US signup there) are written when production activation is scheduled, the way M26-S39 is. **Production-gate item (recorded, not solved here):** adding `'US'` to `SIGNUP_SUPPORTED_COUNTRIES` in the shared constant would open US signup in production too; before production activation, either `USD_STRIPE_LIVE` is wired or a US trial is created that nobody can pay (its charges skip-and-log). The production-activation story must verify this.
@@ -34,7 +34,7 @@ No new domain event. Webhooks map to the existing normalized events: `invoice.pa
 `createCharge` (Stripe Invoice with our line items, `tax_code` `txcd_10103001` SaaS business use, `automatic_tax.enabled`, `send_invoice`) returns `CreatedProviderCharge` with `tax.lines` filled (the field exists and is always empty today). `Charge` (existing aggregate) gains the tax lines; no new aggregate. `Tenant` and `Subscription` are untouched.
 
 ### Cross-context
-None: the change stays inside Billing behind the port. (`resolveMerchantProfileKey('staging','US')` must return `USD_STRIPE_TEST`; check at story discovery, the M26 note only lists the local and production values.)
+None: the change stays inside Billing behind the port. (`resolveMerchantProfileKey('staging','US')` returns `USD_STRIPE_TEST`: verified by the docs audit of 2026-12-28 at `merchant-profile-key.ts:36-46` (local `USD_FAKE`, staging `USD_STRIPE_TEST`, production `USD_STRIPE_LIVE`); the M26 note only lists the local and production values.)
 
 ### Read models
 The manager billing page renders the US shape: four tabs (no "Cobrança automática"), tax-exclusive labels ("+ imposto calculado na cobrança"), the tax lines of an invoice. One existing read; no second endpoint (CLAUDE.md §8).
@@ -46,7 +46,7 @@ The manager billing page renders the US shape: four tabs (no "Cobrança automát
 ### CAND-01 — Issue a USD charge through Stripe
 - **Actor:** system (issue-charges job); also a manager "pay now". **Preconditions:** subscription on `USD_STRIPE_*`, identity billable (US address with a 5-digit ZIP; tax id optional per `CountrySpec`).
 - **Main flow:** `ensureCustomer` (create or update the Stripe customer with the full address) → `createCharge` creates a Stripe Invoice with our lines, `automatic_tax`, `send_invoice`, our charge id as the idempotency key and in `metadata` → finalize → returns `providerChargeId`, `hosted_invoice_url`, the total and the tax breakdown → the use case stores the charge and its tax lines.
-- **Alternatives:** A1 customer location unusable (`invoice.finalization_failed`, or a create-time `customer_tax_location_invalid`) → the charge is held as `ADDRESS_REQUIRED` (decision 6). A2 retry after a timeout → same idempotency key returns the same invoice; `findChargeByReference` finds one whose answer was lost. A3 Stripe unavailable → `ProviderRequestError`, the job skips and retries next run. A4 zero tax (no registrations) → empty tax lines, total = subtotal. A5 duplicate customer race → the stored `providerCustomerId` is passed in (`knownProviderCustomerId`), as the Asaas adapter does.
+- **Alternatives:** A1 customer location unusable (`invoice.finalization_failed`, or a create-time `customer_tax_location_invalid`) → the charge stays unissued and the manager is asked for the billing address (decision 6; how the hold is stored is open until that story's discovery). A2 retry after a timeout → same idempotency key returns the same invoice; `findChargeByReference` finds one whose answer was lost. A3 Stripe unavailable → `ProviderRequestError`, the job skips and retries next run. A4 zero tax (no registrations) → empty tax lines, total = subtotal. A5 duplicate customer race → the stored `providerCustomerId` is passed in (`knownProviderCustomerId`), as the Asaas adapter does.
 - **Events:** the existing charge-issued flow; nothing new.
 
 ### CAND-02 — Ingest a Stripe webhook
@@ -92,7 +92,7 @@ The manager billing page renders the US shape: four tabs (no "Cobrança automát
 
 ## 6. Prototype
 
-**No new prototype.** `journeys/manager/prototypes/billing/` already draws the US shape (four tabs, tax label; `dev-notes.md`, `docs/API_CONTRACTS.md` § Billing — Manager API). Gap to check at promotion with `/prototype`: whether the guest signup prototype (`journeys/guest/prototypes/ikaro-trial/`) and the identity form draw the US variants (state, ZIP, EIN). The discovery does not write `journeys/`.
+**No new prototype.** `journeys/manager/prototypes/billing/` already draws the US shape (four tabs, tax label; `dev-notes.md`, `docs/API_CONTRACTS.md` § Billing — Manager API). The guest signup prototype already has US screens (`journeys/guest/prototypes/ikaro-trial/02b-ikaro-trial-details-us.html`, `04g-signup-us-selected.html`; docs audit 2026-12-28). Gap left to check at promotion with `/prototype`: whether those screens and the identity form draw the state, ZIP and EIN fields. The discovery does not write `journeys/`.
 
 ## 7. Non-Goals
 
@@ -112,7 +112,7 @@ The manager billing page renders the US shape: four tabs (no "Cobrança automát
 4. **Production gate (decision 9)** — owner: whoever writes the production-activation story; must verify no US signup in production without `USD_STRIPE_LIVE`.
 5. **Invoice finalization behaviour with no registrations**, test clocks on standalone invoices, hosted-page expiry, the webhook-disable semantics — the probe story.
 6. **Economic nexus monitoring** (most states about US$ 100,000 or 200 transactions in 12 months, S10) — accountant, after launch; not a build item.
-7. **`resolveMerchantProfileKey('staging','US')`** returns `USD_STRIPE_TEST` — confirm at story discovery.
+7. **`resolveMerchantProfileKey('staging','US')`** returns `USD_STRIPE_TEST` — **verified 2026-12-28** (`merchant-profile-key.ts:40-42`); nothing left to confirm.
 8. **Raw-body forwarding in the BFF** for the signature check — verify at story discovery that no body parser touches it first.
 
 ## 9. Historical questions and decisions
