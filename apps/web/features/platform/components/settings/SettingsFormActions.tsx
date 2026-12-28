@@ -57,12 +57,12 @@ export function SettingsActionPane({
         </div>
       }
       mobileActions={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             variant="outline"
             data-testid="settings-discard-mobile"
-            className="flex-1"
+            className="min-w-40 flex-1"
             disabled={actionsDisabled}
             onClick={onDiscard}
           >
@@ -71,7 +71,7 @@ export function SettingsActionPane({
           <Button
             type="submit"
             data-testid="settings-submit-mobile"
-            className="flex-1"
+            className="min-w-40 flex-1"
             disabled={actionsDisabled}
           >
             {submitLabel}

@@ -158,7 +158,7 @@ export function RecurringScheduleApprovalDetail({
     <div className="space-y-4 pb-28 lg:space-y-6 lg:pb-0" data-testid="recurring-approval-page">
       <RecurringTopbarBadge status={schedule.status} />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
           <RecurringApprovalBanner
             outcome={shownOutcome}

@@ -86,7 +86,10 @@ export function CustomerChooserStep({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]" data-testid="customer-chooser">
+    <div
+      className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]"
+      data-testid="customer-chooser"
+    >
       <div className="space-y-4">
         <div>
           <h2 className="text-xl font-bold text-gray-900">{t('heading')}</h2>

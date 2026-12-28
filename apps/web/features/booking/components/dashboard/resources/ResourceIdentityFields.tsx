@@ -61,7 +61,7 @@ export function ResourceIdentityFields({
       {showTypePicker && (
         <div>
           <Label>{t('typeLabel')}</Label>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[24rem]:grid-cols-3">
             {EDITABLE_TYPES.map((option) => (
               <ChoiceCard
                 key={option}
@@ -69,7 +69,7 @@ export function ResourceIdentityFields({
                 data-type={option}
                 onClick={() => onTypeChange(option)}
                 selected={type === option}
-                className="p-3.5 text-center text-sm font-semibold"
+                className="px-2 py-3.5 text-center text-sm font-semibold sm:px-3.5"
               >
                 {t(TYPE_CARD_LABEL_KEY[option])}
               </ChoiceCard>

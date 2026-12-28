@@ -59,6 +59,11 @@ describe('ActionPane', () => {
     expect(screen.queryByTestId('form-feedback-mobile')).not.toBeInTheDocument();
   });
 
+  it('marks the mobile bar so the stylesheet keeps a keyboard-focused control above it', () => {
+    render(<ActionPane actions={<button type="button">Salvar</button>} />);
+    expect(screen.getByTestId('action-pane-mobile')).toHaveAttribute('data-mobile-action-bar');
+  });
+
   it('puts the mobile bar at the bottom by default and honours a caller offset', () => {
     const { rerender } = render(<ActionPane actions={<button type="button">Salvar</button>} />);
     expect(screen.getByTestId('action-pane-mobile').className).toContain('bottom-0');

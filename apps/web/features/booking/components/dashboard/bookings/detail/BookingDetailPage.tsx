@@ -167,7 +167,9 @@ export function BookingDetailPage({
         </div>
       )}
 
-      <div className={cn('grid gap-6', hasPane && 'lg:grid-cols-[minmax(0,1fr)_22rem]')}>
+      <div
+        className={cn('grid grid-cols-1 gap-6', hasPane && 'lg:grid-cols-[minmax(0,1fr)_22rem]')}
+      >
         <div className="space-y-4">
           <BookingDetailMainBanner
             actionState={actionState}

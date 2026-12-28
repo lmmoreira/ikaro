@@ -147,7 +147,7 @@ function PaneButtons({
 function Unavailable(): React.JSX.Element {
   const t = useTranslations('dashboard.platform.accounts.purge');
   return (
-    <div className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0">
+    <div className="grid grid-cols-1 gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0">
       <Card data-testid="purge-unavailable">
         <CardContent className="space-y-2 p-5 lg:p-6">
           <h2 className="text-lg font-bold text-gray-900">{t('unavailableTitle')}</h2>
@@ -236,7 +236,7 @@ function JobView({
   };
   const shown = refreshFailed && feedback?.variant !== 'error' ? staleNotice : feedback;
   return (
-    <div className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0">
+    <div className="grid grid-cols-1 gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0">
       <JobCard account={account} job={job} state={state} />
       <ActionPane actions={buttons(false)} mobileActions={buttons(true)} feedback={shown} />
     </div>

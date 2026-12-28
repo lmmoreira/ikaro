@@ -21,7 +21,7 @@ interface OutcomeShellProps {
 function OutcomeShell({ tone, title, body, recap, actions }: OutcomeShellProps): React.JSX.Element {
   const success = tone === 'success';
   return (
-    <div className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-0">
+    <div className="grid grid-cols-1 gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-0">
       <div className="min-w-0 space-y-4">
         <Card
           className={success ? 'border-green-200 bg-green-50/80' : 'border-red-200 bg-red-50/80'}

@@ -53,7 +53,7 @@ export function Topbar({ tenantName, userName, action }: TopbarProps): React.JSX
   const effectivePageTitle = pageTitleOverride ?? pageTitle;
   const effectiveBackLabel = backLabelOverride ?? backLabel;
   const backLinkClassName =
-    'flex items-center gap-1.5 text-[0.9375rem] font-semibold text-gray-900 transition-colors hover:text-blue-700';
+    'flex min-h-6 items-center gap-1.5 text-[0.9375rem] font-semibold text-gray-900 transition-colors hover:text-blue-700';
 
   return (
     <header className="sticky top-0 z-10 flex h-[3.375rem] items-center gap-3 border-b border-gray-100 bg-white px-4 lg:px-6">
@@ -101,7 +101,7 @@ export function Topbar({ tenantName, userName, action }: TopbarProps): React.JSX
         {/* suppressHydrationWarning: date may differ between server TZ and client TZ at midnight */}
         <span
           suppressHydrationWarning
-          className="hidden text-[0.8125rem] text-gray-900/50 lg:inline"
+          className="hidden text-[0.8125rem] text-muted-foreground lg:inline"
         >
           {formatTodayLabel(locale, t('topbar.todayPrefix'))}
         </span>

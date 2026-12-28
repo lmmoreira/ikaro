@@ -176,10 +176,10 @@ export function SettingsForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4 pb-56 lg:space-y-6 lg:pb-0">
       {/* Portaled out of the form: asks before a Sidebar, BottomNav or MoreSheet exit loses edits. */}
       <ShellNavigationGuardDialog isDirty={dirty} description={t('unsavedChangesDescription')} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className="space-y-4 lg:space-y-6">
           <SettingsGeneralSection
             slug={initial.slug}

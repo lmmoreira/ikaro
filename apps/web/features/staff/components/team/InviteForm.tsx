@@ -68,7 +68,7 @@ export function InviteForm(): React.JSX.Element {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
       <StaffRoleTopbarBadge role={role} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Card>
           <CardContent className="space-y-5 p-5 lg:p-6">
             <div className="grid gap-4 sm:grid-cols-2">

@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { ListCard, ListCardMessage, ListCardRows } from '@/shared/components/ui/list-card';
+import { Search } from 'lucide-react';
+import {
+  ListCard,
+  ListCardEmpty,
+  ListCardRows,
+  ListCardSkeleton,
+} from '@/shared/components/ui/list-card';
+import { Button } from '@/shared/components/ui/button';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { entry } from './list-card.entry';
 
@@ -54,11 +61,43 @@ export const WithoutHeader: Story = {
   ),
 };
 
-export const Message: Story = {
+export const Loading: Story = {
+  render: () => (
+    <div className="max-w-md">
+      <p className="mb-2 text-sm text-muted-foreground">
+        While the list loads (busy; the text is for screen readers only).
+      </p>
+      <ListCard>
+        <ListCardSkeleton label="Carregando..." />
+      </ListCard>
+    </div>
+  ),
+};
+
+export const Empty: Story = {
   render: () => (
     <div className="max-w-md">
       <ListCard>
-        <ListCardMessage>Nenhum resultado para este filtro.</ListCardMessage>
+        <ListCardEmpty title="Nenhum resultado para este filtro." />
+      </ListCard>
+    </div>
+  ),
+};
+
+export const EmptyWithIconBodyAndAction: Story = {
+  render: () => (
+    <div className="max-w-md">
+      <ListCard>
+        <ListCardEmpty
+          icon={<Search className="h-5 w-5" aria-hidden="true" />}
+          title="Nenhum cliente encontrado"
+          body="Tente buscar por outro nome ou telefone."
+          action={
+            <Button type="button" variant="link">
+              Limpar busca
+            </Button>
+          }
+        />
       </ListCard>
     </div>
   ),

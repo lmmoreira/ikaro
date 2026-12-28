@@ -25,7 +25,7 @@ export function HotsitePreview({
 
   return (
     <div className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className="space-y-4">
           <p className="text-sm leading-6 text-gray-500" data-testid="hotsite-preview-draft-label">
             {t('viewingDraftLabel')}

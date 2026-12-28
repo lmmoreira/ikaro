@@ -14,6 +14,10 @@ export interface CatalogStory {
   readonly folder: string | undefined;
   readonly file: string;
   readonly Story: React.ComponentType;
+  /** The route the screen sits on (`parameters.nextjs.navigation.pathname`), which the topbar title and back link read. */
+  readonly pathname: string | undefined;
+  /** The interactions the story performs after it renders (a pattern reaches its state by them). */
+  readonly play: ((canvasElement: HTMLElement) => Promise<void>) | undefined;
 }
 
 setProjectAnnotations([preview]);
@@ -24,7 +28,11 @@ const modules = import.meta.glob<Parameters<typeof composeStories>[0]>('./entrie
 
 interface ComposedStory {
   readonly id: string;
-  readonly parameters?: { readonly catalogHtml?: boolean };
+  readonly parameters?: {
+    readonly catalogHtml?: boolean;
+    readonly nextjs?: { readonly navigation?: { readonly pathname?: string } };
+  };
+  readonly play?: (context: { readonly canvasElement: HTMLElement }) => Promise<void> | void;
   (props: Record<string, never>): React.ReactNode;
 }
 
@@ -50,6 +58,13 @@ export function catalogStories(): CatalogStory[] {
               : undefined,
           file,
           Story: () => story({}),
+          pathname: story.parameters?.nextjs?.navigation?.pathname,
+          play:
+            story.play === undefined
+              ? undefined
+              : async (canvasElement) => {
+                  await story.play?.({ canvasElement });
+                },
         };
       }),
   );
