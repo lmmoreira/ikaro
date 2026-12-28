@@ -149,13 +149,16 @@ describe('ProviderChargeCreationService', () => {
 
     expect(provider.customers).toEqual([
       {
+        accountId: account.id,
         name: 'Lava Car BH Ltda',
         email: 'billing@lavacar.test',
         taxId: '11144477735',
+        taxIdType: 'CPF',
         countryCode: 'BR',
         address: {
           street: 'Rua das Flores',
           number: '100',
+          complement: undefined,
           neighborhood: 'Centro',
           city: 'Belo Horizonte',
           state: 'MG',
@@ -195,6 +198,34 @@ describe('ProviderChargeCreationService', () => {
     });
   });
 
+  it.each([
+    ['a CNPJ', '11222333000181', 'CNPJ'],
+    ['a CPF', '11144477735', 'CPF'],
+    ['an EIN', '12-3456789', 'EIN'],
+    ['a free-text OTHER id', 'REG-0042', 'OTHER'],
+  ] as const)('sends the tax id type with %s (M28-S02)', async (_name, taxId, taxIdType) => {
+    const account = await seedAccount((b) => b.withTaxId(taxId, taxIdType));
+
+    await run();
+
+    expect(provider.customers[0]).toMatchObject({ accountId: account.id, taxId, taxIdType });
+  });
+
+  it('sends neither a tax id nor its type when a US account holds none (US does not require one)', async () => {
+    await accounts.save(
+      new BillingAccountBuilder()
+        .withTenantId(tenantId)
+        .withCountryCode('US')
+        .withAddress(new AddressBuilder().build())
+        .withBillingEmail('billing@lavacar.test')
+        .build(),
+    );
+
+    await run();
+
+    expect(provider.customers[0]).toMatchObject({ taxId: null, taxIdType: null });
+  });
+
   it('names the customer after the tenant slug and sends no email when the account holds neither', async () => {
     await seedAccount();
 
@@ -212,6 +243,17 @@ describe('ProviderChargeCreationService', () => {
     expect(provider.inputs).toHaveLength(0);
     expect((await charges.findById(tenantId, charge.id))?.providerCreationStatus).toBe('PENDING');
     expect(await charges.claimForProviderCreation(tenantId, charge.id, clock.now())).toBe(true);
+  });
+
+  it('HELD: a US account with a tax id and an address but no billing email makes no provider call (M28-S02)', async () => {
+    await accounts.save(
+      new BillingAccountBuilder().withTenantId(tenantId).asBillableUnitedStates().build(),
+    );
+
+    await expect(run()).resolves.toBe('HELD');
+
+    expect(provider.customers).toHaveLength(0);
+    expect(provider.inputs).toHaveLength(0);
   });
 
   it('PROVIDER_UNSUPPORTED: a profile with no adapter yet is skipped without claiming', async () => {

@@ -499,23 +499,66 @@ describe('GetBillingSummaryUseCase', () => {
     });
   });
 
+  // `addressRequired` is the banner "complete the billing details": it follows the identity the issue job
+  // holds a charge on (`hasBillableIdentity`), not the address alone.
   describe('addressRequired', () => {
-    it('is true until the full billing address is saved, then false', async () => {
-      const subscription = activeSubscription().build();
-      await accounts.save(
-        new BillingAccountBuilder().withTenantId(subscription.tenantId).withAddress(null).build(),
-      );
-      expect((await readyOf(subscription)).addressRequired).toBe(true);
+    const CPF = '11144477735';
+    const EIN = '12-3456789';
+    const brazil = () => new BillingAccountBuilder().withCountryCode('BR');
+    const unitedStates = () => new BillingAccountBuilder().withCountryCode('US');
 
-      const saved = activeSubscription().build();
-      await accounts.save(
-        new BillingAccountBuilder().withTenantId(saved.tenantId).withAddress(testAddress()).build(),
-      );
-      expect((await readyOf(saved)).addressRequired).toBe(false);
+    it.each([
+      [
+        'a BR account with a tax id and an address',
+        () => brazil().withTaxId(CPF, 'CPF').withAddress(testAddress()),
+        false,
+      ],
+      [
+        'a BR account with an address and no tax id (an operator account, M28-S02)',
+        () => brazil().withAddress(testAddress()),
+        true,
+      ],
+      [
+        'a BR account with a tax id and no address',
+        () => brazil().withTaxId(CPF, 'CPF').withAddress(null),
+        true,
+      ],
+      [
+        'a BR account with no billing email (BR does not need one)',
+        () => brazil().withTaxId(CPF, 'CPF').withAddress(testAddress()).withBillingEmail(null),
+        false,
+      ],
+      [
+        'a US account with a tax id and an address but no email',
+        () =>
+          unitedStates().withTaxId(EIN, 'EIN').withAddress(testAddress()).withBillingEmail(null),
+        true,
+      ],
+      [
+        'a US account with a tax id, an address and an email',
+        () =>
+          unitedStates()
+            .withTaxId(EIN, 'EIN')
+            .withAddress(testAddress())
+            .withBillingEmail('billing@example.test'),
+        false,
+      ],
+    ] as const)('is %s', async (_name, account, expected) => {
+      const subscription = activeSubscription().build();
+      await accounts.save(account().withTenantId(subscription.tenantId).build());
+
+      expect((await readyOf(subscription)).addressRequired).toBe(expected);
     });
 
     it('is true for a tenant with no billing account row', async () => {
       expect((await readyOf(activeSubscription().build())).addressRequired).toBe(true);
+    });
+
+    it('is false for an exempt tenant, whatever its account holds', async () => {
+      const subscription = activeSubscription().withExempt(true).build();
+      await accounts.save(brazil().withTenantId(subscription.tenantId).build());
+
+      expect((await readyOf(subscription)).addressRequired).toBe(false);
     });
   });
 

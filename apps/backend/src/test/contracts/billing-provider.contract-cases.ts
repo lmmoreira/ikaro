@@ -1,3 +1,10 @@
+/**
+ * What a run can produce or what its provider does, declared per run. A case a run's provider cannot
+ * play is skipped only through the capability its row names, so the audit sees every skip. `refund`,
+ * `recordedRefund` and `chargeback` are the Asaas shape, whose refund and dispute events name the
+ * charge; a provider whose events name only its payment (Stripe) declares them off and plays the
+ * `paymentKeyedEvents` cases instead.
+ */
 export interface ContractCapabilities {
   readonly methodSequences: boolean;
   readonly overdue: boolean;
@@ -10,6 +17,20 @@ export interface ContractCapabilities {
   readonly deliveryControl: boolean;
   readonly queuePause: boolean;
   readonly autoBilling: boolean;
+  /** The provider refuses a customer with no tax id, and accepts an alphanumeric CNPJ (Asaas). */
+  readonly taxIdEnforced: boolean;
+  /** The provider validates the customer's location when a charge is created (Asaas: "invalid location"). */
+  readonly locationValidated: boolean;
+  /** The provider refuses a new charge due before today (Asaas). */
+  readonly dueDateValidated: boolean;
+  /** The provider takes a Pix and a boleto payment (Asaas); a Stripe invoice is paid by card only. */
+  readonly pixAndBoleto: boolean;
+  /** A refund or dispute event names only the provider's payment id, resolved through `findChargeByPayment` (Stripe). */
+  readonly paymentKeyedEvents: boolean;
+  /** The provider has an invoice that stays open when a payment attempt fails, a void event and a won-dispute event (Stripe). */
+  readonly invoiceLifecycle: boolean;
+  /** The provider refuses a customer with no email (Stripe `send_invoice`). */
+  readonly emailRequired: boolean;
 }
 
 /**
@@ -52,19 +73,20 @@ const fakeOnly = (title: string, requires?: keyof ContractCapabilities): Contrac
  */
 export const CONTRACT_CASES: readonly ContractCaseRow[] = [
   live('creates a customer once per tenant'),
-  live('creates a customer and a charge for an alphanumeric CNPJ'),
+  live('creates a customer and a charge for an alphanumeric CNPJ', 'taxIdEnforced'),
   live('updates the customer when the identity changes and finds it by the stored id'),
   live('creates a charge with a hosted payment link'),
   live('returns the same charge when created twice with one external reference'),
-  live('rejects a charge for a customer location that is not valid'),
-  live('rejects a new charge due before today and accepts one due today'),
+  live('rejects a charge for a customer location that is not valid', 'locationValidated'),
+  live('rejects a new charge due before today and accepts one due today', 'dueDateValidated'),
   live('rejects an external reference longer than 100 characters'),
-  live('rejects a charge for a customer that has no tax id'),
+  live('rejects a charge for a customer that has no tax id', 'taxIdEnforced'),
   live('regenerates the payment link'),
   live('cancels a pending charge, and cancelling again does not fail'),
   live(
     'finds a charge by its external reference, with its status, and finds none for an unknown one',
   ),
+  fakeOnly('finds every charge that carries the reference, however many the provider holds'),
   live(
     'creates a charge with a return URL whether the provider accepts the callback or refuses it',
   ),
@@ -78,8 +100,8 @@ export const CONTRACT_CASES: readonly ContractCaseRow[] = [
   recorded('normalises an event type it does not handle to Ignored'),
   recorded('normalises the same webhook body to the same event every time'),
   // The sandbox's confirm call reports `billingType: BOLETO` whatever the payer would pick.
-  live('records a BOLETO payment as paid with its method and receipt'),
-  fakeOnly('records a PIX payment as paid with its method and receipt'),
+  live('records a BOLETO payment as paid with its method and receipt', 'pixAndBoleto'),
+  fakeOnly('records a PIX payment as paid with its method and receipt', 'pixAndBoleto'),
   fakeOnly('records a CARD payment as paid with its method and receipt'),
   recorded('emits only RECEIVED for a Pix payment', 'methodSequences'),
   recorded(
@@ -103,6 +125,27 @@ export const CONTRACT_CASES: readonly ContractCaseRow[] = [
   fakeOnly('fails the next call once with LINK_EXPIRED', 'deliveryControl'),
   fakeOnly('reports a paused webhook queue and recovers it', 'queuePause'),
   fakeOnly('starts and revokes automatic billing', 'autoBilling'),
+  // M28-S02: what the USD fake adds. The identity and the zero total run on both fakes; the rest is
+  // Stripe's shape, played on the fake until M28-S05 gives the sandbox leg a Stripe adapter.
+  fakeOnly('reads back the customer identity: tax id type, account id and email'),
+  fakeOnly('rejects a charge with a zero total with INVALID_AMOUNT and creates nothing'),
+  fakeOnly('rejects a customer with no email with EMAIL_REQUIRED', 'emailRequired'),
+  fakeOnly(
+    'resolves a refund that names only the payment through the payment lookup',
+    'paymentKeyedEvents',
+  ),
+  fakeOnly(
+    'reaches a full refund through several partial refunds with cumulative amounts',
+    'paymentKeyedEvents',
+  ),
+  fakeOnly('reports a dispute that names only the payment, with no customer', 'paymentKeyedEvents'),
+  fakeOnly('ignores a dispute the merchant won and keeps the charge paid', 'invoiceLifecycle'),
+  fakeOnly(
+    'delivers a finalized invoice once, paid once, and ignores the repeats',
+    'invoiceLifecycle',
+  ),
+  fakeOnly('keeps a charge open when a payment attempt fails', 'invoiceLifecycle'),
+  fakeOnly('delivers a void as one cancellation and a second void as nothing', 'invoiceLifecycle'),
 ];
 
 export function contractCaseRow(title: string): ContractCaseRow {

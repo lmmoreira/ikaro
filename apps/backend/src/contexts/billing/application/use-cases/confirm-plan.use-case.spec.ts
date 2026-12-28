@@ -1,5 +1,9 @@
 import type { FeatureKey } from '@ikaro/validation';
-import { SubscriptionBuilder, SubscriptionItemBuilder } from '../../../../test/builders/billing';
+import {
+  BillingAccountBuilder,
+  SubscriptionBuilder,
+  SubscriptionItemBuilder,
+} from '../../../../test/builders/billing';
 import { createPlanHarness } from '../../../../test/infrastructure/billing-plan-harness';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import {
@@ -92,5 +96,18 @@ describe('ConfirmPlanUseCase (UC-136 A13, UC-130)', () => {
     // the rolled-back in-memory flag is not what proves it).
     expect(await h.charges.findOpenByTenant(unbillable.tenantId)).toEqual([]);
     expect(h.outbox.published).toEqual([]);
+
+    // M28-S02: a US account with a tax id and an address but no billing email is just as unbillable.
+    const withoutEmail = trial(OUTSIDE_LEAD, '2026-04-20');
+    await h.seedTenant(withoutEmail);
+    h.accounts.saved.length = 0;
+    await h.accounts.save(
+      new BillingAccountBuilder()
+        .withTenantId(withoutEmail.tenantId)
+        .asBillableUnitedStates()
+        .build(),
+    );
+    await expect(confirm(withoutEmail)).rejects.toBeInstanceOf(BillingAddressRequiredError);
+    expect(await h.charges.findOpenByTenant(withoutEmail.tenantId)).toEqual([]);
   });
 });

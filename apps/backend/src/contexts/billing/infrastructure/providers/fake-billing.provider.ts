@@ -1,67 +1,54 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
-import { todayInTimezone } from '../../../../shared/utils/calendar-date';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import type {
   BillingProviderPort,
   CreateProviderChargeInput,
   CreatedProviderCharge,
   ProviderCustomerIdentity,
+  ProviderPaymentCharge,
   ProviderPaymentLink,
   WebhookHeaders,
 } from '../../application/ports/billing-provider.port';
 import {
   ChargeAlreadyPaidError,
+  ProviderNotSupportedError,
   ProviderRequestError,
-  type ProviderRequestFailure,
 } from '../../domain/errors/billing-provider.errors';
 import type {
   AutoBillingMode,
   NormalizedChargeStatus,
   NormalizedProviderEvent,
-  PaymentMethod,
   ProviderAccountHealth,
 } from '../../domain/provider-events';
-import { ASAAS_ZONE, normalizeAsaasWebhook } from './asaas-event-normalizer';
-import { FakeAsaasWebhookEmitter } from './fake-asaas-webhook.emitter';
-import { assertChargeState, assertValidNewCharge } from './fake-charge-rules';
-import {
-  applyDeliveryOptions,
-  type DeliveryOptions,
-  receiptUrlOf,
-  type FakeCharge,
-  type FakeWebhookDelivery,
-} from './fake-billing.types';
+import { BR_FAKE_FLAVOUR, FAKE_FLAVOUR, type FakeFlavour } from './fake-billing.flavour';
+import { FakeBillingScenarios } from './fake-billing-scenarios';
+import { receiptUrlOf, type FakeCharge } from './fake-billing.types';
 
 const FAKE_PAYMENT_URL_BASE = 'https://fake-billing.invalid/i';
-/** The fake's own name for a lost dispute: the Asaas event that finalises one is unobserved (G5). */
-export const FAKE_CHARGEBACK_LOST_EVENT = 'FAKE_PAYMENT_CHARGEBACK_LOST';
-const FAKE_ONLY_EVENT_TYPES = { [FAKE_CHARGEBACK_LOST_EVENT]: 'PaymentChargeback' } as const;
 const PAID_STATES: ReadonlySet<FakeCharge['state']> = new Set(['PAID', 'PARTIALLY_REFUNDED']);
 
 /**
- * The in-process provider behind `BRL_FAKE`. It is a real adapter, not a `jest.fn()` stub, and as
- * strict as the provider it stands in for (the R$ 5 minimum, one paid signal per method, a cancel
- * of a paid charge refused). Charges live in memory per process. Webhooks are queued by the port
- * calls and the `simulate*` controls, then handed out by `drainDeliveries`.
+ * The in-process provider behind `BRL_FAKE` and `USD_FAKE`. It is a real adapter, not a `jest.fn()`
+ * stub, and as strict as the provider it stands in for: its `FakeFlavour` says which rules, webhooks
+ * and operations that is (Asaas by default: the R$ 5 minimum, one paid signal per method; the USD
+ * flavour: Stripe's invoice events, a required billing email). The state machine is the same for
+ * both. Charges live in memory per process, one instance per flavour, never shared. Webhooks are
+ * queued by the port calls and the `simulate*` controls, then handed out by `drainDeliveries`.
  */
 @Injectable()
-export class FakeBillingProvider implements BillingProviderPort {
+export class FakeBillingProvider extends FakeBillingScenarios implements BillingProviderPort {
   private readonly customerByTenant = new Map<string, string>();
   private readonly identityByCustomer = new Map<string, ProviderCustomerIdentity>();
-  readonly charges = new Map<string, FakeCharge>();
   private readonly autoBillingCustomers = new Set<string>();
-  private readonly emitter: FakeAsaasWebhookEmitter;
-  private pending: FakeWebhookDelivery[] = [];
-  private nextFailure: ProviderRequestFailure | null = null;
-  private failuresLeft = 0;
-  private failureReason: ProviderRequestFailure | null = null;
   /** How many times `cancelCharge` was called, failed or not: the purge step's "exactly N passes". */
   cancelCalls = 0;
-  private queuePaused = false;
 
-  constructor(@Inject(CLOCK) private readonly clock: IClock) {
-    this.emitter = new FakeAsaasWebhookEmitter(clock);
+  constructor(
+    @Inject(CLOCK) clock: IClock,
+    @Optional() @Inject(FAKE_FLAVOUR) flavour: FakeFlavour = BR_FAKE_FLAVOUR,
+  ) {
+    super(clock, flavour);
   }
 
   /** Creates the provider customer, or updates the identity of the one this tenant already has. */
@@ -71,6 +58,7 @@ export class FakeBillingProvider implements BillingProviderPort {
     knownProviderCustomerId: string | null,
   ): Promise<{ providerCustomerId: string }> {
     this.consumeFailure();
+    this.flavour.assertCustomer(identity);
     // A customer the account already stores is updated by id, as the Asaas adapter does; an id this
     // process never issued (a restart) falls back to the tenant's own customer.
     const known =
@@ -85,9 +73,12 @@ export class FakeBillingProvider implements BillingProviderPort {
 
   /** What the fake holds as the customer's name: the read-back the contract suite compares an update with. */
   customerNameOf(providerCustomerId: string): string {
-    const identity = this.identityByCustomer.get(providerCustomerId);
-    if (identity === undefined) throw new ProviderRequestError('NOT_FOUND');
-    return identity.name;
+    return this.identityOf(providerCustomerId).name;
+  }
+
+  /** The whole identity the fake holds for a customer (its tax id type, our account id, the email): the contract's read-back. */
+  customerIdentityOf(providerCustomerId: string): ProviderCustomerIdentity {
+    return this.identityOf(providerCustomerId);
   }
 
   async createCharge(input: CreateProviderChargeInput): Promise<CreatedProviderCharge> {
@@ -119,7 +110,7 @@ export class FakeBillingProvider implements BillingProviderPort {
       throw new ProviderRequestError('NOT_CANCELLABLE');
     }
     charge.state = 'CANCELED';
-    this.enqueue('PAYMENT_DELETED', charge, 'PENDING');
+    this.enqueue({ kind: 'CANCELED' }, charge);
   }
 
   async startAutoBilling(
@@ -127,6 +118,7 @@ export class FakeBillingProvider implements BillingProviderPort {
     mode: AutoBillingMode,
   ): Promise<{ authorizationUrl: string }> {
     this.consumeFailure();
+    this.assertAutoBilling();
     this.assertCustomer(providerCustomerId);
     this.autoBillingCustomers.add(providerCustomerId);
     return { authorizationUrl: `${FAKE_PAYMENT_URL_BASE}/auto/${providerCustomerId}?mode=${mode}` };
@@ -134,6 +126,7 @@ export class FakeBillingProvider implements BillingProviderPort {
 
   async revokeAutoBilling(providerCustomerId: string): Promise<void> {
     this.consumeFailure();
+    this.assertAutoBilling();
     this.assertCustomer(providerCustomerId);
     this.autoBillingCustomers.delete(providerCustomerId);
   }
@@ -156,145 +149,53 @@ export class FakeBillingProvider implements BillingProviderPort {
     };
   }
 
-  async findChargeByReference(externalReference: string): Promise<NormalizedChargeStatus[]> {
+  // The customer id is the port's lookup hint; the fake, like Asaas, matches the reference alone.
+  async findChargeByReference(
+    externalReference: string,
+    _providerCustomerId: string,
+  ): Promise<NormalizedChargeStatus[]> {
     this.consumeFailure();
     return [...this.charges.values()]
       .filter((charge) => charge.externalReference === externalReference)
       .map((charge) => this.statusOf(charge));
   }
 
+  async findChargeByPayment(providerPaymentId: string): Promise<ProviderPaymentCharge | null> {
+    this.consumeFailure();
+    if (!this.flavour.eventsNamePayment) {
+      throw new ProviderNotSupportedError(`${this.flavour.merchantProfileKey} payment lookup`);
+    }
+    const charge = [...this.charges.values()].find(
+      (candidate) => candidate.paymentId === providerPaymentId,
+    );
+    if (charge === undefined) return null;
+    return {
+      providerChargeId: charge.id,
+      chargeReference: charge.externalReference,
+      providerCustomerId: charge.customerId,
+    };
+  }
+
   async readAccountHealth(_merchantProfileKey: string): Promise<ProviderAccountHealth> {
     this.consumeFailure();
-    return { webhookStatus: this.queuePaused ? 'PAUSED' : 'OK', queuePaused: this.queuePaused };
+    const queuePaused = this.isQueuePaused();
+    return { webhookStatus: queuePaused ? 'PAUSED' : 'OK', queuePaused };
   }
 
   async reenableWebhookQueue(_merchantProfileKey: string): Promise<void> {
     this.consumeFailure();
-    this.queuePaused = false;
+    this.resumeQueue();
   }
 
   parseWebhook(rawBody: string, _headers: WebhookHeaders): NormalizedProviderEvent {
-    return normalizeAsaasWebhook(rawBody, FAKE_ONLY_EVENT_TYPES);
-  }
-
-  // ---- Scenario controls (the fake's own surface, not the port's) ----
-
-  /** The next network call fails once, with the named failure. */
-  failNextCall(reason: ProviderRequestFailure): void {
-    this.nextFailure = reason;
-  }
-
-  /**
-   * The next `times` network calls fail with the named failure (`Infinity`: every call until
-   * `stopFailing`), a persistent outage for the purge's retry specs; `failNextCall` stays one-shot.
-   */
-  failCalls(reason: ProviderRequestFailure, times: number = Number.POSITIVE_INFINITY): void {
-    this.failureReason = reason;
-    this.failuresLeft = times;
-  }
-
-  /** Ends a `failCalls` outage. */
-  stopFailing(): void {
-    this.failureReason = null;
-    this.failuresLeft = 0;
-  }
-
-  pauseWebhookQueue(): void {
-    this.queuePaused = true;
-  }
-
-  /** How many webhooks are queued and not yet handed out. */
-  pendingCount(): number {
-    return this.pending.length;
-  }
-
-  /** Whether this process created the charge: after a restart, or on a second instance, it did not. */
-  hasCharge(providerChargeId: string): boolean {
-    return this.charges.has(providerChargeId);
+    return this.flavour.normalize(rawBody);
   }
 
   hasAutoBilling(providerCustomerId: string): boolean {
     return this.autoBillingCustomers.has(providerCustomerId);
   }
 
-  /** Pix emits `RECEIVED` only; boleto `CONFIRMED` then `RECEIVED`; a card `CONFIRMED` (`RECEIVED` comes with `simulateCardSettlement`). */
-  simulatePayment(providerChargeId: string, method: PaymentMethod): void {
-    const charge = this.chargeOrThrow(providerChargeId);
-    assertChargeState(charge, ['PENDING', 'OVERDUE'], 'pay');
-    charge.state = 'PAID';
-    charge.paymentMethod = method;
-    charge.paidAt = this.clock.now();
-    if (method !== 'PIX') this.enqueue('PAYMENT_CONFIRMED', charge, 'CONFIRMED');
-    if (method !== 'CARD') this.enqueue('PAYMENT_RECEIVED', charge, 'RECEIVED');
-  }
-
-  /** The `RECEIVED` that follows a card's `CONFIRMED` about 32 days later. */
-  simulateCardSettlement(providerChargeId: string): void {
-    const charge = this.chargeOrThrow(providerChargeId);
-    assertChargeState(charge, ['PAID'], 'settle');
-    this.enqueue('PAYMENT_RECEIVED', charge, 'RECEIVED');
-  }
-
-  simulateOverdue(providerChargeId: string): void {
-    const charge = this.chargeOrThrow(providerChargeId);
-    assertChargeState(charge, ['PENDING'], 'mark overdue');
-    charge.state = 'OVERDUE';
-    this.enqueue('PAYMENT_OVERDUE', charge, 'OVERDUE');
-  }
-
-  simulateRefund(providerChargeId: string, kind: 'FULL' | 'PARTIAL'): void {
-    const charge = this.chargeOrThrow(providerChargeId);
-    assertChargeState(charge, ['PAID', 'PARTIALLY_REFUNDED'], 'refund');
-    const full = kind === 'FULL';
-    charge.state = full ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
-    this.enqueue(
-      full ? 'PAYMENT_REFUNDED' : 'PAYMENT_PARTIALLY_REFUNDED',
-      charge,
-      full ? 'REFUNDED' : 'RECEIVED',
-    );
-  }
-
-  /** A dispute is *opened*: the charge stays `PAID` and the re-read reports `disputeOpen`. */
-  simulateDisputeOpened(providerChargeId: string): void {
-    const charge = this.chargeOrThrow(providerChargeId);
-    assertChargeState(charge, ['PAID'], 'open a dispute on');
-    charge.disputeOpen = true;
-    this.enqueue('PAYMENT_CHARGEBACK_REQUESTED', charge, 'CHARGEBACK_REQUESTED');
-  }
-
-  /** A dispute is *lost* by the merchant (fake only until Asaas's own event is observed, G5). */
-  simulateChargeback(providerChargeId: string): void {
-    const charge = this.chargeOrThrow(providerChargeId);
-    assertChargeState(charge, ['PAID'], 'charge back');
-    charge.state = 'CHARGEBACK';
-    charge.disputeOpen = false;
-    this.enqueue(FAKE_CHARGEBACK_LOST_EVENT, charge, 'CHARGEBACK_DONE');
-  }
-
-  /**
-   * Hands out and clears the queued webhooks, misbehaving as `options` says. While the queue is
-   * paused nothing is handed out and nothing is lost: the events are kept and arrive after the
-   * queue is re-enabled, as Asaas stores them (docs/ASAAS_PROVIDER.md § 4).
-   */
-  drainDeliveries(options: DeliveryOptions = {}, optionsFrom = 0): FakeWebhookDelivery[] {
-    if (this.queuePaused) return [];
-    const drained = applyDeliveryOptions(this.pending, options, optionsFrom);
-    this.pending = [];
-    return drained;
-  }
-
   // ---- internals ----
-
-  private consumeFailure(): void {
-    if (this.failureReason !== null && this.failuresLeft > 0) {
-      this.failuresLeft -= 1;
-      throw new ProviderRequestError(this.failureReason);
-    }
-    if (this.nextFailure === null) return;
-    const reason = this.nextFailure;
-    this.nextFailure = null;
-    throw new ProviderRequestError(reason);
-  }
 
   // Random, not a counter: a restarted process must never reissue an id an earlier run already
   // persisted for another tenant (the provider ids are unique across the Billing tables).
@@ -302,8 +203,16 @@ export class FakeBillingProvider implements BillingProviderPort {
     return `${prefix}_fake_${randomUUID().replaceAll('-', '').slice(0, 20)}`;
   }
 
-  private enqueue(eventName: string, charge: FakeCharge, asaasStatus: string): void {
-    this.pending.push(this.emitter.build(eventName, charge, asaasStatus));
+  private assertAutoBilling(): void {
+    if (!this.flavour.supportsAutoBilling) {
+      throw new ProviderNotSupportedError(`${this.flavour.merchantProfileKey} automatic billing`);
+    }
+  }
+
+  private identityOf(providerCustomerId: string): ProviderCustomerIdentity {
+    const identity = this.identityByCustomer.get(providerCustomerId);
+    if (identity === undefined) throw new ProviderRequestError('NOT_FOUND');
+    return identity;
   }
 
   private linkOf(charge: FakeCharge): ProviderPaymentLink {
@@ -320,12 +229,6 @@ export class FakeBillingProvider implements BillingProviderPort {
     );
   }
 
-  private chargeOrThrow(providerChargeId: string): FakeCharge {
-    const charge = this.charges.get(providerChargeId);
-    if (!charge) throw new ProviderRequestError('NOT_FOUND');
-    return charge;
-  }
-
   private assertCustomer(providerCustomerId: string): void {
     if (!this.identityByCustomer.has(providerCustomerId)) {
       throw new ProviderRequestError('NOT_FOUND');
@@ -333,26 +236,54 @@ export class FakeBillingProvider implements BillingProviderPort {
   }
 
   private insertNewCharge(input: CreateProviderChargeInput): FakeCharge {
-    assertValidNewCharge(
+    this.flavour.assertNewCharge(
       input,
-      this.identityByCustomer.get(input.providerCustomerId)?.taxId,
-      todayInTimezone(ASAAS_ZONE, this.clock.now()),
+      this.identityByCustomer.get(input.providerCustomerId),
+      this.clock.now(),
     );
-    const id = this.newId('pay');
-    const charge: FakeCharge = {
-      id,
+    const charge = this.buildCharge({
       customerId: input.providerCustomerId,
       externalReference: input.externalReference,
       amountMinor: input.lines.reduce((sum, line) => sum + line.amountMinor, 0),
       dueDate: input.dueDate,
-      paymentUrl: `${FAKE_PAYMENT_URL_BASE}/${id.replace('pay_', '')}`,
+    });
+    this.enqueue({ kind: 'CREATED' }, charge);
+    return charge;
+  }
+
+  /**
+   * A second charge under the same reference, as when two creation attempts with different
+   * idempotency keys both landed at the provider (the TD64 case): the reference lookup then answers
+   * with both, and the port's own create stays idempotent.
+   */
+  simulateDuplicateCharge(providerChargeId: string): void {
+    const original = this.chargeOrThrow(providerChargeId);
+    const duplicate = this.buildCharge({
+      customerId: original.customerId,
+      externalReference: original.externalReference,
+      amountMinor: original.amountMinor,
+      dueDate: original.dueDate,
+    });
+    this.enqueue({ kind: 'CREATED' }, duplicate);
+  }
+
+  private buildCharge(
+    fields: Pick<FakeCharge, 'customerId' | 'externalReference' | 'amountMinor' | 'dueDate'>,
+  ): FakeCharge {
+    // A Stripe invoice (`in_`) and its PaymentIntent (`pi_`) are two ids; an Asaas payment is both.
+    const id = this.newId(this.flavour.eventsNamePayment ? 'in' : 'pay');
+    const charge: FakeCharge = {
+      id,
+      paymentId: this.flavour.eventsNamePayment ? this.newId('pi') : id,
+      ...fields,
+      paymentUrl: `${FAKE_PAYMENT_URL_BASE}/${id.replace(/^(pay|in)_/, '')}`,
       state: 'PENDING',
       paymentMethod: null,
       paidAt: null,
       disputeOpen: false,
+      refundedMinor: 0,
     };
     this.charges.set(id, charge);
-    this.enqueue('PAYMENT_CREATED', charge, 'PENDING');
     return charge;
   }
 }

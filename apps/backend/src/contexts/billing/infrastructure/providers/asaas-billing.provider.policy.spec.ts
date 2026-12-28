@@ -12,6 +12,7 @@ const SIDE_EFFECT_CALLS = [
   'createCharge',
   'ensureCustomer',
   'fetchChargeStatus',
+  'findChargeByPayment',
   'findChargeByReference',
   'readAccountHealth',
   'reenableWebhookQueue',
@@ -36,7 +37,7 @@ const billingEntries = (): SideEffectPort[] =>
 // `architecture-check` flags a registered adapter's call made inside `txManager.run()` (the
 // `transactional-io` detector): a call that is not registered for the Asaas adapter is never flagged.
 describe('the architecture policy for the billing provider port', () => {
-  it('registers the ten calls that reach the provider, and not the local webhook parse', () => {
+  it('registers the eleven calls that reach the provider, and not the local webhook parse', () => {
     expect(
       billingEntries()
         .map((entry) => entry.methodName)

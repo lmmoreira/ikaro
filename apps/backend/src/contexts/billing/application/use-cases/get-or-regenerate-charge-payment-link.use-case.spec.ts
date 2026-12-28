@@ -1,4 +1,5 @@
 import {
+  BillingAccountBuilder,
   ChargeBuilder,
   SubscriptionBuilder,
   TenantPurgeJobBuilder,
@@ -193,6 +194,30 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (UC-119)', () => {
         .withItems([h.hotsiteItem()])
         .build();
       await h.seedTenant(heldSubscription, { billable: false });
+      const held = await h.seedCharge(heldSubscription, {
+        kind: 'RECOVERY',
+        dueDate: '2026-03-10',
+        ready: false,
+      });
+
+      await expect(link(held)).rejects.toThrow(BillingAddressRequiredError);
+
+      expect(regenerate).not.toHaveBeenCalled();
+    });
+
+    it('is held the same way for a US account with an address but no billing email (M28-S02)', async () => {
+      const heldSubscription = new SubscriptionBuilder()
+        .withStatus('SUSPENDED')
+        .withItems([h.hotsiteItem()])
+        .build();
+      await h.seedTenant(heldSubscription);
+      h.accounts.saved.length = 0;
+      await h.accounts.save(
+        new BillingAccountBuilder()
+          .withTenantId(heldSubscription.tenantId)
+          .asBillableUnitedStates()
+          .build(),
+      );
       const held = await h.seedCharge(heldSubscription, {
         kind: 'RECOVERY',
         dueDate: '2026-03-10',

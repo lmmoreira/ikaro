@@ -1,6 +1,7 @@
 import type { TaxIdType } from '@ikaro/i18n';
 import { uuidv7 } from '../../../shared/domain/uuid-v7';
 import { Address } from '../../../shared/value-objects/address';
+import { AddressBuilder } from '../shared/address.builder';
 import { CountryCode } from '../../../shared/value-objects/country-code.vo';
 import { Email } from '../../../shared/value-objects/email.vo';
 import { TaxId } from '../../../shared/value-objects/tax-id.vo';
@@ -46,6 +47,17 @@ export class BillingAccountBuilder {
   /** Built with `reconstitute`, so it skips the country check on purpose (tests can hold a mismatch). */
   withTaxId(value: string, type: TaxIdType): this {
     this.taxId = TaxId.reconstitute(value, type);
+    return this;
+  }
+
+  /**
+   * A US account with an EIN and a full address and no billing email (add `withBillingEmail` to complete
+   * it): Stripe emails the invoice, so the email is what a US identity still lacks (`CountrySpec.billingEmail`).
+   */
+  asBillableUnitedStates(): this {
+    this.countryCode = 'US';
+    this.taxId = TaxId.reconstitute('12-3456789', 'EIN');
+    this.address = new AddressBuilder().build();
     return this;
   }
 

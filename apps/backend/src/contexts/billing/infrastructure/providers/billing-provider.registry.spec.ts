@@ -7,14 +7,17 @@ import { MERCHANT_PROFILE_KEYS } from '../../domain/merchant-profile-key';
 import { AsaasBillingProvider } from './asaas-billing.provider';
 import { ASAAS_SANDBOX_BASE_URL, AsaasHttpClient } from './asaas-http.client';
 import { BillingProviderRegistry } from './billing-provider.registry';
+import { US_FAKE_FLAVOUR } from './fake-billing.flavour';
 import { FakeBillingProvider } from './fake-billing.provider';
 
 function registryFor(appEnv: 'local' | 'staging' | 'production'): {
   registry: BillingProviderRegistry;
   fake: FakeBillingProvider;
+  usdFake: FakeBillingProvider;
 } {
   const fake = new FakeBillingProvider(new FixedClock());
-  return { registry: new BillingProviderRegistry(appEnv, fake), fake };
+  const usdFake = new FakeBillingProvider(new FixedClock(), US_FAKE_FLAVOUR);
+  return { registry: new BillingProviderRegistry(appEnv, fake, null, usdFake), fake, usdFake };
 }
 
 describe('BillingProviderRegistry', () => {
@@ -31,15 +34,36 @@ describe('BillingProviderRegistry', () => {
     expect(registry.resolve(MERCHANT_PROFILE_KEYS.BRL_FAKE)).toBe(fake);
   });
 
-  it.each([
-    MERCHANT_PROFILE_KEYS.USD_FAKE,
-    MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX,
-    MERCHANT_PROFILE_KEYS.USD_STRIPE_TEST,
-  ])('has no adapter for %s yet and never falls back to the fake', (key) => {
-    const { registry } = registryFor('local');
+  it.each(['local', 'staging'] as const)(
+    'resolves USD_FAKE to the USD instance in %s, never the BRL one',
+    (appEnv) => {
+      const { registry, fake, usdFake } = registryFor(appEnv);
 
-    expect(() => registry.resolve(key)).toThrow(ProviderNotSupportedError);
+      expect(registry.resolve(MERCHANT_PROFILE_KEYS.USD_FAKE)).toBe(usdFake);
+      expect(registry.resolve(MERCHANT_PROFILE_KEYS.USD_FAKE)).not.toBe(fake);
+    },
+  );
+
+  it('has no USD_FAKE adapter when none is provided, and never falls back to the BRL fake', () => {
+    const registry = new BillingProviderRegistry(
+      'local',
+      new FakeBillingProvider(new FixedClock()),
+    );
+
+    expect(() => registry.resolve(MERCHANT_PROFILE_KEYS.USD_FAKE)).toThrow(
+      ProviderNotSupportedError,
+    );
+    expect(registry.tryResolve(MERCHANT_PROFILE_KEYS.USD_FAKE)).toBeNull();
   });
+
+  it.each([MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX, MERCHANT_PROFILE_KEYS.USD_STRIPE_TEST])(
+    'has no adapter for %s yet and never falls back to the fake',
+    (key) => {
+      const { registry } = registryFor('local');
+
+      expect(() => registry.resolve(key)).toThrow(ProviderNotSupportedError);
+    },
+  );
 
   it('has no adapter for an unknown key', () => {
     const { registry } = registryFor('local');
@@ -47,14 +71,15 @@ describe('BillingProviderRegistry', () => {
     expect(() => registry.resolve('EUR_SOMETHING')).toThrow(ProviderNotSupportedError);
   });
 
-  it.each([MERCHANT_PROFILE_KEYS.BRL_FAKE, MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX])(
-    'rejects %s in production',
-    (key) => {
-      const { registry } = registryFor('production');
+  it.each([
+    MERCHANT_PROFILE_KEYS.BRL_FAKE,
+    MERCHANT_PROFILE_KEYS.USD_FAKE,
+    MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX,
+  ])('rejects %s in production', (key) => {
+    const { registry } = registryFor('production');
 
-      expect(() => registry.resolve(key)).toThrow(MerchantProfileKeyNotAllowedError);
-    },
-  );
+    expect(() => registry.resolve(key)).toThrow(MerchantProfileKeyNotAllowedError);
+  });
 
   it.each([MERCHANT_PROFILE_KEYS.BRL_ASAAS_LIVE, MERCHANT_PROFILE_KEYS.USD_STRIPE_LIVE])(
     'rejects the live key %s outside production',
@@ -81,15 +106,23 @@ describe('BillingProviderRegistry', () => {
       expect(registry.tryResolve(MERCHANT_PROFILE_KEYS.BRL_FAKE)).toBe(fake);
     });
 
-    it.each([
-      MERCHANT_PROFILE_KEYS.USD_FAKE,
-      MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX,
-      MERCHANT_PROFILE_KEYS.USD_STRIPE_TEST,
-    ])('returns null for %s, which has no adapter yet, and never falls back to the fake', (key) => {
-      const { registry } = registryFor('local');
+    it.each(['local', 'staging'] as const)(
+      'returns the USD instance for USD_FAKE in %s',
+      (appEnv) => {
+        const { registry, usdFake } = registryFor(appEnv);
 
-      expect(registry.tryResolve(key)).toBeNull();
-    });
+        expect(registry.tryResolve(MERCHANT_PROFILE_KEYS.USD_FAKE)).toBe(usdFake);
+      },
+    );
+
+    it.each([MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX, MERCHANT_PROFILE_KEYS.USD_STRIPE_TEST])(
+      'returns null for %s, which has no adapter yet, and never falls back to the fake',
+      (key) => {
+        const { registry } = registryFor('local');
+
+        expect(registry.tryResolve(key)).toBeNull();
+      },
+    );
 
     it('returns null for an unknown key', () => {
       const { registry } = registryFor('local');

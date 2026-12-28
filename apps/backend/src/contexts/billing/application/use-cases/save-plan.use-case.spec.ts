@@ -1,6 +1,10 @@
 import type { FeatureKey } from '@ikaro/validation';
 import { localDateEndUTC } from '../../../../shared/utils/calendar-date';
-import { SubscriptionBuilder, SubscriptionItemBuilder } from '../../../../test/builders/billing';
+import {
+  BillingAccountBuilder,
+  SubscriptionBuilder,
+  SubscriptionItemBuilder,
+} from '../../../../test/builders/billing';
 import { createPlanHarness } from '../../../../test/infrastructure/billing-plan-harness';
 import {
   BillingAddressRequiredError,
@@ -93,6 +97,23 @@ describe('SavePlanUseCase (UC-136)', () => {
         save(withoutBooking, [entry('HOTSITE'), entry('LOYALTY')]),
       ).rejects.toBeInstanceOf(FeatureDependencyUnmetError);
       await expect(save(subscription, [])).rejects.toBeInstanceOf(PlanEmptyError);
+      await expect(save(subscription, [entry('HOTSITE')])).rejects.toBeInstanceOf(
+        BillingAddressRequiredError,
+      );
+      expect(published()).toEqual([]);
+    });
+
+    it('refuses a US account with an address but no billing email with the same address error (M28-S02)', async () => {
+      const subscription = active();
+      await h.seedTenant(subscription);
+      h.accounts.saved.length = 0;
+      await h.accounts.save(
+        new BillingAccountBuilder()
+          .withTenantId(subscription.tenantId)
+          .asBillableUnitedStates()
+          .build(),
+      );
+
       await expect(save(subscription, [entry('HOTSITE')])).rejects.toBeInstanceOf(
         BillingAddressRequiredError,
       );

@@ -17,6 +17,7 @@ import {
   ChargeBuilder,
   FeaturePriceBuilder,
   FeaturePriceVersionBuilder,
+  ProviderCustomerIdentityBuilder,
   SubscriptionItemBuilder,
 } from '../builders/billing';
 import { AddressBuilder } from '../builders/shared';
@@ -102,6 +103,7 @@ export function createSweepHarness() {
     registry,
     subscriptions,
     charges,
+    accounts,
     cancellation,
     txManager,
     clock,
@@ -160,15 +162,11 @@ export function createSweepHarness() {
   async function createAtProvider(subscription: Subscription, local: Charge): Promise<string> {
     const { providerCustomerId } = await provider.ensureCustomer(
       subscription.tenantId,
-      {
-        name: 'Lava Rápido',
-        email: 'billing@example.test',
-        taxId: '11144477735',
-        countryCode: 'BR',
-        address: null,
-      },
+      new ProviderCustomerIdentityBuilder().withTaxId('11144477735', 'CPF').build(),
       null,
     );
+    // The creation service stores the customer before it calls `createCharge`: the ambiguous-creation resolver reads it.
+    await accounts.assignProviderCustomer(subscription.tenantId, 'ASAAS', providerCustomerId);
     const created = await provider.createCharge({
       merchantProfileKey: subscription.merchantProfileKey,
       providerCustomerId,

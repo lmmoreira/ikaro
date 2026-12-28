@@ -1887,7 +1887,7 @@ BillingAccount {
   countryCode:      CountryCode         -- the billing country: taken from the tenant's subscription row (immutable there); the repository hydrates it and never writes it, `billing_accounts` has no such column
   taxId:            TaxId | null        -- BR: required from self-signup (the caller passes `requireTaxId = true` only for a `SELF_SIGNUP` registration; an operator's registration may carry none, UC-110 A7, and an exempt BR tenant's shell holds none; `reconstitute()` never validates); US: optional; its type must be one the billing country accepts (BR: CPF | CNPJ; US: EIN | OTHER; other: OTHER)
   legalName:        String | null
-  billingEmail:     Email | null        -- falls back to the tenant's managers
+  billingEmail:     Email | null        -- falls back to the tenant's managers; REQUIRED for a US account to be billable (`CountrySpec.billingEmail.required`: Stripe emails the invoice, M28-S02), not for BR
   address:          Address | null      -- shared Address VO; required before the first paid selection for BR and US; validated by the billing country's AddressSpec — the aggregate is created with none, and `updateIdentity` (M26-S16) merges a sent address over the stored one and validates the merged whole
   provider:         'ASAAS' | 'STRIPE' | null
   providerCustomerId: String | null
@@ -1898,7 +1898,7 @@ BillingAccount {
 }
 ```
 Repository contract (M25-S08): `IBillingAccountRepository.findByTenantId` hydrates `countryCode` from the subscription row and throws `BillingAccountSubscriptionMissingError` when the account has none; `save()` updates by `(id, tenant_id)` then inserts, and a duplicate tenant is `BillingAccountAlreadyExistsError`.
-A separate aggregate from `Subscription` (edited by a different actor for different reasons). Tax identity is financial data: never in `tenants.settings`. R5: **nothing fiscal is required to use the product; the minimum billing identity is required to charge it** (BR = CPF or CNPJ at signup plus the full address before the first paid selection; US = the full address). Ikaro never issues nota fiscal itself; the provider emits NFS-e automatically. The billing email falls back to the managers' emails.
+A separate aggregate from `Subscription` (edited by a different actor for different reasons). Tax identity is financial data: never in `tenants.settings`. R5: **nothing fiscal is required to use the product; the minimum billing identity is required to charge it** (BR = CPF or CNPJ at signup plus the full address before the first paid selection; US = the full address plus a billing email, because Stripe emails the invoice). One predicate decides it for every path, `BillingAccount.hasBillableIdentity()`: the tax id the country requires (`CountrySpec.taxId.required`), the email where it requires one (`CountrySpec.billingEmail.required`: US yes, BR no) and the address; the issue job, the creation retry, the plan and reactivation saves and the summary's `addressRequired` all read it, so an incomplete identity is a product hold (a banner, no charge, no period advance), never a retryable failure. Ikaro never issues nota fiscal itself; the provider emits NFS-e automatically. The billing email falls back to the managers' emails, except where the country requires one on the account itself.
 
 ---
 

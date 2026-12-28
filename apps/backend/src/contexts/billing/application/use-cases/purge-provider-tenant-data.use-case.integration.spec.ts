@@ -96,6 +96,8 @@ describe('PurgeProviderTenantDataUseCase (integration — real Postgres, purge k
       name: 'Lava Rápido',
       email: 'billing@example.test',
       taxId: '11144477735',
+      taxIdType: 'CPF' as const,
+      accountId: 'account-1',
       countryCode: 'BR',
       address: null,
     };

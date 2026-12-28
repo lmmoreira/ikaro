@@ -184,6 +184,23 @@ describe('ReactivateSubscriptionUseCase (UC-134)', () => {
       expect(published()).toEqual([]);
     });
 
+    it('a US account with an address but no billing email is refused the same way and nothing is created (M28-S02)', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription);
+      h.accounts.saved.length = 0;
+      await h.accounts.save(
+        new BillingAccountBuilder()
+          .withTenantId(subscription.tenantId)
+          .asBillableUnitedStates()
+          .build(),
+      );
+
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(BillingAddressRequiredError);
+
+      expect(await openRecovery(subscription)).toBeNull();
+      expect(published()).toEqual([]);
+    });
+
     it('a recovery charge the sweep held for a missing address: still refused without the address, returned and made payable once it is saved', async () => {
       const subscription = suspended('NON_PAYMENT');
       await h.seedTenant(subscription, { billable: false });

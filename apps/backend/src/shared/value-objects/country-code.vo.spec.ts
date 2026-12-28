@@ -46,6 +46,19 @@ describe('CountryCode', () => {
     expect(CountryCode.isValid('us')).toBe(true);
   });
 
+  describe('the billing email a country requires (M28-S02)', () => {
+    it.each([
+      ['BR', false],
+      ['US', true],
+    ])('%s requires a billing email: %s', (code, required) => {
+      expect(CountryCode.create(code).spec.billingEmail).toEqual({ required });
+    });
+
+    it('does not require one for a country the registry does not know', () => {
+      expect(countrySpec('ZZ').billingEmail).toEqual({ required: false });
+    });
+  });
+
   describe('tax behaviour (UC-117, UC-128)', () => {
     it('is inclusive for Brazil: the list price already contains the tax', () => {
       expect(CountryCode.create('BR').spec.taxBehavior).toBe('INCLUSIVE');

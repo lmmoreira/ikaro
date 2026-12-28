@@ -12,6 +12,10 @@ interface ProviderEventBase {
   readonly occurredAt: Date;
 }
 
+/** The charge events a `PaymentUnresolved` becomes once its charge is resolved. */
+export type UnresolvedPaymentOutcome =
+  'PaymentRefunded' | 'PaymentPartiallyRefunded' | 'PaymentDisputeOpened' | 'PaymentChargeback';
+
 interface ProviderChargeEventBase extends ProviderEventBase {
   readonly providerChargeId: string;
   readonly providerCustomerId: string | null;
@@ -39,6 +43,17 @@ export type NormalizedProviderEvent =
   // A dispute the provider *decided against* the merchant. No Asaas event is verified for it yet
   // (docs/ASAAS_PROVIDER.md A11 / G5), so only the fake produces it until the real event is observed.
   | (ProviderChargeEventBase & { readonly type: 'PaymentChargeback' })
+  // A refund or dispute the provider reports against its own payment id only (a Stripe PaymentIntent),
+  // never against our charge: `resolvesTo` is the charge event it becomes once the processor has
+  // resolved the charge through `findChargeByPayment`. It is not a `ChargeEvent`: no field here can
+  // be used to find a local charge.
+  | (ProviderEventBase & {
+      readonly type: 'PaymentUnresolved';
+      readonly providerPaymentId: string;
+      readonly resolvesTo: UnresolvedPaymentOutcome;
+      readonly amountMinor: number;
+      readonly providerCustomerId: string | null;
+    })
   | (ProviderEventBase & {
       readonly type: 'AutoBillingAuthorized' | 'AutoBillingRevoked';
       readonly providerCustomerId: string;

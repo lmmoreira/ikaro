@@ -179,6 +179,8 @@ export class GetBillingSummaryUseCase {
   private async readAddressRequired(subscription: Subscription): Promise<boolean> {
     if (subscription.exempt) return false;
     const account = await this.accounts.findByTenantId(subscription.tenantId);
-    return !account?.address;
+    // The same rule every charge path holds on: an incomplete identity (tax id, address or, where
+    // the country needs it, an email) is what the manager is told to fix.
+    return !account?.hasBillableIdentity();
   }
 }

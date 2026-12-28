@@ -185,14 +185,17 @@ export class BillingAccount extends AggregateRoot {
 
   /**
    * Whether a provider charge can be created for this account (UC-113 A8 / A9): the tax id the
-   * country requires (a CPF / CNPJ in Brazil, built through `TaxId`, so a stored one is valid) and
-   * the full billing address (`Address` is validated at creation; the provider's automatic NFS-e
-   * needs the payer's address). The one rule the issue job, the creation retry and the identity
-   * save share.
+   * country requires (a CPF / CNPJ in Brazil, built through `TaxId`, so a stored one is valid), the
+   * full billing address (`Address` is validated at creation; the provider's automatic NFS-e needs
+   * the payer's address) and the billing email where the country requires one (the US: Stripe
+   * invoices by email). The one rule the issue job, the creation retry, the identity save and the
+   * summary's `addressRequired` share.
    */
   hasBillableIdentity(): boolean {
-    const taxIdMissing = this.countryCode.spec.taxId.required && this.taxId === null;
-    return !taxIdMissing && this.address !== null;
+    const spec = this.countryCode.spec;
+    const taxIdMissing = spec.taxId.required && this.taxId === null;
+    const emailMissing = spec.billingEmail.required && this.billingEmail === null;
+    return !taxIdMissing && !emailMissing && this.address !== null;
   }
 
   private static resolveTaxId(input: CreateBillingAccountInput): TaxId | null {

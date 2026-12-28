@@ -291,6 +291,8 @@ export async function bindChargeToFakeProvider(
       name: 'Lava Rápido',
       email: 'billing@example.test',
       taxId: '11144477735',
+      taxIdType: 'CPF',
+      accountId: 'account-1',
       countryCode: 'BR',
       address: null,
     },

@@ -8,11 +8,9 @@ import type {
   PaymentMethod,
 } from '../../domain/provider-events';
 
-export type JsonRecord = Record<string, unknown>;
+import { isRecord, type JsonRecord } from './provider-webhook-body';
 
-export function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+export { isRecord, type JsonRecord };
 
 /** Asaas refuses an `Idempotency-Key` over 48 characters (400 `invalid_idempotency_key`) while a reference may run to 100: a longer one is hashed, so a retry still sends the same key. */
 const IDEMPOTENCY_KEY_MAX = 48;

@@ -1,4 +1,7 @@
-import { ChargeAlreadyPaidError } from '../../domain/errors/billing-provider.errors';
+import {
+  ChargeAlreadyPaidError,
+  ProviderNotSupportedError,
+} from '../../domain/errors/billing-provider.errors';
 import { AsaasStub, CHARGE_ID, list, ok, paymentPayload, refused } from './asaas-recorded-fixtures';
 
 describe('AsaasBillingProvider.fetchChargeStatus', () => {
@@ -126,7 +129,7 @@ describe('AsaasBillingProvider.findChargeByReference', () => {
       ]),
     );
 
-    const found = await stub.provider().findChargeByReference(CHARGE_ID);
+    const found = await stub.provider().findChargeByReference(CHARGE_ID, 'cus_unused');
 
     expect(found.map((charge) => charge.providerChargeId)).toEqual(['p1']);
   });
@@ -134,7 +137,9 @@ describe('AsaasBillingProvider.findChargeByReference', () => {
   it('fails retryably instead of returning a partial list when Asaas never stops paging', async () => {
     const stub = new AsaasStub().on('GET', '/payments', list([paymentPayload({ id: 'p1' })], true));
 
-    await expect(stub.provider().findChargeByReference(CHARGE_ID)).rejects.toMatchObject({
+    await expect(
+      stub.provider().findChargeByReference(CHARGE_ID, 'cus_unused'),
+    ).rejects.toMatchObject({
       reason: 'UNAVAILABLE',
     });
     expect(stub.callsTo('GET', '/payments').length).toBeGreaterThan(1);
@@ -148,7 +153,7 @@ describe('AsaasBillingProvider.findChargeByReference', () => {
       list([paymentPayload({ id: 'p2' })], false),
     );
 
-    const found = await stub.provider().findChargeByReference(CHARGE_ID);
+    const found = await stub.provider().findChargeByReference(CHARGE_ID, 'cus_unused');
 
     expect(found.map((charge) => charge.providerChargeId)).toEqual(['p1', 'p2']);
     expect(stub.callsTo('GET', '/payments').map((call) => call.query['offset'])).toEqual([
@@ -157,16 +162,30 @@ describe('AsaasBillingProvider.findChargeByReference', () => {
     ]);
   });
 
+  it('queries by reference alone: the customer id is a hint Asaas does not use', async () => {
+    const stub = new AsaasStub().on('GET', '/payments', list([paymentPayload({ id: 'p1' })]));
+
+    await stub.provider().findChargeByReference(CHARGE_ID, 'cus_a_hint');
+
+    const [call] = stub.callsTo('GET', '/payments');
+    expect(call.query['externalReference']).toBe(CHARGE_ID);
+    expect(JSON.stringify(call.query)).not.toContain('cus_a_hint');
+  });
+
   it('returns none for an unknown reference', async () => {
     const stub = new AsaasStub().on('GET', '/payments', list([]));
 
-    await expect(stub.provider().findChargeByReference('unknown')).resolves.toEqual([]);
+    await expect(stub.provider().findChargeByReference('unknown', 'cus_unused')).resolves.toEqual(
+      [],
+    );
   });
 
   it('fails retryably on an answer that is not a list', async () => {
     const stub = new AsaasStub().on('GET', '/payments', ok({ unexpected: true }));
 
-    await expect(stub.provider().findChargeByReference(CHARGE_ID)).rejects.toMatchObject({
+    await expect(
+      stub.provider().findChargeByReference(CHARGE_ID, 'cus_unused'),
+    ).rejects.toMatchObject({
       reason: 'UNAVAILABLE',
     });
   });
@@ -296,6 +315,17 @@ describe('AsaasBillingProvider automatic billing', () => {
 
     await expect(provider.startAutoBilling('cus_1', 'PIX_AUTOMATICO')).rejects.toThrow();
     await expect(provider.revokeAutoBilling('cus_1')).rejects.toThrow();
+    expect(stub.calls).toHaveLength(0);
+  });
+});
+
+describe('AsaasBillingProvider.findChargeByPayment', () => {
+  it('is not supported, and makes no call: an Asaas event names the charge itself', async () => {
+    const stub = new AsaasStub();
+
+    await expect(stub.provider().findChargeByPayment('pi_1')).rejects.toBeInstanceOf(
+      ProviderNotSupportedError,
+    );
     expect(stub.calls).toHaveLength(0);
   });
 });

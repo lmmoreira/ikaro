@@ -12,7 +12,14 @@ import {
   ASAAS_SANDBOX_BASE_URL,
   AsaasHttpClient,
 } from '../providers/asaas-http.client';
-import { ASAAS_BILLING_PROVIDER, BILLING_APP_ENV } from '../providers/billing-provider.registry';
+import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
+import {
+  ASAAS_BILLING_PROVIDER,
+  BILLING_APP_ENV,
+  USD_FAKE_BILLING_PROVIDER,
+} from '../providers/billing-provider.registry';
+import { US_FAKE_FLAVOUR } from '../providers/fake-billing.flavour';
+import { FakeBillingProvider } from '../providers/fake-billing.provider';
 
 // A deployment fact that is fixed for the life of the process: one plain value, read once (no port,
 // no adapter), listed here to keep `billing.module.ts` under its line cap.
@@ -53,9 +60,21 @@ export const ASAAS_BILLING_PROVIDER_PROVIDER: Provider = {
   },
 };
 
+/**
+ * The `USD_FAKE` adapter: its own `FakeBillingProvider`, built with the Stripe flavour, so its charges
+ * never mix with the BRL fake's. A factory, not an alias of the BRL class (`useExisting` is banned).
+ */
+export const USD_FAKE_BILLING_PROVIDER_PROVIDER: Provider = {
+  provide: USD_FAKE_BILLING_PROVIDER,
+  inject: [CLOCK],
+  useFactory: (clock: IClock): BillingProviderPort =>
+    new FakeBillingProvider(clock, US_FAKE_FLAVOUR),
+};
+
 /** Every provider this file defines: the module registers them as one group. */
 export const BILLING_CONFIG_PROVIDERS: Provider[] = [
   BILLING_APP_ENV_PROVIDER,
   BILLING_PROVISIONING_CONFIG_PROVIDER,
   ASAAS_BILLING_PROVIDER_PROVIDER,
+  USD_FAKE_BILLING_PROVIDER_PROVIDER,
 ];

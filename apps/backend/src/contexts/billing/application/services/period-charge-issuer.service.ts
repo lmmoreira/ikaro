@@ -135,7 +135,10 @@ export class PeriodChargeIssuer {
 
     const account = await this.accounts.findByTenantId(tenantId);
     if (!account?.hasBillableIdentity()) {
-      this.logger.log('billing_issue_held: no valid tax id or billing address', { tenantId });
+      this.logger.log(
+        'billing_issue_held: the billing details (tax id, address or email) are incomplete',
+        { tenantId },
+      );
       return { outcome: 'HELD' };
     }
 

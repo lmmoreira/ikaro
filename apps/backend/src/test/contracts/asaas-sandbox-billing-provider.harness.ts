@@ -6,11 +6,12 @@ import {
   ASAAS_SANDBOX_BASE_URL,
 } from '../../contexts/billing/infrastructure/providers/asaas-http.client';
 import type { PaymentMethod } from '../../contexts/billing/domain/provider-events';
-import type {
-  BillingProviderContractHarness,
-  ReturnUrlOutcome,
-  ContractCapabilities,
-  ContractDelivery,
+import {
+  BRAZIL_CONTRACT_FIXTURES,
+  type BillingProviderContractHarness,
+  type ReturnUrlOutcome,
+  type ContractCapabilities,
+  type ContractDelivery,
 } from './billing-provider.contract';
 
 /** What the Asaas sandbox can produce: it confirms a payment on demand, and nothing else of the lifecycle (docs/ASAAS_PROVIDER.md § 5). */
@@ -28,6 +29,15 @@ export const ASAAS_SANDBOX_CONTRACT_CAPABILITIES: ContractCapabilities = {
   deliveryControl: true,
   queuePause: false,
   autoBilling: false,
+  // Asaas's own rules: it refuses a customer with no tax id, an invalid location and a past due date,
+  // and takes Pix, boleto and card. Its events name the charge and it needs no email.
+  taxIdEnforced: true,
+  locationValidated: true,
+  dueDateValidated: true,
+  pixAndBoleto: true,
+  paymentKeyedEvents: false,
+  invoiceLifecycle: false,
+  emailRequired: false,
 };
 
 // The events Asaas sends per payment method (docs/ASAAS_PROVIDER.md § 2): a Pix pays with RECEIVED only,
@@ -144,6 +154,7 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
   return {
     provider: new AsaasBillingProvider(http),
     merchantProfileKey: MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX,
+    fixtures: BRAZIL_CONTRACT_FIXTURES,
     now: () => new Date(),
     scenarios: {
       // The sandbox's confirm call settles the payment as a boleto whatever method is asked for; the
