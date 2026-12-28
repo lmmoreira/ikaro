@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { configureAxe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BADGE_SIZES, BADGE_VARIANTS } from './entries/badge.entry';
 import { BUTTON_SIZES, BUTTON_VARIANTS } from './entries/button.entry';
 import { entry as initialsAvatarEntry } from './entries/initials-avatar.entry';
 import { AVATAR_TONES } from '@/shared/components/ui/initials-avatar';
+import type { CatalogEntry } from './catalog-entry';
+import { setPathname } from '../shells/navigation-mock';
 import { catalogStories } from './stories';
 import { CUSTOM_PRESETS } from './branding';
 import {
@@ -436,7 +438,14 @@ describe('the component catalog', () => {
       'components-empty-state': ['with-action', 'without-action'],
       'components-avatar': ['fallback', 'sizes'],
       'components-initials-avatar': ['tones', 'no-name', 'long-name'],
-      'components-list-card': ['with-header', 'without-header', 'message', 'unordered-rows'],
+      'components-list-card': [
+        'with-header',
+        'without-header',
+        'loading',
+        'empty',
+        'empty-with-icon-body-and-action',
+        'unordered-rows',
+      ],
       'components-labeled-section': ['default'],
       'components-section-label': ['tones', 'elements'],
       'components-page-header': ['title-only', 'eyebrow-and-description', 'with-actions'],
@@ -663,6 +672,268 @@ describe('the component catalog', () => {
         importsOfInvalidClass(webRoot, folder).filter((file) => !REVIEWED_IMPORTS.has(file)),
       );
       expect(offenders).toEqual([]);
+    });
+  });
+});
+
+describe('the patterns (TD78 Story 11)', () => {
+  afterEach(() => {
+    cleanup();
+    setPathname('/');
+  });
+
+  const patternEntries = import.meta.glob<{ entry: CatalogEntry }>('./entries/pattern-*.entry.ts', {
+    eager: true,
+  });
+  const allEntries = import.meta.glob<{ entry: CatalogEntry }>('./entries/*.entry.ts', {
+    eager: true,
+  });
+  const entryNames = new Set(Object.values(allEntries).map((module) => module.entry.name));
+
+  // Each state an entry names and the story that shows it. A value with `--` is the story of
+  // another pattern, which this entry reuses by name.
+  const STATE_STORIES: Record<string, Record<string, string>> = {
+    'pattern-list-screen': {
+      populated: 'populated',
+      loading: 'loading',
+      empty: 'empty',
+      'filtered empty': 'filtered-empty',
+      'fetch error': 'fetch-error',
+      'paged (links)': 'paged',
+      'zero submissions ever (with action)': 'zero-submissions-ever',
+      'no match for the search (with action)': 'no-match-for-the-search',
+    },
+    'pattern-form-screen': {
+      pristine: 'create-pristine',
+      dirty: 'create-dirty',
+      'validation error': 'create-validation-error',
+      submitting: 'create-submitting',
+      'server error': 'create-server-error',
+      'saved (settings, in place)': 'settings-saved',
+      'discard confirmation': 'patterns-confirmation--discard-changes-dialog',
+    },
+    'pattern-detail-screen': {
+      pending: 'pending',
+      approved: 'approved',
+      'opened from a list (returnTo)': 'opened-from-a-list',
+      'edit pristine': 'edit-in-place',
+    },
+    'pattern-confirmation': {
+      asking: 'confirmation-page',
+      submitting: 'confirmation-submitting',
+      'server error': 'confirmation-server-error',
+      'dialog open': 'discard-changes-dialog',
+    },
+    'pattern-screen-states': {
+      loading: 'loading',
+      empty: 'empty',
+      'filtered empty': 'filtered-empty',
+      'fetch error': 'fetch-error',
+      'validation error': 'validation-error',
+      submitting: 'submitting',
+      'server error': 'server-error',
+      'saved (success)': 'saved',
+      'partial success': 'partial-success',
+    },
+  };
+
+  // Stories that show a variant of a state an entry already names, not a state of their own.
+  const EXTRA_STORIES: Record<string, readonly string[]> = {
+    'pattern-form-screen': [
+      'settings-clean',
+      'settings-dirty',
+      'settings-submitting',
+      'settings-error',
+    ],
+    'pattern-confirmation': ['staff-confirmation-page'],
+  };
+
+  const patternStories = stories.filter((candidate) => candidate.id.startsWith('patterns-'));
+
+  async function show(id: string): Promise<HTMLElement> {
+    const found = story(id);
+    setPathname(found.pathname ?? '/');
+    const { container } = render(<found.Story />);
+    if (found.play !== undefined) await found.play(container);
+    return container;
+  }
+
+  it('has a story for every state each pattern entry names, and none the entry does not', () => {
+    for (const [file, module] of Object.entries(patternEntries)) {
+      const key = file.replace('./entries/', '').replace('.entry.ts', '');
+      const group = `patterns-${key.replace('pattern-', '')}`;
+      const map = STATE_STORIES[key];
+      expect(Object.keys(map).sort(), key).toEqual([...module.entry.states].sort());
+      for (const storyName of Object.values(map)) {
+        const id = storyName.includes('--') ? storyName : `${group}--${storyName}`;
+        expect(
+          stories.some((candidate) => candidate.id === id),
+          id,
+        ).toBe(true);
+      }
+      const ownStories = patternStories.filter((candidate) =>
+        candidate.id.startsWith(`${group}--`),
+      );
+      const named = Object.values(map).filter((name) => !name.includes('--'));
+      expect(ownStories.map((candidate) => candidate.id.split('--')[1]).sort(), key).toEqual(
+        [...named, ...(EXTRA_STORIES[key] ?? [])].sort(),
+      );
+    }
+  });
+
+  it('generates no HTML for a pattern, and every pattern entry carries a built sibling that exists', () => {
+    expect(patternStories.length).toBeGreaterThan(30);
+    expect(patternStories.filter((candidate) => candidate.folder !== undefined)).toEqual([]);
+    for (const [, module] of Object.entries(patternEntries)) {
+      expect(module.entry.pattern).toBeDefined();
+      for (const name of module.entry.pattern?.composes ?? []) {
+        expect(entryNames.has(name), `${module.entry.name} composes ${name}`).toBe(true);
+      }
+    }
+  });
+
+  describe('the list screen', () => {
+    it('renders the real ResourceListPage with its filters inside the card header', async () => {
+      await show('patterns-list-screen--populated');
+
+      expect(await screen.findByText('Camila Duarte')).toBeInTheDocument();
+      const card = screen.getByTestId('resource-list-card');
+      const header = card.querySelector('[data-slot="list-card-header"]');
+      expect(header).not.toBeNull();
+      expect(header).toContainElement(screen.getByTestId('resource-status-filters'));
+      expect(header).not.toContainElement(screen.getByText('Camila Duarte'));
+      expect(card.previousElementSibling).toBeNull();
+    });
+
+    it('shows the skeleton while loading, the empty look when empty and an alert with retry on a failed load', async () => {
+      await show('patterns-list-screen--loading');
+      expect(screen.getByTestId('resource-list-skeleton')).toHaveAttribute('aria-busy', 'true');
+      cleanup();
+
+      await show('patterns-list-screen--empty');
+      expect(await screen.findByTestId('resource-list-empty')).toHaveTextContent(
+        'Nenhum recurso encontrado.',
+      );
+      cleanup();
+
+      await show('patterns-list-screen--fetch-error');
+      const error = await screen.findByTestId('resource-list-error');
+      expect(error).toHaveAttribute('role', 'alert');
+      expect(within(error).getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
+    });
+
+    it('keeps the filters and shows the empty look when a filter matches nothing', async () => {
+      await show('patterns-list-screen--filtered-empty');
+
+      expect(await screen.findByTestId('resource-list-empty')).toBeInTheDocument();
+      expect(screen.getByTestId('resource-status-filters')).toBeInTheDocument();
+      expect(screen.queryByText('Camila Duarte')).not.toBeInTheDocument();
+    });
+
+    it('pages a server list with links and names the action of each empty state', async () => {
+      await show('patterns-list-screen--paged');
+      expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('2');
+      cleanup();
+
+      await show('patterns-list-screen--zero-submissions-ever');
+      expect(screen.getByRole('link', { name: 'Configurar o Lead Form' })).toBeInTheDocument();
+      cleanup();
+
+      await show('patterns-list-screen--no-match-for-the-search');
+      expect(within(screen.getByTestId('leads-no-results')).getByRole('link')).toBeInTheDocument();
+    });
+  });
+
+  describe('the form screen', () => {
+    it('leaves through Cancelar to the list and resets a settings form in place with Descartar alterações', async () => {
+      await show('patterns-form-screen--create-pristine');
+      const [cancel] = screen.getAllByRole('link', { name: 'Cancelar' });
+      expect(cancel).toHaveAttribute('href', '/dashboard/resources');
+      cleanup();
+
+      await show('patterns-form-screen--settings-clean');
+      expect(screen.getByTestId('settings-discard-desktop')).toBeDisabled();
+      expect(screen.getByTestId('settings-discard-desktop')).toHaveTextContent(
+        'Descartar alterações',
+      );
+      cleanup();
+
+      await show('patterns-form-screen--settings-dirty');
+      expect(screen.getByTestId('settings-discard-desktop')).toBeEnabled();
+    });
+
+    it('marks the invalid field and keeps the message under it', async () => {
+      await show('patterns-form-screen--create-validation-error');
+
+      const input = await screen.findByTestId('resource-identity-name-input');
+      await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
+    });
+
+    it('disables the primary button while submitting and puts a server error in the pane', async () => {
+      await show('patterns-form-screen--create-submitting');
+      await waitFor(() =>
+        expect(screen.getByTestId('resource-create-save-desktop')).toBeDisabled(),
+      );
+      cleanup();
+
+      await show('patterns-form-screen--create-server-error');
+      const pane = await screen.findByTestId('action-pane-desktop');
+      expect(await within(pane).findByRole('alert')).toBeInTheDocument();
+    });
+
+    it('shows a saved settings form as a status message in the pane', async () => {
+      await show('patterns-form-screen--settings-saved');
+      const pane = screen.getByTestId('action-pane-desktop');
+      expect(within(pane).getByRole('status')).toHaveTextContent('Configurações salvas.');
+    });
+  });
+
+  describe('the detail screen', () => {
+    it('writes the status badge and the back arrow into the real topbar, and carries returnTo', async () => {
+      await show('patterns-detail-screen--pending');
+      expect(await screen.findByTestId('topbar-back-button')).toHaveAttribute(
+        'href',
+        '/dashboard/bookings',
+      );
+      expect(await screen.findByText('Pendente')).toBeInTheDocument();
+      cleanup();
+
+      await show('patterns-detail-screen--opened-from-a-list');
+      await waitFor(() =>
+        expect(screen.getByTestId('topbar-back-button')).toHaveAttribute(
+          'href',
+          '/dashboard/schedule',
+        ),
+      );
+    });
+  });
+
+  describe('the confirmation', () => {
+    it('names the action on the primary button, disables it while it runs and shows a failure in the pane', async () => {
+      await show('patterns-confirmation--confirmation-submitting');
+      await waitFor(() =>
+        expect(screen.getByTestId('resource-deactivate-confirm-desktop')).toBeDisabled(),
+      );
+      cleanup();
+
+      await show('patterns-confirmation--confirmation-server-error');
+      const pane = await screen.findByTestId('action-pane-desktop');
+      expect(await within(pane).findByRole('alert')).toBeInTheDocument();
+    });
+
+    it('asks before a dirty form is left, with the shared labels', async () => {
+      await show('patterns-confirmation--discard-changes-dialog');
+
+      const dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByRole('button', { name: /descartar/i })).toBeInTheDocument();
+    });
+  });
+
+  describe('the screen states', () => {
+    it('says how much of a partial success worked', async () => {
+      await show('patterns-screen-states--partial-success');
+
+      expect(screen.getByTestId('recurring-outcome-approved-partial')).toBeInTheDocument();
     });
   });
 });

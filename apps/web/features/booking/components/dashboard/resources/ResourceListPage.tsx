@@ -5,7 +5,12 @@ import { useTranslations } from 'next-intl';
 import type { ResourceResponse, ResourceType } from '@ikaro/types';
 import { useResources } from '@/features/booking/hooks/useResources';
 import { FloatingCreateButton } from '@/shared/components/ui/floating-create-button';
-import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
+import {
+  ListCard,
+  ListCardEmpty,
+  ListCardRows,
+  ListCardSkeleton,
+} from '@/shared/components/ui/list-card';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { resolveApiErrorFeedback } from '@/shared/lib/i18n/resolve-error-message';
@@ -61,7 +66,6 @@ function groupResourcesByType(
 
 export function ResourceListPage(): React.JSX.Element {
   const t = useTranslations('dashboard.resourcesPage');
-  const commonT = useTranslations('common');
   const locale = useResolvedLocale();
   const { data, isLoading, isError, error, refetch } = useResources();
   const [filter, setFilter] = useState<ResourceFilter>('all');
@@ -104,9 +108,7 @@ export function ResourceListPage(): React.JSX.Element {
 
   let cardContent: React.JSX.Element;
   if (isLoading) {
-    cardContent = (
-      <div className="px-4 py-10 text-center text-sm text-gray-500">{commonT('loading')}</div>
-    );
+    cardContent = <ListCardSkeleton data-testid="resource-list-skeleton" />;
   } else if (isError) {
     cardContent = (
       <div className="p-4">
@@ -140,7 +142,7 @@ export function ResourceListPage(): React.JSX.Element {
       </div>
     );
   } else {
-    cardContent = <div className="px-4 py-10 text-center text-sm text-gray-500">{t('empty')}</div>;
+    cardContent = <ListCardEmpty title={t('empty')} data-testid="resource-list-empty" />;
   }
 
   return (

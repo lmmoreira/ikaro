@@ -36,7 +36,11 @@ describe('LeadFormSubmissionsList', () => {
       />,
     );
 
-    expect(screen.getByText('Nenhum envio ainda')).toBeInTheDocument();
+    expect(screen.getByText('Nenhum envio ainda')).toHaveClass(
+      'text-sm',
+      'font-semibold',
+      'text-foreground',
+    );
     const cta = screen.getByText('Configurar o Lead Form').closest('a');
     expect(cta).toHaveAttribute('href', '/dashboard/hotsite');
     expect(screen.queryByTestId('leads-search-panel')).not.toBeInTheDocument();

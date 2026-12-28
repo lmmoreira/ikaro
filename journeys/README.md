@@ -416,15 +416,10 @@ They are listed in `index.html` under a dedicated **"Estados alternativos (unhap
 
 #### State checklist — apply to every screen before declaring a prototype done
 
-For each step/screen, answer these questions and create a variant for every "yes":
+For each step/screen, ask whether it fetches data on mount, can show empty data, is a form with validation, submits to an API, or can end half done, and create a variant for every "yes". The questions and the state each "yes" names (loading, fetch error, empty, validation error, submitting, server error, success, partial success) are the design-system catalog's **`Patterns/Screen states`** entry (`apps/web/design-system/catalog/entries/pattern-screen-states.entry.ts`), where every state is a real built screen; the catalog is the source, this section keeps only what a prototype owes:
 
-| Question | States to prototype |
-|---|---|
-| Does it fetch async data on mount? | `b-loading` + `c-fetch-error` |
-| Can the fetched data be empty or all-unavailable? | `d-empty` or `d-fully-unavailable` |
-| Is it a form with client-side validation? | one `b-validation-error` variant per distinct error type (or one combined showing the worst case) |
-| Does it submit to an API? | `b-submitting` + `c-submission-error` + `d-success` |
-| Does any component have a stuck or partially-broken state? | a gap variant tagged ⚠ in `index.html`, documented in `dev-notes.md` Known limitations |
+- one letter-suffixed variant per "yes", listed in `index.html` under "Estados alternativos";
+- for a stuck or partially-broken state of a built component, a gap variant tagged ⚠ in `index.html`, documented in `dev-notes.md` Known limitations.
 
 #### IA gaps vs. known limitations
 
@@ -769,7 +764,7 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 | CUSTOMER — Form actions and unsaved changes (my-account kinds) | `customer/form-actions.md` | `customer/prototypes/form-actions/` | Built (TD75 Stories 4, 6, 7, 8) |
 | MANAGER — Configure the Lead Form Module | `manager/lead-form-config.md` | `manager/prototypes/lead-form/` | Shipped (M20-S08) |
 | MANAGER/STAFF — View Leads Submissions | `manager/lead-form-submissions.md` | `manager/prototypes/leads/` | Built (M20-S10, S12, S13) |
-| MANAGER — Recursos (Resource Management) | `manager/resources.md` | `manager/prototypes/resources/` | Shipped (M21-S01, M21-S04) |
+| MANAGER — Recursos (Resource Management) | `manager/resources.md` | `manager/prototypes/resources/` | Shipped (M21-S01, M21-S04); list corrected to the built `ListCard` layout and list states `01b`–`01d` Built (TD78-S11) |
 | MANAGER — Scheduling Exceptions (Future Commitment Worklist) | `manager/scheduling-exceptions.md` | `manager/prototypes/scheduling-exceptions/` | Built (M23 Cluster 3); TD57-S12 built: `01d`, `01j`, `01k` redrawn for the feedback pattern |
 | MANAGER — Feedback e painel de ações (inline feedback pattern, cross-actor) | `manager/feedback-pane.md` | `manager/prototypes/feedback-pane/` | Complete (TD57 stories 0–17 shipped; S15's loyalty states are in `staff/prototypes/fidelidade/` `00c`, `01d`, `01e`; S16's public-hotsite states are drawn in `guest/prototypes/{book-a-service,submit-info,lead-form,ask-chatbot}` and `customer/prototypes/{book-a-service,login}`, § TD57-S16 in each `dev-notes.md`) |
 | MANAGER — Form actions and unsaved changes (button words, guard and action pane; dashboard kinds) | `manager/form-actions.md` | `manager/prototypes/form-actions/` | Built (TD75 Stories 2 to 8) |

@@ -9,6 +9,21 @@ export interface CatalogA11yResult {
   readonly result: string;
 }
 
+/**
+ * What a pattern entry (`Patterns/<Name>`, TD78 Story 11) says beyond a component's fields: the built
+ * screen the pattern is drawn from, the components it composes, and what a prototype simulates that
+ * the product does by another route. `catalog-entry.spec.ts` fails a pattern that leaves one empty
+ * and one that cites a path that does not exist (`missingCitedPaths`).
+ */
+export interface CatalogPattern {
+  /** Repository-relative path of the built screen the stories render. */
+  readonly builtSibling: string;
+  /** The catalogued components and feature components the pattern composes, by their entry name. */
+  readonly composes: readonly string[];
+  /** What a prototype of this pattern draws that the product reaches differently, or `none`. */
+  readonly prototypeSimulation: string;
+}
+
 export interface CatalogEntry {
   /** The component's name as a reader looks for it, for example `Button`. */
   readonly name: string;
@@ -34,6 +49,8 @@ export interface CatalogEntry {
   readonly owner: string;
   /** A place the component departs from the rule or from a sibling, reviewed and kept on purpose. */
   readonly deviations?: readonly string[];
+  /** Present on a pattern entry only. */
+  readonly pattern?: CatalogPattern;
 }
 
 export const REQUIRED_TEXT_FIELDS = ['name', 'intent', 'owner'] as const;
@@ -51,6 +68,12 @@ export function missingEntryFields(entry: CatalogEntry): string[] {
   // Optional, but when present it must name a folder.
   if (entry.htmlEquivalent?.trim() === '') {
     missing.push('htmlEquivalent');
+  }
+  if (entry.pattern !== undefined) {
+    if (entry.pattern.builtSibling.trim() === '') missing.push('pattern.builtSibling');
+    if (entry.pattern.composes.length === 0) missing.push('pattern.composes');
+    if (entry.pattern.prototypeSimulation.trim() === '')
+      missing.push('pattern.prototypeSimulation');
   }
   for (const item of entry.a11y) {
     if (item.check.trim() === '' || item.result.trim() === '') missing.push('a11y item');

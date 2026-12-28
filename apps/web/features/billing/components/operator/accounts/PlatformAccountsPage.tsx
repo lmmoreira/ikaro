@@ -5,7 +5,12 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { TenantAccessStatus } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
-import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
+import {
+  ListCard,
+  ListCardEmpty,
+  ListCardRows,
+  ListCardSkeleton,
+} from '@/shared/components/ui/list-card';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { Pagination } from '@/shared/components/ui/pagination';
@@ -53,22 +58,6 @@ function DoneMessage(): React.JSX.Element | null {
         date: until === null || Number.isNaN(Date.parse(until)) ? '' : f.instant(until),
       })}
     </FeedbackMessage>
-  );
-}
-
-function RowsSkeleton(): React.JSX.Element {
-  return (
-    <ListCardRows as="ul" aria-busy="true" data-testid="accounts-skeleton">
-      {[0, 1, 2, 3].map((n) => (
-        <li key={n} className="flex items-center gap-3 px-4 py-4">
-          <div className="h-10 w-10 animate-pulse rounded-full bg-gray-100" />
-          <div className="flex-1 space-y-2">
-            <div className="h-3 w-1/3 animate-pulse rounded bg-gray-100" />
-            <div className="h-3 w-2/3 animate-pulse rounded bg-gray-100" />
-          </div>
-        </li>
-      ))}
-    </ListCardRows>
   );
 }
 
@@ -132,17 +121,22 @@ export function PlatformAccountsPage(): React.JSX.Element {
               </FeedbackMessage>
             </div>
           ) : null}
-          {!query.isError && query.data === undefined ? <RowsSkeleton /> : null}
+          {!query.isError && query.data === undefined ? (
+            <ListCardSkeleton data-testid="accounts-skeleton" />
+          ) : null}
           {query.data?.items.length === 0 ? (
-            <div className="space-y-2 p-8 text-center" data-testid="accounts-empty">
-              <p className="text-sm font-semibold text-gray-900">{t(`empty.title.${filter}`)}</p>
-              <p className="text-sm text-gray-500">{t(`empty.body.${filter}`)}</p>
-              {filter === 'ALL' ? null : (
-                <Button type="button" variant="link" onClick={() => choose('ALL')}>
-                  {t('empty.clear')}
-                </Button>
-              )}
-            </div>
+            <ListCardEmpty
+              data-testid="accounts-empty"
+              title={t(`empty.title.${filter}`)}
+              body={t(`empty.body.${filter}`)}
+              action={
+                filter === 'ALL' ? undefined : (
+                  <Button type="button" variant="link" onClick={() => choose('ALL')}>
+                    {t('empty.clear')}
+                  </Button>
+                )
+              }
+            />
           ) : null}
           {query.data !== undefined && query.data.items.length > 0 ? (
             <ListCardRows as="ul" data-testid="accounts-list">

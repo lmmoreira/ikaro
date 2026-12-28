@@ -26,5 +26,17 @@ export const VIEWPORTS = {
 export async function openStory(page: Page, id: string): Promise<void> {
   await page.goto(`/iframe.html?id=${id}&viewMode=story`);
   await page.locator(`#storybook-root > *, ${MODAL}`).first().waitFor({ state: 'visible' });
+  // A story's play runs after the first paint and can open a dialog or fill a field; a check of the
+  // finished state waits for Storybook to report the render as finished.
+  await page.waitForFunction(() => {
+    const preview: unknown = Reflect.get(window, '__STORYBOOK_PREVIEW__');
+    const render: unknown =
+      typeof preview === 'object' && preview !== null
+        ? Reflect.get(preview, 'currentRender')
+        : undefined;
+    const phase: unknown =
+      typeof render === 'object' && render !== null ? Reflect.get(render, 'phase') : undefined;
+    return phase === 'finished' || phase === 'errored' || phase === 'aborted';
+  });
   await page.evaluate(() => document.fonts.ready);
 }

@@ -7,28 +7,12 @@ import { Card } from '@/shared/components/ui/card';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { cn } from '@/shared/utils/cn';
 import { InitialsAvatar, avatarToneAt } from '@/shared/components/ui/initials-avatar';
-import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
-
-const SKELETON_ROW_KEYS = ['top', 'middle', 'bottom'] as const;
-
-function LoyaltySearchSkeleton(): React.JSX.Element {
-  return (
-    <ListCard>
-      <ListCardRows>
-        {SKELETON_ROW_KEYS.map((key) => (
-          <div key={key} className="flex items-center gap-3 px-4 py-4">
-            <div className="h-10 w-10 rounded-full bg-gray-100" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="h-4 w-40 rounded bg-gray-100" />
-              <div className="h-3 w-52 rounded bg-gray-100" />
-            </div>
-            <div className="h-6 w-16 rounded-full bg-gray-100" />
-          </div>
-        ))}
-      </ListCardRows>
-    </ListCard>
-  );
-}
+import {
+  ListCard,
+  ListCardEmpty,
+  ListCardRows,
+  ListCardSkeleton,
+} from '@/shared/components/ui/list-card';
 
 function LoyaltySearchEmptyState({
   title,
@@ -38,13 +22,13 @@ function LoyaltySearchEmptyState({
   readonly body: string;
 }): React.JSX.Element {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-muted-foreground">
-        <Search className="h-5 w-5" aria-hidden="true" />
-      </div>
-      <p className="text-sm font-semibold text-gray-900">{title}</p>
-      <p className="mt-2 text-sm text-gray-500">{body}</p>
-    </div>
+    <ListCard>
+      <ListCardEmpty
+        icon={<Search className="h-5 w-5" aria-hidden="true" />}
+        title={title}
+        body={body}
+      />
+    </ListCard>
   );
 }
 
@@ -105,7 +89,11 @@ export function LoyaltySearchResults({
   readonly t: ReturnType<typeof useTranslations>;
 }): React.JSX.Element {
   if (isLoading) {
-    return <LoyaltySearchSkeleton />;
+    return (
+      <ListCard>
+        <ListCardSkeleton />
+      </ListCard>
+    );
   }
 
   if (isError) {

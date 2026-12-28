@@ -40,9 +40,8 @@ describe('LoyaltySearchResults', () => {
       />,
     );
 
-    expect(
-      container.querySelectorAll('.animate-pulse, [class*="bg-gray-100"]').length,
-    ).toBeGreaterThan(0);
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
@@ -157,7 +156,7 @@ describe('LoyaltySearchResults', () => {
     const circle = screen
       .getByText('noResultsTitle')
       .parentElement?.querySelector('svg')?.parentElement;
-    expect(circle).toHaveClass('bg-gray-100', 'text-muted-foreground');
+    expect(circle).toHaveClass('bg-muted', 'text-muted-foreground');
     expect(circle).not.toHaveClass('text-gray-400');
   });
 
