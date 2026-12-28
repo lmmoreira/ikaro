@@ -860,7 +860,7 @@ For MVP: All deployed as single service, but code organized as separate modules 
 **Owned Aggregates:**
 - `Subscription` (1 per tenant) — status, suspension reason, currency/country/timezone snapshot, cycle, anchor day, trial end, period, `cancelAt`, `exempt`, plus child **items** (feature, tier, `startsAt`, `endsAt`; no price)
 - `BillingAccount` (1 per tenant) — tax identity, legal name, billing email, address, provider customer id, accepted terms
-- `Charge` — one bill for one period (+ `charge_lines` price snapshot; US tax lines in slice E)
+- `Charge` — one bill for one period (+ `charge_lines` price snapshot; US tax lines are slice E, deferred past M28)
 - `FeaturePrice` (platform-wide, no `tenant_id`) — feature × country × tier × cycle with dated `feature_price_versions`
 - Supporting tables: `provider_events` (webhook inbox), `signup_registrations` (provisioning registration), `tenant_purge_jobs` / `tenant_purge_steps` (erasure coordinator), `provider_health`, `operator_audit`
 
