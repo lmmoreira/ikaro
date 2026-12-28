@@ -21,7 +21,7 @@ These are the places where the run contradicted or settled an earlier assumption
 2. **`send_invoice` needs a customer email.** Creating an invoice with `collection_method=send_invoice` for a customer without an email answers 400 "The customer needs a valid email when `collection_method=send_invoice`". `ProviderCustomerIdentity.email` is `string | null` (the port allows none, `billing-provider.port.ts:13`), so the adapter must always send one (the billing email or the managers' fallback) or fail with a typed error before the call.
 3. **The invoice currency must be set to `usd` explicitly.** An invoice created without `currency` took the account's default, `brl`, and a `usd` invoice item was then refused ("You cannot combine currencies on a single invoice"). The customer has no currency until its first invoice.
 4. **Pix is offered on a USD invoice unless the payment methods are pinned.** The first invoice (no `payment_settings`) showed Pix on the hosted page and its PaymentIntent went to `requires_action` with `pix_display_qr_code`, with `invoice.payment_failed` and `invoice.payment_action_required` as events and the invoice left `open`. The adapter pins `payment_settings.payment_method_types = ['card']` on every invoice (the plan's cards-only decision); with it the page offered only "Pay with card".
-5. **A refund or dispute event does not name our invoice.** In API version `2026-12-16.endive` `charge.refunded` carries `invoice: null` and empty `metadata` (the invoice's metadata does not propagate to the charge); `refund.*` and `charge.dispute.*` carry `charge` and `payment_intent` only. The way back to our charge is `GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=<pi>` (O: returns the invoice id), then the invoice's `metadata.chargeId`. `NormalizedProviderEvent` needs `providerChargeId` and `chargeReference` for a charge event and `parseWebhook` is local and stateless, so **this lookup cannot live in `parseWebhook`**: S05/S06 decide where it sits (the normalizer emits the Stripe charge or PaymentIntent id and the processor resolves it through a port call, or an equivalent), never by a network call inside the normalizer.
+5. **A refund or dispute event does not name our invoice.** In API version `2026-12-16.endive` `charge.refunded` has no `invoice` field (the Charge object has none in this version) and empty `metadata` (the invoice's metadata does not propagate to the charge); `refund.*` carry `charge`, `payment_intent` and `customer`, and `charge.dispute.*` carry `charge` and `payment_intent` and **no `customer`** (appendix, linkage). `ProviderChargeEventBase.providerCustomerId` is nullable (`provider-events.ts:17`), so a dispute event normalizes with `null` there and every one of the three with a `null` `chargeReference`; the processor fills both from the invoice found through the PaymentIntent. The way back to our charge is `GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=<pi>` (O: returns the invoice id), then the invoice's `metadata.chargeId`. `NormalizedProviderEvent` needs `providerChargeId` and `chargeReference` for a charge event and `parseWebhook` is local and stateless, so **this lookup cannot live in `parseWebhook`**: S05/S06 decide where it sits (the normalizer emits the Stripe charge or PaymentIntent id and the processor resolves it through a port call, or an equivalent), never by a network call inside the normalizer.
 6. **A signed delivery on a registered endpoint works, and the header carries three parts.** `Stripe-Signature` is `t=<unix>,v1=<hmac>` plus a `v0` entry (test mode); the HMAC-SHA256 of `"<t>.<raw body>"` with the endpoint's own secret matched on every one of the 80 deliveries, at an age of 0 to 1 seconds. The secret is returned once by `POST /v1/webhook_endpoints` (no dashboard step). Event ids were unique (no redelivery was seen), the `Content-Type` is `application/json; charset=utf-8`, the `User-Agent` is `Stripe/1.0 (+https://stripe.com/docs/webhooks)`.
 7. **The API version is `2026-12-16.endive`, and a webhook endpoint follows it only when it is pinned explicitly.** The account default is returned in the `Stripe-Version` response header. The first endpoint was registered without `api_version`: its `api_version` was `null` (it follows the account default) and its 80 deliveries carried `2026-12-16.endive`. A `Stripe-Version` header pins the response of that request only, **never the payload of a webhook delivery**, so the plan's assumption that `POST /v1/webhook_endpoints` "pins its API version" held only when `api_version` is passed. A second endpoint registered with `api_version: 2026-12-16.endive` returned and read back that version and delivered five signed events, all carrying it, and only the five types in its `enabled_events` (no `invoice.updated`); an unknown version answers 400 `Invalid Stripe API version` and lists no valid ones (appendix). The pin equals the account default, so this run shows that the endpoint accepts, records and honors a pin, not that a later default change leaves its payloads alone: that part is **V** (Stripe's documentation). So the adapter sends `Stripe-Version` on every request **and** every staging and production endpoint is registered with the same explicit `api_version`, both from one constant (M28-S03).
 8. **A send_invoice invoice that is not paid stays `open`; there is no `invoice.overdue`.** After a test clock was advanced three days past the due date the invoice was still `open` and no `invoice.overdue` event arrived; a failed payment attempt (`invoice.payment_failed`) also leaves it `open`. Overdue is Ikaro's own due-date sweep (Known open item 8 of the plan, confirmed).
@@ -63,6 +63,7 @@ Each row: the check, the result, and what it means for the adapter. Ids, the acc
 | 18 | Duplicate and out-of-order delivery | **NR-9** | The contract suite covers both with fixtures; the processor dedupes by event id |
 | 19 | A webhook endpoint pinned to an explicit API version | **O** `POST /v1/webhook_endpoints` with `api_version` returned it and a read back showed it; five signed deliveries on it carried it, and only its `enabled_events` arrived; an unknown version answers 400 (§ 1 (item 7)) | S03 registers every endpoint with the adapter's version constant |
 | 20 | Authoritative reads for a refund and a chargeback | **O** invoice with the PaymentIntent expanded, then the charge (`refunded`, `amount_refunded`, `disputed`), then the dispute `status`; the expand cannot reach the charge (§ 1 (item 17)) | `fetchChargeStatus` is two or three reads; S05 maps them |
+| 21 | Linkage of a refund or dispute event to our invoice and charge reference | **O** `charge.refunded` and `refund.*` carry `payment_intent`, `customer` and the amounts (`amount` is the charge's on the first, the refund's own on `refund.*`, `amount_refunded` is cumulative); `charge.dispute.*` carry `charge`, `payment_intent` and the disputed `amount` and **no `customer`**; none carries our invoice or `chargeReference` (appendix, linkage); `GET /v1/invoice_payments` by PaymentIntent returns the invoice, whose `metadata.chargeId` is our reference | `parseWebhook` can fill `providerChargeId` and `amountMinor` but not `chargeReference`, and `providerCustomerId` only for charge and refund events: the processor resolves the rest through the adapter's invoice lookup and re-reads before applying (§ 1 (items 5 and 17)) |
 
 ### Not reproducible in test mode (NR register)
 
@@ -97,7 +98,7 @@ What `parseWebhook` does with each Stripe event the probe saw, recorded here fro
 | `invoice.deleted` | **O** | `Ignored` | Only a draft can be deleted, so the creation sequence did not finish; recovery lists the customer's invoices by `metadata.chargeId` and creates it again |
 | `invoice.overdue` | **NR-8** | `Ignored` if it ever arrives | Never delivered; overdue is Ikaro's due-date sweep |
 | `invoice.finalization_failed` | **NR-2** | `Ignored` if it ever arrives | Tax-only; deferred with the tax work |
-| `charge.succeeded` | **O** | `Ignored` | The paid signal is `invoice.paid`; the charge carries `invoice: null` |
+| `charge.succeeded` | **O** | `Ignored` | The paid signal is `invoice.paid`; the charge has no `invoice` field |
 | `charge.refunded`, `refund.created`, `refund.updated` | **O** | `PaymentPartiallyRefunded` or `PaymentRefunded` | They describe the same refund; the processor resolves our invoice through the PaymentIntent and the re-read of the charge decides (§ 1 (items 5 and 17)) |
 | `refund.failed` | **NR-1** | `Ignored` | Never delivered |
 | `charge.dispute.created`, `charge.dispute.updated` | **O** | `PaymentDisputeOpened` | An open dispute never changes access |
@@ -364,7 +365,7 @@ Test-mode excerpts, 2026-12-28, trimmed to the fields the adapter reads. Hosted 
    "collection_method": "send_invoice"
   }
  },
- "event charge.refunded (invoice is null: link by payment_intent)": {
+ "event charge.refunded (no invoice field: link by payment_intent)": {
   "id": "evt_3Ure913tT6BiBPco0XYBhgPw",
   "type": "charge.refunded",
   "api_version": "2026-12-16.endive",
@@ -560,7 +561,7 @@ Test-mode excerpts, 2026-12-28, trimmed to the fields the adapter reads. Hosted 
    "customer": "cus_VtQm6nz9jHAeF0"
   }
  },
- "event charge.succeeded (the invoice's charge: invoice is null)": {
+ "event charge.succeeded (the invoice's charge: no invoice field)": {
   "id": "evt_3Ure913tT6BiBPco0mqLr9YX",
   "type": "charge.succeeded",
   "api_version": "2026-12-16.endive",
@@ -896,98 +897,6 @@ Test-mode excerpts, 2026-12-28, trimmed to the fields the adapter reads. Hosted 
    ]
   }
  ],
- "recovery: invoice search by metadata (eventually consistent)": {
-  "query": "metadata['chargeId']:'<our charge id>'",
-  "attempts": [
-   {
-    "seconds_after_the_invoice_was_created": 7,
-    "results": 0
-   },
-   {
-    "seconds_after_the_invoice_was_created": 10,
-    "results": 0
-   },
-   {
-    "seconds_after_the_invoice_was_created": 14,
-    "results": 0
-   },
-   {
-    "seconds_after_the_invoice_was_created": 117,
-    "results": 1
-   },
-   {
-    "seconds_after_the_invoice_was_created": 137,
-    "results": 1
-   }
-  ]
- },
- "recovery: list by customer and keyset pagination (limit, starting_after, has_more)": {
-  "GET /v1/invoices?customer=&limit=2": {
-   "returned": 2,
-   "has_more": true
-  },
-  "GET /v1/invoices?customer=&limit=2&starting_after=<last id of page 1>": {
-   "returned": 2,
-   "has_more": true
-  },
-  "GET /v1/invoices?customer=&limit=100": {
-   "returned": 8,
-   "has_more": false
-  },
-  "GET /v1/invoiceitems?invoice=&limit=1": {
-   "returned": 1,
-   "has_more": true
-  },
-  "GET /v1/invoices/{id}/lines?limit=1": {
-   "returned": 1,
-   "has_more": true
-  }
- },
- "events around POST /v1/invoices/{id}/send (one invoice, in delivery order)": {
-  "event types": [
-   "invoice.created",
-   "invoice.updated",
-   "invoice.updated",
-   "invoice.finalized",
-   "invoice.sent"
-  ],
-  "seconds from the finalize call to the send call": 3,
-  "invoice.sent event created (seconds after the send call)": -1,
-  "note": "no invoice.sent between finalize and send; the finalize call used auto_advance=false"
- },
- "test clock: a customer on a clock, a send_invoice invoice past its due date": {
-  "setup": "clock frozen at T; the customer attached to it; invoice usd, card only, days_until_due 1, finalized with auto_advance=false",
-  "advance by 3 days": {
-   "days": 3,
-   "invoice.status after": "open",
-   "events delivered for the invoice": [
-    "invoice.created",
-    "invoice.updated",
-    "invoice.updated",
-    "invoice.finalized"
-   ],
-   "invoice.overdue delivered": false
-  },
-  "advance by 35 days (a second invoice, no endpoint registered)": {
-   "days": 35,
-   "invoice.status after": "open",
-   "due_date was (days after finalize)": 1,
-   "hosted page rendered before and after the advance": "the invoice with \"Pay with card\"; no expired or overdue text; the URL value changed across the advance and both values rendered the same page"
-  }
- },
- "hosted invoice URL over one invoice's life (the values are never recorded: they carry a token)": {
-  "distinct values read": 5,
-  "read at": [
-   "the finalize response",
-   "the first read (open)",
-   "a read after the page was opened in a browser (open)",
-   "a read after payment (paid)",
-   "a read after the refunds (paid)"
-  ],
-  "reads taken within a minute of each other": "identical",
-  "every earlier value, opened in a browser after payment": "rendered the same invoice (US$ 68.00, paid)",
-  "a value changed with no browser interaction": "yes: the 35-day clock run (finalize response versus the read after the advance)"
- },
  "checkout session mode=setup (a way to save a card, input for M29)": {
   "with payment_method_types": {
    "http": 400,
@@ -1024,6 +933,461 @@ Test-mode excerpts, 2026-12-28, trimmed to the fields the adapter reads. Hosted 
    "pix_payments": "inactive",
    "transfers": "inactive"
   }
+ },
+ "recovery: invoice search by metadata (eventually consistent)": {
+  "request": "GET /v1/invoices/search?query=metadata['chargeId']:'<our charge id>'",
+  "responses": [
+   {
+    "seconds_after_the_invoice_was_created": 7,
+    "response": {
+     "object": "search_result",
+     "has_more": false,
+     "url": "/v1/invoices/search",
+     "next_page": null,
+     "data": []
+    }
+   },
+   {
+    "seconds_after_the_invoice_was_created": 10,
+    "response": {
+     "object": "search_result",
+     "has_more": false,
+     "url": "/v1/invoices/search",
+     "next_page": null,
+     "data": []
+    }
+   },
+   {
+    "seconds_after_the_invoice_was_created": 14,
+    "response": {
+     "object": "search_result",
+     "has_more": false,
+     "url": "/v1/invoices/search",
+     "next_page": null,
+     "data": []
+    }
+   },
+   {
+    "seconds_after_the_invoice_was_created": 117,
+    "response": {
+     "object": "search_result",
+     "has_more": false,
+     "url": "/v1/invoices/search",
+     "next_page": null,
+     "data": [
+      {
+       "id": "in_1Urecj3tT6BiBPcoQH5vYzpe",
+       "object": "invoice",
+       "status": "open",
+       "metadata": {
+        "chargeId": "c-probe-send"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "recovery: pagination of invoices found by customer (limit, starting_after, has_more)": {
+  "GET /v1/invoices?customer=<id>&limit=2": {
+   "object": "list",
+   "has_more": true,
+   "url": "/v1/invoices",
+   "data": [
+    {
+     "id": "in_1Urecj3tT6BiBPcoQH5vYzpe",
+     "object": "invoice",
+     "status": "open",
+     "metadata": {
+      "chargeId": "c-probe-send"
+     }
+    },
+    {
+     "id": "in_1Ureci3tT6BiBPcoJFRdJamL",
+     "object": "invoice",
+     "status": "uncollectible",
+     "metadata": {
+      "chargeId": "c-probe-unc"
+     }
+    }
+   ]
+  },
+  "GET /v1/invoices?customer=<id>&limit=2&starting_after=<last id of the page above>": {
+   "object": "list",
+   "has_more": true,
+   "url": "/v1/invoices",
+   "data": [
+    {
+     "id": "in_1Urech3tT6BiBPcoell8uSBz",
+     "object": "invoice",
+     "status": "void",
+     "metadata": {
+      "chargeId": "c-probe-void"
+     }
+    },
+    {
+     "id": "in_1Ure903tT6BiBPcooh9hi8vH",
+     "object": "invoice",
+     "status": "paid",
+     "metadata": {
+      "chargeId": "c-probe-4"
+     }
+    }
+   ]
+  },
+  "GET /v1/invoices?customer=<id>&limit=100 (the recovery read: filter on metadata.chargeId in the caller)": {
+   "object": "list",
+   "has_more": false,
+   "url": "/v1/invoices",
+   "data": [
+    {
+     "id": "in_1UredK3tT6BiBPcooLhEJzW4",
+     "object": "invoice",
+     "status": "open",
+     "metadata": {
+      "chargeId": "c-probe-decl"
+     }
+    },
+    {
+     "id": "in_1UredJ3tT6BiBPco7nkHkw3I",
+     "object": "invoice",
+     "status": "paid",
+     "metadata": {
+      "chargeId": "c-probe-disp"
+     }
+    },
+    {
+     "id": "in_1Urecj3tT6BiBPcoQH5vYzpe",
+     "object": "invoice",
+     "status": "open",
+     "metadata": {
+      "chargeId": "c-probe-send"
+     }
+    },
+    {
+     "id": "in_1Ureci3tT6BiBPcoJFRdJamL",
+     "object": "invoice",
+     "status": "uncollectible",
+     "metadata": {
+      "chargeId": "c-probe-unc"
+     }
+    },
+    {
+     "id": "in_1Urech3tT6BiBPcoell8uSBz",
+     "object": "invoice",
+     "status": "void",
+     "metadata": {
+      "chargeId": "c-probe-void"
+     }
+    },
+    {
+     "id": "in_1Ure903tT6BiBPcooh9hi8vH",
+     "object": "invoice",
+     "status": "paid",
+     "metadata": {
+      "chargeId": "c-probe-4"
+     }
+    },
+    {
+     "id": "in_1Urdvw3tT6BiBPcoxkqYKQjn",
+     "object": "invoice",
+     "status": "paid",
+     "metadata": {
+      "accountId": "a-probe",
+      "chargeId": "c-probe-3",
+      "tenantId": "t-probe"
+     }
+    },
+    {
+     "id": "in_1UrdvO3tT6BiBPcoPpZ0STUD",
+     "object": "invoice",
+     "status": "paid",
+     "metadata": {
+      "chargeId": "c-probe-2"
+     }
+    }
+   ]
+  }
+ },
+ "recovery: pagination of invoice items": {
+  "GET /v1/invoiceitems?invoice=<id>&limit=1": {
+   "object": "list",
+   "has_more": true,
+   "url": "/v1/invoiceitems",
+   "data": [
+    {
+     "id": "ii_1Ure903tT6BiBPcozt30Bngv",
+     "object": "invoiceitem",
+     "amount": 1900,
+     "currency": "usd",
+     "description": "LOYALTY BASIC"
+    }
+   ]
+  },
+  "GET /v1/invoiceitems?invoice=<id>&limit=1&starting_after=<id above>": {
+   "object": "list",
+   "has_more": false,
+   "url": "/v1/invoiceitems",
+   "data": [
+    {
+     "id": "ii_1Ure903tT6BiBPco5kb8WbYd",
+     "object": "invoiceitem",
+     "amount": 4900,
+     "currency": "usd",
+     "description": "BOOKING PRO"
+    }
+   ]
+  }
+ },
+ "recovery: pagination of invoice lines": {
+  "GET /v1/invoices/{id}/lines?limit=1": {
+   "object": "list",
+   "has_more": true,
+   "url": "/v1/invoices/in_1Ure903tT6BiBPcooh9hi8vH/lines",
+   "data": [
+    {
+     "id": "il_1Ure903tT6BiBPco21VLEOvB",
+     "object": "line_item",
+     "amount": 1900,
+     "currency": "usd",
+     "description": "LOYALTY BASIC"
+    }
+   ]
+  },
+  "GET /v1/invoices/{id}/lines?limit=1&starting_after=<id above>": {
+   "object": "list",
+   "has_more": false,
+   "url": "/v1/invoices/in_1Ure903tT6BiBPcooh9hi8vH/lines",
+   "data": [
+    {
+     "id": "il_1Ure903tT6BiBPcoh1GStgWS",
+     "object": "line_item",
+     "amount": 4900,
+     "currency": "usd",
+     "description": "BOOKING PRO"
+    }
+   ]
+  }
+ },
+ "events around POST /v1/invoices/{id}/send (one invoice, in delivery order)": {
+  "finalize call (auto_advance=false)": {
+   "seconds_from_the_finalize_call": 0
+  },
+  "send call": {
+   "seconds_from_the_finalize_call": 3,
+   "invoice.status in the response": "open"
+  },
+  "events": [
+   {
+    "type": "invoice.created",
+    "seconds_from_the_finalize_call": -4
+   },
+   {
+    "type": "invoice.updated",
+    "seconds_from_the_finalize_call": -4
+   },
+   {
+    "type": "invoice.updated",
+    "seconds_from_the_finalize_call": 0
+   },
+   {
+    "type": "invoice.finalized",
+    "seconds_from_the_finalize_call": 0
+   },
+   {
+    "type": "invoice.sent",
+    "seconds_from_the_finalize_call": 2
+   }
+  ]
+ },
+ "test clock A: a customer on a clock, a send_invoice invoice, +3 days (an endpoint was registered: the deliveries are listed)": {
+  "POST /v1/test_helpers/test_clocks": {
+   "id": "clock_1UredN3tT6BiBPcoNi3QDAgA",
+   "object": "test_helpers.test_clock",
+   "status": "ready",
+   "frozen_time": 1798467045
+  },
+  "POST /v1/customers (test_clock=<id>)": {
+   "id": "cus_VtRWfFH9CRP1mg",
+   "object": "customer",
+   "test_clock": "clock_1UredN3tT6BiBPcoNi3QDAgA"
+  },
+  "POST /v1/invoices/{id}/finalize (days_until_due=1)": {
+   "id": "in_1UredN3tT6BiBPcola7Ppqo6",
+   "status": "open",
+   "collection_method": "send_invoice",
+   "amount_due": 2000,
+   "due_date": 1798553445,
+   "customer": "cus_VtRWfFH9CRP1mg"
+  },
+  "POST /v1/test_helpers/test_clocks/{id}/advance": {
+   "id": "clock_1UredN3tT6BiBPcoNi3QDAgA",
+   "status": "advancing",
+   "frozen_time": 1798467045
+  },
+  "GET /v1/test_helpers/test_clocks/{id} (once ready)": {
+   "id": "clock_1UredN3tT6BiBPcoNi3QDAgA",
+   "status": "ready",
+   "frozen_time": 1798726245
+  },
+  "GET /v1/invoices/{id} (after the advance)": {
+   "id": "in_1UredN3tT6BiBPcola7Ppqo6",
+   "status": "open",
+   "collection_method": "send_invoice",
+   "amount_due": 2000,
+   "amount_paid": 0,
+   "due_date": 1798553445
+  },
+  "seconds the clock is past the invoice due date": 172800,
+  "events delivered for the invoice": [
+   "invoice.created",
+   "invoice.updated",
+   "invoice.updated",
+   "invoice.finalized"
+  ]
+ },
+ "test clock B: the same shape, +35 days (no endpoint registered)": {
+  "POST /v1/test_helpers/test_clocks": {
+   "id": "clock_1UrgUt3tT6BiBPcolJn7H5HP",
+   "object": "test_helpers.test_clock",
+   "status": "ready",
+   "frozen_time": 1798474207
+  },
+  "POST /v1/customers (test_clock=<id>)": {
+   "id": "cus_VtTRSebavrLvsD",
+   "object": "customer",
+   "test_clock": "clock_1UrgUt3tT6BiBPcolJn7H5HP"
+  },
+  "POST /v1/invoices/{id}/finalize (days_until_due=1)": {
+   "id": "in_1UrgUt3tT6BiBPco3IONKViE",
+   "status": "open",
+   "collection_method": "send_invoice",
+   "amount_due": 2000,
+   "due_date": 1798560607,
+   "customer": "cus_VtTRSebavrLvsD"
+  },
+  "POST /v1/test_helpers/test_clocks/{id}/advance": {
+   "id": "clock_1UrgUt3tT6BiBPcolJn7H5HP",
+   "status": "advancing",
+   "frozen_time": 1798474207
+  },
+  "GET /v1/test_helpers/test_clocks/{id} (once ready)": {
+   "id": "clock_1UrgUt3tT6BiBPcolJn7H5HP",
+   "status": "ready",
+   "frozen_time": 1801498207
+  },
+  "GET /v1/invoices/{id} (after the advance)": {
+   "id": "in_1UrgUt3tT6BiBPco3IONKViE",
+   "status": "open",
+   "collection_method": "send_invoice",
+   "amount_due": 2000,
+   "amount_paid": 0,
+   "due_date": 1798560607
+  },
+  "seconds the clock is past the invoice due date": 2937600
+ },
+ "hosted invoice URL over one invoice's life (a fingerprint per read; the value carries a token and is never recorded)": {
+  "reads of one invoice": [
+   {
+    "call": "finalize response",
+    "seconds_after_finalize": 0,
+    "invoice.status": "open",
+    "url_sha256_prefix": "7d8337d7"
+   },
+   {
+    "call": "read",
+    "seconds_after_finalize": 66,
+    "invoice.status": "open",
+    "url_sha256_prefix": "7ec9694a"
+   },
+   {
+    "call": "read",
+    "seconds_after_finalize": 122,
+    "invoice.status": "open",
+    "url_sha256_prefix": "7ec9694a"
+   },
+   {
+    "call": "read",
+    "seconds_after_finalize": 156,
+    "invoice.status": "open",
+    "url_sha256_prefix": "3dc8c557"
+   },
+   {
+    "call": "read",
+    "seconds_after_finalize": 202,
+    "invoice.status": "paid",
+    "url_sha256_prefix": "7a259305"
+   },
+   {
+    "call": "read",
+    "seconds_after_finalize": 1877,
+    "invoice.status": "paid",
+    "url_sha256_prefix": "bc44e306"
+   },
+   {
+    "call": "read",
+    "seconds_after_finalize": 1877,
+    "invoice.status": "paid",
+    "url_sha256_prefix": "bc44e306"
+   }
+  ],
+  "distinct values": 5,
+  "every distinct value opened in a browser after payment": "rendered the same invoice, US$ 68.00, paid",
+  "clock run B (no browser involved)": {
+   "finalize response": "274f7c83",
+   "read after the 35-day advance": "1595c974",
+   "both opened in a browser after the advance": "the invoice with \"Pay with card\"; no expired or overdue text"
+  }
+ },
+ "linkage: the fields a refund or a dispute event carries (what parseWebhook can fill locally)": {
+  "refund.created": {
+   "id": "re_3Ure913tT6BiBPco0fnqBVQE",
+   "charge": "ch_3Ure913tT6BiBPco0cEXrZBg",
+   "payment_intent": "pi_3Ure913tT6BiBPco0YJqvb2d",
+   "customer": "cus_VtQm6nz9jHAeF0",
+   "amount": 1000,
+   "invoice": "<no such field>",
+   "metadata": {
+    "note": "partial"
+   }
+  },
+  "charge.refunded": {
+   "id": "ch_3Ure913tT6BiBPco0cEXrZBg",
+   "payment_intent": "pi_3Ure913tT6BiBPco0YJqvb2d",
+   "customer": "cus_VtQm6nz9jHAeF0",
+   "amount": 6800,
+   "amount_refunded": 1000,
+   "invoice": "<no such field>",
+   "metadata": {}
+  },
+  "charge.dispute.created": {
+   "id": "du_1Uredr3tT6BiBPco9xGTIPFv",
+   "charge": "ch_3UredK3tT6BiBPco19DxGvo2",
+   "payment_intent": "pi_3UredK3tT6BiBPco1j3buFSc",
+   "customer": "<no such field>",
+   "amount": 3000,
+   "invoice": "<no such field>",
+   "metadata": {}
+  }
+ },
+ "customer created over REST (a US address and our ids in metadata)": {
+  "id": "cus_VtQm6nz9jHAeF0",
+  "object": "customer",
+  "email": "probe@example.com",
+  "metadata": {
+   "accountId": "a-probe",
+   "tenantId": "t-probe"
+  },
+  "address": {
+   "city": "South San Francisco",
+   "state": "CA",
+   "postal_code": "94080",
+   "country": "US"
+  }
+ },
+ "REST response headers kept (the account default API version)": {
+  "Content-Type": "application/json",
+  "Stripe-Version": "2026-12-16.endive"
  }
 }
 ```
