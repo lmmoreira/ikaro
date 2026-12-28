@@ -17,6 +17,11 @@ interface RouterStub {
   readonly refresh: () => void;
 }
 
+// One router object for every call, as Next's `useRouter()` returns: an effect that lists the router as
+// a dependency would otherwise run again on every render and loop with any state it sets.
+const searchParams = new URLSearchParams();
+const router: RouterStub = { push: noop, replace: noop, back: noop, prefetch: noop, refresh: noop };
+
 export const navigationMock: {
   readonly usePathname: () => string;
   readonly useRouter: () => RouterStub;
@@ -24,7 +29,7 @@ export const navigationMock: {
   readonly useParams: () => Record<string, string>;
 } = {
   usePathname: () => pathname,
-  useRouter: () => ({ push: noop, replace: noop, back: noop, prefetch: noop, refresh: noop }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => router,
+  useSearchParams: () => searchParams,
   useParams: () => ({}),
 };

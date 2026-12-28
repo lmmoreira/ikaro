@@ -6,7 +6,7 @@ export const entry: CatalogEntry = {
   intent:
     'The empty list card of the customer account: an icon, a title, a body and an optional action.',
   usage: [
-    'Use it where a customer account list has nothing to show yet; the dashboard lists use `ListCardMessage`.',
+    'Use it where a customer account list has nothing to show yet; the dashboard lists use `ListCardEmpty`.',
     'It takes already-translated strings and an icon that is already sized and hidden from assistive technology.',
     "The action is the caller's element, styled and tested by the caller.",
   ],

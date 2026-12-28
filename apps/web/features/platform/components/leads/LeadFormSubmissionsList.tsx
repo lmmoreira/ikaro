@@ -3,10 +3,9 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { LeadFormSubmissionListItem } from '@ikaro/types';
-import { Card } from '@/shared/components/ui/card';
 import { Pagination } from '@/shared/components/ui/pagination';
 import { InitialsAvatar } from '@/shared/components/ui/initials-avatar';
-import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
+import { ListCard, ListCardEmpty, ListCardRows } from '@/shared/components/ui/list-card';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import {
   buildLeadsSearchQuery,
@@ -87,13 +86,17 @@ export function LeadFormSubmissionsList({
   // result (A3, below): nothing to search yet, so the search panel doesn't render either.
   if (total === 0 && !queryActive) {
     return (
-      <Card className="mx-auto max-w-md space-y-3 p-8 text-center">
-        <p className="text-base font-bold text-gray-900">{t('emptyTitle')}</p>
-        <p className="text-sm text-gray-500">{t('emptyBody')}</p>
-        <Button asChild>
-          <Link href="/dashboard/hotsite">{t('emptyCta')}</Link>
-        </Button>
-      </Card>
+      <ListCard>
+        <ListCardEmpty
+          title={t('emptyTitle')}
+          body={t('emptyBody')}
+          action={
+            <Button asChild>
+              <Link href="/dashboard/hotsite">{t('emptyCta')}</Link>
+            </Button>
+          }
+        />
+      </ListCard>
     );
   }
 
@@ -138,13 +141,18 @@ export function LeadFormSubmissionsList({
       />
 
       {total === 0 ? (
-        <Card className="mx-auto max-w-md space-y-3 p-8 text-center" data-testid="leads-no-results">
-          <p className="text-base font-bold text-gray-900">{noResultsCopy.title}</p>
-          <p className="text-sm text-gray-500">{noResultsCopy.body}</p>
-          <Button asChild variant="outline">
-            <Link href={clearHref}>{noResultsCopy.clearLabel}</Link>
-          </Button>
-        </Card>
+        <ListCard>
+          <ListCardEmpty
+            data-testid="leads-no-results"
+            title={noResultsCopy.title}
+            body={noResultsCopy.body}
+            action={
+              <Button asChild variant="outline">
+                <Link href={clearHref}>{noResultsCopy.clearLabel}</Link>
+              </Button>
+            }
+          />
+        </ListCard>
       ) : (
         <>
           <p className="text-sm text-gray-500" data-testid="leads-total-count">
@@ -168,7 +176,7 @@ export function LeadFormSubmissionsList({
                       {item.email} · {item.phone}
                     </p>
                   </div>
-                  <p className="shrink-0 text-xs text-gray-400">
+                  <p className="shrink-0 text-xs text-muted-foreground">
                     {formatDate(new Date(item.submittedAt))},{' '}
                     {formatTime(new Date(item.submittedAt))}
                   </p>

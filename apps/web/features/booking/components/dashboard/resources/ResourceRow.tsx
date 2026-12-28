@@ -68,6 +68,7 @@ function ReactivateResourceAction({
         disabled={reactivateResourceMutation.isPending || reactivated}
         variant="link"
         size="inline"
+        className="min-h-6"
       >
         {reactivateResourceMutation.isPending ? t('activating') : t('activate')}
       </Button>
@@ -123,7 +124,7 @@ export function ResourceRow({
         <Link
           href={`/dashboard/resources/${resource.id}/deactivate`}
           data-testid="resource-row-deactivate-link"
-          className="relative z-20 text-sm font-semibold text-red-600 hover:underline"
+          className="relative z-20 inline-flex min-h-6 items-center text-sm font-semibold text-red-600 hover:underline"
         >
           {t('deactivate')}
         </Link>

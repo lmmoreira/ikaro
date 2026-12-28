@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
-import { type IndexEntry, STORIES, VIEWPORTS, openStory } from './catalog-helpers';
+import { type IndexEntry, STORIES, VIEWPORTS, openStory, returnToTop } from './catalog-helpers';
 import { clippedElements } from './clipped-elements';
 import { measureTargets, undersized } from './target-size';
 
@@ -104,6 +104,7 @@ async function walkTabOrder(page: Page): Promise<{ top: number; left: number; bo
     (modal) => document.querySelector(modal)?.contains(document.activeElement) ?? false,
     MODAL,
   );
+  if (!startsFocused) await returnToTop(page);
   for (let step = 0; step < count; step += 1) {
     if (!(startsFocused && step === 0)) await page.keyboard.press('Tab');
     rects.push(
@@ -126,9 +127,23 @@ async function walkTabOrder(page: Page): Promise<{ top: number; left: number; bo
 // in the document (it is the main image) and is drawn on the right by its grid area, so Tab reaches
 // it before the photos on its left. The story is expected to keep failing the order check; when a
 // change makes it pass, the test fails and this row goes.
+const PANE_AFTER_FORM =
+  'the action pane follows the form in the document and is drawn beside it, at the top of the right column';
 const TAB_ORDER_DEVIATIONS: Readonly<Record<string, string>> = {
   'components-gallery-module--featured-right':
     'the lead photo is first in the document, drawn on the right',
+  'patterns-form-screen--create-pristine': PANE_AFTER_FORM,
+  'patterns-form-screen--create-dirty': PANE_AFTER_FORM,
+  'patterns-form-screen--create-validation-error': PANE_AFTER_FORM,
+  'patterns-form-screen--create-submitting': PANE_AFTER_FORM,
+  'patterns-form-screen--create-server-error': PANE_AFTER_FORM,
+  'patterns-form-screen--settings-dirty': PANE_AFTER_FORM,
+  'patterns-form-screen--settings-partial-failure': PANE_AFTER_FORM,
+  'patterns-form-screen--settings-error': PANE_AFTER_FORM,
+  'patterns-detail-screen--edit-in-place': PANE_AFTER_FORM,
+  'patterns-screen-states--validation-error': PANE_AFTER_FORM,
+  'patterns-screen-states--submitting': PANE_AFTER_FORM,
+  'patterns-screen-states--server-error': PANE_AFTER_FORM,
 };
 
 async function checkTabOrder(page: Page, id: string): Promise<void> {

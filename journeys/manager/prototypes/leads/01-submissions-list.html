@@ -36,7 +36,7 @@
     for this tenant (fetched server-side in apps/web/app/dashboard/layout.tsx). See dev-notes.md.
 
     COMPONENT (GAP): LeadFormSubmissionsList
-    FILE: apps/web/app/dashboard/leads/page.tsx (GAP)
+    FILE: apps/web/app/dashboard/leads/(list)/page.tsx (GAP)
     BFF CALL: GET /v1/tenants/lead-form/submissions?page=&pageSize=&search= (STAFF|MANAGER)
       Response: { items: [{id,name,email,phone,submittedAt}], page, pageSize, total }
       search (M20-S12/S13, added 2026-08-23): BASIC mode — case-insensitive partial match

@@ -106,6 +106,11 @@ describe('TeamListPage', () => {
     await user.click(screen.getByRole('button', { name: 'Inativos (0)' }));
 
     expect(screen.getByText('Nenhum membro encontrado.')).toBeInTheDocument();
+    expect(screen.getByText('Nenhum membro encontrado.')).toHaveClass(
+      'text-sm',
+      'font-semibold',
+      'text-foreground',
+    );
   });
 
   it('hides Desativar on the current admin own row but shows it for other active members', () => {

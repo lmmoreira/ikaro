@@ -36,7 +36,7 @@
     matching BOTH.
 
     COMPONENT (GAP): LeadFormAdvancedFilters (child of LeadFormSubmissionsList)
-    FILE: apps/web/app/dashboard/leads/page.tsx (GAP)
+    FILE: apps/web/app/dashboard/leads/(list)/page.tsx (GAP)
     BFF CALL: GET /v1/tenants/lead-form/submissions/filter-options (STAFF|MANAGER)
       Response: { questionLabels: string[] } — populates the "pergunta" dropdown, includes
       questions since edited/removed from the live config (matches by snapshot, not live config).

@@ -168,7 +168,11 @@ describe('PlatformAccountsPage', () => {
 
     await user.click(byData('accounts-filter', 'data-filter', 'SUSPENDED'));
 
-    expect(await screen.findByText('Nenhuma conta suspensa')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhuma conta suspensa')).toHaveClass(
+      'text-sm',
+      'font-semibold',
+      'text-foreground',
+    );
     await user.click(screen.getByRole('button', { name: 'Limpar filtro' }));
     expect(await screen.findByText('Lavacar BeloAuto')).toBeInTheDocument();
   });
@@ -177,7 +181,10 @@ describe('PlatformAccountsPage', () => {
     api.getOperatorAccounts.mockReturnValue(new Promise(() => undefined));
     render();
 
-    expect(screen.getByTestId('accounts-skeleton')).toBeInTheDocument();
+    const skeleton = screen.getByTestId('accounts-skeleton');
+    expect(skeleton).toHaveAttribute('aria-busy', 'true');
+    expect(within(skeleton).getByText('Carregando...')).toHaveClass('sr-only');
+    expect(skeleton.querySelector('.animate-pulse')).not.toBeNull();
   });
 
   it('shows a retryable load error', async () => {

@@ -1,5 +1,6 @@
 # Stripe / US billing — Discovery
 
+**Superseded in part (M28-S01, 2026-12-28):** the probe found Stripe Tax unavailable to Ikaro's Brazilian account, so decision 3 (tax-agnostic adapter with `automatic_tax`), CAND-06 and the `charge_tax_lines` data model are deferred; M28 is taxless. See `docs/STRIPE_PROVIDER.md` § 1 and `plan/M28-STRIPE-US.md`. This file keeps its history.
 **Status:** discovery draft (2026-12-14) — not canonical. Promote with `/discovery-to-milestone docs/discovery/stripe-us/stripe-us.md`.
 **Milestone target:** M28 (slice E of the billing discovery). Follows M26 (Asaas, BR) and the M27 discovery (`docs/discovery/tenant-purge/`).
 **Background (read, not repeated):** `docs/TECH_STACK_DECISIONS.md` §10 (the provider decision) · `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` §2 (Stripe facts S1–S11, mostly unobserved) · `docs/ASAAS_PROVIDER.md` (the shape the Stripe provider doc must copy) · `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` lines ~289–291 (the M26 hand-offs this milestone must include).
@@ -72,6 +73,7 @@ The manager billing page renders the US shape: four tabs (no "Cobrança automát
 
 ### CAND-08 — Probe and provider doc
 - Story 1. Observe in test mode and record: invoice lifecycle and event payloads; `send_invoice` vs hosted page behaviour; tax with no registrations; ZIP/state rules; test clocks on standalone invoices; the webhook endpoint's disable behaviour; US card pricing and the conversion fee (real fees need the real account, so those stay open); how a card would be saved (input for M29). Output: `docs/STRIPE_PROVIDER.md` and a corrected `tenant-billing_PROVIDERS.md` pointer.
+- **Superseded detail (M28-S01, 2026-12-28):** the 30-day hosted-page expiry, the charge id as the single idempotency key, signature verification inside `parseWebhook` and the expiry and finalization items left to a "probe story" are settled differently in `docs/STRIPE_PROVIDER.md` § 1 and `plan/M28-STRIPE-US.md`: the hosted URL is not constant and its expiry is unobserved (gate G4), every request has its own key, the BFF verifies the signature, and no finalization failure exists without tax.
 
 ### CAND-09 — Secrets, webhook and infra
 - New secrets `stripe-secret-key` and `stripe-webhook-secret` (test values in staging; live ones are a production story). Follow the Terraform new-secret playbook: the 3-PR sequence, populate each value with `gcloud secrets versions add` as its own step (a zero-version secret fails like a missing grant), `provider-config.guard` extended for the Stripe keys (a live key refused outside production), `env-contract` updated. The BFF webhook route is public and unauthenticated: allow-list it where the Asaas one is. Foundation apply only if a topic or subscription is added (none expected: webhooks use the existing path).
