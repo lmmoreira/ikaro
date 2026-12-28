@@ -19,19 +19,19 @@ These are the places where the run contradicted or settled an earlier assumption
 
 1. **Stripe Tax is not available to Ikaro's Brazilian account, so `automatic_tax` cannot be used.** `GET /v1/tax/settings` and `GET /v1/tax/registrations` answer 400 "Stripe Tax isn't yet supported for your country", and `POST /v1/invoices` with `automatic_tax.enabled=true` answers 400 `stripe_tax_inactive` ("not supported for your account country", appendix). **The M28 tax design (an adapter that always sets `automatic_tax`, stores Stripe's breakdown in `charge_tax_lines` and shows tax lines) cannot run from this account.** Decided with the owner on 2026-12-28 (option 1): M28 creates **taxless USD invoices** (`automatic_tax.enabled=false`), every charge carries zero tax, and US tax becomes a later, separate decision (a US entity such as Atlas, or another tax source, plus the accountant's call). The tax breakdown shape, `invoice.finalization_failed` and `customer_tax_location_invalid` are therefore **NR** here (§ 2) and **V** in § 3.
 2. **`send_invoice` needs a customer email.** Creating an invoice with `collection_method=send_invoice` for a customer without an email answers 400 "The customer needs a valid email when `collection_method=send_invoice`". `ProviderCustomerIdentity.email` is `string | null` (the port allows none, `billing-provider.port.ts:13`), so the adapter must always send one (the billing email or the managers' fallback) or fail with a typed error before the call.
-3. **The invoice currency must be set to `usd` explicitly.** An invoice created without `currency` took the account's default, `brl`, and a `usd` invoice item was then refused ("You cannot combine currencies on a single invoice"). The customer has no currency until its first invoice.
+3. **The invoice currency must be set to `usd` explicitly.** An invoice created without `currency` took the account's default, `brl`, and a `usd` invoice item was then refused ("You cannot combine currencies on a single invoice"; appendix, currency). The customer has no currency until its first invoice.
 4. **Pix is offered on a USD invoice unless the payment methods are pinned.** The first invoice (no `payment_settings`) showed Pix on the hosted page and its PaymentIntent went to `requires_action` with `pix_display_qr_code`, with `invoice.payment_failed` and `invoice.payment_action_required` as events and the invoice left `open`. The adapter pins `payment_settings.payment_method_types = ['card']` on every invoice (the plan's cards-only decision); with it the page offered only "Pay with card".
 5. **A refund or dispute event does not name our invoice.** In API version `2026-12-16.endive` `charge.refunded` has no `invoice` field (the Charge object has none in this version) and empty `metadata` (the invoice's metadata does not propagate to the charge); `refund.*` carry `charge`, `payment_intent` and `customer`, and `charge.dispute.*` carry `charge` and `payment_intent` and **no `customer`** (appendix, linkage). `ProviderChargeEventBase.providerCustomerId` is nullable (`provider-events.ts:17`), so a dispute event normalizes with `null` there and every one of the three with a `null` `chargeReference`; the processor fills both from the invoice found through the PaymentIntent. The way back to our charge is `GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=<pi>` (O: returns the invoice id), then the invoice's `metadata.chargeId`. `NormalizedProviderEvent` needs `providerChargeId` and `chargeReference` for a charge event and `parseWebhook` is local and stateless, so **this lookup cannot live in `parseWebhook`**: S05/S06 decide where it sits (the normalizer emits the Stripe charge or PaymentIntent id and the processor resolves it through a port call, or an equivalent), never by a network call inside the normalizer.
 6. **A signed delivery on a registered endpoint works, and the header carries three parts.** `Stripe-Signature` is `t=<unix>,v1=<hmac>` plus a `v0` entry (test mode); the HMAC-SHA256 of `"<t>.<raw body>"` with the endpoint's own secret matched on every one of the 80 deliveries, at an age of 0 to 1 seconds. The secret is returned once by `POST /v1/webhook_endpoints` (no dashboard step). Event ids were unique (no redelivery was seen), the `Content-Type` is `application/json; charset=utf-8`, the `User-Agent` is `Stripe/1.0 (+https://stripe.com/docs/webhooks)`.
 7. **The API version is `2026-12-16.endive`, and a webhook endpoint follows it only when it is pinned explicitly.** The account default is returned in the `Stripe-Version` response header. The first endpoint was registered without `api_version`: its `api_version` was `null` (it follows the account default) and its 80 deliveries carried `2026-12-16.endive`. A `Stripe-Version` header pins the response of that request only, **never the payload of a webhook delivery**, so the plan's assumption that `POST /v1/webhook_endpoints` "pins its API version" held only when `api_version` is passed. A second endpoint registered with `api_version: 2026-12-16.endive` returned and read back that version and delivered five signed events, all carrying it, and only the five types in its `enabled_events` (no `invoice.updated`); an unknown version answers 400 `Invalid Stripe API version` and lists no valid ones (appendix). The pin equals the account default, so this run shows that the endpoint accepts, records and honors a pin, not that a later default change leaves its payloads alone: that part is **V** (Stripe's documentation). So the adapter sends `Stripe-Version` on every request **and** every staging and production endpoint is registered with the same explicit `api_version`, both from one constant (M28-S03).
-8. **A send_invoice invoice that is not paid stays `open`; there is no `invoice.overdue`.** After a test clock was advanced three days past the due date the invoice was still `open` and no `invoice.overdue` event arrived; a failed payment attempt (`invoice.payment_failed`) also leaves it `open`. Overdue is Ikaro's own due-date sweep (Known open item 8 of the plan, confirmed).
+8. **A send_invoice invoice that is not paid stays `open`; there is no `invoice.overdue`.** After a test clock was advanced three days from creation (two days past the one-day due date) the invoice was still `open`, and still so 35 days on (§ 2 (row 15)) and no `invoice.overdue` event arrived; a failed payment attempt (`invoice.payment_failed`) also leaves it `open`. Overdue is Ikaro's own due-date sweep (Known open item 8 of the plan, confirmed).
 9. **A paid invoice cannot be voided and a refund does not change the invoice.** `POST /v1/invoices/{id}/void` on a paid invoice answers 400 "Invoices with `paid` payments cannot be voided" (no machine code, so `ChargeAlreadyPaidError` is decided by a re-read of the status, as for Asaas); on a void invoice it answers 400 "You can only pass in open invoices". After a partial and then a full refund the invoice stayed `status: paid`, `amount_paid` unchanged: the refund state lives on the charge and in `refund.*`.
 10. **A lost dispute leaves the invoice `paid`.** `charge.dispute.created` (`needs_response`), `charge.dispute.updated` (`under_review`) and `charge.dispute.closed` (`won` or `lost`) arrive in order; the invoice is `paid` before and after, so a lost dispute is applied from `charge.dispute.closed` with `status: lost`, not from an invoice event. The dispute fee observed was R$ 55,00 (`5500` in the BRL balance transaction), as on Stripe's Brazil pricing page.
 11. **Invoice search is eventually consistent; listing by customer is not.** `GET /v1/invoices/search?query=metadata['chargeId']:'…'` returned no result at 7, 10 and 14 seconds after the create and one at 117 seconds (appendix); `GET /v1/invoices?customer=…` listed the new invoice on its first call, 17 seconds after the create. Recovery after an ambiguous failure lists the customer's invoices and filters on `metadata.chargeId`; search is never the recovery path.
 12. **Idempotency works per request and is strict.** A repeated `POST /v1/invoiceitems` with the same key and parameters returned the same item with `Idempotent-Replayed: true`; the same key with different parameters answered 400 ("Keys for idempotent requests can only be used with the same parameters"). The 24-hour expiry of a key is **V** only (NR: it needs a day).
-13. **Without tax Stripe validates no address.** A customer with state `ZZ` and ZIP `ABCDE` was accepted and its invoice finalized `open`; a customer with no address at all was created. Address validation stays Ikaro's (the shared `CountrySpec`).
+13. **Without tax Stripe validates no address.** A customer with state `ZZ` and ZIP `ABCDE` was accepted and its invoice finalized `open`; a customer with no address at all was created. Address validation stays Ikaro's (the shared `CountrySpec`; appendix, address validation).
 14. **A `us_ein` tax id is validated by shape and stays unverified.** `12-3456789` was accepted with `verification.status: unavailable`; `123` answered 400 `tax_id_invalid`. A `br_cnpj` id could be added to the same customer. `OTHER` is never sent as `us_ein`.
-15. **A zero-total invoice finalizes straight to `paid`** (and emits `invoice.paid`), so a free line set must not be sent to Stripe as a charge.
+15. **A zero-total invoice finalizes straight to `paid`** (and emits `invoice.paid`), so a free line set must not be sent to Stripe as a charge (appendix, zero-total invoice).
 16. **Hosted payment works from the hosted page, and the hosted URL is not constant.** The page shows "Pay with card" (with an optional "Save payment details" checkbox, input for M29), and paying it with the test card `4242 4242 4242 4242` moved the invoice to `paid` with `invoice.finalized`, `charge.succeeded`, `invoice.paid`, `invoice.payment_succeeded` and `invoice.updated` delivered, in that order of first appearance (`invoice.paid` before `invoice.payment_succeeded`). `hosted_invoice_url` changed over one invoice's life: five distinct values were read (the finalize response, the first read, a read after the page was opened, a read after payment, a read after the refunds) and one change happened with no browser interaction at all (the 35-day clock run, § 2 (row 15)); reads taken within a minute of each other were identical, and every earlier value, opened after payment, still rendered the same invoice. So the adapter stores the URL it got at creation, never treats a stored value as dead or as the current one, and `regeneratePaymentLink` re-reads the invoice and returns the current value (the values themselves are never recorded: they carry a token).
 17. **`fetchChargeStatus` reads the charge and the dispute for a refund or a chargeback, not only the invoice.** The processor applies `PaymentRefunded` or `PaymentChargeback` only when the re-read says `REFUNDED` or `CHARGEBACK` (`provider-event-fact.ts:23-26`), and the invoice stays `paid` after both (items 9 and 10). The reads that give the state were run (**O**, appendix): `GET /v1/invoices/{id}?expand[]=payments.data.payment.payment_intent` returns the invoice's status and amount and the PaymentIntent with its `latest_charge` id (a fifth level, down to the charge, answers 400: four is the limit); `GET /v1/charges/{latest_charge}` returns `amount_refunded`, `refunded` (true once `amount_refunded` equals `amount`; the first partial refund showed `1000` of `6800` and `false`) and `disputed` with the `dispute` id; `GET /v1/disputes?payment_intent=` returns the dispute `status`. A charge with a **won** dispute still says `disputed: true`, so only a dispute `status` of `lost` means `CHARGEBACK`; `needs_response` and `under_review` are an open dispute on a charge that is still `PAID` (`NormalizedChargeStatus.disputeOpen`) and `won` changes nothing. So `fetchChargeStatus` is two reads for a paid or refunded charge and three when the charge is disputed, and the invoice's own `metadata.chargeId` gives `externalReference`.
 
@@ -45,16 +45,16 @@ Each row: the check, the result, and what it means for the adapter. Ids, the acc
 |---|---|---|---|
 | 1 | End-to-end run: customer, invoice (`send_invoice`, `usd`, card only), two invoice items, finalize, hosted page paid with a test card, signed deliveries verified, authoritative re-read | **O** the invoice went `draft` → `open` (`amount_due` 6800) → `paid` (`amount_paid` 6800) and the re-read after payment confirmed it | The adapter's `createCharge` is this sequence; § 1 (items 2 to 4) are its required parameters |
 | 2 | `invoice.finalized`, `invoice.paid`, `invoice.payment_succeeded`, `invoice.payment_failed`, `invoice.voided`, `invoice.marked_uncollectible`, `invoice.sent`, `invoice.deleted`, `invoice.payment_action_required`, `invoice.created`, `invoice.updated`, `charge.succeeded` | **O** each delivered, signed and verified (payload excerpts: appendix) | `invoice.paid` is the paid signal; `invoice.payment_succeeded` duplicates it (dedupe by event id and by re-read) |
-| 3 | `charge.refunded`, `refund.created`, `refund.updated` | **O** partial (US$10) then remaining (US$58) refund; `amount_refunded` is cumulative on the charge | `PaymentPartiallyRefunded` then `PaymentRefunded`; the invoice stays `paid` (§ 1 (item 9)); the invoice is found through the PaymentIntent (§ 1 (item 5)) |
+| 3 | `charge.refunded`, `refund.created`, `refund.updated` | **O** partial (US$10) then remaining (US$58) refund, both requests and responses in the appendix (refunds); `amount_refunded` is cumulative on the charge | `PaymentPartiallyRefunded` then `PaymentRefunded`; the invoice stays `paid` (§ 1 (item 9)); the invoice is found through the PaymentIntent (§ 1 (item 5)) |
 | 4 | `refund.failed` | **NR-1** | The normalizer maps it to `Ignored` with a log until observed |
-| 5 | `charge.dispute.created`, `.updated`, `.closed` (won and lost) | **O** `needs_response` → `under_review` → `won` / `lost`; the invoice stays `paid`; fee R$ 55,00 | `PaymentDisputeOpened` on created and updated, `PaymentChargeback` on closed with `lost`, nothing on closed with `won` |
+| 5 | `charge.dispute.created`, `.updated`, `.closed` (won and lost) | **O** (evidence calls and the dispute afterwards in the appendix, disputes) `needs_response` → `under_review` → `won` / `lost`; the invoice stays `paid`; fee R$ 55,00 | `PaymentDisputeOpened` on created and updated, `PaymentChargeback` on closed with `lost`, nothing on closed with `won` |
 | 6 | `invoice.finalization_failed`, `customer_tax_location_invalid`, draft retry after an address fix, ZIP and state validation under tax | **NR-2** | The plan's finalization-failure path is deferred with the tax work: no `ChargeFinalizationFailed` fact, no hold, no `ProviderFinalizationFailedError` in M28 |
 | 7 | `automatic_tax` breakdown (jurisdiction, tax type, rate) with and without registrations; `tax_code` `txcd_10103001` | **NR-3** | No tax lines, `taxMinor` stays 0; deferred with the tax work |
 | 8 | `send_invoice` versus the hosted page: regeneration and `invoice.sent` (UC-119) | **O** the URL changes between reads but every earlier value kept rendering the invoice (§ 1 (item 16), appendix); a finalize with `auto_advance=false` produced no `invoice.sent`, which arrived only after `POST /v1/invoices/{id}/send`, so Ikaro delivers the link itself (appendix); **NR-4** the page's expiry in real time | `regeneratePaymentLink` re-reads the invoice and returns its current `hosted_invoice_url`; an expiring page needs the live account (G4) |
-| 9 | Paid-invoice void; open void; double void | **O** § 1 (item 9) | `ChargeAlreadyPaidError` by re-read |
-| 10 | Idempotency retry after a lost response; per-invoice-item idempotent create | **O** § 1 (item 12) | Every create sends `Idempotency-Key` built from our charge id and the step |
+| 9 | Paid-invoice void; open void; double void | **O** § 1 (item 9); the void of an open invoice, the same one again (400) and a paid one (400) with their responses are in the appendix (void) | `ChargeAlreadyPaidError` by re-read |
+| 10 | Idempotency retry after a lost response; per-invoice-item idempotent create | **O** § 1 (item 12); the original request, the replay (`Idempotent-Replayed: true`, same item id) and a key reused with other parameters (400) are in the appendix (idempotency) | Every create sends `Idempotency-Key` built from our charge id and the step |
 | 11 | Recovery primitives: pagination of invoice items and invoices, search visibility, key expiry | **O** `limit` / `starting_after` / `has_more` on invoices, invoice items and invoice lines; search lag (§ 1 (item 11)); all with excerpts in the appendix; **NR-5** key expiry (a day) | Recovery lists by customer and filters on metadata |
-| 12 | `us_ein` tax id | **O** § 1 (item 14) | Sent only for an `EIN` identity |
+| 12 | `us_ein` tax id | **O** § 1 (item 14); an accepted and a rejected value in the appendix (tax ids) | Sent only for an `EIN` identity |
 | 13 | Signature header format and tolerance | **O** § 1 (item 6); the 5-minute tolerance is **V** (the algorithm and the timestamp age were checked, a stale delivery was not forced) | The BFF check: HMAC-SHA256 over `t.payload` of the raw body, timing-safe, reject beyond 300 s |
 | 14 | Webhook endpoint disable behaviour and account health | **O** the endpoint object has `status` (`enabled`) and `enabled_events`, and no queue or failure counter; **NR-6** the automatic disabling after sustained failures; no account-health endpoint exists beyond `GET /v1/account` (`charges_enabled`, `capabilities`; excerpt in the appendix) | `readAccountHealth` maps the webhook endpoint's `status` and `charges_enabled`; `reenableWebhookQueue` is "not applicable" unless the live check shows a re-enable call (G6) |
 | 15 | Test clocks on standalone (non-subscription) invoices | **O** a customer attached to a test clock: its `send_invoice` invoice (due after one day) stayed `open` after the clock moved 3 days, with no `invoice.overdue` or any other event, and a second one stayed `open` after 35 days with the hosted page still showing "Pay with card" (appendix) | A clock moves such an invoice's time but does not make it overdue or expire its page, so staging does not rely on it (the plan already forbids advancing the shared clock) |
@@ -63,7 +63,7 @@ Each row: the check, the result, and what it means for the adapter. Ids, the acc
 | 18 | Duplicate and out-of-order delivery | **NR-9** | The contract suite covers both with fixtures; the processor dedupes by event id |
 | 19 | A webhook endpoint pinned to an explicit API version | **O** `POST /v1/webhook_endpoints` with `api_version` returned it and a read back showed it; five signed deliveries on it carried it, and only its `enabled_events` arrived; an unknown version answers 400 (§ 1 (item 7)) | S03 registers every endpoint with the adapter's version constant |
 | 20 | Authoritative reads for a refund and a chargeback | **O** invoice with the PaymentIntent expanded, then the charge (`refunded`, `amount_refunded`, `disputed`), then the dispute `status`; the expand cannot reach the charge (§ 1 (item 17)) | `fetchChargeStatus` is two or three reads; S05 maps them |
-| 21 | Linkage of a refund or dispute event to our invoice and charge reference | **O** `charge.refunded` and `refund.*` carry `payment_intent`, `customer` and the amounts (`amount` is the charge's on the first, the refund's own on `refund.*`, `amount_refunded` is cumulative); `charge.dispute.*` carry `charge`, `payment_intent` and the disputed `amount` and **no `customer`**; none carries our invoice or `chargeReference` (appendix, linkage); `GET /v1/invoice_payments` by PaymentIntent returns the invoice, whose `metadata.chargeId` is our reference | `parseWebhook` can fill `providerChargeId` and `amountMinor` but not `chargeReference`, and `providerCustomerId` only for charge and refund events: the processor resolves the rest through the adapter's invoice lookup and re-reads before applying (§ 1 (items 5 and 17)) |
+| 21 | Linkage of a refund or dispute event to our invoice and charge reference | **O** `charge.refunded` and `refund.*` carry `payment_intent`, `customer` and the amounts (`amount` is the charge's on the first, the refund's own on `refund.*`, `amount_refunded` is cumulative); `charge.dispute.*` carry `charge`, `payment_intent` and the disputed `amount` and **no `customer`**; none carries our invoice or `chargeReference` (appendix, linkage); `GET /v1/invoice_payments` filtered by PaymentIntent returned the invoice for the refunded charge, the won dispute and the lost dispute, each created with its own `metadata.chargeId`, and an empty list for an unknown PaymentIntent (appendix, invoice_payments lookup) | `parseWebhook` can fill `providerChargeId` and `amountMinor` but not `chargeReference`, and `providerCustomerId` only for charge and refund events: the processor resolves the rest through the adapter's invoice lookup and re-reads before applying (§ 1 (items 5 and 17)) |
 
 ### Not reproducible in test mode (NR register)
 
@@ -1388,6 +1388,364 @@ Test-mode excerpts, 2026-12-28, trimmed to the fields the adapter reads. Hosted 
  "REST response headers kept (the account default API version)": {
   "Content-Type": "application/json",
   "Stripe-Version": "2026-12-16.endive"
+ },
+ "idempotency: invoice item, the original request, the replay with the same key, and the same key with other parameters": {
+  "original: POST /v1/invoiceitems (Idempotency-Key: <key K>)": {
+   "http": 200,
+   "request": {
+    "amount": 1900,
+    "currency": "usd",
+    "description": "LOYALTY BASIC"
+   },
+   "response headers": {
+    "Idempotent-Replayed": "<header absent>"
+   },
+   "response": {
+    "id": "ii_1Urdvw3tT6BiBPco1OuqY1aT",
+    "object": "invoiceitem",
+    "amount": 1900,
+    "currency": "usd",
+    "description": "LOYALTY BASIC",
+    "invoice": "in_1Urdvw3tT6BiBPcoxkqYKQjn"
+   }
+  },
+  "replay: the same key and the same parameters": {
+   "http": 200,
+   "response headers": {
+    "Idempotent-Replayed": "true"
+   },
+   "response": {
+    "id": "ii_1Urdvw3tT6BiBPco1OuqY1aT",
+    "object": "invoiceitem",
+    "amount": 1900,
+    "currency": "usd",
+    "description": "LOYALTY BASIC",
+    "invoice": "in_1Urdvw3tT6BiBPcoxkqYKQjn"
+   },
+   "same item id as the original": true
+  },
+  "POST /v1/invoices (Idempotency-Key: <key L>, days_until_due 9 where key L was first used with another value)": {
+   "http": 400,
+   "response headers": {
+    "Idempotent-Replayed": "<header absent>"
+   },
+   "error": {
+    "type": "idempotency_error",
+    "message": "Keys for idempotent requests can only be used with the same parameters they were first used with. Try using a key other than 'probe-c-probe-send' if you meant to execute a different request."
+   }
+  }
+ },
+ "void: an open invoice, the same invoice again, a paid invoice": {
+  "POST /v1/invoices/{open invoice}/void": {
+   "http": 200,
+   "response": {
+    "id": "in_1Urech3tT6BiBPcoell8uSBz",
+    "object": "invoice",
+    "status": "void",
+    "amount_due": 1000,
+    "amount_paid": 0,
+    "currency": "usd"
+   }
+  },
+  "POST /v1/invoices/{the same invoice}/void": {
+   "http": 400,
+   "error": {
+    "type": "invalid_request_error",
+    "message": "You can only pass in open invoices. This invoice isn't open."
+   }
+  },
+  "POST /v1/invoices/{paid invoice}/void": {
+   "http": 400,
+   "error": {
+    "type": "invalid_request_error",
+    "message": "Invoices with `paid` payments cannot be voided."
+   }
+  }
+ },
+ "invoice_payments lookup: the filter and the response for each PaymentIntent a refund or dispute event named": {
+  "GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=<PI of the refunded charge>": {
+   "http": 200,
+   "has_more": false,
+   "data": [
+    {
+     "id": "inpay_1Ure913tT6BiBPco9u6K51f8",
+     "object": "invoice_payment",
+     "amount_paid": 6800,
+     "currency": "usd",
+     "invoice": "in_1Ure903tT6BiBPcooh9hi8vH",
+     "status": "paid",
+     "payment": {
+      "payment_intent": "pi_3Ure913tT6BiBPco0YJqvb2d",
+      "type": "payment_intent"
+     }
+    }
+   ]
+  },
+  "GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=<PI of the won dispute>": {
+   "http": 200,
+   "has_more": false,
+   "data": [
+    {
+     "id": "inpay_1UredK3tT6BiBPcoGF2SZ1ok",
+     "object": "invoice_payment",
+     "amount_paid": 3000,
+     "currency": "usd",
+     "invoice": "in_1UredJ3tT6BiBPco7nkHkw3I",
+     "status": "paid",
+     "payment": {
+      "payment_intent": "pi_3UredK3tT6BiBPco1j3buFSc",
+      "type": "payment_intent"
+     }
+    }
+   ]
+  },
+  "GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=<PI of the lost dispute>": {
+   "http": 200,
+   "has_more": false,
+   "data": [
+    {
+     "id": "inpay_1Urego3tT6BiBPcoW6tmm1Fx",
+     "object": "invoice_payment",
+     "amount_paid": 2500,
+     "currency": "usd",
+     "invoice": "in_1Uregn3tT6BiBPco1MHbZZil",
+     "status": "paid",
+     "payment": {
+      "payment_intent": "pi_3Urego3tT6BiBPco17DQtuvP",
+      "type": "payment_intent"
+     }
+    }
+   ]
+  },
+  "GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=<a PaymentIntent that no invoice paid>": {
+   "http": 200,
+   "has_more": false,
+   "data": []
+  },
+  "the invoice each lookup returned is the one whose metadata.chargeId is our reference": {
+   "refunded charge: in_1Ure903… created with metadata": {
+    "chargeId": "c-probe-4"
+   },
+   "won dispute: in_1UredJ3… created with metadata": {
+    "chargeId": "c-probe-disp"
+   },
+   "lost dispute: in_1Uregn3… created with metadata": {
+    "chargeId": "c-probe-lost"
+   }
+  }
+ },
+ "refunds: the partial request and the remaining request, each with its response": {
+  "POST /v1/refunds (payment_intent, amount 1000)": {
+   "http": 200,
+   "response": {
+    "id": "re_3Ure913tT6BiBPco0fnqBVQE",
+    "object": "refund",
+    "amount": 1000,
+    "currency": "usd",
+    "charge": "ch_3Ure913tT6BiBPco0cEXrZBg",
+    "payment_intent": "pi_3Ure913tT6BiBPco0YJqvb2d",
+    "status": "succeeded",
+    "metadata": {
+     "note": "partial"
+    }
+   }
+  },
+  "POST /v1/refunds (payment_intent, no amount: the remaining balance)": {
+   "http": 200,
+   "response": {
+    "id": "re_3Ure913tT6BiBPco0a0iALr6",
+    "object": "refund",
+    "amount": 5800,
+    "currency": "usd",
+    "charge": "ch_3Ure913tT6BiBPco0cEXrZBg",
+    "payment_intent": "pi_3Ure913tT6BiBPco0YJqvb2d",
+    "status": "succeeded",
+    "metadata": {
+     "note": "rest"
+    }
+   }
+  }
+ },
+ "disputes: submitting evidence and the dispute afterwards, won and lost": {
+  "POST /v1/disputes/{id} (evidence.uncategorized_text = winning_evidence, submit true)": {
+   "http": 200,
+   "response": {
+    "id": "du_1Uredr3tT6BiBPco9xGTIPFv",
+    "object": "dispute",
+    "amount": 3000,
+    "currency": "usd",
+    "charge": "ch_3UredK3tT6BiBPco19DxGvo2",
+    "payment_intent": "pi_3UredK3tT6BiBPco1j3buFSc",
+    "reason": "fraudulent",
+    "status": "under_review"
+   }
+  },
+  "GET /v1/disputes/{id} (the same dispute, later)": {
+   "http": 200,
+   "response": {
+    "id": "du_1Uredr3tT6BiBPco9xGTIPFv",
+    "object": "dispute",
+    "amount": 3000,
+    "currency": "usd",
+    "charge": "ch_3UredK3tT6BiBPco19DxGvo2",
+    "payment_intent": "pi_3UredK3tT6BiBPco1j3buFSc",
+    "reason": "fraudulent",
+    "status": "won"
+   }
+  },
+  "POST /v1/disputes/{id} (evidence.uncategorized_text = losing_evidence, submit true)": {
+   "http": 200,
+   "response": {
+    "id": "du_1Uregr3tT6BiBPcoITH1N5de",
+    "object": "dispute",
+    "amount": 2500,
+    "currency": "usd",
+    "charge": "ch_3Urego3tT6BiBPco1q5Q3lHn",
+    "payment_intent": "pi_3Urego3tT6BiBPco17DQtuvP",
+    "reason": "fraudulent",
+    "status": "under_review"
+   }
+  },
+  "GET /v1/disputes/{id} (the other dispute, later)": {
+   "http": 200,
+   "response": {
+    "id": "du_1Uregr3tT6BiBPcoITH1N5de",
+    "object": "dispute",
+    "amount": 2500,
+    "currency": "usd",
+    "charge": "ch_3Urego3tT6BiBPco1q5Q3lHn",
+    "payment_intent": "pi_3Urego3tT6BiBPco17DQtuvP",
+    "reason": "fraudulent",
+    "status": "lost"
+   }
+  }
+ },
+ "tax ids: us_ein accepted, us_ein rejected, br_cnpj accepted": {
+  "POST /v1/customers/{id}/tax_ids (us_ein, a valid value)": {
+   "http": 200,
+   "response": {
+    "id": "txi_1Urecg3tT6BiBPcoV0f8GMRz",
+    "object": "tax_id",
+    "type": "us_ein",
+    "value": "12-3456789",
+    "country": "US",
+    "verification": {
+     "status": "unavailable",
+     "verified_address": null,
+     "verified_name": null
+    }
+   }
+  },
+  "POST /v1/customers/{id}/tax_ids (us_ein, \"123\")": {
+   "http": 400,
+   "error": {
+    "type": "invalid_request_error",
+    "code": "tax_id_invalid",
+    "message": "Invalid value for us_ein.",
+    "param": "value"
+   }
+  },
+  "POST /v1/customers/{id}/tax_ids (br_cnpj)": {
+   "http": 200,
+   "response": {
+    "id": "txi_1Urecg3tT6BiBPcoBBTaf4G3",
+    "object": "tax_id",
+    "type": "br_cnpj",
+    "value": "11.222.333/0001-81",
+    "country": "BR",
+    "verification": {
+     "status": "unavailable",
+     "verified_address": null,
+     "verified_name": null
+    }
+   }
+  }
+ },
+ "currency: an invoice created with no currency, an item in usd, and the explicit usd invoice": {
+  "POST /v1/invoices (no currency)": {
+   "http": 200,
+   "response": {
+    "id": "in_1UrdvO3tT6BiBPcoPpZ0STUD",
+    "object": "invoice",
+    "status": "draft",
+    "currency": "brl",
+    "amount_due": 0,
+    "amount_paid": 0,
+    "collection_method": "send_invoice"
+   }
+  },
+  "POST /v1/invoiceitems (currency usd) on that invoice": {
+   "http": 400,
+   "error": {
+    "type": "invalid_request_error",
+    "message": "You cannot combine currencies on a single invoice. This invoice has invoice items currency usd that conflicts with the invoice currency brl."
+   }
+  },
+  "POST /v1/invoices (currency usd)": {
+   "http": 200,
+   "response": {
+    "id": "in_1Urdvw3tT6BiBPcoxkqYKQjn",
+    "object": "invoice",
+    "status": "draft",
+    "currency": "usd",
+    "amount_due": 0,
+    "amount_paid": 0,
+    "collection_method": "send_invoice"
+   }
+  }
+ },
+ "zero-total invoice: finalize with no item": {
+  "POST /v1/invoices/{id}/finalize (the invoice has no item, amount_due 0)": {
+   "http": 200,
+   "response": {
+    "id": "in_1UrdvO3tT6BiBPcoPpZ0STUD",
+    "object": "invoice",
+    "status": "paid",
+    "currency": "brl",
+    "amount_due": 0,
+    "amount_paid": 0,
+    "collection_method": "send_invoice"
+   }
+  }
+ },
+ "address validation: an invalid state and ZIP, and no address at all": {
+  "POST /v1/customers (state ZZ, postal_code ABCDE, country US, an email)": {
+   "http": 200,
+   "address": {
+    "city": "X",
+    "state": "ZZ",
+    "postal_code": "ABCDE",
+    "country": "US"
+   }
+  },
+  "POST /v1/invoices (usd, send_invoice) for that customer": {
+   "http": 200,
+   "response": {
+    "id": "in_1UrefZ3tT6BiBPco5Q6hReYp",
+    "object": "invoice",
+    "status": "draft",
+    "currency": "usd",
+    "amount_due": 0,
+    "amount_paid": 0,
+    "collection_method": "send_invoice"
+   }
+  },
+  "POST /v1/invoices/{id}/finalize (one item of 500)": {
+   "http": 200,
+   "response": {
+    "id": "in_1UrefZ3tT6BiBPco5Q6hReYp",
+    "object": "invoice",
+    "status": "open",
+    "currency": "usd",
+    "amount_due": 500,
+    "amount_paid": 0,
+    "collection_method": "send_invoice"
+   }
+  },
+  "POST /v1/customers (no address, an email)": {
+   "http": 200,
+   "address": null
+  }
  }
 }
 ```
