@@ -238,7 +238,7 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate as tf-planner (staging)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER_STAGING }}
           service_account: ${{ secrets.TF_PLANNER_SA_STAGING }}
@@ -390,7 +390,7 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate as tf-planner (prod)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER_PROD }}
           service_account: ${{ secrets.TF_PLANNER_SA_PROD }}
@@ -715,7 +715,7 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate as tf-deployer (staging)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER_STAGING }}
           service_account: ${{ secrets.TF_DEPLOYER_SA_STAGING }}
@@ -775,7 +775,7 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate as tf-deployer (prod)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER_PROD }}
           service_account: ${{ secrets.TF_DEPLOYER_SA_PROD }}
@@ -818,7 +818,7 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate as tf-deployer (staging)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER_STAGING }}
           service_account: ${{ secrets.TF_DEPLOYER_SA_STAGING }}
@@ -890,7 +890,7 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate as tf-deployer (prod)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER_PROD }}
           service_account: ${{ secrets.TF_DEPLOYER_SA_PROD }}
@@ -962,7 +962,7 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate as tf-planner (staging)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER_STAGING }}
           service_account: ${{ secrets.TF_PLANNER_SA_STAGING }}
@@ -1045,7 +1045,7 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate as tf-planner (prod)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER_PROD }}
           service_account: ${{ secrets.TF_PLANNER_SA_PROD }}
