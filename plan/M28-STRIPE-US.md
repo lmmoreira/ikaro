@@ -103,7 +103,7 @@ Open the Stripe test account and run the flow before any code. **Method (decided
 
 ---
 
-### M28-S02 — Extend the contract suite, widen the identity and make `USD_FAKE` Stripe-faithful
+### M28-S02 — Extend the contract suite, widen the identity and make `USD_FAKE` Stripe-faithful ✅ Done
 
 **Agent:** `backend-ts`
 **Complexity:** L
