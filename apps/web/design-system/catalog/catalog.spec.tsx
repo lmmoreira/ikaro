@@ -888,12 +888,15 @@ describe('the patterns (TD78 Story 11)', () => {
       expect(within(pane).getByRole('status')).toHaveTextContent('Configurações salvas.');
     });
 
-    it('says in the pane that the settings were saved and the rename was not, with its reason', async () => {
+    it('says in the pane that the settings were saved and the rename was not, and keeps the typed name marked', async () => {
       await show('patterns-form-screen--settings-partial-failure');
       const pane = screen.getByTestId('action-pane-desktop');
-      expect(within(pane).getByRole('alert')).toHaveTextContent(
-        'As configurações foram salvas, mas não foi possível renomear o estabelecimento: já existe um estabelecimento com esse nome.',
+      expect(await within(pane).findByRole('alert')).toHaveTextContent(
+        'As configurações foram salvas, mas não foi possível renomear o estabelecimento: Estabelecimento não encontrado.',
       );
+      const name = screen.getByLabelText('Nome do estabelecimento *');
+      expect(name).toHaveValue('Lava Rápido Norte');
+      expect(name).toHaveAttribute('aria-invalid', 'true');
     });
 
     it('never submits a settings pane natively inside the catalog frame', async () => {

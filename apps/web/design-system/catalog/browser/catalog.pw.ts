@@ -136,6 +136,7 @@ const TAB_ORDER_DEVIATIONS: Readonly<Record<string, string>> = {
   'patterns-form-screen--create-validation-error': PANE_AFTER_FORM,
   'patterns-form-screen--create-submitting': PANE_AFTER_FORM,
   'patterns-form-screen--create-server-error': PANE_AFTER_FORM,
+  'patterns-form-screen--settings-partial-failure': PANE_AFTER_FORM,
   'patterns-detail-screen--edit-in-place': PANE_AFTER_FORM,
   'patterns-screen-states--validation-error': PANE_AFTER_FORM,
   'patterns-screen-states--submitting': PANE_AFTER_FORM,

@@ -1,4 +1,4 @@
-import { within } from '@testing-library/dom';
+import { waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 
 // The few interactions a pattern story performs to reach a state a screen has only after the user
@@ -37,4 +37,22 @@ export function releaseFocus(): void {
   body.focus({ preventScroll: true });
   body.blur();
   if (!hadTabIndex) body.removeAttribute('tabindex');
+}
+
+// Renames the tenant in the settings form and saves, so the form reaches the outcome its stubbed
+// transport answers with.
+export async function renameTenantAndSave(canvasElement: HTMLElement, name: string): Promise<void> {
+  const canvas = within(canvasElement);
+  const field = await canvas.findByLabelText('Nome do estabelecimento *');
+  await userEvent.clear(field);
+  await userEvent.type(field, name);
+  await userEvent.click(await canvas.findByTestId('settings-submit-desktop'));
+  // The form answers asynchronously and moves focus to the field that failed; the keyboard is
+  // released only after that, so the story ends at the top of the page like every other one.
+  await canvas.findByTestId('form-feedback');
+  await canvas.findByText('Estabelecimento n\u00e3o encontrado.');
+  await waitFor(() => {
+    if (document.activeElement !== field) throw new Error('focus has not reached the failed field');
+  });
+  releaseFocus();
 }

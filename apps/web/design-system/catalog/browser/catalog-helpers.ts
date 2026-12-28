@@ -28,7 +28,7 @@ export async function openStory(page: Page, id: string): Promise<void> {
   await page.locator(`#storybook-root > *, ${MODAL}`).first().waitFor({ state: 'visible' });
   // A story's play runs after the first paint and can open a dialog or fill a field; a check of the
   // finished state waits for Storybook to report the render as finished.
-  await page.waitForFunction(() => {
+  const finished = await page.waitForFunction(() => {
     const preview: unknown = Reflect.get(window, '__STORYBOOK_PREVIEW__');
     const render: unknown =
       typeof preview === 'object' && preview !== null
@@ -36,7 +36,18 @@ export async function openStory(page: Page, id: string): Promise<void> {
         : undefined;
     const phase: unknown =
       typeof render === 'object' && render !== null ? Reflect.get(render, 'phase') : undefined;
-    return phase === 'finished' || phase === 'errored' || phase === 'aborted';
+    return phase === 'finished' || phase === 'errored' || phase === 'aborted' ? phase : false;
   });
+  // A play that threw leaves the first paint on screen, and every check after it would pass on the
+  // wrong state: only a finished render is a state to check.
+  const phase = await finished.jsonValue();
+  if (phase !== 'finished') throw new Error(`Story ${id} did not finish rendering (${phase}).`);
   await page.evaluate(() => document.fonts.ready);
+  // Every check walks Tab from the top of the page. A play that clicked or typed leaves the browser's
+  // Tab starting point on the control it used, even once that control is blurred. Collapsing the
+  // selection to the start of the body moves that starting point back to the top without moving
+  // focus, so a story that opens an overlay by default keeps it open.
+  await page.evaluate(() => {
+    document.getSelection()?.setPosition(document.body, 0);
+  });
 }

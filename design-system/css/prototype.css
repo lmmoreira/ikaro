@@ -4245,6 +4245,11 @@
     border-color: var(--border);
   }
 }
+@media (max-width: 1023.98px) {
+  html:has([data-mobile-action-bar]) {
+    scroll-padding-bottom: 14rem;
+  }
+}
 body {
   background: var(--background);
   color: var(--foreground);

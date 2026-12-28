@@ -1,9 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { ResourceCreateForm } from '@/features/booking/components/dashboard/resources/ResourceCreateForm';
+import { SettingsForm } from '@/features/platform/components/settings/SettingsForm';
 import { SettingsActionPane } from '@/features/platform/components/settings/SettingsFormActions';
 import { BffStub, type BffRoutes } from '../patterns/bff-stub';
-import { STAFF_OPTIONS } from '../patterns/fixtures';
-import { pickRoomType, saveResourceForm, typeResourceName } from '../patterns/form-plays';
+import { STAFF_OPTIONS, TENANT_SETTINGS } from '../patterns/fixtures';
+import {
+  pickRoomType,
+  renameTenantAndSave,
+  saveResourceForm,
+  typeResourceName,
+} from '../patterns/form-plays';
 import { TopbarFrame } from '../patterns/topbar-frame';
 import { entry } from './pattern-form-screen.entry';
 
@@ -103,19 +109,23 @@ export const SettingsSaved: Story = {
     <SettingsPane feedback={{ variant: 'success', title: 'Configura\u00e7\u00f5es salvas.' }} />
   ),
 };
-// The settings were saved and the tenant rename was not: the pane says so and carries the reason, and the
-// typed name stays on screen as an edit (the text is `SettingsForm`'s `errors.renamePartialFailure`).
+// The settings were saved and the tenant rename was not: the real settings form says so in the pane
+// and carries the reason under the name, which keeps what was typed.
 export const SettingsPartialFailure: Story = {
+  parameters: { nextjs: { navigation: { pathname: '/dashboard/settings' } } },
   render: () => (
-    <SettingsPane
-      dirty
-      feedback={{
-        variant: 'error',
-        title:
-          'As configura\u00e7\u00f5es foram salvas, mas n\u00e3o foi poss\u00edvel renomear o estabelecimento: j\u00e1 existe um estabelecimento com esse nome.',
+    <BffStub
+      routes={{
+        'PATCH /tenants/settings': { data: TENANT_SETTINGS },
+        'PATCH /tenants': { status: 404, data: { code: 'PLATFORM_TENANT_NOT_FOUND' } },
       }}
-    />
+    >
+      <TopbarFrame>
+        <SettingsForm initial={TENANT_SETTINGS} />
+      </TopbarFrame>
+    </BffStub>
   ),
+  play: async ({ canvasElement }) => renameTenantAndSave(canvasElement, 'Lava R\u00e1pido Norte'),
 };
 
 export const SettingsError: Story = {

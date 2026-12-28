@@ -4,6 +4,7 @@ import type {
   ResourceResponse,
   StaffBookingDetailResponse,
   StaffResponse,
+  TenantSettingsResponse,
 } from '@ikaro/types';
 
 // The typed sample data the pattern stories feed the real screens (TD78 Story 11). Names are pt-BR
@@ -137,4 +138,62 @@ export const RECURRING_SCHEDULE: RecurringBookingScheduleListItem = {
   status: 'PENDING_APPROVAL',
   assignmentPolicy: 'RESOLVE_PER_OCCURRENCE',
   approvalHoldExpiresAt: null,
+};
+
+// The tenant settings the settings form is rendered with.
+export const TENANT_SETTINGS: TenantSettingsResponse = {
+  tenantId: 'tenant-1',
+  name: 'Lava R\u00e1pido Centro',
+  slug: 'lavarapido',
+  settings: {
+    loyalty: {
+      expiryDays: 180,
+      enableNotifications: true,
+      expiryWarningDays: 15,
+      notificationMinPoints: 10,
+      pointsPerCurrencyUnit: 10,
+    },
+    booking: {
+      cancellationWindowHours: 48,
+      autoApproveEnabled: false,
+      minBookingAdvanceHours: 2,
+      maxBookingAdvanceDays: 60,
+      serviceBufferMinutes: 60,
+      slotGranularityMinutes: 30,
+      welcomeStaffScreenDays: 14,
+      recurringRenewalReminderDays: 7,
+    },
+    businessHours: {
+      timezone: 'America/Sao_Paulo',
+      monday: { open: '08:00', close: '18:00' },
+      tuesday: { open: '08:00', close: '18:00' },
+      wednesday: { open: '08:00', close: '18:00' },
+      thursday: { open: '08:00', close: '18:00' },
+      friday: { open: '08:00', close: '18:00' },
+      saturday: { open: '09:00', close: '13:00' },
+      sunday: null,
+    },
+    localization: {
+      countryCode: 'BR',
+      currency: 'BRL',
+      currencySymbol: 'R$',
+      language: 'pt-BR',
+      decimalPlaces: 2,
+    },
+    businessInfo: {
+      phone: '+5531999999999',
+      email: 'contato@lavarapido.example',
+      address: {
+        street: 'Rua das Flores',
+        number: '123',
+        neighborhood: 'Centro',
+        city: 'Belo Horizonte',
+        state: 'MG',
+        zipCode: '30000-000',
+      },
+      socialLinks: null,
+    },
+    chatbot: { knowledgeText: 'Aceitamos Pix e cart\u00e3o.' },
+    leadForm: { retentionMonths: 6, maxSubmissionsPerDay: 100, maxSubmissionsPerIpPerDay: 3 },
+  },
 };
