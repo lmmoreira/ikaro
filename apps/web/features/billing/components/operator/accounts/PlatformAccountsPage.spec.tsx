@@ -183,6 +183,7 @@ describe('PlatformAccountsPage', () => {
 
     const skeleton = screen.getByTestId('accounts-skeleton');
     expect(skeleton).toHaveAttribute('aria-busy', 'true');
+    expect(within(skeleton).getByText('Carregando...')).toHaveClass('sr-only');
     expect(skeleton.querySelector('.animate-pulse')).not.toBeNull();
   });
 

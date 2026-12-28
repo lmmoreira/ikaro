@@ -12,6 +12,7 @@ export const entry: CatalogEntry = {
     'A form\u2019s error or success message lives in the action pane (`FeedbackMessage` through the pane\u2019s `feedback`), never above the fields; a field message sits under its field (`FieldFeedback`) and has no role.',
     'The first invalid field is marked and focused, and the primary button is disabled and labelled while the request is under way, so a double click cannot submit twice.',
     'A create form that works leaves for the list on success: there is no inline success state to show, and a prototype draws the list it lands on instead.',
+    'Copy follows docs/DESIGN_SYSTEM.md \u00a7 10: a primary button names its own action ("Criar recurso", never "OK" or "Enviar"), "Cancelar" is the leave-the-screen button, and an error message opens with "N\u00e3o foi poss\u00edvel \u2026".',
   ],
   variants: ['leave form (Cancelar)', 'settings form (Descartar altera\u00e7\u00f5es)'],
   states: [
@@ -21,6 +22,7 @@ export const entry: CatalogEntry = {
     'submitting',
     'server error',
     'saved (settings, in place)',
+    'partial failure (settings saved, rename failed)',
     'discard confirmation',
   ],
   a11y: standardA11y({

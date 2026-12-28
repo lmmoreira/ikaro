@@ -74,6 +74,7 @@ export function LoyaltySearchResults({
   errorMessage,
   onRetry,
   retryLabel,
+  loadingLabel,
   isRecent,
   pointsBadge,
   t,
@@ -84,6 +85,7 @@ export function LoyaltySearchResults({
   readonly errorMessage: string | null;
   readonly onRetry: () => void;
   readonly retryLabel: string;
+  readonly loadingLabel: string;
   readonly isRecent: boolean;
   readonly pointsBadge: (count: number) => string;
   readonly t: ReturnType<typeof useTranslations>;
@@ -91,7 +93,7 @@ export function LoyaltySearchResults({
   if (isLoading) {
     return (
       <ListCard>
-        <ListCardSkeleton />
+        <ListCardSkeleton label={loadingLabel} />
       </ListCard>
     );
   }

@@ -9,7 +9,12 @@ import { entry } from './pattern-form-screen.entry';
 
 const meta = {
   title: 'Patterns/Form screen',
-  parameters: { catalog: entry, catalogHtml: false, layout: 'fullscreen' },
+  parameters: {
+    catalog: entry,
+    catalogHtml: false,
+    layout: 'fullscreen',
+    nextjs: { navigation: { pathname: '/dashboard/resources/new' } },
+  },
 } satisfies Meta;
 
 export default meta;
@@ -76,7 +81,7 @@ function SettingsPane({
   readonly feedback?: Parameters<typeof SettingsActionPane>[0]['feedback'];
 }): React.JSX.Element {
   return (
-    <form className="max-w-sm">
+    <form className="max-w-sm" onSubmit={(event) => event.preventDefault()}>
       <p className="mb-3 text-sm text-muted-foreground">
         The pane of a settings form: beside the form on desktop, the fixed bar on mobile.
       </p>
@@ -98,6 +103,21 @@ export const SettingsSaved: Story = {
     <SettingsPane feedback={{ variant: 'success', title: 'Configura\u00e7\u00f5es salvas.' }} />
   ),
 };
+// The settings were saved and the tenant rename was not: the pane says so and carries the reason, and the
+// typed name stays on screen as an edit (the text is `SettingsForm`'s `errors.renamePartialFailure`).
+export const SettingsPartialFailure: Story = {
+  render: () => (
+    <SettingsPane
+      dirty
+      feedback={{
+        variant: 'error',
+        title:
+          'As configura\u00e7\u00f5es foram salvas, mas n\u00e3o foi poss\u00edvel renomear o estabelecimento: j\u00e1 existe um estabelecimento com esse nome.',
+      }}
+    />
+  ),
+};
+
 export const SettingsError: Story = {
   render: () => (
     <SettingsPane

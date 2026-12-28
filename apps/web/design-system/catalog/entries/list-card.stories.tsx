@@ -64,9 +64,11 @@ export const WithoutHeader: Story = {
 export const Loading: Story = {
   render: () => (
     <div className="max-w-md">
-      <p className="mb-2 text-sm text-muted-foreground">While the list loads (busy, no text).</p>
+      <p className="mb-2 text-sm text-muted-foreground">
+        While the list loads (busy; the text is for screen readers only).
+      </p>
       <ListCard>
-        <ListCardSkeleton />
+        <ListCardSkeleton label="Carregando..." />
       </ListCard>
     </div>
   ),

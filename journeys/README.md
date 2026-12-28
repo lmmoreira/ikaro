@@ -416,9 +416,9 @@ They are listed in `index.html` under a dedicated **"Estados alternativos (unhap
 
 #### State checklist — apply to every screen before declaring a prototype done
 
-For each step/screen, ask whether it fetches data on mount, can show empty data, is a form with validation, submits to an API, or can end half done, and create a variant for every "yes". The questions and the state each "yes" names (loading, fetch error, empty, validation error, submitting, server error, success, partial success) are the design-system catalog's **`Patterns/Screen states`** entry (`apps/web/design-system/catalog/entries/pattern-screen-states.entry.ts`), where every state is a real built screen; the catalog is the source, this section keeps only what a prototype owes:
+For each step/screen, ask whether it fetches data on mount, can show empty data, is a form with validation, submits to an API, or can end half done, and create one variant for every named state that applies (a screen that fetches needs both its loading and its fetch-error variant; one that submits needs submitting, server error and success). The questions and the state each "yes" names (loading, fetch error, empty, validation error, submitting, server error, success, partial success) are the design-system catalog's **`Patterns/Screen states`** entry (`apps/web/design-system/catalog/entries/pattern-screen-states.entry.ts`), where every state is a real built screen; the catalog is the source, this section keeps only what a prototype owes:
 
-- one letter-suffixed variant per "yes", listed in `index.html` under "Estados alternativos";
+- one letter-suffixed variant per applicable named state, listed in `index.html` under "Estados alternativos";
 - for a stuck or partially-broken state of a built component, a gap variant tagged ⚠ in `index.html`, documented in `dev-notes.md` Known limitations.
 
 #### IA gaps vs. known limitations

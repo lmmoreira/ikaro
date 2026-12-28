@@ -66,6 +66,7 @@ function groupResourcesByType(
 
 export function ResourceListPage(): React.JSX.Element {
   const t = useTranslations('dashboard.resourcesPage');
+  const commonT = useTranslations('common');
   const locale = useResolvedLocale();
   const { data, isLoading, isError, error, refetch } = useResources();
   const [filter, setFilter] = useState<ResourceFilter>('all');
@@ -108,7 +109,9 @@ export function ResourceListPage(): React.JSX.Element {
 
   let cardContent: React.JSX.Element;
   if (isLoading) {
-    cardContent = <ListCardSkeleton data-testid="resource-list-skeleton" />;
+    cardContent = (
+      <ListCardSkeleton label={commonT('loading')} data-testid="resource-list-skeleton" />
+    );
   } else if (isError) {
     cardContent = (
       <div className="p-4">

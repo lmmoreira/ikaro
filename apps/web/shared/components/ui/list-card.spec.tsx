@@ -68,16 +68,29 @@ describe('ListCard', () => {
     expect(screen.getByRole('button', { name: 'Limpar' })).toBeInTheDocument();
   });
 
-  it('draws a busy skeleton of four rows by default and as many as asked', () => {
-    const { rerender } = render(<ListCardSkeleton data-testid="skeleton" />);
+  it('draws a busy skeleton of four placeholder rows by default and as many as asked', () => {
+    const { rerender } = render(<ListCardSkeleton label="Carregando..." data-testid="skeleton" />);
 
     const skeleton = screen.getByTestId('skeleton');
     expect(skeleton).toHaveAttribute('aria-busy', 'true');
     expect(skeleton.tagName).toBe('UL');
-    expect(skeleton.querySelectorAll('li')).toHaveLength(4);
+    expect(skeleton.querySelectorAll('li[aria-hidden="true"]')).toHaveLength(4);
 
-    rerender(<ListCardSkeleton data-testid="skeleton" rows={2} />);
-    expect(screen.getByTestId('skeleton').querySelectorAll('li')).toHaveLength(2);
+    rerender(<ListCardSkeleton label="Carregando..." data-testid="skeleton" rows={2} />);
+    expect(screen.getByTestId('skeleton').querySelectorAll('li[aria-hidden="true"]')).toHaveLength(
+      2,
+    );
+  });
+
+  it('tells assistive technology the list is loading and hides the pulsing placeholders from it', () => {
+    render(<ListCardSkeleton label="Carregando..." data-testid="skeleton" />);
+
+    const label = screen.getByText('Carregando...');
+    expect(label).toHaveClass('sr-only');
+    expect(label).not.toHaveAttribute('aria-hidden');
+    expect(screen.getByTestId('skeleton').querySelectorAll('li:not([aria-hidden])')).toHaveLength(
+      1,
+    );
   });
 
   it('has no accessibility violations', async () => {
@@ -92,7 +105,7 @@ describe('ListCard', () => {
           <ListCardEmpty title="Nada" body="Nada mesmo." />
         </ListCard>
         <ListCard>
-          <ListCardSkeleton />
+          <ListCardSkeleton label="Carregando..." />
         </ListCard>
       </>,
     );

@@ -15,6 +15,9 @@
     .screen-link { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--ba-secondary); border-radius: var(--ba-radius); text-decoration: none; color: var(--ba-text); font-size: 0.9375rem; }
     .screen-link:hover { background: #dbeafe; }
     .screen-num { font-size: 0.75rem; font-weight: 700; opacity: 0.4; width: 1.5rem; }
+    .tag { font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 4px; white-space: nowrap; }
+    .tag-green { background: #dcfce7; color: #16a34a; }
+    .tag-red { background: #fee2e2; color: #dc2626; }
     .uc-tag { font-size: 0.6875rem; font-weight: 700; background: var(--ba-primary); color: white; border-radius: 4px; padding: 0.125rem 0.375rem; margin-left: auto; }
     .gap-tag { font-size: 0.6875rem; font-weight: 700; background: #fecaca; color: #b91c1c; border-radius: 4px; padding: 0.125rem 0.375rem; margin-left: auto; }
     .checklist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
@@ -53,16 +56,19 @@
       <a href="01b-resources-loading.html" class="screen-link">
         <span class="screen-num">01b</span>
         Lista — carregando (skeleton)
+        <span class="tag tag-green">EXISTS: ListCardSkeleton (loading)</span>
         <span class="uc-tag">UC-044</span>
       </a>
       <a href="01c-resources-empty.html" class="screen-link">
         <span class="screen-num">01c</span>
         Lista — nenhum recurso
+        <span class="tag tag-green">EXISTS: ListCardEmpty (empty)</span>
         <span class="uc-tag">UC-044</span>
       </a>
       <a href="01d-resources-load-error.html" class="screen-link">
         <span class="screen-num">01d</span>
         Lista — erro ao carregar
+        <span class="tag tag-green">EXISTS: FeedbackMessage (fetch error)</span>
         <span class="uc-tag">UC-044</span>
       </a>
     </div>

@@ -60,6 +60,7 @@ function DoneMessage({ currency }: Readonly<{ currency: string }>): React.JSX.El
 // a currency switch inside one list; the list is read afresh on every visit.
 export function PlatformPricesPage(): React.JSX.Element {
   const t = useTranslations('dashboard.platform.prices');
+  const commonT = useTranslations('common');
   const params = useSearchParams();
   const fromUrl = params.get('country');
   const [country, setCountry] = useState(
@@ -118,7 +119,7 @@ export function PlatformPricesPage(): React.JSX.Element {
             </div>
           ) : null}
           {!query.isError && query.data === undefined ? (
-            <ListCardSkeleton data-testid="prices-skeleton" />
+            <ListCardSkeleton label={commonT('loading')} data-testid="prices-skeleton" />
           ) : null}
           {query.data?.items.length === 0 ? (
             <ListCardEmpty data-testid="prices-empty" title={t('empty')} />

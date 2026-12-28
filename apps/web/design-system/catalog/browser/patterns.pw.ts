@@ -47,24 +47,25 @@ test.describe('the form screen submits from the keyboard', () => {
 });
 
 test.describe('the form screen has a reading focus order', () => {
-  test('Tab reaches the fields before the pane, in reading order', async ({ page }) => {
-    await openStory(page, 'patterns-form-screen--create-pristine');
+  test('Tab visits the name field, then Save, then Cancelar', async ({ page }) => {
+    await openStory(page, 'patterns-form-screen--create-dirty');
     const order: string[] = [];
-    for (let step = 0; step < 14; step += 1) {
+    for (let step = 0; step < 16; step += 1) {
       await page.keyboard.press('Tab');
       order.push(
-        await page.evaluate(
-          () =>
-            document.activeElement?.getAttribute('data-testid') ??
-            document.activeElement?.textContent?.trim() ??
-            '',
-        ),
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          if (!(active instanceof HTMLElement)) return '';
+          return active.dataset.testid ?? active.textContent?.trim() ?? '';
+        }),
       );
     }
-    const nameAt = order.indexOf('resource-create-save-desktop');
-    const cancelAt = order.findIndex((label) => label === 'Cancelar');
+    const nameAt = order.indexOf('resource-identity-name-input');
+    const saveAt = order.indexOf('resource-create-save-desktop');
+    const cancelAt = order.indexOf('Cancelar');
     expect(nameAt).toBeGreaterThan(-1);
-    expect(cancelAt).toBeGreaterThan(nameAt);
+    expect(saveAt).toBeGreaterThan(nameAt);
+    expect(cancelAt).toBeGreaterThan(saveAt);
   });
 });
 

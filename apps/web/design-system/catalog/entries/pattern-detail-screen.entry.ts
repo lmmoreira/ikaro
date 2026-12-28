@@ -11,6 +11,7 @@ export const entry: CatalogEntry = {
     'The back arrow is `topbar-back-button`. A detail opened from a list carries `?returnTo=<a /dashboard/ path>`: build the link with `appendReturnTo(path, returnTo)` and read it with `resolveReturnTo`, so back returns to that list and not to the default queue.',
     'The actions the record allows are in the action pane (decision buttons, cancel, complete); a role that may only read sees the pane without buttons.',
     'A record the user can edit in place (a staff member) is a form screen that happens to open on a record: the pane is the form pattern\u2019s.',
+    'Copy follows docs/DESIGN_SYSTEM.md \u00a7 10: address the user as "voc\u00ea", a load failure opens with "N\u00e3o foi poss\u00edvel \u2026" with a "Tentar novamente" button, and dates, money and numbers come from `shared/lib/formatting`.',
   ],
   variants: ['read-and-act (booking)', 'edit in place (staff member)', 'with returnTo'],
   states: ['pending', 'approved', 'opened from a list (returnTo)', 'edit pristine'],

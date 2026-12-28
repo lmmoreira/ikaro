@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { configureAxe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BADGE_SIZES, BADGE_VARIANTS } from './entries/badge.entry';
@@ -710,6 +710,7 @@ describe('the patterns (TD78 Story 11)', () => {
       submitting: 'create-submitting',
       'server error': 'create-server-error',
       'saved (settings, in place)': 'settings-saved',
+      'partial failure (settings saved, rename failed)': 'settings-partial-failure',
       'discard confirmation': 'patterns-confirmation--discard-changes-dialog',
     },
     'pattern-detail-screen': {
@@ -885,6 +886,20 @@ describe('the patterns (TD78 Story 11)', () => {
       await show('patterns-form-screen--settings-saved');
       const pane = screen.getByTestId('action-pane-desktop');
       expect(within(pane).getByRole('status')).toHaveTextContent('Configurações salvas.');
+    });
+
+    it('says in the pane that the settings were saved and the rename was not, with its reason', async () => {
+      await show('patterns-form-screen--settings-partial-failure');
+      const pane = screen.getByTestId('action-pane-desktop');
+      expect(within(pane).getByRole('alert')).toHaveTextContent(
+        'As configurações foram salvas, mas não foi possível renomear o estabelecimento: já existe um estabelecimento com esse nome.',
+      );
+    });
+
+    it('never submits a settings pane natively inside the catalog frame', async () => {
+      await show('patterns-form-screen--settings-dirty');
+      const form = screen.getByTestId('action-pane-desktop').closest('form');
+      expect(fireEvent.submit(form as HTMLFormElement)).toBe(false);
     });
   });
 

@@ -11,6 +11,7 @@ export const entry: CatalogEntry = {
     'A partial success says how much worked and what is left: `RecurringApprovalBanner` ("N de M datas criadas") is the built example; an all-or-nothing action has no partial state.',
     'A state with no built screen today is recorded as a known limitation with a warning tag in the journey, never drawn as a look-alike here.',
     'Each story below is the same story as in its pattern: the state names are what a journey references, the screens are not duplicated.',
+    'Copy follows docs/DESIGN_SYSTEM.md \u00a7 10: an empty state opens with "Nenhum" or "Nenhuma", a failed load opens with "N\u00e3o foi poss\u00edvel \u2026" and its retry button is "Tentar novamente".',
   ],
   variants: ['list', 'form', 'confirmation', 'outcome banner'],
   states: [
@@ -41,7 +42,7 @@ export const entry: CatalogEntry = {
       'A prototype draws each state as its own file (`01b-loading`, `01c-empty`, \u2026) and tags it in `index.html`; the product reaches every state from one screen. The README\u2019s variant naming and tags still apply until the journey manifest (Story 13) replaces them.',
   },
   deviations: [
-    'There is no built partial-failure screen for a form: the only built partial outcome is a recurring approval that created fewer dates than the pattern allowed.',
+    'A form\u2019s partial failure is on `Patterns/Form screen` (`SettingsForm`: the settings saved and the rename did not); the other built partial outcome is a recurring approval that created fewer dates than the pattern allowed, shown here.',
     'Nothing fails CI when a screen changes and this entry does not: `catalog-coverage` does not scan feature files. Change the entry in the same commit as the screen.',
   ],
 };

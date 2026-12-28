@@ -46,19 +46,23 @@ export function ListCardRows({
 interface ListCardSkeletonProps extends Readonly<React.HTMLAttributes<HTMLUListElement>> {
   // How many placeholder rows to draw (default 4).
   readonly rows?: number;
+  // The localized "loading" text a screen reader reads; the placeholders themselves are decorative.
+  readonly label: string;
 }
 
 // What a card shows in place of its rows while the list loads: an avatar circle and two text lines per
-// row, pulsing. The one loading look of every dashboard list.
+// row, pulsing, and the loading text for assistive technology. The one loading look of every dashboard list.
 export function ListCardSkeleton({
   rows = 4,
+  label,
   className,
   ...props
 }: ListCardSkeletonProps): React.JSX.Element {
   return (
     <ListCardRows as="ul" aria-busy="true" className={className} {...props}>
+      <li className="sr-only">{label}</li>
       {Array.from({ length: rows }, (_, index) => (
-        <li key={index} className="flex items-center gap-3 px-4 py-4">
+        <li key={index} aria-hidden="true" className="flex items-center gap-3 px-4 py-4">
           <div className="h-10 w-10 animate-pulse motion-reduce:animate-none rounded-full bg-muted" />
           <div className="flex-1 space-y-2">
             <div className="h-3 w-1/3 animate-pulse motion-reduce:animate-none rounded bg-muted" />

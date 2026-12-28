@@ -12,7 +12,12 @@ import { entry } from './pattern-confirmation.entry';
 
 const meta = {
   title: 'Patterns/Confirmation',
-  parameters: { catalog: entry, catalogHtml: false, layout: 'fullscreen' },
+  parameters: {
+    catalog: entry,
+    catalogHtml: false,
+    layout: 'fullscreen',
+    nextjs: { navigation: { pathname: '/dashboard/resources/resource-2/deactivate' } },
+  },
 } satisfies Meta;
 
 export default meta;
@@ -49,6 +54,7 @@ export const ConfirmationServerError: Story = {
 };
 
 export const StaffConfirmationPage: Story = {
+  parameters: { nextjs: { navigation: { pathname: '/dashboard/team/staff-1/deactivate' } } },
   render: () => (
     <BffStub routes={{}}>
       <TopbarFrame>
@@ -60,6 +66,7 @@ export const StaffConfirmationPage: Story = {
 
 // Cancelar on a dirty form asks before it leaves: the dialog is open over the form.
 export const DiscardChangesDialog: Story = {
+  parameters: { nextjs: { navigation: { pathname: '/dashboard/resources/new' } } },
   render: () => (
     <BffStub routes={{ 'GET /resources/staff-options': { data: STAFF_OPTIONS } }}>
       <TopbarFrame>

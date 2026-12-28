@@ -17,6 +17,7 @@ const SEARCH_LIMIT = 20;
 export function LoyaltySearchPage(): React.JSX.Element {
   const t = useTranslations('dashboard.loyaltyPage');
   const bookingT = useTranslations('booking');
+  const commonT = useTranslations('common');
   const locale = useResolvedLocale();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -92,6 +93,7 @@ export function LoyaltySearchPage(): React.JSX.Element {
         errorMessage={errorMessage}
         onRetry={retrySearch}
         retryLabel={bookingT('errors.tryAgain')}
+        loadingLabel={commonT('loading')}
         isRecent={isRecent}
         pointsBadge={pointsBadge}
         t={t}

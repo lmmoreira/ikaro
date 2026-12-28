@@ -65,6 +65,7 @@ function DoneMessage(): React.JSX.Element | null {
 // are client state: the list is read afresh on every visit, and a write elsewhere refreshes it.
 export function PlatformAccountsPage(): React.JSX.Element {
   const t = useTranslations('dashboard.platform.accounts');
+  const commonT = useTranslations('common');
   const { tenantId: ownTenantId } = useTenant();
   const [filter, setFilter] = useState<Filter>('ALL');
   const [page, setPage] = useState(1);
@@ -122,7 +123,7 @@ export function PlatformAccountsPage(): React.JSX.Element {
             </div>
           ) : null}
           {!query.isError && query.data === undefined ? (
-            <ListCardSkeleton data-testid="accounts-skeleton" />
+            <ListCardSkeleton label={commonT('loading')} data-testid="accounts-skeleton" />
           ) : null}
           {query.data?.items.length === 0 ? (
             <ListCardEmpty

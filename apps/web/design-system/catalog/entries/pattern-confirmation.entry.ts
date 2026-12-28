@@ -8,8 +8,9 @@ export const entry: CatalogEntry = {
   usage: [
     'Use a **confirmation page** for an action that changes a record and has consequences the user should read first (deactivate a resource or a staff member): the warning in a card, the action pane with the action named in the primary button and **Cancelar** to leave.',
     'Use a **dialog** for a question that interrupts the screen the user is on, never for an action with consequences to read: `UnsavedChangesDialog` (the shared `DiscardChangesDialog` with the repeated words filled in) asks before Cancelar or a navigation leaves a dirty form, with the choice to stay or discard.',
-    'The primary button of a confirmation names its action ("Desativar recurso"); a failed request shows its message in the pane, as a form does.',
+    'The primary button of a confirmation names its action ("Confirmar desativação"); a failed request shows its message in the pane, as a form does.',
     'A one-click action with nothing to read (activate a staff member) is not a confirmation: it is a row action and has no page.',
+    'Copy follows docs/DESIGN_SYSTEM.md \u00a7 10: the confirming button names its own action ("Confirmar desativação", never "OK"), "Cancelar" leaves, and an error message opens with "N\u00e3o foi poss\u00edvel \u2026".',
   ],
   variants: ['confirmation page', 'dialog (discard changes)'],
   states: ['asking', 'submitting', 'server error', 'dialog open'],

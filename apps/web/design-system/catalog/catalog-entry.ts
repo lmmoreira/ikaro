@@ -56,6 +56,14 @@ export interface CatalogEntry {
 export const REQUIRED_TEXT_FIELDS = ['name', 'intent', 'owner'] as const;
 export const REQUIRED_LIST_FIELDS = ['usage', 'variants', 'states', 'a11y', 'codePaths'] as const;
 
+function missingPatternFields(pattern: CatalogPattern): string[] {
+  const missing: string[] = [];
+  if (pattern.builtSibling.trim() === '') missing.push('pattern.builtSibling');
+  if (pattern.composes.length === 0) missing.push('pattern.composes');
+  if (pattern.prototypeSimulation.trim() === '') missing.push('pattern.prototypeSimulation');
+  return missing;
+}
+
 /** The fields a finished entry still lacks; empty when it is complete. */
 export function missingEntryFields(entry: CatalogEntry): string[] {
   const missing: string[] = [];
@@ -69,12 +77,7 @@ export function missingEntryFields(entry: CatalogEntry): string[] {
   if (entry.htmlEquivalent?.trim() === '') {
     missing.push('htmlEquivalent');
   }
-  if (entry.pattern !== undefined) {
-    if (entry.pattern.builtSibling.trim() === '') missing.push('pattern.builtSibling');
-    if (entry.pattern.composes.length === 0) missing.push('pattern.composes');
-    if (entry.pattern.prototypeSimulation.trim() === '')
-      missing.push('pattern.prototypeSimulation');
-  }
+  if (entry.pattern !== undefined) missing.push(...missingPatternFields(entry.pattern));
   for (const item of entry.a11y) {
     if (item.check.trim() === '' || item.result.trim() === '') missing.push('a11y item');
   }

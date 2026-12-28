@@ -182,6 +182,7 @@ describe('ResourceListPage', () => {
 
     const card = screen.getByTestId('resource-list-card');
     expect(within(card).getByTestId('resource-list-skeleton')).toHaveAttribute('aria-busy', 'true');
+    expect(within(card).getByText('Carregando...')).toHaveClass('sr-only');
     expect(within(card).getByTestId('resource-status-filters')).toBeInTheDocument();
     expect(screen.queryByText('Nenhum recurso encontrado.')).not.toBeInTheDocument();
     expect(screen.queryByTestId('resource-list-empty')).not.toBeInTheDocument();
