@@ -1,6 +1,13 @@
 import { DateTime } from 'luxon';
 import { InvalidProviderWebhookError } from '../../domain/errors/billing-provider.errors';
 import type { NormalizedProviderEvent, PaymentMethod } from '../../domain/provider-events';
+import {
+  isRecord,
+  type JsonRecord,
+  optionalString,
+  parseBody,
+  requireString,
+} from './provider-webhook-body';
 
 export const ASAAS_ZONE = 'America/Sao_Paulo';
 export const ASAAS_DATE_FORMAT = 'yyyy-MM-dd HH:mm:ss';
@@ -41,36 +48,6 @@ const CHARGE_EVENT_TYPES: Readonly<Record<string, ChargeEventType>> = {
   PAYMENT_CHARGEBACK_DISPUTE: 'PaymentDisputeOpened',
   PAYMENT_AWAITING_CHARGEBACK_REVERSAL: 'PaymentDisputeOpened',
 };
-
-type JsonRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function parseBody(rawBody: string): JsonRecord {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawBody);
-  } catch {
-    throw new InvalidProviderWebhookError('the body is not JSON');
-  }
-  if (!isRecord(parsed)) throw new InvalidProviderWebhookError('the body is not an object');
-  return parsed;
-}
-
-function requireString(source: JsonRecord, field: string): string {
-  const value = source[field];
-  if (typeof value !== 'string' || value === '') {
-    throw new InvalidProviderWebhookError(`"${field}" is missing`);
-  }
-  return value;
-}
-
-function optionalString(source: JsonRecord, field: string): string | null {
-  const value = source[field];
-  return typeof value === 'string' && value !== '' ? value : null;
-}
 
 function requireAmountMinor(source: JsonRecord, field: string): number {
   const value = source[field];
