@@ -2,7 +2,7 @@
 
 **Promoted 2026-10-29;** canonical home: `docs/USE_CASES.md` (UC-110..145), `docs/DOMAIN_MODEL.md` § Context 7, `docs/DATABASE_SCHEMA.md` § Schema: `billing`, `docs/API_CONTRACTS.md`, `docs/BOUNDED_CONTEXTS.md` § 7 and the plans `plan/M25-TENANT-BILLING-FOUNDATION.md` / `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md`. Where this file differs, the docs win.
 
-**Asaas moved (M25-S01, 2026-11-09):** the Asaas facts, the sandbox observations and the Asaas launch gates now live in `docs/ASAAS_PROVIDER.md`; § 1 and the Asaas part of § 5 below are the pre-run research record and are superseded there. Stripe, the account checklist and the owner and accountant gates stay here until their own docs exist.
+**Asaas moved (M25-S01, 2026-11-09):** the Asaas facts, the sandbox observations and the Asaas launch gates now live in `docs/ASAAS_PROVIDER.md`; § 1 and the Asaas part of § 5 below are the pre-run research record and are superseded there. The Stripe facts were observed in test mode by M28-S01 (2026-12-28) and now live in `docs/STRIPE_PROVIDER.md`, which supersedes § 2 here (above all S4: Stripe Tax is not supported for a Brazilian account); the account checklist and the owner and accountant gates stay here.
 
 **Status:** Discovery — research record (2026-10-27). Facts below were read from official provider documentation by two research passes. Labels: **V** = stated in official docs, **I** = inferred (not stated outright), **NF** = not found. Page text came through a summarizing fetch tool, so quotes are paraphrases; **anything that decides money or tax is re-confirmed in the real account/sandbox before activation (§5).**
 

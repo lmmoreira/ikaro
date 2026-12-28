@@ -1,5 +1,6 @@
 # Stripe / US billing — Discovery
 
+**Superseded in part (M28-S01, 2026-12-28):** the probe found Stripe Tax unavailable to Ikaro's Brazilian account, so decision 3 (tax-agnostic adapter with `automatic_tax`), CAND-06 and the `charge_tax_lines` data model are deferred; M28 is taxless. See `docs/STRIPE_PROVIDER.md` § 1 and `plan/M28-STRIPE-US.md`. This file keeps its history.
 **Status:** discovery draft (2026-12-14) — not canonical. Promote with `/discovery-to-milestone docs/discovery/stripe-us/stripe-us.md`.
 **Milestone target:** M28 (slice E of the billing discovery). Follows M26 (Asaas, BR) and the M27 discovery (`docs/discovery/tenant-purge/`).
 **Background (read, not repeated):** `docs/TECH_STACK_DECISIONS.md` §10 (the provider decision) · `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` §2 (Stripe facts S1–S11, mostly unobserved) · `docs/ASAAS_PROVIDER.md` (the shape the Stripe provider doc must copy) · `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` lines ~289–291 (the M26 hand-offs this milestone must include).
