@@ -9,7 +9,12 @@ import type { NormalizedChargeStatus, NormalizedProviderEvent } from '../../doma
 import type { ProviderEvent } from '../../domain/provider-event';
 import type { Subscription } from '../../domain/subscription.aggregate';
 import { ApplyChargeFactService } from './apply-charge-fact.service';
-import { type ChargeEvent, toChargeFact, verifyChargeEvent } from '../helpers/provider-event-fact';
+import {
+  type ChargeEvent,
+  isChargeEvent,
+  toChargeFact,
+  verifyChargeEvent,
+} from '../helpers/provider-event-fact';
 import { ProviderChargeCreationService } from './provider-charge-creation.service';
 import { resolveBillingRecipientEmail } from '../helpers/billing-recipient-email.helper';
 import { createRecoveryChargeAtProvider } from '../helpers/create-recovery-at-provider';
@@ -108,17 +113,26 @@ export class ProviderWebhookProcessor {
     const receivedAt = this.clock.now();
     const event = this.parse(input);
     if (event === null) return 'MALFORMED';
-    if (event.type === 'Ignored' || event.type.startsWith('AutoBilling')) {
+    // A refund or dispute that names only a provider payment: resolving it to a charge is M28-S06's. Until
+    // then it is acknowledged and logged, writes no inbox row (so S06's redelivery is not a duplicate)
+    // and never reaches the verify, lookup and apply code, which take a charge event only.
+    if (event.type === 'PaymentUnresolved') {
+      this.logger.warn('billing_webhook_unresolved_event', {
+        eventType: event.type,
+        resolvesTo: event.resolvesTo,
+      });
+      return 'UNKNOWN_TARGET';
+    }
+    if (!isChargeEvent(event)) {
       this.logger.log('billing_webhook_ignored', { eventType: event.type });
       return 'IGNORED';
     }
-    const chargeEvent = event as ChargeEvent;
-    if (await this.providerEvents.exists(input.provider, chargeEvent.providerEventId)) {
+    if (await this.providerEvents.exists(input.provider, event.providerEventId)) {
       return 'DUPLICATE';
     }
-    const target = await this.resolveTarget(input.provider, chargeEvent);
+    const target = await this.resolveTarget(input.provider, event);
     if (target === null) return 'UNKNOWN_TARGET';
-    return this.process(input, chargeEvent, target, receivedAt);
+    return this.process(input, event, target, receivedAt);
   }
 
   // `parseWebhook` is local: the registry entry of the deployment's own BRL profile can parse it.

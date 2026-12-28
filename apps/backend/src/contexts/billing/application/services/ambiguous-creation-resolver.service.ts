@@ -6,6 +6,10 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import {
+  BILLING_ACCOUNT_REPOSITORY,
+  IBillingAccountRepository,
+} from '../ports/billing-account-repository.port';
+import {
   AMBIGUOUS_CREATION_GRACE_MINUTES,
   AMBIGUOUS_CREATION_WAIT_CAP_HOURS,
   PROVIDER_CREATION_LEASE_MINUTES,
@@ -68,6 +72,7 @@ export class AmbiguousCreationResolverService {
     @Inject(BILLING_PROVIDER_REGISTRY) private readonly registry: BillingProviderRegistryPort,
     @Inject(SUBSCRIPTION_REPOSITORY) private readonly subscriptions: ISubscriptionRepository,
     @Inject(CHARGE_REPOSITORY) private readonly charges: IChargeRepository,
+    @Inject(BILLING_ACCOUNT_REPOSITORY) private readonly accounts: IBillingAccountRepository,
     private readonly cancellation: ProviderChargeCancellationService,
     @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
     @Inject(CLOCK) private readonly clock: IClock,
@@ -89,12 +94,19 @@ export class AmbiguousCreationResolverService {
       return 'SKIPPED';
     }
 
-    // The empty answer describes the provider as of this instant, not of the moment it came back.
+    // The provider customer is stored before `createCharge` is called, so an account without one
+    // never reached the provider: there is nothing to find and the lookup is not made.
+    const providerCustomerId = (await this.accounts.findByTenantId(tenantId))?.providerCustomerId;
     const lookedUpAt = this.clock.now();
+    if (providerCustomerId === undefined || providerCustomerId === null) {
+      return this.nothingFound(command, lookedUpAt);
+    }
+
+    // The empty answer describes the provider as of this instant, not of the moment it came back.
     let matches: NormalizedChargeStatus[];
     try {
       // The reference is a label, not a key: keep only the charges that carry exactly our id.
-      matches = (await adapter.findChargeByReference(chargeId)).filter(
+      matches = (await adapter.findChargeByReference(chargeId, providerCustomerId)).filter(
         (found) => found.externalReference === chargeId,
       );
     } catch (err) {

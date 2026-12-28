@@ -3,11 +3,24 @@ import type { NormalizedChargeStatus, NormalizedProviderEvent } from '../../doma
 import type { ChargeFact } from './charge-fact';
 import { chargeStatusMismatch, isPaidAtProvider } from './charge-status-verification';
 
-/** A provider event about one charge (everything but the auto-billing and ignored events). */
+/**
+ * A provider event about one charge (everything but the auto-billing, ignored and unresolved
+ * events: a `PaymentUnresolved` names no charge, so it can be neither verified nor applied).
+ */
 export type ChargeEvent = Exclude<
   NormalizedProviderEvent,
-  { type: 'AutoBillingAuthorized' | 'AutoBillingRevoked' | 'Ignored' }
+  { type: 'AutoBillingAuthorized' | 'AutoBillingRevoked' | 'Ignored' | 'PaymentUnresolved' }
 >;
+
+/** Whether the event names one of our charges: the only kind the verify, fact and apply code can take. */
+export function isChargeEvent(event: NormalizedProviderEvent): event is ChargeEvent {
+  return (
+    event.type !== 'Ignored' &&
+    event.type !== 'PaymentUnresolved' &&
+    event.type !== 'AutoBillingAuthorized' &&
+    event.type !== 'AutoBillingRevoked'
+  );
+}
 
 /** Why the re-read does not confirm the webhook, or `null` when it does. */
 export function verifyChargeEvent(

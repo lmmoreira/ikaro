@@ -34,6 +34,8 @@ const IDENTITY = {
   name: 'Lava Rápido',
   email: 'billing@example.test',
   taxId: '11222333000181',
+  taxIdType: 'CNPJ' as const,
+  accountId: 'account-1',
   countryCode: 'BR',
   address: null,
 };

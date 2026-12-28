@@ -22,6 +22,7 @@ import { FeaturePriceEntity } from '../../infrastructure/entities/feature-price.
 import { SubscriptionItemEntity } from '../../infrastructure/entities/subscription-item.entity';
 import { SubscriptionEntity } from '../../infrastructure/entities/subscription.entity';
 import { BillingProviderRegistry } from '../../infrastructure/providers/billing-provider.registry';
+import { US_FAKE_FLAVOUR } from '../../infrastructure/providers/fake-billing.flavour';
 import { FakeBillingProvider } from '../../infrastructure/providers/fake-billing.provider';
 import { TypeOrmBillingAccountRepository } from '../../infrastructure/repositories/typeorm-billing-account.repository';
 import { TypeOrmChargeRepository } from '../../infrastructure/repositories/typeorm-charge.repository';
@@ -51,6 +52,7 @@ describe('IssueNextChargesJob (integration, UC-113)', () => {
   let accounts: TypeOrmBillingAccountRepository;
   let charges: TypeOrmChargeRepository;
   let provider: FakeBillingProvider;
+  let usdProvider: FakeBillingProvider;
   const platform = new InMemoryBillingPlatformPort();
   const tenants: string[] = [];
 
@@ -86,6 +88,42 @@ describe('IssueNextChargesJob (integration, UC-113)', () => {
     return tenantId;
   };
 
+  // A US subscription on the USD fake: due in five days with one HOTSITE item, and a US account with an
+  // EIN and a full address (the email is the one thing a US identity can still lack).
+  const seedUnitedStatesTenant = async (options: { email?: string } = {}): Promise<string> => {
+    const tenantId = uuidv7();
+    tenants.push(tenantId);
+    const subscription = new SubscriptionEntityBuilder()
+      .withTenantId(tenantId)
+      .withStatus('ACTIVE')
+      .withCountryCode('US')
+      .withCurrency('USD')
+      .withTimezone('America/New_York')
+      .withMerchantProfileKey('USD_FAKE')
+      .withNextDueDate(addDaysUTC(todayUTC(), 5))
+      .build();
+    await ds.getRepository(SubscriptionEntity).insert(subscription);
+    await ds
+      .getRepository(SubscriptionItemEntity)
+      .insert(
+        new SubscriptionItemEntityBuilder()
+          .withTenantId(tenantId)
+          .withSubscriptionId(subscription.id)
+          .build(),
+      );
+    const account = new BillingAccountBuilder().withTenantId(tenantId).asBillableUnitedStates();
+    if (options.email) account.withBillingEmail(options.email);
+    await txManager.run(() => accounts.save(account.build()));
+    platform.seed({
+      tenantId,
+      slug: `it-us-${tenantId.slice(-8)}`,
+      countryCode: 'US',
+      timezone: 'America/New_York',
+      createdAt: new Date(),
+    });
+    return tenantId;
+  };
+
   const chargeRows = (tenantId: string) =>
     ds.getRepository(ChargeEntity).find({ where: { tenantId } });
   const nextDueDateOf = async (tenantId: string): Promise<string | null> =>
@@ -99,6 +137,7 @@ describe('IssueNextChargesJob (integration, UC-113)', () => {
     outbox = new InMemoryOutboxPublisher();
     const clock = new SystemClock();
     provider = new FakeBillingProvider(clock);
+    usdProvider = new FakeBillingProvider(clock, US_FAKE_FLAVOUR);
     subscriptions = new TypeOrmSubscriptionRepository(ds.getRepository(SubscriptionEntity), outbox);
     accounts = new TypeOrmBillingAccountRepository(ds.getRepository(BillingAccountEntity));
     charges = new TypeOrmChargeRepository(ds.getRepository(ChargeEntity), outbox);
@@ -107,7 +146,7 @@ describe('IssueNextChargesJob (integration, UC-113)', () => {
       ds.getRepository(FeaturePriceVersionEntity),
     );
     creation = new ProviderChargeCreationService(
-      new BillingProviderRegistry('local', provider),
+      new BillingProviderRegistry('local', provider, null, usdProvider),
       accounts,
       subscriptions,
       charges,
@@ -361,5 +400,78 @@ describe('IssueNextChargesJob (integration, UC-113)', () => {
     expect(await chargeRows(tenantId)).toHaveLength(1);
     // The spies are wired: the job's own provider customer call is the first one they see.
     expect(providerCalls[0]).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a US tenant on USD_FAKE (M28-S02)', () => {
+    it('issues a USD charge at the seeded USD price, taxless, through the USD fake and not the BRL one', async () => {
+      const tenantId = await seedUnitedStatesTenant({ email: 'billing@example.test' });
+      const brlCreate = jest.spyOn(provider, 'createCharge');
+
+      await expect(issueOne.execute({ tenantId, correlationId: 'corr-us' })).resolves.toEqual({
+        outcome: 'ISSUED',
+        creation: 'READY',
+      });
+
+      const [row] = await chargeRows(tenantId);
+      // HOTSITE STANDARD is $68.60 in the seeded US list, and M28 charges no tax: the total is the subtotal.
+      expect(row).toMatchObject({
+        currency: 'USD',
+        merchantProfileKey: 'USD_FAKE',
+        providerCreationStatus: 'READY',
+        provider: 'STRIPE',
+      });
+      expect(Number(row.subtotalMinor)).toBe(6860);
+      expect(Number(row.amountMinor)).toBe(6860);
+      expect(row.providerChargeId).toMatch(/^in_fake_/);
+      expect(brlCreate).not.toHaveBeenCalled();
+      const account = await accounts.findByTenantId(tenantId);
+      await expect(
+        usdProvider.findChargeByReference(row.id, account?.providerCustomerId ?? ''),
+      ).resolves.toHaveLength(1);
+    });
+
+    it('sends the stored tax id type and account id to the provider customer', async () => {
+      const tenantId = await seedUnitedStatesTenant({ email: 'billing@example.test' });
+      const ensure = jest.spyOn(usdProvider, 'ensureCustomer');
+
+      await issueOne.execute({ tenantId, correlationId: 'corr-us' });
+
+      const account = await accounts.findByTenantId(tenantId);
+      expect(ensure).toHaveBeenCalledWith(
+        tenantId,
+        expect.objectContaining({
+          accountId: account?.id,
+          taxId: '12-3456789',
+          taxIdType: 'EIN',
+          email: 'billing@example.test',
+          countryCode: 'US',
+        }),
+        null,
+      );
+    });
+
+    it('holds without an email: nothing is inserted, no provider is called and the period does not advance, then the saved email resumes it', async () => {
+      const tenantId = await seedUnitedStatesTenant();
+      const due = await nextDueDateOf(tenantId);
+      const ensure = jest.spyOn(usdProvider, 'ensureCustomer');
+      const create = jest.spyOn(usdProvider, 'createCharge');
+
+      await expect(issueOne.execute({ tenantId, correlationId: 'corr-1' })).resolves.toEqual({
+        outcome: 'HELD',
+      });
+      expect(await chargeRows(tenantId)).toHaveLength(0);
+      expect(await nextDueDateOf(tenantId)).toBe(due);
+      expect(ensure).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+
+      await new UpdateBillingIdentityUseCase(accounts, txManager).execute({
+        tenantId,
+        billingEmail: 'billing@example.test',
+      });
+      await issueNext.run({ correlationId: 'corr-2' });
+
+      expect(await chargeRows(tenantId)).toHaveLength(1);
+      expect(ensure).toHaveBeenCalledTimes(1);
+    });
   });
 });

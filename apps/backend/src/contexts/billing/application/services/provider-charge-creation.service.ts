@@ -248,9 +248,11 @@ export class ProviderChargeCreationService {
     const { providerCustomerId } = await adapter.ensureCustomer(
       account.tenantId,
       {
+        accountId: account.id,
         name,
         email: resolveBillingRecipientEmail(exempt, account),
         taxId: account.taxId?.value ?? null,
+        taxIdType: account.taxId?.type ?? null,
         countryCode: account.countryCode.value,
         address:
           address === null

@@ -232,8 +232,18 @@ export class AsaasBillingProvider implements BillingProviderPort {
     return chargeStatusOf(await this.readPayment(providerChargeId));
   }
 
-  async findChargeByReference(externalReference: string): Promise<NormalizedChargeStatus[]> {
+  // Asaas filters by reference alone: the customer id is the port's lookup hint, which only a provider
+  // that lists a customer's invoices needs.
+  async findChargeByReference(
+    externalReference: string,
+    _providerCustomerId: string,
+  ): Promise<NormalizedChargeStatus[]> {
     return (await this.paymentsByReference(externalReference)).map(chargeStatusOf);
+  }
+
+  // An Asaas event names the payment (our charge) itself, so there is never a payment id to resolve.
+  findChargeByPayment(_providerPaymentId: string): Promise<never> {
+    return Promise.reject(new ProviderNotSupportedError('Asaas payment lookup'));
   }
 
   private async readPayment(providerChargeId: string): Promise<unknown> {

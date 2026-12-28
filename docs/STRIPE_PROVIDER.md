@@ -83,7 +83,7 @@ One entry per **NR** above, each with the setup that was tried or would be neede
 
 ### Event dispositions for the normalizer
 
-What `parseWebhook` does with each Stripe event the probe saw, recorded here from the observations so that M28-S05 implements a complete table (S05 may refine a row with its own tests). `Ignored` means the normalizer returns `Ignored` and the delivery is logged.
+What `parseWebhook` does with each Stripe event the probe saw, recorded here from the observations. `stripe-event-normalizer.ts` implements this table (M28-S02, with `stripe-recorded-fixtures.ts`); M28-S05 wires it into the adapter and may refine a row with its own tests. `Ignored` means the normalizer returns `Ignored` and the delivery is logged.
 
 | Stripe event | Seen | Disposition | Reason |
 |---|---|---|---|

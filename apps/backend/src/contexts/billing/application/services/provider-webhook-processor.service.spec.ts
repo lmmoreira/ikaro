@@ -45,6 +45,8 @@ const IDENTITY = {
   name: 'Lava Rápido',
   email: EMAIL,
   taxId: '11222333000181',
+  taxIdType: 'CNPJ' as const,
+  accountId: 'account-1',
   countryCode: 'BR',
   address: null,
 };
@@ -599,6 +601,61 @@ describe('ProviderWebhookProcessor', () => {
       expect(await deliverAll()).toEqual(['RECORDED']);
 
       expect(charge.status).toBe('PENDING');
+    });
+  });
+
+  // M28-S02: a refund or dispute that names only a provider payment cannot reach the charge code. Until
+  // M28-S06 resolves it through `findChargeByPayment`, the processor acknowledges it and does nothing else.
+  describe('an event that names only a provider payment (PaymentUnresolved)', () => {
+    const unresolved = {
+      type: 'PaymentUnresolved',
+      providerEventId: 'evt_unresolved_1',
+      occurredAt: NOW,
+      providerPaymentId: 'pi_unresolved_1',
+      resolvesTo: 'PaymentRefunded',
+      amountMinor: 4900,
+      providerCustomerId: null,
+    } as const;
+    const run = (): Promise<ProviderWebhookResult> =>
+      useCase.execute({ provider: 'ASAAS', rawBody: '{}', headers: {}, correlationId: 'c' });
+
+    it('answers UNKNOWN_TARGET and logs billing_webhook_unresolved_event', async () => {
+      jest.spyOn(fake, 'parseWebhook').mockReturnValue(unresolved);
+      const warn = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation(() => undefined);
+
+      await expect(run()).resolves.toBe('UNKNOWN_TARGET');
+
+      expect(warn).toHaveBeenCalledWith('billing_webhook_unresolved_event', {
+        eventType: 'PaymentUnresolved',
+        resolvesTo: 'PaymentRefunded',
+      });
+    });
+
+    it('writes no inbox row, so the redelivery after M28-S06 is not a duplicate', async () => {
+      jest.spyOn(fake, 'parseWebhook').mockReturnValue(unresolved);
+
+      await run();
+      await run();
+
+      expect(providerEvents.saved).toEqual([]);
+    });
+
+    it('makes no provider lookup, no re-read, no account lookup and touches no charge, even when it names a customer', async () => {
+      const { charge, subscription, providerCustomerId } = await seed('ACTIVE');
+      jest.spyOn(fake, 'parseWebhook').mockReturnValue({ ...unresolved, providerCustomerId });
+      const byCustomer = jest.spyOn(accounts, 'findByProviderCustomerIdForJob');
+      const byReference = jest.spyOn(fake, 'findChargeByReference');
+      const byPayment = jest.spyOn(fake, 'findChargeByPayment');
+
+      await run();
+
+      expect(byReference).not.toHaveBeenCalled();
+      expect(byPayment).not.toHaveBeenCalled();
+      expect(byCustomer).not.toHaveBeenCalled();
+      expect(fake.rereads).toBe(0);
+      expect(charge.status).toBe('PENDING');
+      expect(subscription.status).toBe('ACTIVE');
+      expect(outbox.published).toEqual([]);
     });
   });
 

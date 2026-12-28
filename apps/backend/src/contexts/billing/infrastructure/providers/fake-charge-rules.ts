@@ -9,13 +9,21 @@ import type { FakeCharge } from './fake-billing.types';
 const MINIMUM_CHARGE_MINOR = 500;
 const MAX_EXTERNAL_REFERENCE_LENGTH = 100;
 
+function hasPositiveIntegerLines(lines: CreateProviderChargeInput['lines']): boolean {
+  return lines.every((line) => Number.isInteger(line.amountMinor) && line.amountMinor > 0);
+}
+
 function assertValidAmount(lines: CreateProviderChargeInput['lines']): void {
-  const everyLineIsPositive = lines.every(
-    (line) => Number.isInteger(line.amountMinor) && line.amountMinor > 0,
-  );
   const total = lines.reduce((sum, line) => sum + line.amountMinor, 0);
-  if (!everyLineIsPositive || total < MINIMUM_CHARGE_MINOR) {
+  if (!hasPositiveIntegerLines(lines) || total < MINIMUM_CHARGE_MINOR) {
     throw new ProviderRequestError('INVALID_AMOUNT');
+  }
+}
+
+/** The port's own contract: our charge id, at most 100 characters (`CreateProviderChargeInput.externalReference`). */
+function assertValidReference(reference: string): void {
+  if (reference === '' || reference.length > MAX_EXTERNAL_REFERENCE_LENGTH) {
+    throw new ProviderRequestError('INVALID_REFERENCE');
   }
 }
 
@@ -36,16 +44,29 @@ export function assertValidNewCharge(
   today: string,
 ): void {
   if (!customerTaxId) throw new ProviderRequestError('TAX_ID_REQUIRED');
-  const reference = input.externalReference;
-  if (reference === '' || reference.length > MAX_EXTERNAL_REFERENCE_LENGTH) {
-    throw new ProviderRequestError('INVALID_REFERENCE');
-  }
+  assertValidReference(input.externalReference);
   if (input.currency !== 'BRL') throw new ProviderRequestError('INVALID_CURRENCY');
   if (!/^[A-Z]{2}$/.test(input.customerLocation.countryCode)) {
     throw new ProviderRequestError('INVALID_LOCATION');
   }
   assertValidAmount(input.lines);
   assertValidDueDate(input.dueDate, today);
+}
+
+/**
+ * What the USD fake refuses: only what the port itself promises. No R$ 5 minimum, no past-due rule
+ * and no location check: those are Asaas's, and what Stripe does about them is unobserved until
+ * M28-S05 (docs/STRIPE_PROVIDER.md § 1 (item 13) shows it validates no address without tax). A zero
+ * total is refused because Stripe finalises it straight to `paid` (§ 1 (item 15)): a free line set
+ * is never a charge.
+ */
+export function assertValidNewUsdCharge(input: CreateProviderChargeInput): void {
+  assertValidReference(input.externalReference);
+  if (input.currency !== 'USD') throw new ProviderRequestError('INVALID_CURRENCY');
+  const total = input.lines.reduce((sum, line) => sum + line.amountMinor, 0);
+  if (!hasPositiveIntegerLines(input.lines) || total <= 0) {
+    throw new ProviderRequestError('INVALID_AMOUNT');
+  }
 }
 
 /** A scenario control the charge's current state does not allow (a refund of an unpaid charge). */

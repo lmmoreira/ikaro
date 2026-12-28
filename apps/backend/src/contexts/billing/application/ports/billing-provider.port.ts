@@ -1,3 +1,4 @@
+import type { TaxIdType } from '@ikaro/i18n';
 import type {
   AutoBillingMode,
   NormalizedChargeStatus,
@@ -8,11 +9,19 @@ import type {
 export const BILLING_PROVIDER_REGISTRY = Symbol('BillingProviderRegistry');
 
 export interface ProviderCustomerIdentity {
+  /** Our billing account id: a provider that stores metadata keeps it next to the tenant id (Stripe, S05). */
+  readonly accountId: string;
   readonly name: string;
-  /** `null` when the account holds no billing email: the provider's own notifications are off, so none is needed. */
+  /**
+   * `null` when the account holds no billing email. Asaas notifies nobody, so none is needed; a
+   * provider that invoices by email (Stripe) fails with `EMAIL_REQUIRED` before any call, and the
+   * account's `hasBillableIdentity()` hold keeps the issuer from ever reaching that.
+   */
   readonly email: string | null;
   /** Asaas enforces the CPF/CNPJ when a charge is created, so it is sent at customer creation. */
   readonly taxId: string | null;
+  /** Which kind of id `taxId` is (`EIN` and `OTHER` are never alike); `null` exactly when `taxId` is. */
+  readonly taxIdType: TaxIdType | null;
   readonly countryCode: string;
   /**
    * The payer's full address: the provider's automatic NFS-e needs it (docs/ASAAS_PROVIDER.md
@@ -88,6 +97,14 @@ export interface CreatedProviderCharge extends ProviderPaymentLink {
   readonly tax: ProviderTaxBreakdown;
 }
 
+/** What a provider payment id resolves to: the invoice (`providerChargeId`), our charge id and the payer. */
+export interface ProviderPaymentCharge {
+  readonly providerChargeId: string;
+  /** Our charge id as the provider stored it (`null` when it holds none: the caller treats that as unresolved). */
+  readonly chargeReference: string | null;
+  readonly providerCustomerId: string | null;
+}
+
 export type WebhookHeaders = Readonly<Record<string, string | undefined>>;
 
 /**
@@ -124,8 +141,21 @@ export interface BillingProviderPort {
    * charge whose creation call may have reached the provider but whose answer was never stored (TD64).
    * The reference is a label, not a key, so more than one match is possible and the caller decides
    * what to do with each. A provider failure throws `ProviderRequestError`.
+   * `providerCustomerId` is a lookup hint: Stripe lists that customer's invoices (its search lags, so
+   * it is never used, docs/STRIPE_PROVIDER.md § 1 (item 11)); Asaas queries by reference alone and
+   * ignores it. Isolation never depends on it: the reference is our charge id.
    */
-  findChargeByReference(externalReference: string): Promise<readonly NormalizedChargeStatus[]>;
+  findChargeByReference(
+    externalReference: string,
+    providerCustomerId: string,
+  ): Promise<readonly NormalizedChargeStatus[]>;
+  /**
+   * The charge a provider payment id belongs to, for an event that names only the payment (a Stripe
+   * refund or dispute names a PaymentIntent, never our invoice): `null` when the provider holds no
+   * such payment or it belongs to no charge of ours. Asaas events carry the charge, so its adapter
+   * answers `ProviderNotSupportedError`. A provider failure throws `ProviderRequestError`.
+   */
+  findChargeByPayment(providerPaymentId: string): Promise<ProviderPaymentCharge | null>;
   readAccountHealth(merchantProfileKey: string): Promise<ProviderAccountHealth>;
   reenableWebhookQueue(merchantProfileKey: string): Promise<void>;
   /**

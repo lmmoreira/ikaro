@@ -46,10 +46,11 @@ export type ProviderRequestFailure =
   | 'INVALID_DUE_DATE'
   | 'INVALID_REFERENCE'
   | 'TAX_ID_REQUIRED'
+  | 'EMAIL_REQUIRED'
   | 'NOT_CANCELLABLE'
   | 'NOT_FOUND';
 
-/** A call to the provider failed: it was unreachable (5xx), the link expired, the charge input (location, amount, currency, due date, reference) or the customer tax id is invalid, a refunded charge cannot be cancelled, or the id is unknown. */
+/** A call to the provider failed: it was unreachable (5xx), the link expired, the charge input (location, amount, currency, due date, reference) or the customer tax id or email is missing or invalid, a refunded charge cannot be cancelled, or the id is unknown. */
 export class ProviderRequestError extends BillingDomainError {
   constructor(readonly reason: ProviderRequestFailure) {
     super(`The billing provider request failed: ${reason}`);

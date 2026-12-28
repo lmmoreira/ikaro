@@ -1,24 +1,37 @@
 import { runBillingProviderContract } from '../../../../test/contracts/billing-provider.contract';
 import {
-  FAKE_CONTRACT_CAPABILITIES,
+  BR_FAKE_CONTRACT_FLAVOUR,
   fakeBillingHarness,
+  US_FAKE_CONTRACT_FLAVOUR,
 } from '../../../../test/contracts/fake-billing-provider.harness';
 import { FixedClock } from '../../../../test/infrastructure/fixed-clock';
+import { US_FAKE_FLAVOUR } from './fake-billing.flavour';
 import { FakeBillingProvider } from './fake-billing.provider';
 
-describe('FakeBillingProvider against the contract suite', () => {
-  // A sandbox runner switches capabilities off where its provider cannot produce a scenario; the
-  // fake is the one runner that can produce all of them, so it must never be narrowed.
-  it('runs every capability the contract suite knows', () => {
-    expect(Object.values(FAKE_CONTRACT_CAPABILITIES).every(Boolean)).toBe(true);
-  });
+const NOW = new Date('2026-11-11T12:00:00.000Z');
 
+// Each fake flavour runs the whole suite its capabilities allow; the audit (`...contract.tagging.spec`)
+// proves that together they play every case and that no case is skipped except by a declared capability.
+describe('FakeBillingProvider against the contract suite', () => {
   runBillingProviderContract(
-    'FakeBillingProvider',
+    'FakeBillingProvider (BRL_FAKE)',
     () => {
-      const clock = new FixedClock(new Date('2026-11-11T12:00:00.000Z'));
+      const clock = new FixedClock(NOW);
       return fakeBillingHarness(new FakeBillingProvider(clock), clock);
     },
-    FAKE_CONTRACT_CAPABILITIES,
+    BR_FAKE_CONTRACT_FLAVOUR.capabilities,
+  );
+
+  runBillingProviderContract(
+    'FakeBillingProvider (USD_FAKE)',
+    () => {
+      const clock = new FixedClock(NOW);
+      return fakeBillingHarness(
+        new FakeBillingProvider(clock, US_FAKE_FLAVOUR),
+        clock,
+        US_FAKE_CONTRACT_FLAVOUR,
+      );
+    },
+    US_FAKE_CONTRACT_FLAVOUR.capabilities,
   );
 });

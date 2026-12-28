@@ -5,7 +5,11 @@ import { TenantPurgeCompletionPublisher } from '../../../../shared/purge/tenant-
 import { PURGE_TIME_BUDGET_MS } from '../../../../shared/purge/tenant-purge-kit.constants';
 import { TenantPurgeWorkService } from '../../../../shared/purge/tenant-purge-work.service';
 import { TenantPurgeWorkTransitions } from '../../../../shared/purge/tenant-purge-work.transitions';
-import { ChargeBuilder, SubscriptionBuilder } from '../../../../test/builders/billing';
+import {
+  ChargeBuilder,
+  ProviderCustomerIdentityBuilder,
+  SubscriptionBuilder,
+} from '../../../../test/builders/billing';
 import type { Charge } from '../../domain/charge.aggregate';
 import { AdvancingSleeper } from '../../../../test/infrastructure/advancing-sleeper';
 import {
@@ -297,14 +301,14 @@ describe('PurgeProviderTenantDataUseCase', () => {
     const orphanInvoice = async (charge: Charge) => {
       const { providerCustomerId } = await world.h.provider.ensureCustomer(
         subscription.tenantId,
-        {
-          name: 'Lava Rápido',
-          email: 'billing@example.test',
-          taxId: '11144477735',
-          countryCode: 'BR',
-          address: null,
-        },
+        new ProviderCustomerIdentityBuilder().withTaxId('11144477735', 'CPF').build(),
         null,
+      );
+      // `createCharge` ran after the creation service stored the customer: the resolver reads it.
+      await world.h.accounts.assignProviderCustomer(
+        subscription.tenantId,
+        'ASAAS',
+        providerCustomerId,
       );
       const created = await world.h.provider.createCharge({
         merchantProfileKey: 'BRL_FAKE',

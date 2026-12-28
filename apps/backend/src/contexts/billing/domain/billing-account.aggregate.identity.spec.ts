@@ -24,6 +24,40 @@ describe('BillingAccount.hasBillableIdentity (UC-113 A8 / A9)', () => {
   });
 });
 
+describe('BillingAccount.hasBillableIdentity: the billing email a country requires (M28-S02)', () => {
+  const unitedStates = () => new BillingAccountBuilder().asBillableUnitedStates();
+
+  it('is false for a US account with a tax id and an address but no billing email', () => {
+    expect(unitedStates().build().hasBillableIdentity()).toBe(false);
+  });
+
+  it('is true for a US account once the billing email is saved', () => {
+    expect(
+      unitedStates().withBillingEmail('billing@example.test').build().hasBillableIdentity(),
+    ).toBe(true);
+  });
+
+  it('is still false for a US account with an email but no address', () => {
+    const account = new BillingAccountBuilder()
+      .withCountryCode('US')
+      .withTaxId('12-3456789', 'EIN')
+      .withBillingEmail('billing@example.test')
+      .build();
+
+    expect(account.hasBillableIdentity()).toBe(false);
+  });
+
+  it('does not ask a BR account for an email: the tax id and the address are its identity', () => {
+    const account = new BillingAccountBuilder()
+      .withTaxId('11144477735', 'CPF')
+      .withAddress(new AddressBuilder().build())
+      .withBillingEmail(null)
+      .build();
+
+    expect(account.hasBillableIdentity()).toBe(true);
+  });
+});
+
 describe('BillingAccount.assignProviderCustomer', () => {
   it('records the first provider customer', () => {
     const account = new BillingAccountBuilder().build();

@@ -1,5 +1,9 @@
 import { AppLogger } from '../../../../shared/observability/app-logger';
-import { ChargeBuilder, SubscriptionBuilder } from '../../../../test/builders/billing';
+import {
+  ChargeBuilder,
+  ProviderCustomerIdentityBuilder,
+  SubscriptionBuilder,
+} from '../../../../test/builders/billing';
 import {
   createSweepHarness,
   SWEEP_NOW,
@@ -48,19 +52,20 @@ describe('AmbiguousCreationResolverService', () => {
     return charge;
   };
 
-  // What the provider holds after the call that never answered: a payable charge for our id.
-  const createAtProvider = async (charge: Charge): Promise<string> => {
+  // The provider customer the creation service stores before it calls `createCharge`: the resolver reads it.
+  const storeProviderCustomer = async (): Promise<string> => {
     const { providerCustomerId } = await h.provider.ensureCustomer(
       tenantId,
-      {
-        name: 'Lava Rápido',
-        email: 'billing@example.test',
-        taxId: '11144477735',
-        countryCode: 'BR',
-        address: null,
-      },
+      new ProviderCustomerIdentityBuilder().withTaxId('11144477735', 'CPF').build(),
       null,
     );
+    await h.accounts.assignProviderCustomer(tenantId, 'ASAAS', providerCustomerId);
+    return providerCustomerId;
+  };
+
+  // What the provider holds after the call that never answered: a payable charge for our id.
+  const createAtProvider = async (charge: Charge): Promise<string> => {
+    const providerCustomerId = await storeProviderCustomer();
     const created = await h.provider.createCharge({
       merchantProfileKey: 'BRL_FAKE',
       providerCustomerId,
@@ -134,6 +139,7 @@ describe('AmbiguousCreationResolverService', () => {
       const id = `pay_fake_duplicate_${state}`;
       h.provider.charges.set(id, {
         id,
+        paymentId: id,
         customerId: 'cus_unused',
         externalReference: charge.id,
         amountMinor: 4900,
@@ -143,6 +149,7 @@ describe('AmbiguousCreationResolverService', () => {
         paymentMethod: state === 'PAID' ? 'PIX' : null,
         paidAt: state === 'PAID' ? SWEEP_NOW : null,
         disputeOpen: false,
+        refundedMinor: 0,
       });
       return id;
     };
@@ -246,8 +253,48 @@ describe('AmbiguousCreationResolverService', () => {
     expect(cancel).not.toHaveBeenCalled();
   });
 
+  describe('the provider customer', () => {
+    it("looks the charge up with the account's stored provider customer id", async () => {
+      const charge = await seedAmbiguous(AFTER_LEASE);
+      await createAtProvider(charge);
+      const customerId = (await h.accounts.findByTenantId(tenantId))?.providerCustomerId;
+      const lookup = jest.spyOn(h.provider, 'findChargeByReference');
+
+      await resolve(charge, AFTER_LEASE);
+
+      expect(customerId).toEqual(expect.any(String));
+      expect(lookup).toHaveBeenCalledWith(charge.id, customerId);
+    });
+
+    it('makes no lookup when the account stores no provider customer: createCharge never ran', async () => {
+      const charge = await seedAmbiguous(AFTER_LEASE);
+      const lookup = jest.spyOn(h.provider, 'findChargeByReference');
+
+      await expect(resolve(charge, AFTER_LEASE)).resolves.toBe('WAITING');
+
+      expect(lookup).not.toHaveBeenCalled();
+      expect((await stored(charge)).providerCreationStatus).toBe('PENDING');
+    });
+
+    it('abandons the charge once the attempt is old enough, with no lookup either', async () => {
+      const trusted = PROVIDER_CREATION_LEASE_MINUTES + AMBIGUOUS_CREATION_GRACE_MINUTES;
+      const charge = await seedAmbiguous(trusted);
+      const lookup = jest.spyOn(h.provider, 'findChargeByReference');
+
+      await expect(resolve(charge, trusted)).resolves.toBe('ABANDONED');
+
+      expect(lookup).not.toHaveBeenCalled();
+      expect((await stored(charge)).providerCreationStatus).toBe('FAILED');
+    });
+  });
+
   describe('nothing at the provider', () => {
     const TRUSTED = PROVIDER_CREATION_LEASE_MINUTES + AMBIGUOUS_CREATION_GRACE_MINUTES;
+
+    // `createCharge` was called (the customer is stored) but the provider holds no invoice for us.
+    beforeEach(async () => {
+      await storeProviderCustomer();
+    });
 
     it('marks the charge FAILED once the attempt is older than the lease plus the grace margin', async () => {
       const charge = await seedAmbiguous(TRUSTED);
@@ -271,11 +318,13 @@ describe('AmbiguousCreationResolverService', () => {
     it('judges the age at the moment the lookup started, not when its answer came back', async () => {
       const charge = await seedAmbiguous(TRUSTED - 1);
       const lookup = h.provider.findChargeByReference.bind(h.provider);
-      jest.spyOn(h.provider, 'findChargeByReference').mockImplementation(async (reference) => {
-        const found = await lookup(reference);
-        h.clock.advanceMs(2 * MINUTE);
-        return found;
-      });
+      jest
+        .spyOn(h.provider, 'findChargeByReference')
+        .mockImplementation(async (reference, customerId) => {
+          const found = await lookup(reference, customerId);
+          h.clock.advanceMs(2 * MINUTE);
+          return found;
+        });
 
       await expect(resolve(charge, TRUSTED - 1)).resolves.toBe('WAITING');
 
@@ -299,6 +348,7 @@ describe('AmbiguousCreationResolverService', () => {
     it('logs billing_ambiguous_creation_unresolved at error once the wait cap has passed', async () => {
       const pastCap = AMBIGUOUS_CREATION_WAIT_CAP_HOURS * 60 + 1;
       const charge = await seedAmbiguous(pastCap);
+      await createAtProvider(charge);
       h.provider.failNextCall('UNAVAILABLE');
       const error = jest.spyOn(AppLogger.prototype, 'error');
 
@@ -313,6 +363,7 @@ describe('AmbiguousCreationResolverService', () => {
 
     it('only warns before the wait cap', async () => {
       const charge = await seedAmbiguous(AFTER_LEASE);
+      await createAtProvider(charge);
       h.provider.failNextCall('UNAVAILABLE');
       const error = jest.spyOn(AppLogger.prototype, 'error');
 

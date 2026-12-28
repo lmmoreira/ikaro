@@ -79,6 +79,16 @@ export interface CountrySpec {
   readonly taxId: TaxIdSpec;
   /** Whether list prices include the tax (BR) or exclude it (US) — drives the price page and the charge. */
   readonly taxBehavior: TaxBehavior;
+  /**
+   * Whether a billing email is part of the billable identity: the provider cannot invoice without
+   * one (Stripe `send_invoice`, docs/STRIPE_PROVIDER.md § 1 (item 2)), while the Brazilian provider
+   * notifies nobody. A non-exempt account without it is held like one without an address.
+   */
+  readonly billingEmail: BillingEmailSpec;
+}
+
+export interface BillingEmailSpec {
+  readonly required: boolean;
 }
 
 const REGISTRY: Readonly<Record<string, CountrySpec>> = {
@@ -121,6 +131,7 @@ const REGISTRY: Readonly<Record<string, CountrySpec>> = {
       maxLength: null,
     },
     taxBehavior: 'INCLUSIVE',
+    billingEmail: { required: false },
   },
 
   US: {
@@ -163,6 +174,7 @@ const REGISTRY: Readonly<Record<string, CountrySpec>> = {
       maxLength: 32,
     },
     taxBehavior: 'EXCLUSIVE',
+    billingEmail: { required: true },
   },
 };
 
@@ -199,6 +211,8 @@ const FALLBACK: CountrySpec = {
     maxLength: 32,
   },
   taxBehavior: 'EXCLUSIVE',
+  // Never billed: no provider serves the fallback, so no email is demanded of it.
+  billingEmail: { required: false },
 };
 
 /** Returns the CountrySpec for the given ISO 3166-1 alpha-2 code, or FALLBACK for unknown codes. */

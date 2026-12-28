@@ -4,9 +4,12 @@ import { FixedClock } from '../../../../test/infrastructure/fixed-clock';
 import type { CreateProviderChargeInput } from '../../application/ports/billing-provider.port';
 import {
   ChargeAlreadyPaidError,
+  FakeScenarioNotApplicableError,
+  ProviderNotSupportedError,
   ProviderRequestError,
 } from '../../domain/errors/billing-provider.errors';
 import { FAKE_WEBHOOK_TOKEN } from './fake-asaas-webhook.emitter';
+import { US_FAKE_FLAVOUR } from './fake-billing.flavour';
 import { FakeBillingProvider } from './fake-billing.provider';
 import { applyDeliveryOptions, type FakeWebhookDelivery } from './fake-billing.types';
 
@@ -15,6 +18,8 @@ const IDENTITY = {
   name: 'Lava Rápido',
   email: 'a@example.com',
   taxId: '11222333000181',
+  taxIdType: 'CNPJ' as const,
+  accountId: 'account-1',
   countryCode: 'BR',
   address: null,
 };
@@ -70,6 +75,7 @@ describe('FakeBillingProvider', () => {
         {
           ...IDENTITY,
           taxId: null,
+          taxIdType: null,
         },
         null,
       );
@@ -531,6 +537,306 @@ describe('FakeBillingProvider', () => {
         reason: 'NOT_FOUND',
       });
     });
+  });
+});
+
+// M28-S02: the same class, a second flavour. It invents no rule Stripe is not known to apply.
+describe('FakeBillingProvider (the USD flavour)', () => {
+  const US_IDENTITY = {
+    accountId: 'account-us-1',
+    name: 'Lava Rapido LLC',
+    email: 'billing@example.com',
+    taxId: '12-3456789',
+    taxIdType: 'EIN' as const,
+    countryCode: 'US',
+    address: null,
+  };
+
+  function usSetup(): { fake: FakeBillingProvider; clock: FixedClock } {
+    const clock = new FixedClock(NOW);
+    return { fake: new FakeBillingProvider(clock, US_FAKE_FLAVOUR), clock };
+  }
+
+  function usInput(
+    providerCustomerId: string,
+    overrides: Partial<CreateProviderChargeInput> = {},
+  ): CreateProviderChargeInput {
+    return input(providerCustomerId, {
+      merchantProfileKey: 'USD_FAKE',
+      currency: 'USD',
+      taxBehavior: 'EXCLUSIVE',
+      customerLocation: { countryCode: 'US', postalCode: '73301', state: 'TX' },
+      ...overrides,
+    });
+  }
+
+  async function usCharge(fake: FakeBillingProvider, overrides = {}) {
+    const { providerCustomerId } = await fake.ensureCustomer('tenant-us', US_IDENTITY, null);
+    const created = await fake.createCharge(usInput(providerCustomerId, overrides));
+    return { providerCustomerId, ...created };
+  }
+
+  it('keeps its own state: two instances share no customer or charge', async () => {
+    const brazil = setup().fake;
+    const { fake: unitedStates } = usSetup();
+    const { providerCustomerId } = await brazil.ensureCustomer('tenant-1', IDENTITY, null);
+    await brazil.createCharge(input(providerCustomerId));
+
+    await expect(unitedStates.findChargeByReference('ref-1', providerCustomerId)).resolves.toEqual(
+      [],
+    );
+    expect(unitedStates.drainDeliveries()).toEqual([]);
+  });
+
+  it('keeps its own state the other way round too: a USD charge is NOT_FOUND in the BRL fake', async () => {
+    const brazil = setup().fake;
+    const { fake: unitedStates } = usSetup();
+    const { providerChargeId } = await usCharge(unitedStates);
+
+    await expect(brazil.fetchChargeStatus(providerChargeId)).rejects.toMatchObject({
+      reason: 'NOT_FOUND',
+    });
+    await expect(brazil.createCharge(input('cus_of_the_usd_fake'))).rejects.toMatchObject({
+      reason: 'NOT_FOUND',
+    });
+  });
+
+  it('keeps the BRL fake accepting a customer with no email: only the USD flavour requires one', async () => {
+    const { fake } = setup();
+
+    await expect(
+      fake.ensureCustomer('tenant-1', { ...IDENTITY, email: null }, null),
+    ).resolves.toEqual({ providerCustomerId: expect.stringMatching(/^cus_fake_/) });
+  });
+
+  it('refuses a charge with no lines at all as a zero total', async () => {
+    const { fake } = usSetup();
+    const { providerCustomerId } = await fake.ensureCustomer('tenant-us', US_IDENTITY, null);
+
+    await expect(
+      fake.createCharge(usInput(providerCustomerId, { lines: [] })),
+    ).rejects.toMatchObject({
+      reason: 'INVALID_AMOUNT',
+    });
+  });
+
+  it('creates an invoice whose payment has an id of its own, and names that id in its events', async () => {
+    const { fake } = usSetup();
+    const { providerChargeId } = await usCharge(fake);
+    fake.drainDeliveries();
+
+    fake.simulatePayment(providerChargeId, 'CARD');
+    const succeeded = fake
+      .drainDeliveries()
+      .map((delivery) => JSON.parse(delivery.body))
+      .find((body) => body.type === 'charge.succeeded');
+
+    expect(providerChargeId).toMatch(/^in_fake_/);
+    expect(succeeded.data.object.payment_intent).toMatch(/^pi_fake_/);
+    expect(succeeded.data.object.payment_intent).not.toBe(providerChargeId);
+  });
+
+  it('accepts a USD charge for a customer with no tax id', async () => {
+    const { fake } = usSetup();
+    const { providerCustomerId } = await fake.ensureCustomer(
+      'tenant-us',
+      { ...US_IDENTITY, taxId: null, taxIdType: null },
+      null,
+    );
+
+    await expect(fake.createCharge(usInput(providerCustomerId))).resolves.toMatchObject({
+      totalMinor: 4900,
+    });
+  });
+
+  it.each([
+    ['a non-USD currency', { currency: 'BRL' }, 'INVALID_CURRENCY'],
+    ['a zero total', { lines: [{ description: 'Free', amountMinor: 0 }] }, 'INVALID_AMOUNT'],
+    ['a fractional line', { lines: [{ description: 'Odd', amountMinor: 10.5 }] }, 'INVALID_AMOUNT'],
+  ])('refuses %s without creating anything', async (_name, overrides, reason) => {
+    const { fake } = usSetup();
+    const { providerCustomerId } = await fake.ensureCustomer('tenant-us', US_IDENTITY, null);
+
+    await expect(fake.createCharge(usInput(providerCustomerId, overrides))).rejects.toMatchObject({
+      reason,
+    });
+    await expect(fake.findChargeByReference('ref-1', providerCustomerId)).resolves.toEqual([]);
+  });
+
+  it.each([
+    ['no email', null],
+    ['an empty email', ''],
+  ])('refuses a customer with %s with EMAIL_REQUIRED', async (_name, email) => {
+    const { fake } = usSetup();
+
+    await expect(
+      fake.ensureCustomer('tenant-us', { ...US_IDENTITY, email }, null),
+    ).rejects.toMatchObject({ reason: 'EMAIL_REQUIRED' });
+  });
+
+  it('applies none of the Brazilian rules: no minimum, no past due date, no location check', async () => {
+    const { fake } = usSetup();
+
+    await expect(
+      usCharge(fake, {
+        lines: [{ description: 'One cent', amountMinor: 1 }],
+        dueDate: '2020-01-01',
+        customerLocation: { countryCode: '' },
+      }),
+    ).resolves.toMatchObject({ totalMinor: 1 });
+  });
+
+  it('declares automatic billing unsupported', async () => {
+    const { fake } = usSetup();
+    const { providerCustomerId } = await fake.ensureCustomer('tenant-us', US_IDENTITY, null);
+
+    await expect(
+      fake.startAutoBilling(providerCustomerId, 'CARD_RECURRING'),
+    ).rejects.toBeInstanceOf(ProviderNotSupportedError);
+    await expect(fake.revokeAutoBilling(providerCustomerId)).rejects.toBeInstanceOf(
+      ProviderNotSupportedError,
+    );
+  });
+
+  it('reads back the identity it was given, tax id type and account id included', async () => {
+    const { fake } = usSetup();
+    const { providerCustomerId } = await fake.ensureCustomer('tenant-us', US_IDENTITY, null);
+
+    expect(fake.customerIdentityOf(providerCustomerId)).toMatchObject({
+      accountId: 'account-us-1',
+      taxIdType: 'EIN',
+      email: 'billing@example.com',
+    });
+  });
+
+  it('pays by card only: a Pix payment is a scenario that does not apply', async () => {
+    const { fake } = usSetup();
+    const { providerChargeId } = await usCharge(fake);
+
+    expect(() => fake.simulatePayment(providerChargeId, 'PIX')).toThrow(
+      FakeScenarioNotApplicableError,
+    );
+    expect(() => fake.simulatePayment(providerChargeId, 'CARD')).not.toThrow();
+  });
+
+  it('plays its own bodies through the Stripe normalizer: one invoice.paid, the rest ignored', async () => {
+    const { fake } = usSetup();
+    const { providerChargeId } = await usCharge(fake);
+    fake.drainDeliveries();
+
+    fake.simulatePayment(providerChargeId, 'CARD');
+    const events = fake
+      .drainDeliveries()
+      .map((delivery) => fake.parseWebhook(delivery.body, delivery.headers));
+
+    expect(events.filter((event) => event.type === 'PaymentConfirmed')).toHaveLength(1);
+    expect(events.filter((event) => event.type === 'Ignored').length).toBeGreaterThan(0);
+  });
+
+  describe('a refund', () => {
+    it('is cumulative: partial refunds add up and the last one reaches the whole charge', async () => {
+      const { fake } = usSetup();
+      const { providerChargeId } = await usCharge(fake);
+      fake.simulatePayment(providerChargeId, 'CARD');
+      fake.drainDeliveries();
+
+      fake.simulateRefund(providerChargeId, 'PARTIAL');
+      fake.simulateRefund(providerChargeId, 'PARTIAL');
+      fake.simulateRefund(providerChargeId, 'FULL');
+      const refunds = fake
+        .drainDeliveries()
+        .map((delivery) => fake.parseWebhook(delivery.body, delivery.headers))
+        .flatMap((event) => (event.type === 'PaymentUnresolved' ? [event] : []));
+
+      expect(refunds.map((event) => event.resolvesTo)).toEqual([
+        'PaymentPartiallyRefunded',
+        'PaymentPartiallyRefunded',
+        'PaymentRefunded',
+      ]);
+      expect(refunds.map((event) => event.amountMinor)).toEqual([1225, 2450, 4900]);
+      await expect(fake.fetchChargeStatus(providerChargeId)).resolves.toMatchObject({
+        state: 'REFUNDED',
+      });
+    });
+
+    it('never refunds the whole charge by a partial: with one cent left a partial is refused', async () => {
+      const { fake } = usSetup();
+      const { providerChargeId } = await usCharge(fake, {
+        lines: [{ description: 'Small', amountMinor: 2 }],
+      });
+      fake.simulatePayment(providerChargeId, 'CARD');
+      fake.simulateRefund(providerChargeId, 'PARTIAL');
+
+      expect(() => fake.simulateRefund(providerChargeId, 'PARTIAL')).toThrow(
+        FakeScenarioNotApplicableError,
+      );
+      await expect(fake.fetchChargeStatus(providerChargeId)).resolves.toMatchObject({
+        state: 'PARTIALLY_REFUNDED',
+      });
+    });
+  });
+
+  describe('the payment lookup', () => {
+    it('resolves a payment id to its invoice, reference and customer', async () => {
+      const { fake } = usSetup();
+      const { providerChargeId, providerCustomerId } = await usCharge(fake);
+      fake.simulatePayment(providerChargeId, 'CARD');
+      fake.simulateRefund(providerChargeId, 'PARTIAL');
+      const refund = fake
+        .drainDeliveries()
+        .map((delivery) => fake.parseWebhook(delivery.body, delivery.headers))
+        .find((event) => event.type === 'PaymentUnresolved');
+
+      expect(refund?.type === 'PaymentUnresolved' && refund.providerPaymentId).toEqual(
+        expect.stringMatching(/^pi_fake_/),
+      );
+      await expect(
+        fake.findChargeByPayment(
+          refund?.type === 'PaymentUnresolved' ? refund.providerPaymentId : '',
+        ),
+      ).resolves.toEqual({ providerChargeId, chargeReference: 'ref-1', providerCustomerId });
+    });
+
+    it('answers null for a payment it never issued', async () => {
+      const { fake } = usSetup();
+
+      await expect(fake.findChargeByPayment('pi_never')).resolves.toBeNull();
+    });
+
+    it('is a lookup the Brazilian flavour does not have: its events name the charge', async () => {
+      const { fake } = setup();
+
+      await expect(fake.findChargeByPayment('pay_1')).rejects.toBeInstanceOf(
+        ProviderNotSupportedError,
+      );
+    });
+  });
+
+  describe('a dispute', () => {
+    it('opens, is lost as a chargeback, and a won one leaves the charge paid', async () => {
+      const { fake } = usSetup();
+      const won = await usCharge(fake);
+      fake.simulatePayment(won.providerChargeId, 'CARD');
+      fake.simulateDisputeOpened(won.providerChargeId);
+      fake.simulateDisputeWon(won.providerChargeId);
+
+      await expect(fake.fetchChargeStatus(won.providerChargeId)).resolves.toMatchObject({
+        state: 'PAID',
+        disputeOpen: false,
+      });
+    });
+  });
+
+  it('keeps an invoice open when a payment attempt fails, and it can still be paid', async () => {
+    const { fake } = usSetup();
+    const { providerChargeId } = await usCharge(fake);
+
+    fake.simulatePaymentFailure(providerChargeId);
+
+    await expect(fake.fetchChargeStatus(providerChargeId)).resolves.toMatchObject({
+      state: 'PENDING',
+    });
+    expect(() => fake.simulatePayment(providerChargeId, 'CARD')).not.toThrow();
   });
 });
 

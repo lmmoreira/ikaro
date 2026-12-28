@@ -20,7 +20,7 @@ export function asaasBillingTypeOf(method: PaymentMethod | null): string {
 
 export type ChargeEventType = Exclude<
   NormalizedProviderEvent['type'],
-  'AutoBillingAuthorized' | 'AutoBillingRevoked' | 'Ignored'
+  'AutoBillingAuthorized' | 'AutoBillingRevoked' | 'Ignored' | 'PaymentUnresolved'
 >;
 
 // Asaas event names the sandbox run observed or the docs state (docs/ASAAS_PROVIDER.md A1, A11).

@@ -12,6 +12,8 @@ const IDENTITY: ProviderCustomerIdentity = {
   name: 'Lava Rápido Ltda',
   email: 'cobranca@lavarapido.test',
   taxId: '11.222.333/0001-81',
+  taxIdType: 'CNPJ',
+  accountId: 'account-1',
   countryCode: 'BR',
   address: {
     street: 'Rua das Flores',

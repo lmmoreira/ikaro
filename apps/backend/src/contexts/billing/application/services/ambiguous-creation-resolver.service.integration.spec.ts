@@ -57,11 +57,15 @@ describe('AmbiguousCreationResolverService (integration)', () => {
         name: 'Lava Rápido',
         email: 'billing@example.test',
         taxId: '11144477735',
+        taxIdType: 'CPF',
+        accountId: 'account-1',
         countryCode: 'BR',
         address: null,
       },
       null,
     );
+    // The creation service stores the customer before it calls `createCharge`: the resolver reads it.
+    await world.accounts.assignProviderCustomer(tenant.tenantId, 'ASAAS', providerCustomerId);
     const created = await world.provider.createCharge({
       merchantProfileKey: 'BRL_FAKE',
       providerCustomerId,
@@ -110,7 +114,9 @@ describe('AmbiguousCreationResolverService (integration)', () => {
     await expect(resolve(charge, at)).resolves.toBe('ABANDONED');
 
     expect(created).not.toHaveBeenCalled();
-    await expect(world.provider.findChargeByReference(charge.id)).resolves.toEqual([]);
+    await expect(world.provider.findChargeByReference(charge.id, 'cus_unused')).resolves.toEqual(
+      [],
+    );
     expect(await row(charge.id)).toMatchObject({
       status: 'CANCELED',
       providerChargeId: null,
@@ -143,13 +149,15 @@ describe('AmbiguousCreationResolverService (integration)', () => {
     const bothLookedUp = new Promise<void>((resolveBoth) => {
       release = resolveBoth;
     });
-    jest.spyOn(world.provider, 'findChargeByReference').mockImplementation(async (reference) => {
-      const found = await lookup(reference);
-      arrived += 1;
-      if (arrived === 2) release();
-      await bothLookedUp;
-      return found;
-    });
+    jest
+      .spyOn(world.provider, 'findChargeByReference')
+      .mockImplementation(async (reference, customerId) => {
+        const found = await lookup(reference, customerId);
+        arrived += 1;
+        if (arrived === 2) release();
+        await bothLookedUp;
+        return found;
+      });
 
     const results = await Promise.all([resolve(charge, at), resolve(charge, at)]);
 

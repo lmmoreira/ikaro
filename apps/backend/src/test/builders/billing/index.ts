@@ -13,6 +13,7 @@ export * from './provider-event.builder';
 export * from './provider-event-entity.builder';
 export * from './provider-health.builder';
 export * from './provider-health-entity.builder';
+export * from './provider-customer-identity.builder';
 export * from './signup-registration.builder';
 export * from './signup-registration-entity.builder';
 export * from './subscription.builder';

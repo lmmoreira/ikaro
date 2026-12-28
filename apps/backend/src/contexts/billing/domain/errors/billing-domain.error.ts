@@ -338,13 +338,14 @@ export class ChargeNotPayableError extends BillingDomainError implements DomainE
 
 /**
  * The billing identity a charge needs is incomplete (UC-119, UC-118 A6): a recovery charge the
- * status sweep inserted is held until the tax id and the address are saved, and has no link to give.
+ * status sweep inserted is held until the tax id, the address and, where the country requires it,
+ * the billing email are saved, and has no link to give.
  * `422`. Reused by the plan save and reactivate.
  */
 export class BillingAddressRequiredError extends BillingDomainError implements DomainErrorShape {
   readonly code = BillingErrorCode.ADDRESS_REQUIRED;
 
-  constructor(message = 'The billing identity is incomplete: the billing address is required') {
+  constructor(message = 'The billing identity is incomplete: the billing details are required') {
     super(message);
     this.name = 'BillingAddressRequiredError';
   }

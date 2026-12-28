@@ -8,7 +8,10 @@ import {
 } from '../../../../test/contracts/billing-provider.contract';
 import { CONTRACT_CASES } from '../../../../test/contracts/billing-provider.contract-cases';
 import { ASAAS_SANDBOX_CONTRACT_CAPABILITIES } from '../../../../test/contracts/asaas-sandbox-billing-provider.harness';
-import { FAKE_CONTRACT_CAPABILITIES } from '../../../../test/contracts/fake-billing-provider.harness';
+import {
+  FAKE_CONTRACT_CAPABILITIES,
+  USD_FAKE_CONTRACT_CAPABILITIES,
+} from '../../../../test/contracts/fake-billing-provider.harness';
 
 const TESTING_STRATEGY_DOC = join(__dirname, '../../../../../../../docs/TESTING_STRATEGY.md');
 // A row of the case table: `| title | `TAG` | `capability` |` (the capability cell may be empty).
@@ -41,10 +44,90 @@ describe('the billing provider contract suite: every case is tagged', () => {
     ).toBe(true);
   });
 
-  it('plays every case on the fake', () => {
-    expect(casesRunOn(FAKE_CONTRACT_CAPABILITIES, 'FAKE').sort()).toEqual(
-      CONTRACT_CASES.map((row) => row.title).sort(),
+  // The two fakes are two providers' shapes of one port: neither plays everything (Stripe has no
+  // boleto, Asaas no payment lookup), but together they leave no case unplayed.
+  const FAKE_FLAVOURS = [
+    ['BRL_FAKE', FAKE_CONTRACT_CAPABILITIES],
+    ['USD_FAKE', USD_FAKE_CONTRACT_CAPABILITIES],
+  ] as const;
+
+  it('plays every case on at least one fake flavour', () => {
+    const played = new Set(
+      FAKE_FLAVOURS.flatMap(([, capabilities]) => casesRunOn(capabilities, 'FAKE')),
     );
+
+    expect(CONTRACT_CASES.map((row) => row.title).filter((title) => !played.has(title))).toEqual(
+      [],
+    );
+  });
+
+  it.each(FAKE_FLAVOURS)(
+    '%s skips a case only through a capability it declares off',
+    (_name, capabilities) => {
+      const played = new Set(casesRunOn(capabilities, 'FAKE'));
+
+      const skippedWithoutReason = CONTRACT_CASES.filter(
+        (row) =>
+          !played.has(row.title) && (row.requires === undefined || capabilities[row.requires]),
+      );
+
+      expect(skippedWithoutReason).toEqual([]);
+    },
+  );
+
+  // A capability set is a statement about a provider: it is pinned, so a case cannot start to be skipped
+  // (or a flavour be narrowed) without this list, and the reason beside it, changing in the same review.
+  const offCapabilities = (capabilities: ContractCapabilities): string[] =>
+    Object.entries(capabilities)
+      .filter(([, on]) => !on)
+      .map(([name]) => name)
+      .sort();
+
+  it('pins the capabilities the BRL fake leaves off: only the three that are Stripe-shaped', () => {
+    expect(offCapabilities(FAKE_CONTRACT_CAPABILITIES)).toEqual([
+      'emailRequired',
+      'invoiceLifecycle',
+      'paymentKeyedEvents',
+    ]);
+  });
+
+  it('pins the capabilities the USD fake leaves off: the Asaas-shaped ones and nothing else', () => {
+    expect(offCapabilities(USD_FAKE_CONTRACT_CAPABILITIES)).toEqual([
+      'autoBilling',
+      'chargeback',
+      'clearingPayment',
+      'dueDateValidated',
+      'locationValidated',
+      'methodSequences',
+      'overdue',
+      'pixAndBoleto',
+      'recordedRefund',
+      'refund',
+      'taxIdEnforced',
+    ]);
+  });
+
+  it('keeps the USD fake on the capabilities it can play: delivery control, queue pause and the Stripe shape', () => {
+    expect(
+      Object.entries(USD_FAKE_CONTRACT_CAPABILITIES)
+        .filter(([, on]) => on)
+        .map(([name]) => name)
+        .sort(),
+    ).toEqual([
+      'deliveryControl',
+      'emailRequired',
+      'invoiceLifecycle',
+      'paymentKeyedEvents',
+      'queuePause',
+    ]);
+  });
+
+  it('gives every capability a case, so none is declared for nothing', () => {
+    const used = new Set(CONTRACT_CASES.map((row) => row.requires).filter(Boolean));
+
+    expect(
+      Object.keys(FAKE_CONTRACT_CAPABILITIES).filter((name) => !used.has(name as never)),
+    ).toEqual([]);
   });
 
   it('plays on the sandbox exactly the cases tagged for it, and none that is fake-only or needs a capability it lacks', () => {
