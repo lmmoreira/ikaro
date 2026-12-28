@@ -1,0 +1,445 @@
+# Stripe Provider — Observed Facts, Test-Mode Observations and Launch Gates
+
+> **When to load:** building or changing `StripeBillingProvider`, the Stripe webhook route or normalizer, the Stripe contract suite or the fake `USD_FAKE`; deciding whether a Stripe behaviour is verified; the decision and the port contract are in `docs/TECH_STACK_DECISIONS.md` § 10 and `docs/API_CONTRACTS.md` § Billing; the Asaas equivalent is `docs/ASAAS_PROVIDER.md`.
+> **Tags:** backend, testing
+
+**Audience:** any engineer or AI agent writing code against Stripe. **Scope:** Stripe only (USD, billed from Ikaro's Brazilian account). The M28 milestone is `plan/M28-STRIPE-US.md`; the permanent rationale is `docs/discovery/stripe-us/stripe-us.md`.
+
+**Provenance.** M28-S01 ran the whole flow in the Ikaro Stripe **test-mode** account on **2026-12-28**: plain REST calls (`curl` and Python over HTTPS, the way the adapter will call Stripe), a webhook endpoint registered through the API and pointed at a `cloudflared` quick tunnel to a local listener that verified every delivery with the algorithm the BFF will use, and a headless browser that paid the hosted invoice page with a test card. Scripts, listener, tunnel and the endpoint stayed out of the repository (the endpoint was deleted afterwards). Every observed result below is labelled **O** with that date.
+
+**Labels.** **V** = stated in Stripe's documentation, not run here. **I** = inferred. **NF** = not found. **O** = observed in test mode on 2026-12-28. **NR** = not reproducible in test mode: the attempted setup, the reason, the source, the downstream consequence and the owner or gate are written beside it. **An O result is not a production confirmation:** test mode has no real money, the account is not activated (`charges_enabled: false`, card payments `inactive`), and anything that decides money is re-confirmed in the live account before activation (§ 4).
+
+**Never recorded here:** the API key, a webhook signing secret, a `Stripe-Signature` value, the tunnel URL, hosted invoice URLs (they carry a token) or any personal data. Test data used `example.com` addresses and Stripe's documented test cards.
+
+---
+
+## 1. What changed because of the test-mode run
+
+These are the places where the run contradicted or settled an earlier assumption. The adapter, the normalizer and the plan are written from these, not from the documentation rows in § 3.
+
+1. **Stripe Tax is not available to Ikaro's Brazilian account, so `automatic_tax` cannot be used.** `GET /v1/tax/settings` and `GET /v1/tax/registrations` answer 400 "Stripe Tax isn't yet supported for your country", and `POST /v1/invoices` with `automatic_tax.enabled=true` answers 400 `stripe_tax_inactive` ("not supported for your account country", appendix). **The M28 tax design (an adapter that always sets `automatic_tax`, stores Stripe's breakdown in `charge_tax_lines` and shows tax lines) cannot run from this account.** Decided with the owner on 2026-12-28 (option 1): M28 creates **taxless USD invoices** (`automatic_tax.enabled=false`), every charge carries zero tax, and US tax becomes a later, separate decision (a US entity such as Atlas, or another tax source, plus the accountant's call). The tax breakdown shape, `invoice.finalization_failed` and `customer_tax_location_invalid` are therefore **NR** here (§ 2) and **V** in § 3.
+2. **`send_invoice` needs a customer email.** Creating an invoice with `collection_method=send_invoice` for a customer without an email answers 400 "The customer needs a valid email when `collection_method=send_invoice`". `ProviderCustomerIdentity.email` is `string | null` (the port allows none, `billing-provider.port.ts:13`), so the adapter must always send one (the billing email or the managers' fallback) or fail with a typed error before the call.
+3. **The invoice currency must be set to `usd` explicitly.** An invoice created without `currency` took the account's default, `brl`, and a `usd` invoice item was then refused ("You cannot combine currencies on a single invoice"). The customer has no currency until its first invoice.
+4. **Pix is offered on a USD invoice unless the payment methods are pinned.** The first invoice (no `payment_settings`) showed Pix on the hosted page and its PaymentIntent went to `requires_action` with `pix_display_qr_code`, with `invoice.payment_failed` and `invoice.payment_action_required` as events and the invoice left `open`. The adapter pins `payment_settings.payment_method_types = ['card']` on every invoice (the plan's cards-only decision); with it the page offered only "Pay with card".
+5. **A refund or dispute event does not name our invoice.** In API version `2026-12-16.endive` `charge.refunded` carries `invoice: null` and empty `metadata` (the invoice's metadata does not propagate to the charge); `refund.*` and `charge.dispute.*` carry `charge` and `payment_intent` only. The way back to our charge is `GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=<pi>` (O: returns the invoice id), then the invoice's `metadata.chargeId`. `NormalizedProviderEvent` needs `providerChargeId` and `chargeReference` for a charge event and `parseWebhook` is local and stateless, so **this lookup cannot live in `parseWebhook`**: S05/S06 decide where it sits (the normalizer emits the Stripe charge or PaymentIntent id and the processor resolves it through a port call, or an equivalent), never by a network call inside the normalizer.
+6. **A signed delivery on a registered endpoint works, and the header carries three parts.** `Stripe-Signature` is `t=<unix>,v1=<hmac>` plus a `v0` entry (test mode); the HMAC-SHA256 of `"<t>.<raw body>"` with the endpoint's own secret matched on every one of the 80 deliveries, at an age of 0 to 1 seconds. The secret is returned once by `POST /v1/webhook_endpoints` (no dashboard step). Event ids were unique (no redelivery was seen), the `Content-Type` is `application/json; charset=utf-8`, the `User-Agent` is `Stripe/1.0 (+https://stripe.com/docs/webhooks)`.
+7. **The API version is `2026-12-16.endive` and the endpoint has none of its own.** The account default is returned in the `Stripe-Version` response header, the registered endpoint's `api_version` is `null` (it follows the account default) and every delivered event carries `2026-12-16.endive`. The adapter sends `Stripe-Version` explicitly on every request so a dashboard default change cannot alter a payload shape.
+8. **A send_invoice invoice that is not paid stays `open`; there is no `invoice.overdue`.** After a test clock was advanced three days past the due date the invoice was still `open` and no `invoice.overdue` event arrived; a failed payment attempt (`invoice.payment_failed`) also leaves it `open`. Overdue is Ikaro's own due-date sweep (Known open item 8 of the plan, confirmed).
+9. **A paid invoice cannot be voided and a refund does not change the invoice.** `POST /v1/invoices/{id}/void` on a paid invoice answers 400 "Invoices with `paid` payments cannot be voided" (no machine code, so `ChargeAlreadyPaidError` is decided by a re-read of the status, as for Asaas); on a void invoice it answers 400 "You can only pass in open invoices". After a partial and then a full refund the invoice stayed `status: paid`, `amount_paid` unchanged: the refund state lives on the charge and in `refund.*`.
+10. **A lost dispute leaves the invoice `paid`.** `charge.dispute.created` (`needs_response`), `charge.dispute.updated` (`under_review`) and `charge.dispute.closed` (`won` or `lost`) arrive in order; the invoice is `paid` before and after, so a lost dispute is applied from `charge.dispute.closed` with `status: lost`, not from an invoice event. The dispute fee observed was R$ 55,00 (`5500` in the BRL balance transaction), as on Stripe's Brazil pricing page.
+11. **Invoice search is eventually consistent; listing by customer is not.** `GET /v1/invoices/search?query=metadata['chargeId']:'…'` returned no result for the first ~9 seconds and one result about a minute later; `GET /v1/invoices?customer=…` returned the new invoice at once. Recovery after an ambiguous failure lists the customer's invoices and filters on `metadata.chargeId`; search is never the recovery path.
+12. **Idempotency works per request and is strict.** A repeated `POST /v1/invoiceitems` with the same key and parameters returned the same item with `Idempotent-Replayed: true`; the same key with different parameters answered 400 ("Keys for idempotent requests can only be used with the same parameters"). The 24-hour expiry of a key is **V** only (NR: it needs a day).
+13. **Without tax Stripe validates no address.** A customer with state `ZZ` and ZIP `ABCDE` was accepted and its invoice finalized `open`; a customer with no address at all was created. Address validation stays Ikaro's (the shared `CountrySpec`).
+14. **A `us_ein` tax id is validated by shape and stays unverified.** `12-3456789` was accepted with `verification.status: unavailable`; `123` answered 400 `tax_id_invalid`. A `br_cnpj` id could be added to the same customer. `OTHER` is never sent as `us_ein`.
+15. **A zero-total invoice finalizes straight to `paid`** (and emits `invoice.paid`), so a free line set must not be sent to Stripe as a charge.
+16. **Hosted payment works from the hosted page.** The finalized invoice's `hosted_invoice_url` is stable across reads, the page shows "Pay with card" (with an optional "Save payment details" checkbox, input for M29), and paying it with the test card `4242 4242 4242 4242` moved the invoice to `paid` with `invoice.finalized`, `charge.succeeded`, `invoice.paid`, `invoice.payment_succeeded` and `invoice.updated` delivered, in that order of first appearance (`invoice.paid` before `invoice.payment_succeeded`).
+
+---
+
+## 2. Observed in test mode (2026-12-28)
+
+Each row: the check, the result, and what it means for the adapter. Ids, the account and every URL are omitted on purpose; payload excerpts are in the appendix.
+
+| # | Check | Result | Consequence |
+|---|---|---|---|
+| 1 | End-to-end run: customer, invoice (`send_invoice`, `usd`, card only), two invoice items, finalize, hosted page paid with a test card, signed deliveries verified, authoritative re-read | **O** the invoice went `draft` → `open` (`amount_due` 6800) → `paid` (`amount_paid` 6800) and the re-read after payment confirmed it | The adapter's `createCharge` is this sequence; § 1 (items 2 to 4) are its required parameters |
+| 2 | `invoice.finalized`, `invoice.paid`, `invoice.payment_succeeded`, `invoice.payment_failed`, `invoice.voided`, `invoice.marked_uncollectible`, `invoice.sent`, `invoice.deleted`, `invoice.payment_action_required`, `invoice.created`, `invoice.updated`, `charge.succeeded` | **O** each delivered, signed and verified (payload excerpts: appendix) | `invoice.paid` is the paid signal; `invoice.payment_succeeded` duplicates it (dedupe by event id and by re-read) |
+| 3 | `charge.refunded`, `refund.created`, `refund.updated` | **O** partial (US$10) then remaining (US$58) refund; `amount_refunded` is cumulative on the charge | `PaymentPartiallyRefunded` then `PaymentRefunded`; the invoice stays `paid` (§ 1 (item 9)); the invoice is found through the PaymentIntent (§ 1 (item 5)) |
+| 4 | `refund.failed` | **NR** setup: a refund against a closed or insufficient balance; reason: test mode produced no failing refund; source: Stripe docs (**V**: the event exists); owner: the live-account check (§ 4, G5) | The normalizer maps it to `Ignored` with a log until observed |
+| 5 | `charge.dispute.created`, `.updated`, `.closed` (won and lost) | **O** `needs_response` → `under_review` → `won` / `lost`; the invoice stays `paid`; fee R$ 55,00 | `PaymentDisputeOpened` on created and updated, `PaymentChargeback` on closed with `lost`, nothing on closed with `won` |
+| 6 | `invoice.finalization_failed`, `customer_tax_location_invalid`, draft retry after an address fix, ZIP and state validation under tax | **NR** setup: `automatic_tax` on a BR account; reason: `stripe_tax_inactive` (§ 1 (item 1)), so no invoice can fail location validation; source: Stripe docs (**V**, § 3 S5); consequence: no `ChargeFinalizationFailed` fact, no hold, no `ProviderFinalizationFailedError` in M28; owner: the later US tax decision | The plan's finalization-failure path is deferred with the tax work |
+| 7 | `automatic_tax` breakdown (jurisdiction, tax type, rate) with and without registrations; `tax_code` `txcd_10103001` | **NR** setup: the same; reason: the account country is unsupported; the `tax_code` parameter was accepted on an invoice item with `automatic_tax` off and has no effect there; consequence: no tax lines, `taxMinor` stays 0 | Deferred with the tax work |
+| 8 | `send_invoice` versus the hosted page: expiry and regeneration (UC-119) | **O** the URL is stable across reads and no `invoice.sent` event follows a finalize with `auto_advance=false` (it appears only after `POST /v1/invoices/{id}/send`, so Ikaro delivers the link itself); **NR** expiry (30 days after due, **V**) | `regeneratePaymentLink` re-reads the invoice and returns its `hosted_invoice_url`; an expired page needs the live account (G4) |
+| 9 | Paid-invoice void; open void; double void | **O** § 1 (item 9) | `ChargeAlreadyPaidError` by re-read |
+| 10 | Idempotency retry after a lost response; per-invoice-item idempotent create | **O** § 1 (item 12) | Every create sends `Idempotency-Key` built from our charge id and the step |
+| 11 | Recovery primitives: pagination of invoice items and invoices, search visibility, key expiry | **O** `limit` / `starting_after` / `has_more` on invoices, invoice items and invoice lines; search lag (§ 1 (item 11)); **NR** key expiry (a day) | Recovery lists by customer and filters on metadata |
+| 12 | `us_ein` tax id | **O** § 1 (item 14) | Sent only for an `EIN` identity |
+| 13 | Signature header format and tolerance | **O** § 1 (item 6); the 5-minute tolerance is **V** (the algorithm and the timestamp age were checked, a stale delivery was not forced) | The BFF check: HMAC-SHA256 over `t.payload` of the raw body, timing-safe, reject beyond 300 s |
+| 14 | Webhook endpoint disable behaviour and account health | **O** the endpoint object has `status` (`enabled`) and `enabled_events`, and no queue or failure counter; **NR** the automatic disabling after sustained failures (days of real failures); no account-health endpoint exists beyond `GET /v1/account` (`charges_enabled`, `capabilities`) | `readAccountHealth` maps the webhook endpoint's `status` and `charges_enabled`; `reenableWebhookQueue` is "not applicable" unless the live check shows a re-enable call (G6) |
+| 15 | Test clocks on standalone invoices | **O** a test clock attached to a customer advanced three days; its `send_invoice` invoice stayed `open` and no event arrived | A clock does not drive overdue for this invoice shape; staging does not rely on it (the plan already forbids advancing the shared clock) |
+| 16 | How a card could be saved (input for M29) | **O** the hosted page offers "Save payment details"; a Checkout Session in `setup` mode (`allowed_payment_method_types: ['card']`) and a billing-portal session were created over REST; **NR** the saved-card charge itself (M29's probe) | Not built in M28 |
+| 17 | `invoice.overdue` | **NR** negative result: no event after the due date passed on a test clock; **V** the event exists for other invoice shapes | Overdue stays Ikaro's due-date sweep |
+| 18 | Duplicate and out-of-order delivery | **NR** no redelivery was produced; **V** Stripe documents both | The contract suite covers them with fixtures |
+
+---
+
+## 3. Fact table (documentation, corrected by § 1 and § 2)
+
+Carried from `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` § 2 (S1 to S11); each row says whether the run changed it.
+
+| # | Fact | Label | Design consequence |
+|---|---|---|---|
+| S1 | A Brazil account settles in BRL only; USD charges are converted (fee not found); initial settlement 30 days (5 for international) | **V** | Launch gate G1 (fees, FX, payouts) |
+| S2 | Brazil pricing: domestic card 3,99% + R$ 0,39, +2% international card, dispute R$ 55 | **V** (the dispute fee also **O**, § 1 (item 10)) | The USD list must absorb about 6%+ (G2) |
+| S3 | ACH is not available to Brazil merchants; an Atlas US entity gets USD settlement and ACH | **V** | Cards only in M28; Atlas is a later decision, and it is also the way to Stripe Tax (S4) |
+| S4 | Stripe Tax computes tax only where the account is registered; with none it returns zero | **V**, **corrected by § 1 (item 1): Stripe Tax is not supported for this account's country at all** | M28 is taxless |
+| S5 | A US customer location needs a 5-digit ZIP for tax; an invalid location leaves a draft with `invoice.finalization_failed` | **V**, **NR** here (§ 2 (row 6)) | Deferred with the tax work |
+| S6 | Best hosted object is the Invoice (`send_invoice`, `hosted_invoice_url`) | **V**, **O** (§ 1 (item 16)) | `StripeBillingProvider` creates one finalized invoice per Ikaro charge |
+| S7 | Webhook events and `Stripe-Signature` (t, v1, 5-minute tolerance, raw body); ordering not guaranteed; retries up to 3 days live | **V**, partly **O** (§ 1 (item 6); the event names were observed except `refund.failed`, `invoice.finalization_failed`, `invoice.overdue`) | The adapter re-reads the invoice before applying |
+| S8 | Test clocks cover Billing objects; standalone invoices unknown | **O** (§ 2 (row 15)) | Not used |
+| S9 | Hosted pages keep card data off Ikaro's servers | **V** | Unchanged |
+| S10 | US economic nexus: about US$ 100,000 or 200 transactions a year per state (CA and TX US$ 500,000) | **V** | A business and accountant decision, not code |
+| S11 | `charge_automatically` charges a stored default payment method; how a card is saved from a Brazilian account was not confirmed | **V**, partly **O** (§ 2 (row 16)) | M29 |
+
+---
+
+## 4. Verdicts, and the launch gates that remain
+
+**Viable for M28:** taxless USD invoices on `send_invoice`, hosted payment by card, signed webhooks on a registered endpoint, refund and dispute events, idempotent REST. **Not viable from this account:** Stripe Tax and everything built on it. **Not exercised:** production, fees, payouts, the live webhook endpoint.
+
+| Gate | What to confirm in the live, activated account | Why test mode could not |
+|---|---|---|
+| G1 | USD presentment to US cards from a BR account, the FX spread and fee, real payout timing | No real money in test mode |
+| G2 | The exact US card fees (international +2%, FX) so the list absorbs them | The account is not activated |
+| G3 | US tax: a US entity (Atlas) or another tax source, the accountant's nexus and registration decision, and what Stripe Tax returns for it | Stripe Tax is unavailable to a BR account (§ 1 (item 1)) |
+| G4 | Hosted-invoice page expiry and regeneration after the due date | Time cannot be advanced for a standalone invoice (§ 2 (rows 8 and 15)) |
+| G5 | `refund.failed`, duplicate and out-of-order delivery, a live dispute through to funds movement | Not producible in test mode |
+| G6 | Webhook endpoint auto-disable after sustained failures, and whether it can be re-enabled by API | Needs days of failures against a real URL |
+| G7 | Activate the account (`charges_enabled`, `card_payments` capability) | The account is a fresh sandbox |
+
+---
+
+## 5. Testing against Stripe test mode
+
+- **Environment.** `https://api.stripe.com`, test key (`sk_test_` or restricted `rk_test_`), shown once in the dashboard. Staging resolves US to `USD_STRIPE_TEST` (`merchant-profile-key.ts`) and the weekly contract suite runs against the same account (M28-S05). A live key never exists outside production.
+- **Receiving webhooks on a developer machine.** Register an endpoint with `POST /v1/webhook_endpoints` (its `secret` is in the response, shown once) pointing at a `cloudflared tunnel --url http://localhost:<port>` quick tunnel, verify each delivery with HMAC-SHA256 over `t.payload`, and delete the endpoint afterwards. The Stripe CLI signs with its own secret and the account default API version, so it is not used.
+- **Paying the hosted page.** A headless browser can type the card into the page's frames (inputs `number`, `expiry`, `cvc`, `postalCode`). Test cards (**V**): success `4242 4242 4242 4242`; a dispute is created by attaching `pm_card_createDispute` to the customer and paying with `POST /v1/invoices/{id}/pay`; a dispute is won or lost by submitting `evidence[uncategorized_text]` = `winning_evidence` or `losing_evidence`. The `pm_card_*` test tokens must be attached to the customer before use.
+- **What test mode cannot do.** Tax with this account, a failing refund, redelivery, key expiry, account activation and fees (§ 4).
+- **Noise to expect.** `invoice.updated` fires on almost every step (25 of the first 72 deliveries); both `invoice.paid` and `invoice.payment_succeeded` arrive for one payment.
+- **Secrets.** Test and live keys are separate Secret Manager entries per environment (M28-S03); the key never enters the repository.
+
+---
+
+## 6. What this changes for S02 to S11
+
+| Story | Change | Source |
+|---|---|---|
+| S02 | Drop the widened tax-breakdown shape, the taxable fixture and `ChargeFinalizationFailed` / `ProviderFinalizationFailedError`; keep the widened identity (tax-id type, account id, and a required email); add the refund/dispute linkage and `payment_failed`-leaves-open cases | § 1 (items 1, 2, 5, 8) |
+| S03 | Unchanged | none |
+| S04 | **Deferred** (no `charge_tax_lines`, no tax column, no nullable `amount_minor`: with no tax the invoice total equals the subtotal) | § 1 (item 1) |
+| S05 | Adapter creates taxless invoices: explicit `currency`, `payment_settings` card only, `Stripe-Version`, customer email, no `automatic_tax` and no `tax_code`; the refund and dispute events are resolved through the PaymentIntent outside `parseWebhook` | § 1 (items 2 to 5, 7) |
+| S06 | Webhook route unchanged in shape; the processor resolves a refund or dispute through a port call; no `ChargeFinalizationFailed` | § 1 (items 5, 6) |
+| S07 | **Deferred** (no tax on the charge, no rejected-address hold, no early-paid amount race: the total equals the subtotal) | § 1 (item 1) |
+| S08 | US variants without the finalization-failure case | § 2 (row 6) |
+| S09 | Unchanged (US signup, optional EIN) | none |
+| S10 | US page without tax lines and without the "+ imposto calculado na cobrança" label (no tax is charged) | § 1 (item 1) |
+| S11 | The golden path observes zero tax and no tax lines; no `charge_tax_lines` to retain | § 1 (item 1) |
+
+---
+
+## Appendix — sanitized payload samples
+
+Test-mode excerpts, 2026-12-28, trimmed to the fields the adapter reads. Hosted URLs, the account id, request log URLs and the tunnel are redacted; no key or signing material appears.
+
+```json
+{
+ "invoice (finalized, send_invoice, card only, no tax)": {
+  "id": "in_1Ure903tT6BiBPcooh9hi8vH",
+  "object": "invoice",
+  "status": "open",
+  "collection_method": "send_invoice",
+  "currency": "usd",
+  "amount_due": 6800,
+  "amount_paid": 0,
+  "total": 6800,
+  "subtotal": 6800,
+  "due_date": 1799069962,
+  "automatic_tax": {
+   "disabled_reason": null,
+   "enabled": false,
+   "liability": null,
+   "provider": null,
+   "status": null
+  },
+  "payment_settings": {
+   "default_mandate": null,
+   "payment_method_options": null,
+   "payment_method_types": [
+    "card"
+   ]
+  },
+  "metadata": {
+   "chargeId": "c-probe-4"
+  },
+  "hosted_invoice_url": "<hosted_invoice_url>",
+  "invoice_pdf": "<receipt_url>",
+  "number": "PXNTZ1BX-0003",
+  "customer": "cus_VtQm6nz9jHAeF0",
+  "customer_email": "probe@example.com"
+ },
+ "invoice item (idempotent create, replayed)": {
+  "id": "ii_1Urdvw3tT6BiBPcoLqIm6esE",
+  "object": "invoiceitem",
+  "amount": 4900,
+  "currency": "usd",
+  "description": "BOOKING PRO",
+  "invoice": "in_1Urdvw3tT6BiBPcoxkqYKQjn",
+  "metadata": {
+   "chargeId": "c-probe-3",
+   "line": "1"
+  }
+ },
+ "error: automatic_tax on a BR account": {
+  "error": {
+   "code": "stripe_tax_inactive",
+   "message": "Stripe Tax is not supported for your account country. See the full list of countries supported in: https://stripe.com/docs/tax/supported-countries",
+   "type": "invalid_request_error"
+  }
+ },
+ "error: tax settings on a BR account": {
+  "error": {
+   "message": "Stripe Tax isn't yet supported for your country. Please contact stripe-tax-support@stripe.com to register your interest or if you want to collect tax in a supported market.",
+   "type": "invalid_request_error"
+  }
+ },
+ "error: currency mix": {
+  "error": {
+   "message": "You cannot combine currencies on a single invoice. This invoice has invoice items currency usd that conflicts with the invoice currency brl.",
+   "type": "invalid_request_error"
+  }
+ },
+ "error: void a paid invoice": {
+  "error": {
+   "message": "Invoices with `paid` payments cannot be voided.",
+   "type": "invalid_request_error"
+  }
+ },
+ "error: idempotency key reused with other params": {
+  "error": {
+   "message": "Keys for idempotent requests can only be used with the same parameters they were first used with. Try using a key other than 'probe-c-probe-send' if you meant to execute a different request.",
+   "type": "idempotency_error"
+  }
+ },
+ "error: send_invoice needs a customer email": {
+  "error": {
+   "message": "The customer needs a valid email when `collection_method=send_invoice`.",
+   "type": "invalid_request_error"
+  }
+ },
+ "error: invalid us_ein": {
+  "error": {
+   "code": "tax_id_invalid",
+   "message": "Invalid value for us_ein.",
+   "param": "value",
+   "type": "invalid_request_error"
+  }
+ },
+ "tax id us_ein": {
+  "id": "txi_1Urecg3tT6BiBPcoV0f8GMRz",
+  "type": "us_ein",
+  "value": "12-3456789",
+  "verification": {
+   "status": "unavailable",
+   "verified_address": null,
+   "verified_name": null
+  }
+ },
+ "invoice_payments (invoice to payment intent)": {
+  "id": "inpay_1Ure913tT6BiBPco9u6K51f8",
+  "amount_paid": 6800,
+  "invoice": "in_1Ure903tT6BiBPcooh9hi8vH",
+  "payment": {
+   "payment_intent": "pi_3Ure913tT6BiBPco0YJqvb2d",
+   "type": "payment_intent"
+  },
+  "status": "paid"
+ },
+ "refund (partial)": {
+  "id": "re_3Ure913tT6BiBPco0fnqBVQE",
+  "object": "refund",
+  "amount": 1000,
+  "charge": "ch_3Ure913tT6BiBPco0cEXrZBg",
+  "payment_intent": "pi_3Ure913tT6BiBPco0YJqvb2d",
+  "status": "succeeded",
+  "currency": "usd"
+ },
+ "dispute (needs_response)": {
+  "id": "du_1Uredr3tT6BiBPco9xGTIPFv",
+  "amount": 3000,
+  "charge": "ch_3UredK3tT6BiBPco19DxGvo2",
+  "payment_intent": "pi_3UredK3tT6BiBPco1j3buFSc",
+  "status": "needs_response",
+  "reason": "fraudulent",
+  "currency": "usd"
+ },
+ "event invoice.finalized": {
+  "id": "evt_1Ure923tT6BiBPcoOx0ETcYn",
+  "type": "invoice.finalized",
+  "api_version": "2026-12-16.endive",
+  "created": 1798465163,
+  "data.object": {
+   "id": "in_1Ure903tT6BiBPcooh9hi8vH",
+   "status": "open",
+   "amount_due": 6800,
+   "amount_paid": 0,
+   "currency": "usd",
+   "metadata": {
+    "chargeId": "c-probe-4"
+   },
+   "customer": "cus_VtQm6nz9jHAeF0",
+   "collection_method": "send_invoice"
+  }
+ },
+ "event invoice.paid": {
+  "id": "evt_1UreB13tT6BiBPcouLqsaMTo",
+  "type": "invoice.paid",
+  "api_version": "2026-12-16.endive",
+  "created": 1798465287,
+  "data.object": {
+   "id": "in_1Urdvw3tT6BiBPcoxkqYKQjn",
+   "status": "paid",
+   "amount_due": 6800,
+   "amount_paid": 6800,
+   "currency": "usd",
+   "metadata": {
+    "accountId": "a-probe",
+    "chargeId": "c-probe-3",
+    "tenantId": "t-probe"
+   },
+   "customer": "cus_VtQm6nz9jHAeF0",
+   "collection_method": "send_invoice"
+  }
+ },
+ "event invoice.payment_failed (Pix attempt left the invoice open)": {
+  "id": "evt_1Ure833tT6BiBPcoH5W54QyS",
+  "type": "invoice.payment_failed",
+  "api_version": "2026-12-16.endive",
+  "created": 1798465103,
+  "data.object": {
+   "id": "in_1Urdvw3tT6BiBPcoxkqYKQjn",
+   "status": "open",
+   "amount_due": 6800,
+   "amount_paid": 0,
+   "currency": "usd",
+   "metadata": {
+    "accountId": "a-probe",
+    "chargeId": "c-probe-3",
+    "tenantId": "t-probe"
+   },
+   "customer": "cus_VtQm6nz9jHAeF0",
+   "collection_method": "send_invoice",
+   "attempt_count": 0
+  }
+ },
+ "event invoice.voided": {
+  "id": "evt_1Urecp3tT6BiBPcoeeE7lzpH",
+  "type": "invoice.voided",
+  "api_version": "2026-12-16.endive",
+  "created": 1798467010,
+  "data.object": {
+   "id": "in_1Urech3tT6BiBPcoell8uSBz",
+   "status": "void",
+   "amount_due": 1000,
+   "amount_paid": 0,
+   "currency": "usd",
+   "metadata": {
+    "chargeId": "c-probe-void"
+   },
+   "customer": "cus_VtQm6nz9jHAeF0",
+   "collection_method": "send_invoice"
+  }
+ },
+ "event charge.refunded (invoice is null: link by payment_intent)": {
+  "id": "evt_3Ure913tT6BiBPco0XYBhgPw",
+  "type": "charge.refunded",
+  "api_version": "2026-12-16.endive",
+  "created": 1798467039,
+  "data.object": {
+   "id": "ch_3Ure913tT6BiBPco0cEXrZBg",
+   "payment_intent": "pi_3Ure913tT6BiBPco0YJqvb2d",
+   "customer": "cus_VtQm6nz9jHAeF0",
+   "metadata": {},
+   "amount": 6800,
+   "amount_refunded": 1000,
+   "refunded": false,
+   "currency": "usd"
+  }
+ },
+ "event refund.created": {
+  "id": "evt_3Ure913tT6BiBPco0F02dMFm",
+  "type": "refund.created",
+  "api_version": "2026-12-16.endive",
+  "created": 1798467039,
+  "data.object": {
+   "id": "re_3Ure913tT6BiBPco0fnqBVQE",
+   "charge": "ch_3Ure913tT6BiBPco0cEXrZBg",
+   "payment_intent": "pi_3Ure913tT6BiBPco0YJqvb2d",
+   "amount": 1000,
+   "status": "succeeded",
+   "metadata": {
+    "note": "partial"
+   }
+  }
+ },
+ "event charge.dispute.closed": {
+  "id": "evt_1Uree83tT6BiBPcofskGojCX",
+  "type": "charge.dispute.closed",
+  "api_version": "2026-12-16.endive",
+  "created": 1798467092,
+  "data.object": {
+   "id": "du_1Uredr3tT6BiBPco9xGTIPFv",
+   "charge": "ch_3UredK3tT6BiBPco19DxGvo2",
+   "payment_intent": "pi_3UredK3tT6BiBPco1j3buFSc",
+   "amount": 3000,
+   "status": "won",
+   "reason": "fraudulent"
+  }
+ },
+ "delivery headers and signature (value never recorded)": {
+  "content-type": "application/json; charset=utf-8",
+  "user-agent": "Stripe/1.0 (+https://stripe.com/docs/webhooks)",
+  "Stripe-Signature scheme keys": [
+   "t",
+   "v0",
+   "v1"
+  ],
+  "v1 signatures": 1
+ },
+ "webhook endpoint object (secret field omitted)": {
+  "id": "we_1UrdvZ3tT6BiBPco6chRV3rn",
+  "object": "webhook_endpoint",
+  "status": "enabled",
+  "api_version": null,
+  "enabled_events": [
+   "invoice.created",
+   "invoice.finalized",
+   "invoice.finalization_failed",
+   "invoice.paid",
+   "invoice.payment_succeeded",
+   "invoice.payment_failed",
+   "invoice.voided",
+   "invoice.overdue",
+   "invoice.marked_uncollectible",
+   "invoice.sent",
+   "invoice.payment_action_required",
+   "invoice.deleted",
+   "invoice.updated",
+   "charge.refunded",
+   "charge.succeeded",
+   "refund.created",
+   "refund.updated",
+   "refund.failed",
+   "charge.dispute.created",
+   "charge.dispute.updated",
+   "charge.dispute.closed",
+   "invoice.will_be_due"
+  ],
+  "url": "<tunnel>",
+  "livemode": false
+ },
+ "event charge.dispute.closed (lost: the invoice stays paid)": {
+  "id": "evt_1Ureh63tT6BiBPcoOYCCX1kb",
+  "type": "charge.dispute.closed",
+  "api_version": "2026-12-16.endive",
+  "created": 1798467276,
+  "data.object": {
+   "id": "du_1Uregr3tT6BiBPcoITH1N5de",
+   "charge": "ch_3Urego3tT6BiBPco1q5Q3lHn",
+   "payment_intent": "pi_3Urego3tT6BiBPco17DQtuvP",
+   "amount": 2500,
+   "status": "lost",
+   "reason": "fraudulent"
+  }
+ }
+}
+```

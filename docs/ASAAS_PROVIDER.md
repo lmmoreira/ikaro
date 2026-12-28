@@ -1,11 +1,11 @@
 # Asaas Provider — Verified Facts, Sandbox Observations and Launch Gates
 
-> **When to load:** building or changing `AsaasBillingProvider`, the Asaas webhook route or normalizer, the provider-health job, the hosted recurring-card checkout (slice F2) or Pix Automático; deciding whether an Asaas behaviour is verified; the decision and the port contract are in `docs/TECH_STACK_DECISIONS.md` § 10 and `docs/API_CONTRACTS.md` § Billing; the Stripe equivalent has no canonical doc yet.
+> **When to load:** building or changing `AsaasBillingProvider`, the Asaas webhook route or normalizer, the provider-health job, the hosted recurring-card checkout (slice F2) or Pix Automático; deciding whether an Asaas behaviour is verified; the decision and the port contract are in `docs/TECH_STACK_DECISIONS.md` § 10 and `docs/API_CONTRACTS.md` § Billing; the Stripe equivalent is `docs/STRIPE_PROVIDER.md`.
 > **Tags:** backend, testing
 >
 > **Built (M26-S37):** the event normalizer (`asaas-event-normalizer.ts`), the provider registry, the config guard, the fake provider, the real adapter `AsaasBillingProvider` (`asaas-billing.provider.ts`, with `asaas-http.client.ts` and `asaas-payload.mapper.ts`) and the sandbox contract run (`asaas-billing.provider.contract.spec.ts`, played weekly by `.github/workflows/weekly-billing-contract.yml` with the repository secret `ASAAS_API_KEY_SANDBOX`). The adapter does what this document describes: explicit zero interest and fine, the charge id as `Idempotency-Key`, a 409 settled by the lookup on the reference, the customer found by its reference (oldest first) or updated by the id the billing account stores, `findChargeByReference`, and a cancel decided by a re-read. Not built: automatic billing (M29) and the Stripe adapter (M28).
 
-**Audience:** any engineer or AI agent writing code against Asaas. **Scope:** Asaas only (BRL). Stripe gets its own doc from its own discovery.
+**Audience:** any engineer or AI agent writing code against Asaas. **Scope:** Asaas only (BRL). Stripe has its own doc, `docs/STRIPE_PROVIDER.md`.
 
 **Provenance.** The first source was the official Asaas documentation, read by two research passes (2026-10-27); a summarizing fetch tool means quotes are paraphrases. **M25-S01 then ran the flow in the Ikaro sandbox account on 2026-11-09**: scripted API calls, a local webhook listener behind a Cloudflare quick tunnel, and the owner's browser for the hosted pages. Every sandbox result below is labelled **O** with that date.
 
