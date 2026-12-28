@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { FeatureKey } from '@ikaro/types';
@@ -22,14 +22,26 @@ function resolve(
   return resolveDashboardNav({ role, lockedFeatures, toggles: { leadForm: leadFormEnabled } });
 }
 
+// A route group, `(name)`, is a folder that adds nothing to the URL, so a section's page can sit
+// directly in the section or in one of its groups.
+function hasPage(sectionDir: string): boolean {
+  if (existsSync(path.join(sectionDir, 'page.tsx'))) return true;
+  return readdirSync(sectionDir, { withFileTypes: true }).some(
+    (entry) =>
+      entry.isDirectory() &&
+      entry.name.startsWith('(') &&
+      existsSync(path.join(sectionDir, entry.name, 'page.tsx')),
+  );
+}
+
 const hrefs = (items: readonly { href: string }[]) => items.map(({ href }) => href);
 
 describe('the dashboard navigation registry', () => {
   it('points every item at a real dashboard page', () => {
     for (const { href } of DASHBOARD_NAV) {
-      const page = path.join(DASHBOARD_APP_DIR, href.replace('/dashboard/', ''), 'page.tsx');
+      const sectionDir = path.join(DASHBOARD_APP_DIR, href.replace('/dashboard/', ''));
 
-      expect(existsSync(page), `${href} has no page.tsx`).toBe(true);
+      expect(hasPage(sectionDir), `${href} has no page.tsx`).toBe(true);
     }
   });
 

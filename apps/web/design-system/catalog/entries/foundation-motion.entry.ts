@@ -43,7 +43,7 @@ export const entry: CatalogEntry = {
     'A colour change takes the default 150 ms (`transition-colors`); a sheet or a scrim takes `duration-200`.',
     'No easing utility is used: every transition takes the default curve.',
     'The only looping animation is the loading placeholder (`animate-pulse`), a loading indicator.',
-    'Only the tenant-facing hotsite and public booking files guard motion with `motion-reduce:` (a hover that fades opacity is `motion-reduce:transition-none`, the loading placeholder `motion-reduce:animate-none`); the dashboard files hold without a guard. The browser spec fails a control that animates anything but a brief colour change under `prefers-reduced-motion: reduce`.',
+    'Only the tenant-facing hotsite and public booking files and the shared `ui/` primitives guard motion with `motion-reduce:` (a hover that fades opacity is `motion-reduce:transition-none`, the loading placeholder `motion-reduce:animate-none`, which `ListCardSkeleton` carries so every dashboard list inherits it); the other dashboard files hold without a guard. The browser spec fails a control that animates anything but a brief colour change under `prefers-reduced-motion: reduce`.',
     'Never carry meaning in motion alone.',
   ],
   variants: ['durations', 'transitions', 'easings', 'animations'],

@@ -64,7 +64,7 @@
 | `LeadFormAdvancedFilters.tsx` (repeatable question+value rows) | `apps/web/features/platform/components/leads/LeadFormAdvancedFilters.tsx` |
 | `LeadFormDateRangeControl.tsx` (shadcn Calendar range popover) | `apps/web/features/platform/components/leads/LeadFormDateRangeControl.tsx` |
 | `lead-form-search.ts` (pure URL/query-shape helpers: `resolveSearchMode`, `buildLeadsSearchQuery`, `parseLeadFormFilters`, `isSearchTermValid`) | `apps/web/features/platform/model/lead-form-search.ts` |
-| `apps/web/app/dashboard/leads/page.tsx` / `[id]/page.tsx` / `layout.tsx` | list, detail, gated-nav layout |
+| `apps/web/app/dashboard/leads/(list)/page.tsx` / `[id]/page.tsx` / `layout.tsx` | list, detail, gated-nav layout |
 | `lead-form-submissions.server.ts` (server fetchers) | `apps/web/features/platform/api/` |
 
 ### Web — hotsite (public)

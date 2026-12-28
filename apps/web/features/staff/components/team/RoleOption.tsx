@@ -27,7 +27,7 @@ export function RoleOption({
       selected={selected}
     >
       <span className="block text-sm font-bold text-gray-900">{title}</span>
-      <span className="mt-0.5 block text-sm text-gray-500">{description}</span>
+      <span className="mt-0.5 block text-sm text-muted-foreground">{description}</span>
     </ChoiceCard>
   );
 }

@@ -10,6 +10,7 @@ export const entry: CatalogEntry = {
     "Give the screen's outcome as `feedback`: it shows under the buttons on desktop and above them on the bar.",
     "`mobileActions` replaces the bar's buttons when the mobile screen needs a different set.",
     "`MobileActionBar` alone is for a screen whose controls are not an action pane's.",
+    'The bar carries `data-mobile-action-bar`; while one is on the page, `globals.css` adds bottom scroll padding below lg, so a field focused from the keyboard is never scrolled under it.',
   ],
   variants: [
     'feedback: none',

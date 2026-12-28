@@ -87,7 +87,7 @@ export function BookingDetailMain({ booking }: BookingDetailMainProps): React.JS
       <LabeledSection title={t('servicesSection')}>
         <Card>
           <CardHeader className="pb-3">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-3 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-gray-400">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-3 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-muted-foreground">
               <span>{t('serviceHeader')}</span>
               <span className="text-right">{t('priceHeader')}</span>
               <span className="text-right">{t('durationHeader')}</span>

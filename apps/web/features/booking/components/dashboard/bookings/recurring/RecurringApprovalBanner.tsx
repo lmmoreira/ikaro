@@ -25,24 +25,24 @@ const TONE_CLASSES: Record<BannerVariant, { card: string; title: string; body: s
   success: {
     card: 'border-green-200 bg-green-50/80',
     title: 'text-green-700',
-    body: 'text-green-700/90',
+    body: 'text-green-700',
   },
   danger: {
     card: 'border-red-200 bg-red-50/80',
     title: 'text-red-700',
-    body: 'text-red-700/90',
+    body: 'text-red-700',
   },
   info: {
     card: 'border-blue-200 bg-blue-50/80',
     title: 'text-blue-700',
-    body: 'text-blue-700/90',
+    body: 'text-blue-700',
   },
   // Not used by an approval outcome today; the shared banner icon has the variant, so the table
   // must cover it.
   warning: {
     card: 'border-orange-200 bg-orange-50/80',
     title: 'text-orange-700',
-    body: 'text-orange-700/90',
+    body: 'text-orange-700',
   },
 };
 

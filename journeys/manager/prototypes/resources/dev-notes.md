@@ -17,7 +17,7 @@ Dashboard section for creating and managing the tenant's `Resource` rows (`LOCAT
 
 | Prototype file | Production route | Page component |
 |---|---|---|
-| `01-resources-list.html` | `/dashboard/resources` | `ResourceListPage` |
+| `01-resources-list.html` / `01b-resources-loading.html` / `01c-resources-empty.html` / `01d-resources-load-error.html` | `/dashboard/resources` | `ResourceListPage` |
 | `02-criar-recurso.html` / `02b-criar-recurso-erro.html` | `/dashboard/resources/new` | `ResourceCreateForm` |
 | Not prototyped (built from `SettingsHoursSection.tsx`'s pattern) | `/dashboard/resources/[id]` | `ResourceEditForm` / `ResourceEditFormFields` |
 | Not prototyped (built from `equipe/03-deactivate-confirm.html`'s shape) | `/dashboard/resources/[id]/deactivate` | `ResourceDeactivatePage` (deactivate only — redirects away if the resource is already inactive) |
@@ -38,7 +38,17 @@ All endpoints exist (`apps/bff/src/features/booking/resource.controller.ts`; bac
 
 ## Screen: ResourceListPage (`/dashboard/resources`, UC-044)
 
-Lists every `Resource`, sorted by `type` (`LOCATION` first — always exactly one, then `STAFF`, `ROOM`, `EQUIPMENT`), each row showing name, a working-hours summary ("Herda do negócio" when `workingHours = null`, otherwise the per-weekday summary), and an Ativo/Inativo badge. Filterable by both `type` (Todos/Local/Profissionais/Salas/Equipamentos tabs — the shipped list has a "Local" tab, since UC-044 lists `LOCATION` as a filterable type, that the prototype does not draw) and `isActive` (Todos/Ativos/Inativos, added during PR #459 bot review to satisfy UC-044's main flow — no prototype coverage for this second filter dimension). Inactive rows show a "Reativar" action instead of "Desativar" (the shipped row has no "Horários" action, unlike the prototype's rows — the whole row links to the edit route) — same one-click-row-action pattern `manager/equipe.md`'s "Ativar" already established for `UC-031`. `LOCATION` never offers a "Desativar" action (UC-047 doesn't cover deactivating a tenant's one default resource).
+Lists every `Resource`, sorted by `type` (`LOCATION` first — always exactly one, then `STAFF`, `ROOM`, `EQUIPMENT`), each row showing name, a working-hours summary ("Herda do negócio" when `workingHours = null`, otherwise the per-weekday summary), and an Ativo/Inativo badge. Filterable by both `type` (Todos/Local/Profissionais/Salas/Equipamentos tabs — the shipped list has a "Local" tab, since UC-044 lists `LOCATION` as a filterable type) and `isActive` (Todos/Ativos/Inativos, added during PR #459 bot review to satisfy UC-044's main flow). Inactive rows show a "Reativar" action instead of "Desativar" (a row has no avatar and no "Horários" action, and the prototype draws it that way) — same one-click-row-action pattern `manager/equipe.md`'s "Ativar" already established for `UC-031`. `LOCATION` never offers a "Desativar" action (UC-047 doesn't cover deactivating a tenant's one default resource).
+
+**Layout (corrected to the built screen, TD78 Story 11).** One `ListCard` (`shared/components/ui/list-card`): its header holds the type chips (`Todos`, `Local`, `Profissionais`, `Salas`, `Equipamentos`, each with its count) and, on a second row, the status chips (`Todos`, `Ativos`, `Inativos`, `data-testid="resource-status-filters"`); a bottom border separates the header from the rows, and the rows are grouped by type under a small uppercase heading (`resource-type-group-heading`). The earlier drawing had a loose chip row above the card and no status chips or group headings; the code won.
+
+**States of the list** (the screens of the state checklist; each is the same card with the chips at `(0)` until the list arrives):
+
+| File | State | Built as |
+|---|---|---|
+| `01b-resources-loading.html` | loading | `ListCardSkeleton` (`aria-busy`, four rows: avatar and two lines), `resource-list-skeleton` |
+| `01c-resources-empty.html` | no resource, or a filter that matches none | `ListCardEmpty` with the title "Nenhum recurso encontrado.", `resource-list-empty`; the chips stay |
+| `01d-resources-load-error.html` | `GET /resources` failed | `FeedbackMessage` (`role="alert"`) with "Tentar novamente", `resource-list-error` |
 
 **"+ Novo recurso"** — desktop topbar button + mobile FAB (`ui/floating-create-button`, shared with the Services and Team lists), same pair as `manager/equipe.md`'s "+ Convidar membro".
 
@@ -75,7 +85,8 @@ Corrected during live manual testing (2026-09-02, superseding an earlier confirm
 
 ## Known limitations
 
-- `01-resources-list.html`: the filter tabs (Todos / Profissionais / Salas / Equipamentos) are `href="#"` placeholders with no handler; the shipped list filters client-side (`ResourceListPage`).
+- `01-resources-list.html`: the built row is a link to the edit route (`ResourceRow`, `resource-row-edit-link`, covering the whole row) and its "Desativar" action is a link to the confirmation screen. The prototype draws the rows and the action as static elements because no edit or confirmation screen is drawn in this folder (`02`/`02b` are the create form); a link to a screen that is not drawn would be a dead end.
+- `01-resources-list.html`: the chips are drawn, not wired (a static prototype); the shipped list filters client-side (`ResourceListPage`). The rows show only active resources, so `Inativos (0)`; an inactive row (badge "Inativo", the inline "Reativar" action) is described above but not drawn.
 - Cluster 2 and 3 features this journey integrates with (`Service.classResourceSlots` eligibility pools, `resource_occupancy`-based availability) shipped in M22/M23 and exist in the backend; Cluster 4 (class sessions, M24) is not built yet.
 - The STAFF picker (`ResourceCreateForm`/`ResourceEditFormFields`) gets its options from the BFF's `GET /resources/staff-options`, which merges the Staff and Resource reads server-side with a hard-coded `limit: 100` on the staff read (`resource.controller.ts`), so only the first 100 staff rows are offered. No pagination/search UI exists anywhere in the codebase to build one from; worth a dedicated staff-search TD if team sizes ever realistically exceed 100.
 - The resource list itself has no pagination — `GET /resources` has no `limit`/`offset` params in its documented contract, and Resources (rooms/equipment/staff-wrappers/one location) is an inherently small, physically-bounded dataset by domain nature, unlike customer/booking-scale entities.

@@ -149,6 +149,11 @@ describe('ServiceListPage', () => {
     renderWithIntl(<ServiceListPage services={[]} />);
 
     expect(screen.getByText('Nenhum serviço cadastrado.')).toBeInTheDocument();
+    expect(screen.getByText('Nenhum serviço cadastrado.')).toHaveClass(
+      'text-sm',
+      'font-semibold',
+      'text-foreground',
+    );
     expect(screen.getByRole('link', { name: 'Criar serviço' })).toHaveAttribute(
       'href',
       '/dashboard/services/new',
