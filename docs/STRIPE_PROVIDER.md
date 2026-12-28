@@ -17,21 +17,21 @@
 
 These are the places where the run contradicted or settled an earlier assumption. The adapter, the normalizer and the plan are written from these, not from the documentation rows in § 3.
 
-1. **Stripe Tax is not available to Ikaro's Brazilian account, so `automatic_tax` cannot be used.** `GET /v1/tax/settings` and `GET /v1/tax/registrations` answer 400 "Stripe Tax isn't yet supported for your country", and `POST /v1/invoices` with `automatic_tax.enabled=true` answers 400 `stripe_tax_inactive` ("not supported for your account country", appendix). **The M28 tax design (an adapter that always sets `automatic_tax`, stores Stripe's breakdown in `charge_tax_lines` and shows tax lines) cannot run from this account.** Decided with the owner on 2026-12-28 (option 1): M28 creates **taxless USD invoices** (`automatic_tax.enabled=false`), every charge carries zero tax, and US tax becomes a later, separate decision (a US entity such as Atlas, or another tax source, plus the accountant's call). The tax breakdown shape, `invoice.finalization_failed` and `customer_tax_location_invalid` are therefore **NR** here (§ 2) and **V** in § 3.
+1. **Stripe Tax is not available to Ikaro's Brazilian account, so `automatic_tax` cannot be used.** `GET /v1/tax/settings` and `GET /v1/tax/registrations` answer 400 "Stripe Tax isn't yet supported for your country" (appendix, tax: settings and registrations), and `POST /v1/invoices` with `automatic_tax.enabled=true` answers 400 `stripe_tax_inactive` ("not supported for your account country", appendix). **The M28 tax design (an adapter that always sets `automatic_tax`, stores Stripe's breakdown in `charge_tax_lines` and shows tax lines) cannot run from this account.** Decided with the owner on 2026-12-28 (option 1): M28 creates **taxless USD invoices** (`automatic_tax.enabled=false`), every charge carries zero tax, and US tax becomes a later, separate decision (a US entity such as Atlas, or another tax source, plus the accountant's call). The tax breakdown shape, `invoice.finalization_failed` and `customer_tax_location_invalid` are therefore **NR** here (§ 2) and **V** in § 3.
 2. **`send_invoice` needs a customer email.** Creating an invoice with `collection_method=send_invoice` for a customer without an email answers 400 "The customer needs a valid email when `collection_method=send_invoice`". `ProviderCustomerIdentity.email` is `string | null` (the port allows none, `billing-provider.port.ts:13`), so the adapter must always send one (the billing email or the managers' fallback) or fail with a typed error before the call.
 3. **The invoice currency must be set to `usd` explicitly.** An invoice created without `currency` took the account's default, `brl`, and a `usd` invoice item was then refused ("You cannot combine currencies on a single invoice"; appendix, currency). The customer has no currency until its first invoice.
-4. **Pix is offered on a USD invoice unless the payment methods are pinned.** The first invoice (no `payment_settings`) showed Pix on the hosted page and its PaymentIntent went to `requires_action` with `pix_display_qr_code`, with `invoice.payment_failed` and `invoice.payment_action_required` as events and the invoice left `open`. The adapter pins `payment_settings.payment_method_types = ['card']` on every invoice (the plan's cards-only decision); with it the page offered only "Pay with card".
+4. **Pix is offered on a USD invoice unless the payment methods are pinned.** The first invoice (no `payment_settings`) showed Pix on the hosted page and its PaymentIntent went to `requires_action` with `pix_display_qr_code` (appendix, payment intent of the first invoice), with `invoice.payment_failed` and `invoice.payment_action_required` as events and the invoice left `open`. The adapter pins `payment_settings.payment_method_types = ['card']` on every invoice (the plan's cards-only decision); with it the page offered only "Pay with card".
 5. **A refund or dispute event does not name our invoice.** In API version `2026-12-16.endive` `charge.refunded` has no `invoice` field (the Charge object has none in this version) and empty `metadata` (the invoice's metadata does not propagate to the charge); `refund.*` carry `charge`, `payment_intent` and `customer`, and `charge.dispute.*` carry `charge` and `payment_intent` and **no `customer`** (appendix, linkage). `ProviderChargeEventBase.providerCustomerId` is nullable (`provider-events.ts:17`), so a dispute event normalizes with `null` there and every one of the three with a `null` `chargeReference`; the processor fills both from the invoice found through the PaymentIntent. The way back to our charge is `GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=<pi>` (O: returns the invoice id), then the invoice's `metadata.chargeId`. `NormalizedProviderEvent` needs `providerChargeId` and `chargeReference` for a charge event and `parseWebhook` is local and stateless, so **this lookup cannot live in `parseWebhook`**: S05/S06 decide where it sits (the normalizer emits the Stripe charge or PaymentIntent id and the processor resolves it through a port call, or an equivalent), never by a network call inside the normalizer.
-6. **A signed delivery on a registered endpoint works, and the header carries three parts.** `Stripe-Signature` is `t=<unix>,v1=<hmac>` plus a `v0` entry (test mode); the HMAC-SHA256 of `"<t>.<raw body>"` with the endpoint's own secret matched on every one of the 80 deliveries, at an age of 0 to 1 seconds. The secret is returned once by `POST /v1/webhook_endpoints` (no dashboard step). Event ids were unique (no redelivery was seen), the `Content-Type` is `application/json; charset=utf-8`, the `User-Agent` is `Stripe/1.0 (+https://stripe.com/docs/webhooks)`.
+6. **A signed delivery on a registered endpoint works, and the header carries three parts.** `Stripe-Signature` is `t=<unix>,v1=<hmac>` plus a `v0` entry (test mode); the HMAC-SHA256 of `"<t>.<raw body>"` with the endpoint's own secret matched on every one of the 80 deliveries, at an age of 0 to 1 seconds (appendix, the 80 deliveries). The secret is returned once by `POST /v1/webhook_endpoints` (no dashboard step). Event ids were unique (no redelivery was seen), the `Content-Type` is `application/json; charset=utf-8`, the `User-Agent` is `Stripe/1.0 (+https://stripe.com/docs/webhooks)`.
 7. **The API version is `2026-12-16.endive`, and a webhook endpoint follows it only when it is pinned explicitly.** The account default is returned in the `Stripe-Version` response header. The first endpoint was registered without `api_version`: its `api_version` was `null` (it follows the account default) and its 80 deliveries carried `2026-12-16.endive`. A `Stripe-Version` header pins the response of that request only, **never the payload of a webhook delivery**, so the plan's assumption that `POST /v1/webhook_endpoints` "pins its API version" held only when `api_version` is passed. A second endpoint registered with `api_version: 2026-12-16.endive` returned and read back that version and delivered five signed events, all carrying it, and only the five types in its `enabled_events` (no `invoice.updated`); an unknown version answers 400 `Invalid Stripe API version` and lists no valid ones (appendix). The pin equals the account default, so this run shows that the endpoint accepts, records and honors a pin, not that a later default change leaves its payloads alone: that part is **V** (Stripe's documentation). So the adapter sends `Stripe-Version` on every request **and** every staging and production endpoint is registered with the same explicit `api_version`, both from one constant (M28-S03).
 8. **A send_invoice invoice that is not paid stays `open`; there is no `invoice.overdue`.** After a test clock was advanced three days from creation (two days past the one-day due date) the invoice was still `open`, and still so 35 days on (§ 2 (row 15)) and no `invoice.overdue` event arrived; a failed payment attempt (`invoice.payment_failed`) also leaves it `open`. Overdue is Ikaro's own due-date sweep (Known open item 8 of the plan, confirmed).
-9. **A paid invoice cannot be voided and a refund does not change the invoice.** `POST /v1/invoices/{id}/void` on a paid invoice answers 400 "Invoices with `paid` payments cannot be voided" (no machine code, so `ChargeAlreadyPaidError` is decided by a re-read of the status, as for Asaas); on a void invoice it answers 400 "You can only pass in open invoices". After a partial and then a full refund the invoice stayed `status: paid`, `amount_paid` unchanged: the refund state lives on the charge and in `refund.*`.
-10. **A lost dispute leaves the invoice `paid`.** `charge.dispute.created` (`needs_response`), `charge.dispute.updated` (`under_review`) and `charge.dispute.closed` (`won` or `lost`) arrive in order; the invoice is `paid` before and after, so a lost dispute is applied from `charge.dispute.closed` with `status: lost`, not from an invoice event. The dispute fee observed was R$ 55,00 (`5500` in the BRL balance transaction), as on Stripe's Brazil pricing page.
+9. **A paid invoice cannot be voided and a refund does not change the invoice.** `POST /v1/invoices/{id}/void` on a paid invoice answers 400 "Invoices with `paid` payments cannot be voided" (no machine code, so `ChargeAlreadyPaidError` is decided by a re-read of the status, as for Asaas); on a void invoice it answers 400 "You can only pass in open invoices". After a partial and then a full refund the invoice stayed `status: paid`, `amount_paid` unchanged (appendix, invoice reads): the refund state lives on the charge and in `refund.*`.
+10. **A lost dispute leaves the invoice `paid`.** `charge.dispute.created` (`needs_response`), `charge.dispute.updated` (`under_review`) and `charge.dispute.closed` (`won` or `lost`) arrive in order; the invoice is `paid` before and after (appendix, invoice reads), so a lost dispute is applied from `charge.dispute.closed` with `status: lost`, not from an invoice event. The dispute fee observed was R$ 55,00 (`5500` in the BRL balance transaction, appendix, dispute balance transactions), as on Stripe's Brazil pricing page.
 11. **Invoice search is eventually consistent; listing by customer is not.** `GET /v1/invoices/search?query=metadata['chargeId']:'…'` returned no result at 7, 10 and 14 seconds after the create and one at 117 seconds (appendix); `GET /v1/invoices?customer=…` listed the new invoice on its first call, 17 seconds after the create. Recovery after an ambiguous failure lists the customer's invoices and filters on `metadata.chargeId`; search is never the recovery path.
 12. **Idempotency works per request and is strict.** A repeated `POST /v1/invoiceitems` with the same key and parameters returned the same item with `Idempotent-Replayed: true`; the same key with different parameters answered 400 ("Keys for idempotent requests can only be used with the same parameters"). The 24-hour expiry of a key is **V** only (NR: it needs a day).
 13. **Without tax Stripe validates no address.** A customer with state `ZZ` and ZIP `ABCDE` was accepted and its invoice finalized `open`; a customer with no address at all was created. Address validation stays Ikaro's (the shared `CountrySpec`; appendix, address validation).
 14. **A `us_ein` tax id is validated by shape and stays unverified.** `12-3456789` was accepted with `verification.status: unavailable`; `123` answered 400 `tax_id_invalid`. A `br_cnpj` id could be added to the same customer. `OTHER` is never sent as `us_ein`.
-15. **A zero-total invoice finalizes straight to `paid`** (and emits `invoice.paid`), so a free line set must not be sent to Stripe as a charge (appendix, zero-total invoice).
+15. **A zero-total invoice finalizes straight to `paid`** (and emits `invoice.paid`), so a free line set must not be sent to Stripe as a charge (appendix, zero-total invoice, including the `invoice.paid` of that same invoice).
 16. **Hosted payment works from the hosted page, and the hosted URL is not constant.** The page shows "Pay with card" (with an optional "Save payment details" checkbox, input for M29), and paying it with the test card `4242 4242 4242 4242` moved the invoice to `paid` with `invoice.finalized`, `charge.succeeded`, `invoice.paid`, `invoice.payment_succeeded` and `invoice.updated` delivered, in that order of first appearance (`invoice.paid` before `invoice.payment_succeeded`). `hosted_invoice_url` changed over one invoice's life: five distinct values were read (the finalize response, the first read, a read after the page was opened, a read after payment, a read after the refunds) and one change happened with no browser interaction at all (the 35-day clock run, § 2 (row 15)); reads taken within a minute of each other were identical, and every earlier value, opened after payment, still rendered the same invoice. So the adapter stores the URL it got at creation, never treats a stored value as dead or as the current one, and `regeneratePaymentLink` re-reads the invoice and returns the current value (the values themselves are never recorded: they carry a token).
 17. **`fetchChargeStatus` reads the charge and the dispute for a refund or a chargeback, not only the invoice.** The processor applies `PaymentRefunded` or `PaymentChargeback` only when the re-read says `REFUNDED` or `CHARGEBACK` (`provider-event-fact.ts:23-26`), and the invoice stays `paid` after both (items 9 and 10). The reads that give the state were run (**O**, appendix): `GET /v1/invoices/{id}?expand[]=payments.data.payment.payment_intent` returns the invoice's status and amount and the PaymentIntent with its `latest_charge` id (a fifth level, down to the charge, answers 400: four is the limit); `GET /v1/charges/{latest_charge}` returns `amount_refunded`, `refunded` (true once `amount_refunded` equals `amount`; the first partial refund showed `1000` of `6800` and `false`) and `disputed` with the `dispute` id; `GET /v1/disputes?payment_intent=` returns the dispute `status`. A charge with a **won** dispute still says `disputed: true`, so only a dispute `status` of `lost` means `CHARGEBACK`; `needs_response` and `under_review` are an open dispute on a charge that is still `PAID` (`NormalizedChargeStatus.disputeOpen`) and `won` changes nothing. So `fetchChargeStatus` is two reads for a paid or refunded charge and three when the charge is disputed, and the invoice's own `metadata.chargeId` gives `externalReference`.
 
@@ -1169,37 +1169,6 @@ Test-mode excerpts, 2026-12-28, trimmed to the fields the adapter reads. Hosted 
    ]
   }
  },
- "events around POST /v1/invoices/{id}/send (one invoice, in delivery order)": {
-  "finalize call (auto_advance=false)": {
-   "seconds_from_the_finalize_call": 0
-  },
-  "send call": {
-   "seconds_from_the_finalize_call": 3,
-   "invoice.status in the response": "open"
-  },
-  "events": [
-   {
-    "type": "invoice.created",
-    "seconds_from_the_finalize_call": -4
-   },
-   {
-    "type": "invoice.updated",
-    "seconds_from_the_finalize_call": -4
-   },
-   {
-    "type": "invoice.updated",
-    "seconds_from_the_finalize_call": 0
-   },
-   {
-    "type": "invoice.finalized",
-    "seconds_from_the_finalize_call": 0
-   },
-   {
-    "type": "invoice.sent",
-    "seconds_from_the_finalize_call": 2
-   }
-  ]
- },
  "test clock A: a customer on a clock, a send_invoice invoice, +3 days (an endpoint was registered: the deliveries are listed)": {
   "POST /v1/test_helpers/test_clocks": {
    "id": "clock_1UredN3tT6BiBPcoNi3QDAgA",
@@ -1745,6 +1714,196 @@ Test-mode excerpts, 2026-12-28, trimmed to the fields the adapter reads. Hosted 
   "POST /v1/customers (no address, an email)": {
    "http": 200,
    "address": null
+  }
+ },
+ "events around POST /v1/invoices/{id}/send (one invoice, seconds on the probe clock from the finalize call)": {
+  "what each time measures": "calls: the moment the response came back; events: \"created\" is Stripe's whole-second timestamp of the event, \"received\" is when the listener got the delivery",
+  "finalize call (auto_advance=false) returned": 0.0,
+  "send call returned": 2.4,
+  "invoice.status in the send response": "open",
+  "events from the finalize on": [
+   {
+    "type": "invoice.updated",
+    "created (whole second)": 0,
+    "received": 0.3
+   },
+   {
+    "type": "invoice.finalized",
+    "created (whole second)": 0,
+    "received": 0.4
+   },
+   {
+    "type": "invoice.sent",
+    "created (whole second)": 2,
+    "received": 2.7
+   }
+  ],
+  "reading": "no invoice.sent was delivered after the finalize call and before the send call returned; invoice.sent was created in the second of the send call and received after it returned"
+ },
+ "payment intent of the first invoice (no payment methods pinned): Pix offered, left in requires_action": {
+  "GET /v1/payment_intents?limit=3": {
+   "http": 200,
+   "data": [
+    {
+     "id": "pi_3Urdvx3tT6BiBPco1aqSZMuD",
+     "object": "payment_intent",
+     "status": "requires_action",
+     "currency": "usd",
+     "amount": 6800,
+     "payment_method_types": [
+      "card",
+      "pix"
+     ],
+     "next_action.type": "pix_display_qr_code"
+    }
+   ]
+  }
+ },
+ "dispute balance transactions (the fee is in BRL, the dispute amount in USD)": {
+  "GET /v1/disputes/{id} (dispute.balance_transactions)": {
+   "http": 200,
+   "dispute": {
+    "id": "du_1Uredr3tT6BiBPco9xGTIPFv",
+    "amount": 3000,
+    "currency": "usd",
+    "status": "won"
+   },
+   "balance_transactions": [
+    {
+     "id": "txn_1Uredr3tT6BiBPcolLAzWP3j",
+     "object": "balance_transaction",
+     "type": "adjustment",
+     "reporting_category": "dispute",
+     "description": "Chargeback withdrawal for ch_3UredK3tT6BiBPco19DxGvo2",
+     "amount": -17013,
+     "fee": 5500,
+     "net": -22513,
+     "currency": "brl",
+     "status": "pending",
+     "fee_details": [
+      {
+       "amount": 5500,
+       "currency": "brl",
+       "description": "Dispute fee",
+       "type": "stripe_fee"
+      }
+     ]
+    },
+    {
+     "id": "txn_1Uree73tT6BiBPcosTKkOKh4",
+     "object": "balance_transaction",
+     "type": "adjustment",
+     "reporting_category": "dispute_reversal",
+     "description": "Chargeback reversal for ch_3UredK3tT6BiBPco19DxGvo2",
+     "amount": 17013,
+     "fee": 0,
+     "net": 17013,
+     "currency": "brl",
+     "status": "pending",
+     "fee_details": []
+    }
+   ]
+  }
+ },
+ "zero-total invoice: the events delivered after its finalize, and the invoice.paid excerpt": {
+  "events (in delivery order)": [
+   "invoice.updated",
+   "invoice.finalized",
+   "invoice.paid",
+   "invoice.payment_succeeded"
+  ],
+  "invoice.paid": {
+   "id": "evt_1Urdvi3tT6BiBPcoj3yRwU7W",
+   "type": "invoice.paid",
+   "api_version": "2026-12-16.endive",
+   "data.object": {
+    "id": "in_1UrdvO3tT6BiBPcoPpZ0STUD",
+    "object": "invoice",
+    "status": "paid",
+    "currency": "brl",
+    "amount_due": 0,
+    "amount_paid": 0,
+    "collection_method": "send_invoice",
+    "metadata": {
+     "chargeId": "c-probe-2"
+    }
+   }
+  }
+ },
+ "tax: settings and registrations on a Brazilian account": {
+  "GET /v1/tax/settings": {
+   "http": 400,
+   "error": {
+    "type": "invalid_request_error",
+    "message": "Stripe Tax isn't yet supported for your country. Please contact stripe-tax-support@stripe.com to register your interest or if you want to collect tax in a supported market."
+   }
+  },
+  "GET /v1/tax/registrations?status=all": {
+   "http": 400,
+   "error": {
+    "type": "invalid_request_error",
+    "message": "Stripe Tax isn't yet supported for your country. Please contact stripe-tax-support@stripe.com to register your interest or if you want to collect tax in a supported market."
+   }
+  }
+ },
+ "invoice reads after the refunds and after the lost dispute (the invoice stays paid)": {
+  "GET /v1/invoices/{refunded invoice} after both refunds": {
+   "id": "in_1Ure903tT6BiBPcooh9hi8vH",
+   "object": "invoice",
+   "status": "paid",
+   "currency": "usd",
+   "amount_due": 6800,
+   "amount_paid": 6800,
+   "metadata": {
+    "chargeId": "c-probe-4"
+   }
+  },
+  "GET /v1/invoices/{lost-dispute invoice} after the dispute closed as lost": {
+   "id": "in_1Uregn3tT6BiBPco1MHbZZil",
+   "object": "invoice",
+   "status": "paid",
+   "currency": "usd",
+   "amount_due": 2500,
+   "amount_paid": 2500,
+   "metadata": {
+    "chargeId": "c-probe-lost"
+   }
+  }
+ },
+ "the 80 deliveries to the first endpoint (registered without api_version): signature, age, ids and versions": {
+  "deliveries": 80,
+  "signature verified with the BFF algorithm (sig_ok true)": 80,
+  "inside the 300 s tolerance (tolerance_ok true)": 80,
+  "age in seconds (min, max)": [
+   0,
+   1
+  ],
+  "distinct event ids": 80,
+  "api_version values seen": [
+   "2026-12-16.endive"
+  ],
+  "Content-Type values seen": [
+   "application/json; charset=utf-8"
+  ],
+  "events by type": {
+   "charge.dispute.closed": 2,
+   "charge.dispute.created": 2,
+   "charge.dispute.updated": 2,
+   "charge.refunded": 2,
+   "charge.succeeded": 3,
+   "invoice.created": 10,
+   "invoice.deleted": 1,
+   "invoice.finalized": 10,
+   "invoice.marked_uncollectible": 1,
+   "invoice.paid": 5,
+   "invoice.payment_action_required": 1,
+   "invoice.payment_failed": 2,
+   "invoice.payment_succeeded": 4,
+   "invoice.sent": 1,
+   "invoice.updated": 29,
+   "invoice.voided": 1,
+   "refund.created": 2,
+   "refund.updated": 2
   }
  }
 }
