@@ -1245,7 +1245,7 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 | Provider | Verdict | Why |
 |---|---|---|
 | **Asaas** | First adapter (BRL) | Pix, boleto and card on one hosted invoice (`billingType UNDEFINED`); recurring Pix (Pix Automático) supported; webhook with a token header, at-least-once delivery and a documented event id; NFS-e emitted by the provider with the charge. Recurring Pix and NFS-e emission need a PJ account (a CNPJ active 6+ months). |
-| **Stripe** | USD adapter (cards only) | Best API, portal and hosted invoices; **Invoices** with `automatic_tax` are the hosted object. A Brazilian CNPJ account settles in BRL only (no USD payouts, no ACH), so the first US account is that account; an Atlas US entity is a later option only if ACH or USD payouts are needed. Stripe Tax calculates only where the account is registered and never files — registration is the accountant's call. |
+| **Stripe** | USD adapter (cards only) | Best API, portal and hosted invoices; **Invoices** (`send_invoice`) are the hosted object. A Brazilian CNPJ account settles in BRL only (no USD payouts, no ACH), so the first US account is that account; an Atlas US entity is a later option only if ACH or USD payouts are needed. Stripe Tax is **not supported for a Brazilian account at all** (observed, `docs/STRIPE_PROVIDER.md` § 1), so M28 invoices are taxless; US tax needs a US entity or another tax source and the accountant's call, and Stripe Tax never files anyway. |
 | **Appmax** | Rejected | E-commerce checkout; webhooks, NFS-e and Pix Automático are not confirmed for a recurring-subscription use. |
 
 ### Consequences
