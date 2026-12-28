@@ -1912,7 +1912,7 @@ Charge {
   periodStart / periodEnd: Date | null                 -- NULL forever for RECOVERY (the period lives on the Subscription; paidAt is its start)
   dueDate:         Date                                -- tenant-timezone date
   lines:           ChargeLine[]                        -- { featureKey, tier, unitPriceMinor } price SNAPSHOT
-  subtotalMinor / amountMinor: bigint, currency        -- BR tax-inclusive: equal; US (slice E): amount = subtotal + tax
+  subtotalMinor / amountMinor: bigint, currency        -- BR tax-inclusive: equal; US in M28: equal too (taxless, no tax is charged); amount = subtotal + tax only with the deferred US tax work (slice E)
   status:          'PENDING' | 'PAID' | 'OVERDUE' | 'FAILED' | 'CANCELED' | 'REFUNDED' | 'CHARGEBACK'
   method:          'CARD' | 'PIX' | 'BOLETO' | null
   paidAt, provider, providerChargeId, paymentUrl, paymentUrlExpiresAt, receiptUrl   -- provider is NULL until provider creation succeeds: `markCreationReady` takes the provider along with the id and link

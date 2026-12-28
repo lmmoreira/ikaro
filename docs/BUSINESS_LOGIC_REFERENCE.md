@@ -882,7 +882,7 @@ flowchart TD
     C -->|Ignored, auto-billing| Z2[200, nothing stored]
     C --> D{inbox row exists?}
     D -->|yes| Z3[200, no provider call]
-    D -->|no| E[resolve tenant and charge: provider customer, else externalReference]
+    D -->|no| E["resolve tenant and charge: provider customer, else externalReference, else PaymentIntent lookup (a Stripe refund or dispute)"]
     E -->|unknown tenant or charge| Z4[200, nothing stored]
     E --> F{needs a re-read?}
     F -->|paid, refunded, chargeback, overdue| G[fetchChargeStatus BEFORE the transaction]
