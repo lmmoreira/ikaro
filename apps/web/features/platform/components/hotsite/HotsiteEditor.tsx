@@ -181,41 +181,37 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
   const renderView = (): React.JSX.Element => {
     if (view.view === 'module-config') {
       return (
-        <>
-          <ModuleConfigView
-            type={view.type}
-            layout={draft.layout}
-            localData={view.localData}
-            onBack={moduleDiscard.requestCancel}
-            onApply={handleApply}
-            onPreview={() =>
-              setView({ view: 'module-config-preview', type: view.type, localData: view.localData })
-            }
-            onChange={handleLocalDataChange}
-          />
-        </>
+        <ModuleConfigView
+          type={view.type}
+          layout={draft.layout}
+          localData={view.localData}
+          onBack={moduleDiscard.requestCancel}
+          onApply={handleApply}
+          onPreview={() =>
+            setView({ view: 'module-config-preview', type: view.type, localData: view.localData })
+          }
+          onChange={handleLocalDataChange}
+        />
       );
     }
 
     if (view.view === 'module-config-preview') {
       return (
-        <>
-          <ModuleConfigPreviewScreen
-            draft={draft}
-            type={view.type}
-            localData={view.localData}
-            isPublishing={isPublishing}
-            onPublish={(content, leadFormConfig) => void handlePublish(content, leadFormConfig)}
-            onPublishBlocked={() => {
-              setActionBanner({
-                kind: 'publish',
-                status: 'error',
-                message: t(publishBlockedMessageKey(view.type)),
-              });
-              setView({ view: 'tabs' });
-            }}
-          />
-        </>
+        <ModuleConfigPreviewScreen
+          draft={draft}
+          type={view.type}
+          localData={view.localData}
+          isPublishing={isPublishing}
+          onPublish={(content, leadFormConfig) => void handlePublish(content, leadFormConfig)}
+          onPublishBlocked={() => {
+            setActionBanner({
+              kind: 'publish',
+              status: 'error',
+              message: t(publishBlockedMessageKey(view.type)),
+            });
+            setView({ view: 'tabs' });
+          }}
+        />
       );
     }
 
