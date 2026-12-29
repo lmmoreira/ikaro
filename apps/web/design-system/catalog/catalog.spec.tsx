@@ -156,6 +156,19 @@ describe('the component catalog', () => {
     expect(foundations.filter((story) => story.folder !== undefined)).toEqual([]);
   });
 
+  it('has stories for the five shell entries, none with a generated folder', () => {
+    const shells = stories.filter((story) => story.id.startsWith('shells-'));
+    const groups = new Set(shells.map((story) => story.id.split('--')[0]));
+    expect([...groups].sort()).toEqual([
+      'shells-customer-account',
+      'shells-dashboard',
+      'shells-hotsite',
+      'shells-nav-link',
+      'shells-skip-link',
+    ]);
+    expect(shells.filter((story) => story.folder !== undefined)).toEqual([]);
+  });
+
   it('keeps one generated HTML folder per entry, named by the entry', () => {
     const folders = [
       ...new Set(stories.flatMap((story) => (story.folder === undefined ? [] : [story.folder]))),
