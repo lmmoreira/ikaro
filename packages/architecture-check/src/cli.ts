@@ -9,6 +9,7 @@ import {
   checkBffTypesLiveInModuleFiles,
   checkCatalogCoverage,
   checkClosedEnumRegistry,
+  checkDialogStaysRendered,
   checkDocDetectorCitations,
   checkDocLinkIntegrity,
   checkDocOrientation,
@@ -272,6 +273,7 @@ const results = [
   checkClosedEnumRegistry([validation, types], closedEnumRegistry),
   checkTenantAccessRouteMetadata([backend], tenantAccessRouteMetadata),
   checkEventHandlerSuspensionDeclaration(backend),
+  checkDialogStaysRendered(web),
   checkCatalogCoverage(web, {
     repositoryFiles,
     baseline: catalogBaseline,

@@ -300,6 +300,8 @@ Radix `Dialog` (`ui/dialog`, `ui/alert-dialog`) plays its exit animation (sheet 
 - `useOpenGeneration(open)` returns a count that rises each time `open` turns true. Use it in the `key` of a form or hook-with-state inside the dialog: a dialog that stays mounted keeps its state, so without it a failed removal's error, or the text typed last time, is there when the dialog opens for another target. The key changes when it opens and never when it closes.
 - `useOpenerFocusReturn` is already inside the two primitives (focus goes back to the opener when the dialog was opened from state, not from a `Trigger`).
 
+**CI-enforced for the shapes visible in the source** (`dialog-stays-rendered`: a dialog that takes `open` mounted only while the value that opens it holds, a `key` containing `open`, a `!open` early `return null`). The position shapes (an early return or view switch that moves the sheets) cannot be seen by a detector.
+
 **Every return path is part of the rule.** When a component can return more than one shape, check each of them against the same question: where do the sheets sit? Review finds this one case by case; test it with `docs/ENGINEERING_RULES_TESTING.md` § A test of a dialog's exit.
 
 ---
