@@ -3,7 +3,9 @@
 **Actor(s):** MANAGER
 **Goal:** Invite new staff members and deactivate departing ones, keeping the team list authoritative for the tenant
 **UCs covered:** UC-028, UC-029, UC-030, UC-031
-**Status:** ✅ Built — all pages ✅ Done (M13-S43, M13-S44; see "Pages referenced")
+<!-- journey:status:start -->
+**Status:** Built. Stories: M13-S43, M13-S44
+<!-- journey:status:end -->
 
 ## Flow
 
@@ -63,6 +65,7 @@ flowchart TD
 
 ## Pages referenced
 
+<!-- journey:pages:start -->
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
 | `/dashboard/team` | `TeamListPage` | M13-S43 | ✅ Done |
@@ -70,6 +73,7 @@ flowchart TD
 | Deactivate confirmation | `DeactivateConfirmPage` | M13-S43 | ✅ Done |
 | `/dashboard/team/[id]` (UC-030, not originally in this journey) | `StaffDetailPage` | M13-S43 | ✅ Done |
 | Reactivate — one-click "Ativar" (UC-031, not originally in this journey) | inline on `TeamListPage` row | M13-S44 | ✅ Done |
+<!-- journey:pages:end -->
 
 ## Open questions / gaps
 
@@ -85,14 +89,16 @@ flowchart TD
 
 Folder: `manager/prototypes/equipe/`
 
+<!-- journey:prototype:start -->
 | File | Screen | UC | Status |
 |---|---|---|---|
-| `index.html` | Navigation hub + dry-run checklist | — | ✅ Criado |
-| `01-team-list.html` | Team list (Ativos / Convites pendentes / Inativos) | — | ✅ Criado |
-| `02-invite-form.html` | Invite member form | UC-028 | ✅ Criado |
-| `02b-invite-error.html` | Duplicate active email error | UC-028 A1 | ✅ Criado |
-| `03-deactivate-confirm.html` | Deactivation confirmation | UC-029 | ✅ Criado |
-| `03b-deactivate-self-error.html` | Self-deactivation blocked | UC-029 A1 | ✅ Criado |
-| `03c-deactivate-lastmanager-error.html` | Last active manager blocked | UC-029 A2 | ✅ Criado |
-| `04-staff-detail-edit.html` | Staff detail / edit profile page | UC-030 | ✅ Criado |
-| `dev-notes.md` | Implementation handoff | — | ✅ Criado |
+| `index.html` | Navigation hub + dry-run checklist | — | ✅ |
+| `01-team-list.html` | Team list (Ativos / Convites pendentes / Inativos) | — | ✅ EXISTS |
+| `02-invite-form.html` | Invite member form | UC-028 | ✅ EXISTS |
+| `02b-invite-error.html` | Duplicate active email error | UC-028 A1 | ✅ EXISTS |
+| `03-deactivate-confirm.html` | Deactivation confirmation | UC-029 | ✅ EXISTS |
+| `03b-deactivate-self-error.html` | Self-deactivation blocked | UC-029 A1 | ✅ EXISTS |
+| `03c-deactivate-lastmanager-error.html` | Last active manager blocked | UC-029 A2 | ✅ EXISTS |
+| `04-staff-detail-edit.html` | Staff detail / edit profile page | UC-030 | ✅ EXISTS |
+| `dev-notes.md` | Implementation handoff | — | ✅ |
+<!-- journey:prototype:end -->

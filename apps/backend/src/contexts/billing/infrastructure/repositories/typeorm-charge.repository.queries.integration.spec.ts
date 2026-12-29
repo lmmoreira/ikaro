@@ -474,10 +474,13 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
       expect(
         await explain(buildOpenQuery(chargeRepo, 10), charges('IDX_billing_charges_open')),
       ).toUseIndex('IDX_billing_charges_open');
+      // One status, so the index serves the `due_date` order. With index scans off instead, every
+      // path left can be a disabled one, and the planner may tie it with the tenant constraint index.
       expect(
         await explain(
           buildProviderCancelPendingQuery(chargeRepo, 10),
           charges('IDX_billing_charges_cancel_pending'),
+          { sort: 'off' },
         ),
       ).toUseIndex('IDX_billing_charges_cancel_pending');
     });
