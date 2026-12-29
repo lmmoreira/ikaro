@@ -148,4 +148,4 @@ After each merge, clean up that story's worktree:
 git worktree remove .claude/worktrees/<name> --force
 git branch -D <branch-name>
 ```
-Then verify with `git worktree list` and `ls .claude/worktrees/` (per the `ExitWorktree unreliable removal` lesson — don't trust the removal command's own success message without checking).
+Then verify with `git worktree list` and `ls .claude/worktrees/` (see `/mark-done` step 8a: don't trust the removal command's own success message without checking).
