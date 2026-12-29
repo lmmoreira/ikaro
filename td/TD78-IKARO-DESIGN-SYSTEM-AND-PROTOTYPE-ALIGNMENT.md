@@ -831,17 +831,33 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** the two pilot journeys named in discovery.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- `design-system/` or `scripts/` generator and the manifest schema (JSON Schema or Zod; reuse what the repo already uses); two pilot manifests under `journeys/`.
-- `journeys/README.md` — index table generated section (full README split in Story 16).
+- Create: `packages/architecture-check/src/journeys/journey-manifest.ts` (schema, loader, file checks), `journey-manifest-render.ts` (pure renderers), `journey-manifest-cli.ts` (write and `--check`), each with its `.spec.ts`.
+- Create: `journeys/manager/equipe.manifest.json`, `journeys/guest/book-a-class.manifest.json`.
+- Modify: `packages/architecture-check/package.json` (`zod`, a `journey-manifest` script) and `pnpm-lock.yaml`.
+- Modify: `journeys/manager/prototypes/equipe/index.html` and `journeys/guest/prototypes/book-a-class/index.html` (generated); `journeys/manager/equipe.md`, `journeys/guest/book-a-class.md` (generated table regions); `journeys/README.md` (the two pilot index rows and how to edit a generated file); `docs/DESIGN_SYSTEM.md` §§ 4, 5, 7, 14.
+- Verify only: the pilots' screen HTML and `dev-notes.md` (not edited).
 
 **Acceptance criteria — product:**
 - [ ] The two pilot journeys' index hub and README row are generated from their manifests and match the previous content in substance.
 - [ ] A reviewer can see lifecycle state, stories and per-screen component mapping from the manifest alone.
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] Schema spec: valid and invalid manifests; generator spec: stable output, missing screen file is an error.
+- Unit (fixtures only; no spec reads the real `journeys/` tree):
+  - [ ] `journeys/journey-manifest.spec.ts`: accepts a valid manifest; rejects an unknown lifecycle, context, state or status, a missing required field and an unknown key.
+  - [ ] Same spec: fails on a listed screen file that is missing, a prototype HTML file (other than `index.html`) that is not listed, a duplicate file, an entry screen that is not a listed screen, `EXISTS` without a component name and an existing path, and `GAP` with a path; accepts `GAP` with a component name only; resolves an entry route to its screen (`/dashboard/team` → `01-team-list.html`).
+  - [ ] `journeys/journey-manifest-render.spec.ts`: byte-identical output across runs and key order; hub sections, checklist, open questions and link targets, the README row and both journey tables survive (the Prototype table keeps its `index.html` and `dev-notes.md` rows).
+  - [ ] Same spec: escapes HTML and table pipes; replaces only the marked region and fails on a missing or doubled marker; `built` renders the "Built — the code is the reference" banner; `retired` renders no hub and no README row and leaves files alone.
+  - [ ] `journeys/journey-manifest-cli.spec.ts`: a second write changes nothing; `--check` exits non-zero on a stale output and writes nothing; a usage error exits 2.
 - E2E: none.
-- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+- [ ] Coverage ≥80% on the new files (`jest --coverage` locally; Sonar does not cover this package); `tsc --noEmit` and lint clean.
+- [ ] `pnpm --filter @ikaro/architecture-check journey-manifest --check` is clean on the committed pilots.
+
+**Resolved during story-discovery (2026-12-29):**
+- **Pattern:** single source → generated views; force: a journey's status is written by hand in the hub, the README and the journey tables, which can disagree.
+- **Decisions:** 1. Schema → Zod, JSON manifests (user). 2. Home → `packages/architecture-check/src/journeys/` (user; Stories 14, 17 and 18 use the manifest there). The inventory files stay where they are. 3. Pilots → `manager/equipe` (lifecycle `built`) and `guest/book-a-class` (lifecycle `exploration`: the journey says Draft) (user). 4. Generate both the "Pages referenced" and "Prototype" tables (user). 5. A `built` hub gets the banner now; Story 17 reuses it, and excluding frozen journeys from agent context stays Story 16 (user). 6. `--check` is built here and wired into CI by Story 14; no workflow change in this story (author; a real-tree unit spec is ruled out by `docs/ENGINEERING_RULES_TESTING.md` § A unit test pins a rule on fixtures). 7. `EXISTS` requires component name and path, `GAP` a name only; hub links are structured data; retired follows `docs/DESIGN_SYSTEM.md` § 5 (reviewer-accepted).
+- **Design review:** loader reads through an injected reader (as `journey-inventory.ts`); renderers are pure; CLI has the same shape as `journey-inventory-cli.ts`. Likely next changes: a screen field (schema + renderer), the Story 14 rule (imports the loader). Story 15 should consume a generated route → prototype-page file under `design-system/`, not import this package.
+- **Out of scope / Non-goals:** the `journey-integrity` detector and baseline (Story 14), navigation href rewriting (Story 15), freezing other journeys (Story 17), README split and skills (Story 16), the other 32 journeys, any screen HTML edit.
+- **Independent review:** Codex · 1 round · `BLOCKED_NEEDS_DECISION` (0 critical, 5 important, 1 minor); all findings accepted or settled by the user's decisions.
+- **Not verified:** `/docs-audit` baseline for the two pilots has not run — run it before touching their files; whether generated hubs match the old ones in substance is judged in the PR. `guest/book-a-class.md` records Portuguese routes (`/{slug}/aulas/...`): copy as written, and flag it for `M24-S19` discovery.
 
 ### Story 14 — `journey-integrity` check with ratchet baseline
 **Agent:** frontend-ts
@@ -849,6 +865,8 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Docs to load:** `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors; `packages/architecture-check` detector conventions (`doc-link-integrity` as the nearest precedent); Story 13 schema; `docs/CI_TRAPS.md` (architecture-check entries).
 **Dependencies:** TD78-S13
 **Pattern:** detector with a baseline ratchet.
+
+**Carried from Story 13 (discovery 2026-12-29):** run `journey-manifest --check` in CI (through this detector), so a hand edit of a generated hub, table or index row fails.
 
 **Description:** Add a `journey-integrity` detector to `packages/architecture-check`: every manifest validates; every screen file in a manifest exists and every prototype file is in a manifest (or its journey is `Built (frozen)` or `Retired`); relative links resolve; lifecycle and status are present; no Portuguese path segment in a new or changed prototype path (extends `english-names` reach, with the existing exception mechanism); and, for prototypes in `prototypes/` and any changed non-frozen prototype, no hand-written hex colour, no `style=` colour and no pasted shell. Today's violations are recorded in a baseline file the count of which may fall but never grow. The baseline is keyed by journey id and rule (counts), plus a path list only for files not yet in a manifest, so Story 18's renames do not invalidate it: Story 18's rewrite script updates those paths in the same change. The check also reports, per run, total hex colours and inline styles across non-frozen prototypes as a trend line (the adoption metric Story 20 compares with the Problem snapshot). Register any exceptions in `architecture-policy.json` with owner and review date, never by wildcard.
 
@@ -875,6 +893,8 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Dependencies:** TD78-S02, TD78-S12, TD78-S13
 **Pattern:** composition of real components with fixtures, exported to static review output.
 **Carried from Story 12 (discovery 2026-12-28):** the generated shell partials link to production routes (`/dashboard/bookings`), not to prototype pages; mapping each generated nav href to its journey's prototype entry page (the old `#`/self-loop gotcha, `journeys/README.md` Part 4) is applied by the authoring path's expansion step using the Story 13 manifest.
+
+**Also carried from Story 13 (discovery 2026-12-29):** the page expander reads a generated route → prototype-page file under `design-system/`, written from the manifests; `apps/web` does not import `packages/architecture-check`.
 
 **Description:** Implement the tier (b) path exactly as Story 2's record decides: a prototype screen written as TSX that composes catalogued components and shells with fixture data, with a provider wrapper (locale, tenant, router stubs) and a static export so reviewers without a dev server can open it. Pilot on one **planned** journey chosen from Story 1, covering its happy path and the unhappy-path states from the pattern catalog, with the manifest (Story 13) mapping each screen. **If Story 2 recorded that tier (b) is not viable, this story instead delivers the documented HTML-against-generated-CSS authoring path (partials, generated classes, a screen template) and the pilot uses that; the story states which branch was taken.** Missing components surface as explicit `GAP` entries, never look-alikes.
 
@@ -928,7 +948,9 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Dependencies:** TD78-S13, TD78-S14
 **Pattern:** mechanical, generated change — no hand edits to screens.
 
-**Description:** About 60 shipped journeys need a manifest and none exists yet (Story 13 pilots two), so this story **generates** the manifests from the Story 1 inventory with a script (journey id, actor, context, status, UCs and stories parsed from the journey `.md`, screen files), reviewed in bulk rather than hand-written; any field the script cannot derive is listed, never guessed. For every journey Story 1 classified as shipped, set lifecycle `Built (frozen)` in its manifest and add a generated, identical "Built — the code is the reference; do not copy from this prototype" banner to its `index.html` hub (and to each screen only if the banner is injected by script, never by hand-editing screens). Journeys with `unknown` status are listed for the user to classify; none is frozen by guess. The baseline of Story 14 is regenerated and must not grow. Frozen journeys are excluded from default agent context loading (Story 16 rule) and from the `journey-integrity` hand-written-colour rules. Discovery asks the user to decide where frozen journeys live (see Chosen approach 3): in place with the banner, or moved to an `archive/`-style path through Story 18's rewrite script (then Story 18 runs before the move). A banner alone does not stop agents from grepping and copying them, so the chosen option must also add the "never load / never copy" rule to `.copilot/context.md` in Story 16.
+**Carried from Story 13 (discovery 2026-12-29):** the repository has 34 journeys in total (Story 1 inventory), not about 60 shipped ones; reuse the banner the Story 13 renderer already draws for `built`.
+
+**Description:** The shipped journeys need a manifest and only one has it (Story 13 pilots one shipped and one draft journey), so this story **generates** the manifests from the Story 1 inventory with a script (journey id, actor, context, status, UCs and stories parsed from the journey `.md`, screen files), reviewed in bulk rather than hand-written; any field the script cannot derive is listed, never guessed. For every journey Story 1 classified as shipped, set lifecycle `Built (frozen)` in its manifest and add a generated, identical "Built — the code is the reference; do not copy from this prototype" banner to its `index.html` hub (and to each screen only if the banner is injected by script, never by hand-editing screens). Journeys with `unknown` status are listed for the user to classify; none is frozen by guess. The baseline of Story 14 is regenerated and must not grow. Frozen journeys are excluded from default agent context loading (Story 16 rule) and from the `journey-integrity` hand-written-colour rules. Discovery asks the user to decide where frozen journeys live (see Chosen approach 3): in place with the banner, or moved to an `archive/`-style path through Story 18's rewrite script (then Story 18 runs before the move). A banner alone does not stop agents from grepping and copying them, so the chosen option must also add the "never load / never copy" rule to `.copilot/context.md` in Story 16.
 
 **Prototype references:** all journeys the inventory marks shipped.
 **New migration / i18n keys / env vars / feature flags:** none.
