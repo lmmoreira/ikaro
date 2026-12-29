@@ -5,12 +5,12 @@
 import { posix } from 'node:path';
 import { z } from 'zod';
 
-export const LIFECYCLES = ['exploration', 'approved', 'built', 'retired'] as const;
-export const ACTORS = ['guest', 'customer', 'staff', 'manager', 'platform'] as const;
-export const CONTEXTS = ['dashboard', 'customer-account', 'tenant-branded', 'platform'] as const;
+const LIFECYCLES = ['exploration', 'approved', 'built', 'retired'] as const;
+const ACTORS = ['guest', 'customer', 'staff', 'manager', 'platform'] as const;
+const CONTEXTS = ['dashboard', 'customer-account', 'tenant-branded', 'platform'] as const;
 // The stories of the catalog's `Patterns/Screen states` entry. A screen with no state is the screen
 // as it normally looks.
-export const SCREEN_STATES = [
+const SCREEN_STATES = [
   'Loading',
   'Empty',
   'FilteredEmpty',

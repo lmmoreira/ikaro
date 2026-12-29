@@ -22,7 +22,7 @@ export interface JourneyManifestIo {
 const USAGE = 'usage: journey-manifest [--check]';
 const README = 'journeys/README.md';
 
-export function fileSystemManifestReader(rootDir: string): ManifestReader {
+function fileSystemManifestReader(rootDir: string): ManifestReader {
   const list = (folder: string): string[] => {
     if (!existsSync(join(rootDir, folder))) return [];
     return readdirSync(join(rootDir, folder), { withFileTypes: true })
@@ -40,7 +40,7 @@ export function fileSystemManifestReader(rootDir: string): ManifestReader {
 }
 
 // Every file the manifests generate, with the content it should have.
-export function generateOutputs(reader: ManifestReader): Map<string, string> {
+function generateOutputs(reader: ManifestReader): Map<string, string> {
   const paths = reader.list('journeys').filter((path) => path.endsWith('.manifest.json'));
   if (paths.length === 0) throw new Error('No journey manifest found under journeys/.');
   const outputs = new Map<string, string>();
