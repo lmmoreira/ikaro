@@ -55,6 +55,7 @@ import {
 } from '../../domain/errors/subscription-lifecycle.errors';
 import {
   MerchantProfileKeyNotAllowedError,
+  ProviderApiKeyNotAllowedError,
   ProviderNotSupportedError,
 } from '../../domain/errors/billing-provider.errors';
 import { ChargeAlreadyExistsError } from '../../domain/errors/charge-already-exists.error';
@@ -169,6 +170,11 @@ describe('mapBillingError', () => {
 
   it('keeps a key not allowed in this environment a loud error, never a 503', () => {
     const err = new MerchantProfileKeyNotAllowedError('BRL_FAKE', 'production');
+    expect(call(err)).toBe(err);
+  });
+
+  it('keeps a provider API key of the wrong mode a loud error, never a 503', () => {
+    const err = new ProviderApiKeyNotAllowedError('STRIPE', 'LIVE', 'staging');
     expect(call(err)).toBe(err);
   });
 

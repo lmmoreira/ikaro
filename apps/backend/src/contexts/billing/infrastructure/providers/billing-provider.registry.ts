@@ -12,6 +12,12 @@ import { assertMerchantProfileKeyAllowed } from './provider-config.guard';
 export const BILLING_APP_ENV = Symbol('BillingAppEnv');
 /** The Asaas adapter for this environment's profile, or `null` while `ASAAS_API_KEY` is unset (the secret is the switch before launch). */
 export const ASAAS_BILLING_PROVIDER = Symbol('AsaasBillingProvider');
+/**
+ * The Stripe API key this environment may use, already checked against `APP_ENV`, or `null` while
+ * `STRIPE_SECRET_KEY` is unset (the secret is the switch before launch). The Stripe adapter's factory
+ * (M28-S05) injects it; nothing else reads the raw variable.
+ */
+export const STRIPE_SECRET_KEY = Symbol('StripeSecretKey');
 /** The in-process USD fake that `USD_FAKE` resolves to: a second `FakeBillingProvider` (Stripe flavour), never the BRL one. */
 export const USD_FAKE_BILLING_PROVIDER = Symbol('UsdFakeBillingProvider');
 

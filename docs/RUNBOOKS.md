@@ -407,6 +407,45 @@ Each entry below is its own heading, so an alert body links to the exact entry (
 
 *Symptom:* a price row is missing for an enabled country. *Check:* normally caught at **deploy time** by the startup / CI check, not at runtime. *Action:* add the price with `PUT /internal/billing/feature-prices` (UC-112, M26-S38) before enabling the country. This runbook has no alert policy: the case is prevented by the startup / CI check. *Who:* operator.
 
+#### Provider keys: the key-mode precondition and the Stripe webhook endpoint
+
+*Why it exists (M28-S03):* the backend refuses to start when a provider API key is of the other mode than `APP_ENV` (`assertProviderApiKeyAllowed`, `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration): production accepts only a live key, staging and local only a test key, and a key that is not a key at all (empty, blank, a `pk_` or `sk_org_` or `whsec_` value, a body with whitespace) is refused everywhere. A secret that has **no version** is not an error: an unset key only means the adapter is not served. A refused key stops the new revision from starting and the previous one keeps serving.
+
+**Precondition before any deploy that holds a key (pass or fail only, never print the value).** The Asaas prefixes (`$aact_hmlg_` sandbox, `$aact_prod_` live) come from the Asaas documentation, not from our own keys, so confirm the first characters of each environment's stored value once:
+
+```bash
+gcloud secrets versions access latest --secret asaas-api-key --project ikaro-staging | head -c 11 | grep -qxF '$aact_hmlg_' && echo PASS || echo FAIL
+gcloud secrets versions access latest --secret stripe-secret-key --project ikaro-staging | head -c 8 | grep -qE '^(sk|rk)_test_$' && echo PASS || echo FAIL
+```
+
+For production use `ikaro-prod`, `$aact_prod_` and `^(sk|rk)_live_$`. A `FAIL` means the deploy would stop the backend from starting: fix the stored value first (a new Secret Manager version), then deploy. A `FAIL` on a secret with no version is expected until it is populated.
+
+**Register the Stripe webhook endpoint (staging first; production at M17-S37).** Run it in your own terminal. The API key is typed at a hidden prompt, goes to `curl` on stdin (never as an argument: `ps` lists arguments), and the signing secret that Stripe returns **once** goes straight into Secret Manager and is never printed:
+
+```bash
+read -rs STRIPE_KEY; echo
+URL="<the web gateway origin, § Reach the staging web gateway>/v1/public/billing/webhooks/stripe"
+SECRET_AND_ID=$(printf 'header = "Authorization: Bearer %s"\n' "$STRIPE_KEY" | curl -sS --config - \
+  https://api.stripe.com/v1/webhook_endpoints \
+  --data-urlencode "url=$URL" --data-urlencode "api_version=2026-12-16.endive" \
+  -d "enabled_events[]=invoice.paid" -d "enabled_events[]=invoice.voided" \
+  -d "enabled_events[]=charge.refunded" -d "enabled_events[]=charge.dispute.created" \
+  -d "enabled_events[]=charge.dispute.updated" -d "enabled_events[]=charge.dispute.closed" \
+  | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["id"], d["secret"])')
+ENDPOINT_ID=${SECRET_AND_ID%% *}
+[ -n "$SECRET_AND_ID" ] && printf '%s' "${SECRET_AND_ID#* }" | gcloud secrets versions add stripe-webhook-secret --project ikaro-staging --data-file=-
+unset STRIPE_KEY SECRET_AND_ID
+echo "endpoint id: $ENDPOINT_ID"
+```
+
+The `api_version` is the `STRIPE_API_VERSION` constant (`stripe-api-version.ts`), so an endpoint never follows the account default, and the six events are exactly the ones the processor acts on (`refund.*` are not subscribed: the refund state is re-read from the charge). **Read it back** (`GET /v1/webhook_endpoints/<id>` with the same stdin header) and check `status` is `enabled`, `api_version` is the constant and `enabled_events` is the six. Until M28-S06 ships the route, Stripe's deliveries answer `404`, and what Stripe does to an endpoint that keeps failing (it may disable it) is not observed (gate G6): re-read its `status` before relying on it.
+
+**Orphan recovery.** The secret cannot be read from Stripe again. If the value did not reach Secret Manager (the command failed after the endpoint was created, the terminal closed), the endpoint is an orphan: `DELETE /v1/webhook_endpoints/<id>` (same stdin header), then register it again and store the new secret. Never keep the first endpoint "for later".
+
+**Rotating the Stripe API key.** Create the new key in the Stripe dashboard (a restricted `rk_` key with only the permissions the adapter needs is preferred), add it as a new version of `stripe-secret-key`, run the precondition, redeploy the backend, confirm one call succeeds, then roll or delete the old key in Stripe. The staging value is **never the S01 probe key**: if the probe key was ever stored, rotate it first. Rotating a webhook signing secret is a new endpoint (above), then delete the old one after its last delivery.
+
+*Who:* operator.
+
 ### Operator cases
 
 **From the dashboard (M26-S42).** The owner's manager does the account and price cases below from "Somente Ikaro" in the dashboard (`/dashboard/platform/accounts`, `/dashboard/platform/prices`): no relay VM, and the audit row records the signed-in manager's staff id. The script route that follows stays for what the dashboard does not cover (scripted runs, the full investigation list) and for when no manager login is available.
@@ -421,5 +460,5 @@ Each entry below is its own heading, so an alert body links to the exact entry (
 - **Individual export or erasure:** verify the requester, authority and tenant–customer relationship. Follow M17-S51’s individual export or deletion procedure for that relationship only. If scope, authority or the procedure is unresolved, stop and escalate to the privacy owner. Never use UC-147, discard, re-purge or tenant offboarding to fulfil an individual request. Whole-business closure requires separate explicit authorization. The response-time commitment is an open owner decision (M17-S51, placeholder in **Purge**): quote no figure until it is supplied.
 - **Interim — a never-paid tenant with a wrong slug or country, or a lapsed unpaid trial, blocks re-signup:** the manager's self-service discard (`docs/USE_CASES.md` UC-141, "Descartar este teste", M27-S20) is built, and so is the daily sweep that requests the purge of a discarded tenant 24 hours after its `SELF_DISCARD` suspension (M27-S22, trigger and scheduler job M27-S23), and that job runs daily, so a discard suspends the tenant and the sweep erases it 24 to 48 hours later; until then the slug and tax id stay taken, and the trial-not-available page gives sign-in guidance for the same verified Google account and tells a tax-id-only match to contact Ikaro. An operator runs the manual tenant-offboarding runbook of `plan/M17-CLOUD-DEPLOY.md` M17-S51 for that never-paid tenant (an operator-requested purge uses reason `OPERATOR_REQUEST`). *Who:* operator.
 - **Provider-side incident beyond the freeze:** see **Provider incident** above. *Who:* operator.
-- **Secret rotation (provider keys, webhook tokens):** create the new secret version in Secret Manager, redeploy, update the token at the provider, then confirm a webhook and one reconcile succeed. Sandbox and live secrets are separate entries. **Name every copy so none is forgotten:** the Secret Manager entries `asaas-api-key` and `asaas-webhook-token` in each environment project, and the GitHub repository secret `ASAAS_API_KEY_SANDBOX` (the weekly sandbox contract job, `weekly-billing-contract.yml`; the same sandbox account is shared with staging, so rotate that copy too). The weekly job needs no webhook token: it never receives a webhook. *Who:* operator, yearly or on incident.
+- **Secret rotation (provider keys, webhook tokens):** create the new secret version in Secret Manager, redeploy, update the token at the provider, then confirm a webhook and one reconcile succeed. Sandbox and live secrets are separate entries, and a new key must pass the key-mode precondition first (**Provider keys** above): a key of the other mode than `APP_ENV` stops the new revision from starting. **Name every copy so none is forgotten:** the Secret Manager entries `asaas-api-key`, `asaas-webhook-token`, `stripe-secret-key` and `stripe-webhook-secret` in each environment project (the Stripe signing secret is rotated by registering a new endpoint, **Provider keys** above), and the GitHub repository secret `ASAAS_API_KEY_SANDBOX` (the weekly sandbox contract job, `weekly-billing-contract.yml`; the same sandbox account is shared with staging, so rotate that copy too). The weekly job needs no webhook token: it never receives a webhook. *Who:* operator, yearly or on incident.
 

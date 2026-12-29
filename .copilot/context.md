@@ -360,8 +360,8 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | apps/web test infrastructure | `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure |
 | Value objects / mappers | `docs/VALUE_OBJECTS_REFERENCE.md` + `docs/ENGINEERING_RULES_SHARED.md` (62 KB) |
 | CI / pipelines | `docs/CI_CD_PIPELINE.md` + `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (21 KB) |
-| Deployment / infra | `docs/DEPLOYMENT_STRATEGY.md` + `docs/TECH_STACK_DECISIONS.md` (50 KB) — the decision's numbered section only: `grep -n '^## [0-9]' docs/TECH_STACK_DECISIONS.md` + `docs/ENGINEERING_RULES_INFRA.md` (37 KB) |
-| Writing Terraform / infra code | vendored HashiCorp Terraform skills (`.claude/skills/`) + `plan/M17-CLOUD-DEPLOY.md` §0–§2 (299 KB doc: those sections only) + `infra/terraform/README.md` § Layout (68 KB; a new resource: § New-resource PR-sequencing playbook; IAM: § IAM binding review discipline) + `docs/ENGINEERING_RULES_INFRA.md` (37 KB) |
+| Deployment / infra | `docs/DEPLOYMENT_STRATEGY.md` + `docs/TECH_STACK_DECISIONS.md` (54 KB) — the decision's numbered section only: `grep -n '^## [0-9]' docs/TECH_STACK_DECISIONS.md` + `docs/ENGINEERING_RULES_INFRA.md` (40 KB) |
+| Writing Terraform / infra code | vendored HashiCorp Terraform skills (`.claude/skills/`) + `plan/M17-CLOUD-DEPLOY.md` §0–§2 (299 KB doc: those sections only) + `infra/terraform/README.md` § Layout (68 KB; a new resource: § New-resource PR-sequencing playbook; IAM: § IAM binding review discipline) + `docs/ENGINEERING_RULES_INFRA.md` (40 KB) |
 | Foundation / IAM ownership | `infra/terraform/foundation/README.md` + `infra/terraform/README.md` § IAM binding review discipline, before editing Terraform or workflows |
 | Observability | `docs/OBSERVABILITY_STRATEGY.md` § Where a change belongs (then the section it names) + `docs/ENGINEERING_RULES_INFRA.md` § Cloud Run CPU throttling |
 | Production incident, rollback or release path | `docs/RUNBOOKS.md` (71 KB) — the procedure's own section only (Rollback, Staging, Pub/Sub and scheduled jobs) + `docs/RELEASE_LIFECYCLE_OPERATIONS.md` (9 KB) |

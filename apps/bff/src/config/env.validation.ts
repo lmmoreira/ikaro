@@ -51,6 +51,14 @@ export const schema = z.object({
     .string()
     .min(1, { message: 'ASAAS_WEBHOOK_TOKEN must not be empty when set' })
     .optional(),
+  // The signing secret of the Stripe webhook endpoint (M28-S03). The BFF is the only verifier (the
+  // backend never receives it). Optional, with no feature flag: unset means no Stripe signature can
+  // be verified, so the route answers 401 and calls no backend (M28-S06), the state production keeps
+  // until the live endpoint exists. Empty strings are rejected.
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .min(1, { message: 'STRIPE_WEBHOOK_SECRET must not be empty when set' })
+    .optional(),
 });
 
 const validatedSchema = schema.superRefine((data, ctx) => {

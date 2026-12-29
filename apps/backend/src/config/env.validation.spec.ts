@@ -14,6 +14,21 @@ describe('validateEnv()', () => {
     HOTSITE_REVALIDATE_SECRET: 'd'.repeat(32),
   };
 
+  // The shape a production deploy boots with: a provider secret that has no value yet must not stop it.
+  const productionShaped = {
+    ...valid,
+    APP_ENV: 'production',
+    DB_HOST: undefined,
+    DB_INSTANCE_CONNECTION_NAME: 'proj:region:instance',
+    PUBSUB_AUTO_CREATE: 'false',
+    PUBSUB_CONSUMER_MODE: 'push',
+    PUBSUB_PUSH_AUDIENCE: 'https://backend.example.com',
+    PUBSUB_PUSH_SERVICE_ACCOUNT: 'push@proj.iam.gserviceaccount.com',
+    EMAIL_ADAPTER: 'brevo',
+    BREVO_SMTP_LOGIN: 'login',
+    BREVO_SMTP_KEY: 'key',
+  };
+
   it('returns parsed env when all required vars are present and valid', () => {
     const result = validateEnv(valid);
     expect(result.PORT).toBe(3001);
@@ -393,20 +408,34 @@ describe('validateEnv()', () => {
     });
 
     it('stays optional in production: no provider flag makes it required', () => {
-      const production = {
-        ...valid,
-        APP_ENV: 'production',
-        DB_HOST: undefined,
-        DB_INSTANCE_CONNECTION_NAME: 'proj:region:instance',
-        PUBSUB_AUTO_CREATE: 'false',
-        PUBSUB_CONSUMER_MODE: 'push',
-        PUBSUB_PUSH_AUDIENCE: 'https://backend.example.com',
-        PUBSUB_PUSH_SERVICE_ACCOUNT: 'push@proj.iam.gserviceaccount.com',
-        EMAIL_ADAPTER: 'brevo',
-        BREVO_SMTP_LOGIN: 'login',
-        BREVO_SMTP_KEY: 'key',
-      };
-      expect(validateEnv(production).ASAAS_API_KEY).toBeUndefined();
+      expect(validateEnv(productionShaped).ASAAS_API_KEY).toBeUndefined();
+    });
+  });
+
+  describe('STRIPE_SECRET_KEY (M28-S03)', () => {
+    it('is optional: unset resolves to undefined, so no environment needs it to boot', () => {
+      expect(validateEnv(valid).STRIPE_SECRET_KEY).toBeUndefined();
+    });
+
+    it('accepts a value', () => {
+      expect(
+        validateEnv({ ...valid, STRIPE_SECRET_KEY: 'stripe-test-key' }).STRIPE_SECRET_KEY,
+      ).toBe('stripe-test-key');
+    });
+
+    it('rejects an empty string', () => {
+      expect(() => validateEnv({ ...valid, STRIPE_SECRET_KEY: '' })).toThrow(
+        'STRIPE_SECRET_KEY must not be empty when set',
+      );
+    });
+
+    it('stays optional in production: no provider flag makes it required', () => {
+      expect(validateEnv(productionShaped).STRIPE_SECRET_KEY).toBeUndefined();
+    });
+
+    it('does not carry the BFF-only STRIPE_WEBHOOK_SECRET: the backend never receives it', () => {
+      const result = validateEnv({ ...valid, STRIPE_WEBHOOK_SECRET: 'stripe-webhook-secret' });
+      expect(result).not.toHaveProperty('STRIPE_WEBHOOK_SECRET');
     });
   });
 

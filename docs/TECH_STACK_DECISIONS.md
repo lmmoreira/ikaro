@@ -949,6 +949,7 @@ Per `base_secret_ids` in `infra/terraform/modules/secrets/main.tf`:
 ├─ brevo-smtp-key (email provider)
 ├─ openrouter-api-key, openrouter-management-api-key, anthropic-api-key, openai-api-key (chatbot LLM providers)
 ├─ asaas-api-key (backend: outbound Asaas API), asaas-webhook-token (BFF: inbound webhook token)
+├─ stripe-secret-key (backend: outbound Stripe API), stripe-webhook-secret (BFF: inbound webhook signature)
 └─ cloudflare-api-token (production only)
 ```
 
@@ -1253,7 +1254,7 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 - **M28 decisions, Stripe (promoted 2026-12-28 from `docs/discovery/stripe-us/stripe-us.md`, the permanent rationale):** M28 is preparation, not a US launch. A US tenant pays a **hosted Stripe Invoice** (`collection_method = send_invoice`) each cycle, like the BR Asaas flow; saved-card automatic charging belongs to M29. The adapter creates **taxless USD invoices** (`automatic_tax` off, card only): M28-S01 observed that Stripe Tax is not supported for Ikaro's Brazilian account (`stripe_tax_inactive`, `docs/STRIPE_PROVIDER.md` § 1), so every US charge carries zero tax and US tax is a later decision (a US entity such as Atlas, or another tax source, plus the accountant's call). Everything ships to **staging in Stripe test mode** (`USD_STRIPE_TEST`), US signup included; production is a separate later story synchronised with M26-S39. The first story is a **probe**: it opened a Stripe test-mode account, observes, and wrote `docs/STRIPE_PROVIDER.md` (the same shape as `docs/ASAAS_PROVIDER.md`, M28-S01) before the contract suite or the adapter.
 - **Test environments never touch a live provider:** a `FakeBillingProvider` and one contract suite run on every PR, the provider sandboxes run weekly and in staging, and a live merchant profile key is refused outside production when it is looked up — `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock.
 - **Ikaro absorbs provider fees** in the list price.
-- Secrets (`ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, sandbox and live separately) live in Secret Manager — § 7 above. Today only the two Asaas secrets (`asaas-api-key`, `asaas-webhook-token`) are provisioned (`base_secret_ids` in `infra/terraform/modules/secrets/main.tf`); the Stripe secrets are added with M28.
+- Secrets (`ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, sandbox and live separately) live in Secret Manager — § 7 above. The four secrets (`asaas-api-key`, `asaas-webhook-token`, `stripe-secret-key`, `stripe-webhook-secret`) are provisioned in `base_secret_ids` (`infra/terraform/modules/secrets/main.tf`) and wired into both Cloud Run services (M28-S03). Production holds no value until M17-S37; a key of the other mode than `APP_ENV` stops the backend from starting.
 - The verified Asaas facts (documentation plus the M25-S01 sandbox run) and its launch gates: `docs/ASAAS_PROVIDER.md`; the verified Stripe facts, the test-mode observations and its launch gates: `docs/STRIPE_PROVIDER.md`; the account-opening checklist and the owner and accountant gates stay in `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md`; the decision's context: `docs/discovery/tenant-billing/tenant-billing.md` § 3.
 
 ---

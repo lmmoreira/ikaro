@@ -153,7 +153,7 @@ Carried from `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` § 2 (S
 - **A fresh tunnel needs a moment.** A new quick-tunnel hostname took about ten seconds to resolve: events created right after registering the endpoint never reached the listener within 25 seconds (Stripe retries later). Wait for cloudflared's `Registered tunnel connection` line before creating events.
 - **What test mode cannot do.** Tax with this account, a failing refund, redelivery, key expiry, account activation and fees (§ 4).
 - **Noise to expect.** `invoice.updated` fires on almost every step (25 of the first 72 deliveries); both `invoice.paid` and `invoice.payment_succeeded` arrive for one payment.
-- **Secrets.** Test and live keys are separate Secret Manager entries per environment (M28-S03); the key never enters the repository.
+- **Secrets.** Test and live keys are separate Secret Manager entries per environment (M28-S03); the key never enters the repository. Stripe serves test and live from one host, so the key's prefix is the only mode switch: the backend refuses to start with a `sk_live_` or `rk_live_` key outside production and with a `sk_test_` or `rk_test_` key in production (`assertProviderApiKeyAllowed`, `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration). The webhook endpoint is registered with the `STRIPE_API_VERSION` constant and the six acted-on events, and its signing secret goes straight into Secret Manager (`docs/RUNBOOKS.md` § Billing, **Provider keys**).
 
 ---
 

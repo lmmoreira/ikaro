@@ -142,4 +142,38 @@ describe('validateEnv()', () => {
       );
     });
   });
+
+  describe('STRIPE_WEBHOOK_SECRET (M28-S03)', () => {
+    it('is optional: unset resolves to undefined, so no environment needs it to boot', () => {
+      expect(validateEnv(valid).STRIPE_WEBHOOK_SECRET).toBeUndefined();
+    });
+
+    it('accepts a value', () => {
+      expect(
+        validateEnv({ ...valid, STRIPE_WEBHOOK_SECRET: 'stripe-webhook-secret' })
+          .STRIPE_WEBHOOK_SECRET,
+      ).toBe('stripe-webhook-secret');
+    });
+
+    it('rejects an empty string', () => {
+      expect(() => validateEnv({ ...valid, STRIPE_WEBHOOK_SECRET: '' })).toThrow(
+        'STRIPE_WEBHOOK_SECRET must not be empty when set',
+      );
+    });
+
+    it('stays optional in production: the inert empty container must not stop a deploy', () => {
+      const production = {
+        ...valid,
+        NODE_ENV: 'production',
+        APP_ENV: 'production',
+        BACKEND_AUTH_MODE: 'iam',
+      };
+      expect(validateEnv(production).STRIPE_WEBHOOK_SECRET).toBeUndefined();
+    });
+
+    it('does not carry the backend-only STRIPE_SECRET_KEY: the BFF never calls Stripe', () => {
+      const result = validateEnv({ ...valid, STRIPE_SECRET_KEY: 'stripe-test-key' });
+      expect(result).not.toHaveProperty('STRIPE_SECRET_KEY');
+    });
+  });
 });

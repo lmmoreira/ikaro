@@ -250,6 +250,10 @@ module "cloudrun_backend" {
     # `gcloud secrets versions add`, this apply's Cloud Run revision creation fails resolving
     # secret_key_ref (the previous revision keeps serving; a forced redeploy recovers).
     ASAAS_API_KEY = module.secrets.secret_ids["asaas-api-key"]
+    # M28-S03: the Stripe test key in staging. The accessor grant is applied and the staging
+    # value is populated, so the next revision resolves it. A live key here would stop the
+    # backend from booting: the key-mode rule in provider-config.guard.ts refuses it.
+    STRIPE_SECRET_KEY = module.secrets.secret_ids["stripe-secret-key"]
   }
 }
 
@@ -319,6 +323,10 @@ module "cloudrun_bff" {
     # M26-S01: verified by the BFF only (the backend never receives it); same Foundation-grant
     # sequencing caveat as ASAAS_API_KEY on cloudrun_backend above.
     ASAAS_WEBHOOK_TOKEN = module.secrets.secret_ids["asaas-webhook-token"]
+    # M28-S03: the signing secret of the staging Stripe webhook endpoint, verified by the BFF
+    # only (the backend never receives it). Same grant and value state as STRIPE_SECRET_KEY on
+    # cloudrun_backend above.
+    STRIPE_WEBHOOK_SECRET = module.secrets.secret_ids["stripe-webhook-secret"]
   }
 }
 
