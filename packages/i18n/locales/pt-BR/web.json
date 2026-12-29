@@ -3668,7 +3668,7 @@
           "SELF_DISCARD": "Você descartou este teste e os dados serão apagados automaticamente. Para voltar atrás antes disso, pague 1 mês para reativar a conta."
         },
         "suspendedOn": "Suspensa em {date}.",
-        "retention": "Seus dados são mantidos por pelo menos {days} dias; depois dessa data (a partir de {date}) podem ser apagados.",
+        "retention": "Seus dados são mantidos por pelo menos {days} dias; depois dessa data (a partir de {date}) podem ser apagados. Antes da exclusão automática, enviamos um aviso por e-mail.",
         "retentionDiscard": "Os dados serão apagados automaticamente a partir de {date}.",
         "canceling": "Cancelada — acesso até {date}",
         "cancelingBody": "Nenhum valor será reembolsado e nenhuma nova cobrança será gerada. Você pode reativar a assinatura até essa data, sem pagar nada. Depois dela a conta é suspensa, seus dados são mantidos por pelo menos 90 dias (180 se já houve pagamento) e reativar passa a custar 1 mês.",
@@ -3787,7 +3787,7 @@
           "immediateNeutral": "Não há valor a reembolsar: <strong>não há período pago em andamento</strong>. Os períodos anteriores, já pagos, não são reembolsados."
         },
         "data": {
-          "retention": "Seus dados são mantidos por pelo menos <strong>90 dias</strong> (<strong>180</strong> se já houve pagamento); depois disso <strong>podem ser apagados</strong>.",
+          "retention": "Seus dados são mantidos por pelo menos <strong>90 dias</strong> (<strong>180</strong> se já houve pagamento); depois disso <strong>podem ser apagados</strong>. Antes da exclusão automática, enviamos um aviso por e-mail.",
           "reactivate": "Você pode <strong>reativar</strong> pagando 1 mês, quando quiser antes disso."
         },
         "confirm": "Cancelar assinatura",
