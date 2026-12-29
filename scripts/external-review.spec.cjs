@@ -803,19 +803,21 @@ test('a PR review dispatch records the open round in the marker, a dry run and a
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'external-review-marker-'));
   const dry = run(['dispatch', '--kind', 'pr-review', '--id', '987', '--dry-run'], {
     PR_ROUND_MARKER_DIR: dir,
+    CLAUDE_CODE_SESSION_ID: 'session-a',
   });
   assert.equal(dry.code, 0);
-  assert.equal(fs.existsSync(path.join(dir, 'pr-round')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'session-a')), false);
 
   const sb = sandbox();
   const codex = sb.fake('codex', 'exit 0');
   const live = run(['dispatch', '--kind', 'pr-review', '--id', '987', '--wait'], {
     PR_ROUND_MARKER_DIR: dir,
+    CLAUDE_CODE_SESSION_ID: 'session-a',
     EXTERNAL_REVIEW_CODEX_BIN: codex,
     EXTERNAL_REVIEW_LOG_DIR: sb.logs,
   });
   assert.notEqual(live.code, 2, live.err);
-  assert.equal(fs.readFileSync(path.join(dir, 'pr-round'), 'utf8').trim(), '987');
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'session-a')), ['987']);
 
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 'external-review-marker-'));
   const draft = path.join(sb.dir, 'draft.md');
@@ -833,7 +835,47 @@ test('a PR review dispatch records the open round in the marker, a dry run and a
       path.join(sb.dir, 'out.md'),
       '--dry-run',
     ],
-    { PR_ROUND_MARKER_DIR: other },
+    { PR_ROUND_MARKER_DIR: other, CLAUDE_CODE_SESSION_ID: 'session-a' },
   );
-  assert.equal(fs.existsSync(path.join(other, 'pr-round')), false);
+  assert.deepEqual(fs.readdirSync(other), []);
+});
+
+// The Stop hook against a throwaway repository, with a fake `gh` that reports the given PR state.
+function stopHook(session, { state = 'OPEN' } = {}) {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-round-hook-'));
+  spawnSync('git', ['init', '-q', repo]);
+  fs.mkdirSync(path.join(repo, 'scripts'));
+  fs.writeFileSync(path.join(repo, 'scripts/pr-round-status.sh'), 'echo "status of $1"\n');
+  const bin = path.join(repo, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho ${state}\n`, { mode: 0o755 });
+  const marker = path.join(repo, '.git/pr-rounds/session-a/987');
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, '');
+  const result = spawnSync('bash', [path.resolve(__dirname, '../.claude/hooks/pr-round-open.sh')], {
+    encoding: 'utf8',
+    input: JSON.stringify({ session_id: session, cwd: repo }),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: repo, PATH: `${bin}:${process.env.PATH}` },
+  });
+  return { code: result.status, err: result.stderr, marker };
+}
+
+test('the Stop hook holds the session that owns the round, naming its marker', () => {
+  const held = stopHook('session-a');
+  assert.equal(held.code, 2);
+  assert.match(held.err, /status of 987/);
+  assert.match(held.err, /pr-rounds\/session-a\/987/);
+});
+
+test('the Stop hook never holds a session for the round of another', () => {
+  const other = stopHook('session-b');
+  assert.equal(other.code, 0);
+  assert.equal(other.err, '');
+  assert.equal(fs.existsSync(other.marker), true);
+});
+
+test('the Stop hook removes the marker of a merged PR', () => {
+  const merged = stopHook('session-a', { state: 'MERGED' });
+  assert.equal(merged.code, 0);
+  assert.equal(fs.existsSync(merged.marker), false);
 });
