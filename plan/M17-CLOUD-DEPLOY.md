@@ -1856,7 +1856,7 @@ When the trigger above is met, move the instance to Enterprise Plus and enable *
 
 ---
 
-### M17-S51 — LGPD data lifecycle: subject rights + tenant offboarding
+### M17-S51 — LGPD data lifecycle: subject rights
 
 **Agent:** `devops` + `backend-ts`
 **Complexity:** M
@@ -1869,13 +1869,13 @@ When the trigger above is met, move the instance to Enterprise Plus and enable *
 1. **Data inventory (one table):** **do not build a second inventory: reuse `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` (M27's per-context deletion map, the single data inventory) and add only what it lacks (Cloud Logging).** Personal data per context — customer rows (name, email, phone, `google_oauth_id`), booking contact fields, photos (vehicle images = personal data), loyalty history, notification logs (recipient emails), plus where each lives (Postgres tables, GCS paths, Cloud Logging). This table is the backbone of every other item.
 2. **Data-subject export runbook:** parameterized SQL per context (`WHERE tenant_id = X AND customer_id = Y`) + `gsutil ls/cp` for the customer's photos → a JSON/CSV bundle. Manual, operator-executed, target ≤ 15 days (LGPD art. 19 timeline noted).
 3. **Data-subject deletion runbook:** the multi-tenant subtlety documented explicitly — deletion is **per tenant-customer relationship** (same person may be a customer of other tenants; §2 invariant 5). Anonymization strategy for rows that must survive for tenant business records (completed bookings keep aggregates, contact fields nulled/hashed) vs hard-delete for the rest; photos deleted from GCS. A candidate "Customer requests data deletion" use case (a number is assigned when it is documented; UC-033 is the chatbot UC) is noted for future automation.
-4. **Tenant offboarding runbook:** contract-end sequence — hard delete of the tenant's rows across all contexts (order respecting FKs), GCS prefixes (`tenants/<id>/` and the bucket-root `tmp/<id>/`), custom hostname (S40) removal, Secret/log references check. M27 has shipped, so tenant offboarding is UC-147 (operator delete) or the 90/180-day UC-132 (`docs/RUNBOOKS.md` § Billing); custom hostname removal is not part of that pipeline. **No export bundle is offered** (M27 decision 4: the purge warning states the date and that paying reactivates); a candidate "Platform operator offboards tenant" use case is superseded by UC-147.
+4. **Tenant offboarding: no runbook (owner, 2026-12-29).** M27 shipped it: UC-141, UC-147 and UC-132 (`docs/RUNBOOKS.md` § Billing). Custom hostname (S40) removal is not part of that pipeline and belongs to the story that builds custom domains.
 5. **Backup interplay statement (goes into the privacy posture + tenant terms stub from S45):** deleted data persists in DB backups up to the 7-day retention (S13) and is purged automatically thereafter; backups are never selectively edited; restore procedures (S49) must re-apply any deletions executed since the backup point: after a restore, find the purged tenants in the `tenant_purge_completed` log, suspend each, wait 24 hours and run the ordinary delete again (`scripts/billing-operator.sh delete`, UC-147; `docs/RUNBOOKS.md` § Billing "Purge"); data-subject deletions keep their dated entries in the gitignored `docs/DATA_REQUESTS_LOG.md`. <!-- doc-link:example -->
 6. **Log caveat:** Cloud Logging retains request logs (emails may appear in structured fields) for the configured retention — verify S05's field set doesn't log raw emails outside hashed/necessary cases; fix call sites if found (root-cause rule).
 
 **Acceptance criteria:**
 - [ ] Data inventory table complete and cross-checked against the live schema (spot-check 3 contexts)
-- [ ] Data-subject export + deletion + tenant-offboarding runbooks executed once against a staging throwaway tenant (evidence recorded; the offboarding runbook has no export step)
+- [ ] Data-subject export + deletion runbooks executed once against a staging throwaway tenant (evidence recorded)
 - [ ] Multi-tenant deletion semantics documented (per-relationship, not per-person)
 - [ ] Backup/deletion interplay statement added to the S45 terms stub
 - [ ] The data-subject deletion candidate recorded as a future candidate, without a number until documented, in `.copilot/context.md` §6 "Missing UCs" (a doc-gated edit; `docs/USE_CASES.md` has no such section)
