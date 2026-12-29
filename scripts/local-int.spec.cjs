@@ -173,7 +173,7 @@ test('no command file or current doc asks for a removed script or a direct integ
     '.copilot/context.md',
   ];
   const stale =
-    /ci:(integration|full|local)\b|ci-local|test:integration(?![:\w])|jest [^`\n]*--selectProjects integration/;
+    /ci:(integration|full|local)\b|ci-local|pre-push-lock|test:integration(?![:\w])|jest [^`\n]*--selectProjects integration/;
   const hits = files.flatMap((file) =>
     read(file)
       .split('\n')
