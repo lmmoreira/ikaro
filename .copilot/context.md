@@ -460,6 +460,7 @@ Pinned Terraform skills live in `.claude/skills/`; refresh them by re-vendoring 
 | `/create-td <problem description>` | `.claude/commands/create-td.md` |
 | `/discovery-to-milestone <discovery-doc-path>` | `.claude/commands/discovery-to-milestone.md` |
 | `/docs-audit [UC\|M0X\|TDNN\|path\|changed]` | `.claude/commands/docs-audit.md` |
+| `/external-review` | `.claude/commands/external-review.md` |
 | `/implement-story M0X-SYY` | `.claude/commands/implement-story.md` |
 | `/mark-done <story-id>` | `.claude/commands/mark-done.md` |
 | `/pre-pr` | `.claude/commands/pre-pr.md` |
@@ -468,3 +469,4 @@ Pinned Terraform skills live in `.claude/skills/`; refresh them by re-vendoring 
 | `/prototype <screen \| journey>` | `.claude/commands/prototype.md` |
 | `/run-batch [M0X \| M0X-SYY/TDNN ...]` | `.claude/commands/run-batch.md` |
 | `/story-discovery M0X-SYY` | `.claude/commands/story-discovery.md` |
+| `/story-discovery-review` | `.claude/commands/story-discovery-review.md` |

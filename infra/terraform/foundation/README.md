@@ -1,9 +1,15 @@
 # Terraform foundation control plane
 
 This directory is the separately protected Terraform boundary for TD34. It
-will own project IAM, service-account IAM, enabled APIs, custom roles, and
-Terraform control identities. Normal `infra/terraform/envs/*` roots must not
-manage those security-boundary resources after the migration.
+owns project IAM, service-account IAM, resource IAM, enabled APIs, custom roles,
+Terraform control identities and the relay VM. Normal `infra/terraform/envs/*`
+roots must not manage those security-boundary resources.
+
+Three things to know before changing a file here:
+
+- A merged change applies nothing until someone dispatches `foundation-deploy.yml` with `apply=true` from `main` (§ Permanent foundation workflow).
+- Any commit that touches this directory, this README included, blocks the next `envs/*` apply until such a Foundation apply has succeeded in both environments (§ Verifying Foundation state).
+- A change to `infra/terraform/pubsub-catalog.json` alone changes what these roots grant and also needs an apply, though nothing checks it.
 
 ## State and identities
 
@@ -17,11 +23,11 @@ Each foundation root has a separate state prefix in `gs://ikaro-tfstate`:
 ## Relay database provisioning order (TD32)
 
 The relay VM is on-demand, but its Cloud SQL identity is persistent whenever a
-database instance is configured. In `envs/prod/terraform.tfvars`, keep
+database instance is configured. In `foundation/envs/prod/terraform.tfvars`, keep
 `create_relay_vm = false` unless an operator session is explicitly required.
 After the production Cloud SQL instance is created, add its non-secret
 `relay_db_instance_name` and `relay_db_instance_connection_name` values to the
-same file and apply Foundation first. The application migration that grants
+same file (their variables default to empty) and apply Foundation first. The application migration that grants
 the relay read-only schema privileges must run only after that Foundation apply
 has created `google_sql_user.relay`; otherwise the migration intentionally has
 no relay role to grant and its recorded run cannot be replayed automatically.
@@ -33,11 +39,12 @@ the database becomes available.
 
 The foundation deployer is keyless. Google permits WIF impersonation only for
 `lmmoreira/ikaro` on `refs/heads/main` with the matching protected GitHub
-Environment claim. The planner is repository-scoped and read-only so a PR can
-plan after its read permissions are introduced in TD34's ownership-transfer
-phase.
+Environment claim. The planner (`ikaro-tf-foundation-planner@`) is
+repository-scoped and read-only so a PR can plan.
 
 ### Phase-3 enablement
+
+*History of the first enablement. The current role sets are `foundation_deployer_project_roles` and `foundation_planner_project_roles` in `modules/control-plane/main.tf`, plus the custom-role grants in `envs/*/main.tf` (resource-IAM writer and relay VM operator for the deployer, relay VM reader for the planner). Today the deployer also holds `roles/iam.roleAdmin`, and the planner also `roles/iam.roleViewer`.*
 
 Before moving any existing IAM/API resource, the control plane grants the
 protected foundation deployer only project-IAM, service-account-IAM, and
@@ -49,6 +56,8 @@ Usage viewer access. Those roles are sufficient to refresh IAM bindings,
 foundation identities, and enabled APIs without mutation.
 
 ## One-time bootstrap
+
+**Historical: already done, and the `bootstrap=true` input no longer exists.** `foundation-deploy.yml`'s only input is `apply`. The rest of this section records how it was done; the GitHub Environment settings and the `TF_FOUNDATION_SA_*` secrets it names are still in use.
 
 `foundation-deploy.yml` has a manual `bootstrap=true` dispatch that runs only
 from `main`. It first produces a sanitized staging plan, then waits at the
@@ -123,6 +132,8 @@ Terraform module have now been removed; the foundation identities own these
 prefixes directly.
 
 ## Migration order
+
+*Historical: the TD34 migration is complete. The live negative-permission check is `infra-deploy.yml`'s `verify-normal-deployer-*` dispatch (`../README.md` § Pipeline triggers); there is no scheduled drift check for Foundation itself.*
 
 1. Bootstrap this control plane and verify foundation WIF.
 2. Adopt IAM/API resources into foundation state without recreating bindings.
