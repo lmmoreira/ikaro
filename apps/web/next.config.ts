@@ -19,6 +19,9 @@ const imageUrl = parseImageBaseUrl();
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Agent instructions live in .copilot/context.md; stop `next dev` from writing apps/web/AGENTS.md.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   images: {
     remotePatterns: [
       {
