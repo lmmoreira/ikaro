@@ -188,9 +188,10 @@ pnpm exec jest --selectProjects integration integration-gcs --listTests --findRe
 pnpm exec jest --selectProjects integration integration-gcs --listTests | grep -c '\.spec\.ts'   # not `wc -l`: it also counts jest's banner lines
 ```
 
-- **Under about 60% of the suite:** run the related specs, `pnpm local:int backend --findRelatedTests <files>` (it runs both Jest projects, each with its own Node options).
-- **About 60% or more** (a widely imported file: `src/shared/`, the test harness, a `*.module.ts` many test apps boot): run the specs the story's test plan names, `pnpm local:int backend <path> [<path>…]`, and leave the rest to CI.
-- **BFF:** `pnpm local:int bff --findRelatedTests <changed files under apps/bff, relative to it>`.
+- `local:int` is a script of the workspace root: from `apps/backend` call it as `pnpm -w local:int`. Its spec paths stay relative to the app.
+- **Under about 60% of the suite:** run the related specs, `pnpm -w local:int backend --findRelatedTests <files>` (it runs both Jest projects, each with its own Node options).
+- **About 60% or more** (a widely imported file: `src/shared/`, the test harness, a `*.module.ts` many test apps boot): run the specs the story's test plan names, `pnpm -w local:int backend <path> [<path>…]`, and leave the rest to CI.
+- **BFF:** `pnpm -w local:int bff --findRelatedTests <changed files under apps/bff, relative to it>`. Jest does not trace a change in `packages/*` to the BFF specs: for one, name the component specs of the features that import what changed, `pnpm -w local:int bff src/features/<name>`.
 - State in the PR body what ran and both counts (`related N of M, ran related | ran the test plan's specs`).
 
 Run each as its own command with `run_in_background: true` and wait for its completion notice: a foreground run that reaches the tool timeout is killed and takes its test containers with it, and the failures printed at the end (`terminating connection due to administrator command`, `the database system is shutting down`) are that teardown, not a test failure. Read the `Test Suites:` and `Tests:` lines of each log and `grep '^FAIL'` it. A SIGTERM from `earlyoom` is never a code failure and never a reason for `--no-verify`.

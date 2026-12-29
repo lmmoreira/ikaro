@@ -480,7 +480,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
       JSON.stringify({
         name: 'spec',
         private: true,
-        scripts: { job: `bash ${script} job bash ${dir}/job.sh ${dir}` },
+        scripts: { job: `bash "${script}" job bash "${dir}/job.sh" "${dir}"` },
       }),
     );
     const job = launch('pnpm', ['run', 'job'], { cwd: repo, detached: true });
@@ -512,6 +512,25 @@ test('a killed supervisor leaves the slot held while its command lives', async (
   await waitFor(() => !alive(command), 'the command to be gone');
   assert.ok(await slotIsFree(repo));
 });
+
+for (const [what, command] of [
+  ['a shell child', 'sleep 60 & echo $! > "$1/left"; exit 7'],
+  // Node closes the lock descriptor in its children, so the descriptor alone would free the slot.
+  [
+    'a Node child',
+    `exec node -e 'const c = require("child_process").spawn("sleep", ["60"], { stdio: "ignore" }); require("fs").writeFileSync(process.argv[1] + "/left", c.pid + "\\n"); c.unref(); process.exitCode = 7' "$1"`,
+  ],
+]) {
+  test(`${what} left behind is ended before the slot is released`, async () => {
+    const { repo } = makeRepo();
+    const dir = gate();
+    const result = await lock([BASH, '-c', command, '_', dir], { cwd: repo }).done;
+    assert.equal(result.code, 7, result.stderr);
+    assert.match(result.stderr, /'spec' left processes behind/);
+    await waitFor(() => !alive(pidIn(dir, 'left')), 'the leftover to be gone');
+    assert.ok(await slotIsFree(repo));
+  });
+}
 
 test('--status shows every slot, held or free', async () => {
   const { repo } = makeRepo();
@@ -656,7 +675,7 @@ test('hook: the real `pnpm ci:fast` chain nests inside the hook lock without wai
       name: 'spec',
       private: true,
       scripts: {
-        'ci:fast': `bash ${script} ci:fast pnpm ci:fast:run`,
+        'ci:fast': `bash "${script}" ci:fast pnpm ci:fast:run`,
         'ci:fast:run': 'echo heavy-ran',
       },
     }),

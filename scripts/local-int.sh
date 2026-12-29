@@ -29,7 +29,8 @@ run_backend() {
       [ "$status" -ne 0 ] || status=1
       continue
     fi
-    grep -q '\.spec\.ts$' <<<"$listed" || continue
+    # Not anchored at the end: with `--json` among the arguments the list is a JSON array.
+    grep -q '\.spec\.ts' <<<"$listed" || continue
     matched=true
     pnpm run "$script" "$@"
     code=$?

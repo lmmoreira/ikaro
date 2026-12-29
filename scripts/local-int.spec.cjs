@@ -22,7 +22,12 @@ if [ "$1 $2 $5" = "exec jest --listTests" ]; then
   project=\${4//-/_}
   fail="FAIL_LIST_$project"; list="LIST_$project"
   [ -z "\${!fail:-}" ] || exit 1
-  [ -z "\${!list:-}" ] || echo "/x/a.integration.spec.ts"
+  if [ -n "\${!list:-}" ]; then
+    case " $* " in
+      *" --json "*) echo '["/x/a.integration.spec.ts"]' ;;
+      *) echo "/x/a.integration.spec.ts" ;;
+    esac
+  fi
   exit 0
 fi
 case "$1 $2" in
@@ -93,6 +98,12 @@ test('--findRelatedTests and its files reach the listing and both runs, past a `
     'backend: exec jest --selectProjects integration-gcs --listTests --findRelatedTests src/a.ts',
     'backend: run test:integration:gcs --findRelatedTests src/a.ts',
   ]);
+});
+
+test('a reporting option that changes the listing format does not read as no match', () => {
+  const result = localInt(['backend', 'src/a', '--json'], { LIST_integration: '1' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.runs, ['backend: run test:integration:main src/a --json']);
 });
 
 test('no match in either backend project fails', () => {

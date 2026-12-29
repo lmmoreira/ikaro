@@ -19,14 +19,16 @@
 #     with none free it retries every second, so waiting is not first-come first-served.
 #   - This shell stays alive as the holder and records itself in the slot file. The command runs in its own
 #     process group. INT, TERM, HUP and the time limit end that group: TERM first, then KILL.
-#   - The command inherits descriptor 9, so the slot stays held until the last process that inherited it
-#     exits, and the kernel releases it then. No stale lock and no manual step.
+#   - The kernel releases the slot when its holders are gone, so there is no stale lock and no manual step.
+#     Descriptor 9 does not reach everything the command starts (Node closes it in its children), so this
+#     shell never releases a slot with processes left in the group: it ends them first.
 #   - A nested call (the holder is an ancestor) runs its command directly: no second slot, no second limit.
 #   - Because the command is not in the terminal's foreground group, it cannot read a terminal: its stdin
 #     is /dev/null when the caller's stdin is one.
 #
-# What it cannot contain: a process that leaves the group (`setsid`), and anything still running after this
-# shell is killed with SIGKILL, loses the time limit. Both keep the slot until they exit.
+# What it cannot contain: a process that leaves the group (`setsid`). And when this shell is killed with
+# SIGKILL, the time limit is lost and the slot stays held only while a process that still has descriptor 9
+# lives: the command itself does, a Node child of it does not.
 #
 # Exit status: the command's own; 124 on the time limit, 130/143 when signalled, 75 with NO_WAIT and no
 # free slot, 1 when it cannot lock (it never runs the command unlocked), 2 on a usage error.
@@ -227,4 +229,8 @@ if [ "$finished" = "$timer" ]; then
   exit 124
 fi
 kill -KILL -- "-$timer" 2>/dev/null
+if group_alive; then
+  echo "heavy-lock: '$label' left processes behind, ending them" >&2
+  end_group
+fi
 exit "$status"
