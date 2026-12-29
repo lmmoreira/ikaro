@@ -442,9 +442,20 @@ Where the strategy lives: `docs/TESTING_STRATEGY.md` § Concurrency Tests; the l
 - **Run an integration spec under `timeout`** when iterating (`timeout 240 npx jest <file> --selectProjects integration`, from `apps/backend`), so a hang costs seconds.
 - **A spec that builds its own TypeORM entity list** must include every entity the code under test now reads. `outbox-full-topology` returned 500 on approve until `FutureCommitmentExceptionEntity` was added, because approve began reading the booking's open worklist entries.
 
+## A test of a dialog's exit uses the real dialog and a held animation: a mocked sheet cannot see the defect
+
+jsdom runs no animation, so Radix unmounts a closing dialog at once and a spec passes whether or not the caller cut the exit (`docs/ENGINEERING_RULES_FRONTEND.md` § A dialog plays its exit only while its component stays rendered). A spec that mocks the sheets proves only that a closed replacement exists.
+
+**How:** render the real component (the real sheets), and hold the exit with `holdDialogExit()` and `finishDialogExit(element)` from `apps/web/shared/lib/dialog/dialog-exit.fixture.ts` (the first fakes the computed animation from the element's `data-state`, the second ends it). Open the dialog, take its element, re-render with the change that closes it (a cleared target, an empty list, a failed refresh, a switched view), then assert in this order: `screen.getByRole('dialog')` **is the same element** as before, it has `data-state="closed"`, and after `finishDialogExit` it is gone. Restore the fake in `finally`.
+- One case per return path of the component, not one for the main path (`BookingDecisionPanel.exit.spec.tsx` loops the empty and refresh-failed returns).
+- A dialog that stays mounted keeps its state: add failure, close, finish exit, reopen for another target, and assert the old error is gone (`schedule/RemoveDialogs.exit.spec.tsx`).
+- Before trusting the test, restore the old shape (the early `return sheets`, the missing `key`) and watch it fail.
+
+---
+
 ## An E2E assertion that a panel is closed checks the `inert` attribute — a closed sheet that only fades is still "visible" to Playwright
 
-**A panel that closes by fading and sets `inert` (the dashboard's `MoreSheet`) stays in the layout at zero opacity.** Playwright's `toBeHidden()` and `not.toBeVisible()` treat an element with `opacity: 0` as visible, so they fail on a panel that really is closed, and a `toBeVisible()` on it can pass while it is closed.
+**A panel that closes by fading and sets `inert` stays in the layout at zero opacity.** (The dashboard's `MoreSheet` was one until it became a `ui/dialog`; a dialog is absent from the page once its exit ends, so assert absence for it, and this rule still holds for any other fading panel.) Playwright's `toBeHidden()` and `not.toBeVisible()` treat an element with `opacity: 0` as visible, so they fail on a panel that really is closed, and a `toBeVisible()` on it can pass while it is closed.
 
 **Fix:** assert `await expect(panel).toHaveAttribute('inert', '')` for closed (and `not.toHaveAttribute('inert')` for open); assert what the user can reach (a link inside it, focus) rather than its paint. Found in TD75 Story 5, where the first MoreSheet step failed on `toBeHidden()` after the sheet had closed.
 
