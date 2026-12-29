@@ -294,6 +294,10 @@ module "cloudrun_backend" {
     # the activation runbook populates a version before M17-S37 flips it, and M26-S39 populates the
     # real value. Same Foundation-grant sequencing caveat as staging.
     ASAAS_API_KEY = module.secrets.secret_ids["asaas-api-key"]
+    # M28-S03: the live Stripe key. Inert while bootstrap_mode is true (secret_env_vars ignored);
+    # the production activation runbook (M17-S37) populates the live value, and once the flag is
+    # off the key-mode rule refuses anything that is not sk_live_ or rk_live_ at boot.
+    STRIPE_SECRET_KEY = module.secrets.secret_ids["stripe-secret-key"]
   }
 }
 
@@ -367,6 +371,9 @@ module "cloudrun_bff" {
     WEB_INTERNAL_KEY = module.secrets.secret_ids["web-internal-key"]
     # M26-S01: verified by the BFF only; inert while bootstrap_mode is true, populated by M26-S39.
     ASAAS_WEBHOOK_TOKEN = module.secrets.secret_ids["asaas-webhook-token"]
+    # M28-S03: verified by the BFF only; inert while bootstrap_mode is true, populated with the
+    # live endpoint's signing secret by the production activation runbook (M17-S37).
+    STRIPE_WEBHOOK_SECRET = module.secrets.secret_ids["stripe-webhook-secret"]
   }
 }
 

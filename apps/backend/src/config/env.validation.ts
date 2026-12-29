@@ -113,6 +113,15 @@ export const schema = z.object({
     .string()
     .min(1, { message: 'ASAAS_API_KEY must not be empty when set' })
     .optional(),
+  // The Stripe API key (M28-S03): the backend alone calls Stripe, so only this app reads it. Optional
+  // in every environment with no feature flag: unset means the Stripe adapter is simply not built,
+  // the state production keeps until the live key is populated. An empty string is rejected so a blank
+  // secret never reads as "configured"; whether a set key is a test or a live one is decided by the
+  // billing key-mode rule against APP_ENV (provider-config.guard.ts), not by this schema.
+  STRIPE_SECRET_KEY: z
+    .string()
+    .min(1, { message: 'STRIPE_SECRET_KEY must not be empty when set' })
+    .optional(),
   // Chatbot cost/abuse-prevention platform-wide backstops (M19-S05/S06) — deliberately env vars,
   // not tenants.settings fields (docs/USE_CASES.md UC-033): no tenant can opt
   // out, and all three can be changed via a Terraform var update + apply (a new Cloud Run

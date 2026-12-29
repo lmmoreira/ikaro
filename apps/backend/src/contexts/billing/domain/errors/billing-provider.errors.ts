@@ -37,6 +37,23 @@ export class MerchantProfileKeyNotAllowedError extends BillingDomainError {
   }
 }
 
+/**
+ * A provider API key whose mode does not match `APP_ENV` (a test key in production, a live key
+ * anywhere else) or whose shape is not a key at all. It carries the provider, what kind of key it
+ * looked like (`TEST`, `LIVE` or `UNRECOGNIZED`) and the environment, never any part of the key: the
+ * message reaches the logs of a revision that failed to start.
+ */
+export class ProviderApiKeyNotAllowedError extends BillingDomainError {
+  constructor(
+    readonly provider: string,
+    readonly keyKind: string,
+    readonly appEnv: string,
+  ) {
+    super(`${provider} API key of kind ${keyKind} is not allowed when APP_ENV=${appEnv}`);
+    this.name = 'ProviderApiKeyNotAllowedError';
+  }
+}
+
 export type ProviderRequestFailure =
   | 'UNAVAILABLE'
   | 'LINK_EXPIRED'
