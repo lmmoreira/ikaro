@@ -11,6 +11,7 @@ import {
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 
 interface BookingActionSheetShellProps {
+  readonly open: boolean;
   readonly title: ReactNode;
   readonly description?: ReactNode;
   readonly onClose: () => void;
@@ -27,10 +28,11 @@ interface BookingActionSheetShellProps {
 }
 
 // A booking molecule on the shared `ui/dialog`: a bottom sheet on mobile, a centred card from `sm`.
-// The caller mounts it only while the sheet is open, so it is always open here; Escape, a backdrop
-// click and the cancel button all end in `onClose`. Radix traps focus, restores it to the opener
+// The caller keeps it rendered and passes `open`, so Radix sees the close and plays the exit; Escape,
+// a backdrop click and the cancel button all end in `onClose`. Radix traps focus, restores it to the opener
 // and links the title and description to the dialog.
 export function BookingActionSheetShell({
+  open,
   title,
   description,
   onClose,
@@ -45,7 +47,7 @@ export function BookingActionSheetShell({
 }: BookingActionSheetShellProps): React.JSX.Element {
   return (
     <Dialog
-      open
+      open={open}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}

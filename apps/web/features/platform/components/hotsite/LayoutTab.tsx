@@ -36,6 +36,7 @@ import {
   hasNavigationReferences,
 } from '@/features/platform/hotsite/navigation-links';
 import { Button } from '@/shared/components/ui/button';
+import { useRetainedValue } from '@/shared/lib/dialog/use-retained-value';
 import { DragHandle } from '@/shared/components/ui/drag-handle';
 
 interface LayoutTabProps {
@@ -174,6 +175,8 @@ export function LayoutTab({ layout, onChange, onConfigure }: LayoutTabProps): Re
   // Turning off a section an enabled navigation links to would leave a dead link, which the
   // backend refuses on save, so the manager is asked first and the links go with it.
   const [pendingDisable, setPendingDisable] = useState<HotsiteModuleType | null>(null);
+  // The dialog names the section while it leaves, after `pendingDisable` has been cleared.
+  const namedDisable = useRetainedValue(pendingDisable);
 
   function handleToggle(type: HotsiteModuleType, enabled: boolean): void {
     if (!enabled && hasNavigationReferences(layout, type)) {
@@ -222,7 +225,7 @@ export function LayoutTab({ layout, onChange, onConfigure }: LayoutTabProps): Re
             <AlertDialogTitle>{t('navigationDependency.title')}</AlertDialogTitle>
             <AlertDialogDescription>
               {t('navigationDependency.description', {
-                section: pendingDisable ? t(`modules.${pendingDisable}`) : '',
+                section: namedDisable ? t(`modules.${namedDisable}`) : '',
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>

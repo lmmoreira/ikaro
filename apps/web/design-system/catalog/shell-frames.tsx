@@ -1,4 +1,5 @@
 import { Button } from '@/shared/components/ui/button';
+import { PageHeader } from '@/shared/components/ui/page-header';
 import { DashboardShell } from '@/shells/dashboard/components/DashboardShell';
 import { DashboardTopbarStatusProvider } from '@/shells/dashboard/components/topbar-status-context';
 import { CustomerShell } from '@/features/customer/components/CustomerShell';
@@ -14,14 +15,22 @@ import { BffStub, type BffRoutes } from './patterns/bff-stub';
 
 const USER_NAME = 'Camila Duarte';
 
+// `heading` draws the title as the page's own level-one heading (`PageHeader`), as a customer account
+// page does. The dashboard has none to draw: its topbar carries the page's `h1`.
 export function SamplePage({
   title = 'Conteúdo da página',
+  heading = false,
 }: {
   readonly title?: string;
+  readonly heading?: boolean;
 }): React.JSX.Element {
   return (
     <div className="rounded-xl border border-border bg-white p-4">
-      <p className="text-sm font-semibold text-gray-900">{title}</p>
+      {heading ? (
+        <PageHeader title={title} />
+      ) : (
+        <p className="text-sm font-semibold text-gray-900">{title}</p>
+      )}
       <p className="mt-1 text-sm text-muted-foreground">
         O conteúdo de cada tela entra aqui, dentro do espaço principal da estrutura.
       </p>
@@ -73,7 +82,7 @@ export function DashboardFrame({
 }
 
 export function CustomerFrame({
-  children = <SamplePage />,
+  children = <SamplePage heading />,
 }: {
   readonly children?: React.ReactNode;
 }): React.JSX.Element {

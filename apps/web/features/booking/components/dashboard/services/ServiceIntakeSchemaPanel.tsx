@@ -236,9 +236,7 @@ export function ServiceIntakeSchemaPanel({
         onSelectVersion={setPreviewVersion}
       />
 
-      {previewVersion && (
-        <IntakeVersionModal version={previewVersion} onClose={() => setPreviewVersion(null)} />
-      )}
+      <IntakeVersionModal version={previewVersion} onClose={() => setPreviewVersion(null)} />
     </div>
   );
 }

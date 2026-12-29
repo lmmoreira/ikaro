@@ -88,7 +88,9 @@ export function Topbar({ tenantName, userName, action }: TopbarProps): React.JSX
             <span className="truncate text-[0.9375rem] font-bold text-gray-900">{tenantName}</span>
           </div>
 
-          <h1 className="hidden text-[1.0625rem] font-bold text-gray-900 lg:block">
+          {/* Below `lg` the brand is what the bar shows; the page title stays for assistive technology
+              (`display: none` would drop the page's only level-one heading from the accessibility tree). */}
+          <h1 className="sr-only text-[1.0625rem] font-bold text-gray-900 lg:not-sr-only">
             {effectivePageTitle}
           </h1>
         </>
@@ -107,7 +109,7 @@ export function Topbar({ tenantName, userName, action }: TopbarProps): React.JSX
         </span>
 
         {/* Mobile: user avatar (initials) */}
-        <Avatar className="h-8 w-8 lg:hidden">
+        <Avatar data-testid="topbar-avatar" className="h-8 w-8 lg:hidden">
           <AvatarFallback className="bg-blue-600 text-xs font-bold text-white">
             {initials}
           </AvatarFallback>

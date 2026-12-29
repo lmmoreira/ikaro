@@ -25,12 +25,10 @@ export function NoShowSheet({
   contactName,
   onClose,
   onSubmit,
-}: NoShowSheetProps): React.JSX.Element | null {
+}: NoShowSheetProps): React.JSX.Element {
   const fieldId = useId();
   const t = useTranslations('dashboard.bookingDetail');
   const [reason, setReason] = useState('');
-
-  if (!open) return null;
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,6 +38,7 @@ export function NoShowSheet({
 
   return (
     <BookingActionSheetShell
+      open={open}
       title={t('noShowSheetTitle')}
       description={
         <>

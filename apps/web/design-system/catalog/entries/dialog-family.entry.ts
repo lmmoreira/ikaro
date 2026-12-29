@@ -15,6 +15,7 @@ export const entry: CatalogEntry = {
   variants: [
     'dialog',
     'sheet (`motion="sheet"`)',
+    'booking action sheet (`BookingActionSheetShell`, kept rendered and driven by `open`)',
     'alert-dialog',
     'DiscardChangesDialog',
     'UnsavedChangesDialog',
@@ -50,6 +51,7 @@ export const entry: CatalogEntry = {
   codePaths: [
     'apps/web/shared/components/ui/dialog.tsx',
     'apps/web/shared/components/ui/alert-dialog.tsx',
+    'apps/web/features/booking/components/dashboard/bookings/sheets/BookingActionSheetShell.tsx',
     'apps/web/shared/components/DiscardChangesDialog.tsx',
     'apps/web/shared/components/UnsavedChangesDialog.tsx',
     'apps/web/shells/dashboard/components/ShellNavigationGuardDialog.tsx',

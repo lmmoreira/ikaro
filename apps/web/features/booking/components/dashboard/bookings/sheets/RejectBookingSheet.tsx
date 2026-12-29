@@ -18,13 +18,11 @@ export function RejectBookingSheet({
   isSubmitting,
   onClose,
   onSubmit,
-}: RejectBookingSheetProps): React.JSX.Element | null {
+}: RejectBookingSheetProps): React.JSX.Element {
   const fieldId = useId();
   const t = useTranslations('dashboard.bookingDetail');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  if (!open) return null;
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,6 +43,7 @@ export function RejectBookingSheet({
 
   return (
     <BookingActionSheetShell
+      open={open}
       title={t('rejectSheetTitle')}
       description={t('rejectSheetDescription')}
       onClose={onClose}

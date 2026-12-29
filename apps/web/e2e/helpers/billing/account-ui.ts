@@ -75,7 +75,8 @@ export async function listRowOf(page: Page, tenantId: string): Promise<Locator |
   for (let visited = 0; visited < 40; visited += 1) {
     await expect(page.getByTestId('accounts-list')).toBeVisible({ timeout: 30_000 });
     if ((await row.count()) > 0) return row;
-    const next = page.locator('nav[aria-label]').locator('a, button').last();
+    // The pagination is the only labelled nav inside `main`: the sidebar and the bottom bar are named too.
+    const next = page.getByRole('main').locator('nav[aria-label]').locator('a, button').last();
     if ((await next.count()) === 0 || (await next.getAttribute('aria-disabled')) === 'true') {
       return null;
     }

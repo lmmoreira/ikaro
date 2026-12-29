@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Decorator, Meta, StoryObj } from '@storybook/nextjs-vite';
 import { DiscardChangesDialog } from '@/shared/components/DiscardChangesDialog';
+import { BookingActionSheetShell } from '@/features/booking/components/dashboard/bookings/sheets/BookingActionSheetShell';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import {
   AlertDialog,
@@ -115,6 +116,31 @@ export const DialogFromState: Story = {
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogBody />
         </Dialog>
+      </>
+    );
+  },
+};
+
+// The booking action sheets: the real shell, kept rendered with `open` driven by state, so the panel
+// slides out when it closes (a parent that unmounted it would cut the exit).
+export const BookingActionSheetFromState: Story = {
+  render: function Render() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <Button onClick={() => setOpen(true)}>Recusar solicitação</Button>
+        <BookingActionSheetShell
+          open={open}
+          title="Recusar solicitação"
+          description="O cliente é avisado da recusa."
+          onClose={() => setOpen(false)}
+          onSubmit={(event) => event.preventDefault()}
+          cancelLabel="Voltar"
+          submitLabel="Recusar"
+          error={null}
+        >
+          <p className="text-sm text-muted-foreground">Conteúdo do painel de ação.</p>
+        </BookingActionSheetShell>
       </>
     );
   },

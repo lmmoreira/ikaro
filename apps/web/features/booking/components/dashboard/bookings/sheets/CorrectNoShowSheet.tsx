@@ -33,12 +33,10 @@ export function CorrectNoShowSheet({
   services,
   onClose,
   onSubmit,
-}: CorrectNoShowSheetProps): React.JSX.Element | null {
+}: CorrectNoShowSheetProps): React.JSX.Element {
   const fieldId = useId();
   const t = useTranslations('dashboard.bookingDetail');
   const [reason, setReason] = useState('');
-
-  if (!open) return null;
 
   const isValid = isCorrectionReasonValid(reason);
 
@@ -51,6 +49,7 @@ export function CorrectNoShowSheet({
 
   return (
     <BookingActionSheetShell
+      open={open}
       title={t('correctSheetTitle')}
       description={
         points === null

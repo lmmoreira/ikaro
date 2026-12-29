@@ -31,15 +31,13 @@ export function ReassignSheet({
   error,
   onClose,
   onSubmit,
-}: ReassignSheetProps): React.JSX.Element | null {
+}: ReassignSheetProps): React.JSX.Element {
   const fieldId = useId();
   const t = useTranslations('dashboard.schedulingExceptionsPage');
   const commonT = useTranslations('common');
   const [choice, setChoice] = useState<string>(AUTO);
   const [reason, setReason] = useState('');
   const choices = useMemo(() => buildReassignChoices(items), [items]);
-
-  if (!open) return null;
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -57,6 +55,7 @@ export function ReassignSheet({
 
   return (
     <BookingActionSheetShell
+      open={open}
       title={t('reassignTitle', { count: items.length })}
       description={t('reassignDescription')}
       onClose={onClose}

@@ -8,6 +8,10 @@ import { STORIES, VIEWPORTS, openStory } from './catalog-helpers';
 // per-story checks (axe, tab order, focus indicator, target size, reflow) run for every shell story
 // too, in catalog.pw.ts.
 
+// What the stories' fixtures call the person signed in and the tenant (`shell-frames.tsx`, `harness.tsx`).
+const USER_NAME = 'Camila Duarte';
+const TENANT_NAME = 'Lava Rápido';
+
 const SHELL_STORIES = STORIES.filter((story) => story.title.startsWith('Shells/'));
 // The two shells that wrap a page and so have the page's own landmarks to check. The hotsite frame
 // and the two small pieces are shown around sample content, not as a page.
@@ -58,12 +62,10 @@ test.describe('a shell page has its landmarks, one heading outline and no page-l
           await page.evaluate(() =>
             document.querySelectorAll('.sb-wrapper').forEach((node) => node.remove()),
           );
-          // The page-level rules (one main, content inside landmarks, a level-one heading where the
-          // sample content has one) are the ones catalog.pw.ts switches off; a shell is the page, so
-          // they hold here. Colour contrast is checked once, by the generic check.
-          const result = await new AxeBuilder({ page })
-            .disableRules(['page-has-heading-one', 'color-contrast'])
-            .analyze();
+          // The page-level rules (one main, content inside landmarks, a level-one heading) are the ones
+          // catalog.pw.ts switches off; a shell is the page, so they hold here. Colour contrast is
+          // checked once, by the generic check.
+          const result = await new AxeBuilder({ page }).disableRules(['color-contrast']).analyze();
           expect(
             result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`),
           ).toEqual([]);
@@ -77,10 +79,15 @@ test.describe('a shell page has its landmarks, one heading outline and no page-l
 test.describe('the chrome appears at its breakpoint: mobile (390)', () => {
   test.use({ viewport: VIEWPORTS.mobile });
 
-  test('the dashboard has a bottom bar and no sidebar', async ({ page }) => {
+  test('the dashboard has a bottom bar, the topbar avatar and "Mais", and no sidebar or identity footer', async ({
+    page,
+  }) => {
     await openStory(page, 'shells-dashboard--manager');
     expect(await visible(page, 'aside')).toBe(false);
+    await expect(page.locator('aside').getByText(USER_NAME)).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Navegação rápida' })).toBeVisible();
+    await expect(page.getByTestId('topbar-avatar')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mais opções' })).toBeVisible();
   });
 
   test('a drill-down page has no bottom bar and a back arrow', async ({ page }) => {
@@ -111,11 +118,16 @@ test.describe('the chrome appears at its breakpoint: mobile (390)', () => {
 test.describe('the chrome appears at its breakpoint: desktop (1280)', () => {
   test.use({ viewport: VIEWPORTS.desktop });
 
-  test('the dashboard has a sidebar and no bottom bar', async ({ page }) => {
+  test('the dashboard has a sidebar with its identity footer, and no bottom bar, topbar avatar or "Mais"', async ({
+    page,
+  }) => {
     await openStory(page, 'shells-dashboard--manager');
     await expect(page.locator('aside')).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Navegação rápida' })).toBeHidden();
+    await expect(page.locator('aside').getByText(USER_NAME)).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Navegação rápida' })).toBeHidden();
+    await expect(page.getByTestId('topbar-avatar')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Mais opções' })).toBeHidden();
   });
 
   test('the floating create button is hidden', async ({ page }) => {
@@ -123,12 +135,26 @@ test.describe('the chrome appears at its breakpoint: desktop (1280)', () => {
     await expect(page.getByRole('link', { name: 'Novo recurso' })).toBeHidden();
   });
 
-  test('the customer account has tabs and no bottom bar', async ({ page }) => {
+  test('the customer account has tabs and its brand, and no bottom bar', async ({ page }) => {
     await openStory(page, 'shells-customer-account--home');
     await expect(page.getByRole('navigation', { name: 'customer-tabs' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'customer-bottom-nav' })).toBeHidden();
+    await expect(page.locator('header').getByText(TENANT_NAME, { exact: true })).toBeVisible();
   });
 });
+
+for (const viewport of ['mobile', 'desktop'] as const) {
+  test.describe(`the week navigation at ${viewport}`, () => {
+    test.use({ viewport: VIEWPORTS[viewport] });
+
+    test('shows its month row', async ({ page }) => {
+      await openStory(page, 'shells-dashboard--with-week-nav');
+      const label = page.getByTestId('week-nav-label');
+      await expect(label).toBeVisible();
+      await expect(label).toHaveText(/\S/);
+    });
+  });
+}
 
 const SKIP_STORIES = ['shells-dashboard--manager', 'shells-customer-account--home'];
 
@@ -234,16 +260,63 @@ test.describe('the "Mais" sheet is a modal dialog', () => {
   });
 });
 
-test.describe('the "Mais" sheet animates, and not under reduced motion', () => {
-  test.use({ viewport: VIEWPORTS.mobile });
+// What the panel's computed animation is right after a close, while it is still leaving. The node is
+// taken before the close and read one frame later: Radix keeps it mounted for the animation.
+async function animationAfter(
+  page: Page,
+  panel: Locator,
+  close: () => Promise<void>,
+): Promise<string> {
+  const handle = await panel.elementHandle();
+  await close();
+  return page.evaluate(async (node) => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return node ? getComputedStyle(node as Element).animationName : 'detached';
+  }, handle);
+}
 
-  test('it slides in, and under reduced motion it does not animate', async ({ page }) => {
-    await openStory(page, 'shells-dashboard--manager');
-    await page.getByRole('button', { name: 'Mais opções' }).click();
-    const name = () =>
-      page.getByTestId('more-sheet-panel').evaluate((node) => getComputedStyle(node).animationName);
-    expect(await name()).toBe('sheet-in');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    expect(await name()).toBe('none');
+const SHEETS = [
+  {
+    name: 'the "Mais" sheet',
+    story: 'shells-dashboard--manager',
+    open: async (page: Page) => page.getByRole('button', { name: 'Mais opções' }).click(),
+    panel: (page: Page) => page.getByTestId('more-sheet-panel'),
+  },
+  {
+    name: 'a booking action sheet',
+    story: 'components-dialog-family--booking-action-sheet-from-state',
+    open: async (page: Page) => page.getByRole('button', { name: 'Recusar solicitação' }).click(),
+    panel: (page: Page) => page.getByRole('dialog', { name: 'Recusar solicitação' }),
+  },
+] as const;
+
+for (const sheet of SHEETS) {
+  test.describe(`${sheet.name} animates in and out, and not under reduced motion`, () => {
+    test.use({ viewport: VIEWPORTS.mobile });
+
+    test('it slides in, slides out when closed, and is then gone', async ({ page }) => {
+      await openStory(page, sheet.story);
+      await sheet.open(page);
+      const panel = sheet.panel(page);
+      await expect(panel).toBeVisible();
+      expect(await panel.evaluate((node) => getComputedStyle(node).animationName)).toBe('sheet-in');
+      expect(await animationAfter(page, panel, () => page.keyboard.press('Escape'))).toBe(
+        'sheet-out',
+      );
+      await expect(panel).toHaveCount(0);
+    });
+
+    test('under reduced motion it neither slides in nor out, and closes at once', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openStory(page, sheet.story);
+      await sheet.open(page);
+      const panel = sheet.panel(page);
+      await expect(panel).toBeVisible();
+      expect(await panel.evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0, { timeout: 500 });
+    });
   });
-});
+}

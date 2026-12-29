@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { WeekNav } from '@/shells/dashboard/components/WeekNav';
+import { useOpenGeneration } from '@/shared/lib/dialog/use-open-generation';
 import { resolveErrorMessageFromApiError } from '@/shared/lib/i18n/resolve-error-message';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import { toLocalDate } from '@/features/booking/schedule/schedule-timeline';
@@ -69,6 +70,10 @@ export function SchedulePage(props: SchedulePageProps): React.JSX.Element {
   const t = useTranslations('dashboard.schedule');
   const locale = useResolvedLocale();
   const queryClient = useQueryClient();
+  // A form sheet gets fresh state for each opening; the key changes on opening, never on closing, so
+  // the sheet is not swapped for a closed copy while it is still leaving.
+  const closureGeneration = useOpenGeneration(ui.closureSheetOpen);
+  const openingGeneration = useOpenGeneration(ui.openingSheetOpen);
 
   const isWeekView = scheduleViewMode === 'week';
   // Bounded multi-resource columns (M22-S06) — MANAGER-only, driven entirely by the same
@@ -193,7 +198,7 @@ export function SchedulePage(props: SchedulePageProps): React.JSX.Element {
       </FloatingFilterDock>
 
       <ClosureFormSheet
-        key={`closure-${ui.closureSheetOpen}-${ui.selectedDateKey}`}
+        key={`closure-${closureGeneration}-${ui.selectedDateKey}`}
         open={ui.closureSheetOpen}
         initialDate={ui.selectedDateKey}
         todayKey={todayKey}
@@ -204,7 +209,7 @@ export function SchedulePage(props: SchedulePageProps): React.JSX.Element {
       />
 
       <OpeningFormSheet
-        key={`opening-${ui.openingSheetOpen}-${ui.selectedDateKey}`}
+        key={`opening-${openingGeneration}-${ui.selectedDateKey}`}
         open={ui.openingSheetOpen}
         initialDate={ui.selectedDateKey}
         todayKey={todayKey}

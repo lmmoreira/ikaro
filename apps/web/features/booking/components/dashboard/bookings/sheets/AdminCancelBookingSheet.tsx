@@ -18,14 +18,12 @@ export function AdminCancelBookingSheet({
   isSubmitting,
   onClose,
   onSubmit,
-}: AdminCancelBookingSheetProps): React.JSX.Element | null {
+}: AdminCancelBookingSheetProps): React.JSX.Element {
   const fieldId = useId();
   const t = useTranslations('dashboard.bookingDetail');
   const commonT = useTranslations('common');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  if (!open) return null;
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,6 +39,7 @@ export function AdminCancelBookingSheet({
 
   return (
     <BookingActionSheetShell
+      open={open}
       title={t('cancelSheetTitle')}
       description={t('cancelSheetDescription')}
       onClose={onClose}

@@ -21,7 +21,7 @@ export const Bookings: Story = {
   parameters: { nextjs: { navigation: { pathname: '/lava-rapido/my-account/bookings' } } },
   render: () => (
     <CustomerFrame>
-      <SamplePage title="Meus agendamentos" />
+      <SamplePage title="Meus agendamentos" heading />
     </CustomerFrame>
   ),
 };
@@ -30,7 +30,7 @@ export const Loyalty: Story = {
   parameters: { nextjs: { navigation: { pathname: '/lava-rapido/my-account/loyalty' } } },
   render: () => (
     <CustomerFrame>
-      <SamplePage title="Fidelidade" />
+      <SamplePage title="Fidelidade" heading />
     </CustomerFrame>
   ),
 };
@@ -42,7 +42,7 @@ export const DrillDown: Story = {
   },
   render: () => (
     <CustomerFrame>
-      <SamplePage title="Detalhe do agendamento" />
+      <SamplePage title="Detalhe do agendamento" heading />
     </CustomerFrame>
   ),
 };

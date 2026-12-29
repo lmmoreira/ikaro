@@ -113,6 +113,7 @@
     "dialog-family/sheet-open.html",
     "dialog-family/dialog-from-trigger.html",
     "dialog-family/dialog-from-state.html",
+    "dialog-family/booking-action-sheet-from-state.html",
     "dialog-family/alert-dialog-open.html",
     "dialog-family/alert-dialog-from-trigger.html",
     "dialog-family/discard-changes.html",

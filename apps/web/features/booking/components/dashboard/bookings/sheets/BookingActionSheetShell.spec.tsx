@@ -12,6 +12,7 @@ function renderShell(props: ShellProps = {}) {
   const onClose = props.onClose ?? vi.fn();
   render(
     <BookingActionSheetShell
+      open
       title="Title"
       description="Description"
       onClose={onClose}
@@ -105,7 +106,7 @@ describe('BookingActionSheetShell', () => {
     expect(contentRef).toHaveBeenCalledWith(screen.getByRole('dialog', { name: 'Title' }));
   });
 
-  it('moves focus into the sheet and returns it to the opener when the sheet unmounts', async () => {
+  it('moves focus into the sheet and returns it to the opener when the sheet closes', async () => {
     const user = userEvent.setup();
     function Opener() {
       const [open, setOpen] = useState(false);
@@ -114,19 +115,18 @@ describe('BookingActionSheetShell', () => {
           <button type="button" onClick={() => setOpen(true)}>
             Open
           </button>
-          {open ? (
-            <BookingActionSheetShell
-              title="Title"
-              description="Description"
-              onClose={() => setOpen(false)}
-              onSubmit={(event) => event.preventDefault()}
-              cancelLabel="Cancel"
-              submitLabel="Submit"
-              error={null}
-            >
-              <input aria-label="field" />
-            </BookingActionSheetShell>
-          ) : null}
+          <BookingActionSheetShell
+            open={open}
+            title="Title"
+            description="Description"
+            onClose={() => setOpen(false)}
+            onSubmit={(event) => event.preventDefault()}
+            cancelLabel="Cancel"
+            submitLabel="Submit"
+            error={null}
+          >
+            <input aria-label="field" />
+          </BookingActionSheetShell>
         </>
       );
     }
@@ -164,5 +164,44 @@ describe('BookingActionSheetShell', () => {
     renderShell();
 
     expect(await axe(screen.getByRole('dialog'))).toHaveNoViolations();
+  });
+
+  it('renders nothing while closed, so the caller keeps it rendered and Radix plays the exit', () => {
+    renderShell({ open: false });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens and closes with its `open` prop, in place and without being remounted', async () => {
+    function Controlled() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen((value) => !value)}>
+            Toggle
+          </button>
+          <BookingActionSheetShell
+            open={open}
+            title="Title"
+            onClose={() => setOpen(false)}
+            onSubmit={(event) => event.preventDefault()}
+            cancelLabel="Cancel"
+            submitLabel="Submit"
+            error={null}
+          >
+            <input aria-label="field" />
+          </BookingActionSheetShell>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Controlled />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Toggle' }));
+    expect(await screen.findByRole('dialog', { name: 'Title' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

@@ -22,12 +22,10 @@ export function CancelSheet({
   error,
   onClose,
   onSubmit,
-}: CancelSheetProps): React.JSX.Element | null {
+}: CancelSheetProps): React.JSX.Element {
   const fieldId = useId();
   const t = useTranslations('dashboard.schedulingExceptionsPage');
   const [reason, setReason] = useState('');
-
-  if (!open) return null;
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -36,6 +34,7 @@ export function CancelSheet({
 
   return (
     <BookingActionSheetShell
+      open={open}
       title={t('cancelTitle', { count })}
       description={t('cancelDescription')}
       onClose={onClose}

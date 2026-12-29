@@ -46,6 +46,7 @@ vi.mock('@/features/booking/hooks/useResources', () => resourcesHooks);
 
 vi.mock('@/features/booking/components/dashboard/bookings/sheets/BookingActionSheetShell', () => ({
   BookingActionSheetShell: ({
+    open,
     children,
     onClose,
     onSubmit,
@@ -55,6 +56,7 @@ vi.mock('@/features/booking/components/dashboard/bookings/sheets/BookingActionSh
     description,
     error,
   }: {
+    readonly open: boolean;
     readonly children: React.ReactNode;
     readonly onClose: () => void;
     readonly onSubmit: (event: React.FormEvent<HTMLFormElement>) => void | Promise<void>;
@@ -63,18 +65,20 @@ vi.mock('@/features/booking/components/dashboard/bookings/sheets/BookingActionSh
     readonly title: React.ReactNode;
     readonly description: React.ReactNode;
     readonly error: string | null;
-  }) => (
-    <form onSubmit={onSubmit}>
-      <h2>{title}</h2>
-      <p>{description}</p>
-      {children}
-      {error ? <p>{error}</p> : null}
-      <button type="button" onClick={onClose}>
-        {cancelLabel}
-      </button>
-      <button type="submit">{submitLabel}</button>
-    </form>
-  ),
+  }) =>
+    // The real shell renders nothing while it is closed.
+    open ? (
+      <form onSubmit={onSubmit}>
+        <h2>{title}</h2>
+        <p>{description}</p>
+        {children}
+        {error ? <p>{error}</p> : null}
+        <button type="button" onClick={onClose}>
+          {cancelLabel}
+        </button>
+        <button type="submit">{submitLabel}</button>
+      </form>
+    ) : null,
 }));
 
 function getHiddenSelects(container: HTMLElement): HTMLSelectElement[] {
