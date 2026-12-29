@@ -58,6 +58,14 @@ locals {
     # accessor grants follow in a Foundation-only PR (playbook: accept-deploy-risk row, 2 PRs).
     "asaas-api-key",
     "asaas-webhook-token",
+    # M28-S03: Stripe (US payment provider) credentials. stripe-secret-key is the backend's API
+    # key (a test key in staging, the live key in prod); stripe-webhook-secret is the signing
+    # secret of the webhook endpoint, verified by the BFF only. Both consumers degrade safely
+    # when unset (no feature flag). PR1 of 3, the playbook's safe row: container only here; the
+    # accessor grants follow in a Foundation-only PR, then the populate step, then the
+    # secret_env_vars wiring together with the env schema entries.
+    "stripe-secret-key",
+    "stripe-webhook-secret",
   ]
 
   # cloudflare-api-token is prod-only (edge module, S22/S23 — DNS:Edit scope).
