@@ -147,6 +147,36 @@ describe('checkDialogStaysRendered', () => {
     ]);
   });
 
+  it('does not flag a dialog whose open or key also reads state the mount condition does not', () => {
+    const result = scan(`
+      export function Demo({ item, selectedId, ready, isOpen, nav }: Props) {
+        return (
+          <>
+            <EditDialog key={item.id} open={selectedId === item.id} />
+            {ready && <EditSheet open={ready && isOpen} />}
+            {Boolean(nav.hasSheet) && <MoreSheet open={Boolean(nav.sheetOpen)} />}
+          </>
+        );
+      }
+    `);
+    expectScannedTargets(result, 3);
+    expect(result.findings).toEqual([]);
+  });
+
+  it('flags a condition and a key that go through a call such as Boolean() or String()', () => {
+    const result = scan(`
+      export function Demo({ target, shown }: Props) {
+        return (
+          <>
+            {Boolean(target) && <RemoveDialog open={!!target} />}
+            <ReasonSheet key={String(shown)} open={Boolean(shown)} />
+          </>
+        );
+      }
+    `);
+    expect(result.findings).toHaveLength(2);
+  });
+
   it('does not flag the retained-value pattern, whose condition is not the open state', () => {
     const result = scan(`
       export function Demo({ sheet }: { sheet: { kind: string } | null }) {

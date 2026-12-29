@@ -122,7 +122,7 @@ function mountProblem(element: JsxOpeningLikeElement): string | undefined {
 }
 
 // The dialog's `open` is the thing the condition already decides when it is a bare `open`, a literal
-// `true`, or built from a value the condition reads: the same access path or one beneath it
+// `true`, or built only from values the condition reads: the same access path or one beneath it
 // (`{sheet && <Sheet open={sheet.kind === 'x'} />}`). A different property of the same object
 // (`{nav.hasSheet && <MoreSheet open={nav.sheetOpen} />}`, a capability gate that does not change while
 // the dialog is up) is a different shape and not flagged.
@@ -147,7 +147,14 @@ function openValue(element: JsxOpeningLikeElement): OpenValue {
 
 function openFollowsCondition(open: OpenValue, condition: Node): boolean {
   if (open.alwaysOn) return true;
-  return pathsRelated(open.paths, accessPaths(condition));
+  return dependsOnlyOn(open.paths, accessPaths(condition));
+}
+
+// `open` is decided by the condition only when every value it reads is one the condition reads: with
+// another input (`open={selectedId === item.id}` under `item &&`, `open={ready && isOpen}` under
+// `ready &&`) the dialog can close while the mount condition stays true, which is a valid dialog.
+function dependsOnlyOn(values: AccessPath[], inputs: AccessPath[]): boolean {
+  return values.length > 0 && values.every((value) => pathsRelated([value], inputs));
 }
 
 // Two values are the same state when one path is the other or sits beneath it: `sheet` and
@@ -169,16 +176,20 @@ function accessPaths(node: Node | undefined): AccessPath[] {
   const paths: AccessPath[] = [];
   for (const candidate of candidates) {
     const parent = candidate.getParent();
+    const isCallee = Node.isCallExpression(parent) && parent.getExpression() === candidate;
     if (Node.isPropertyAccessExpression(candidate)) {
       const continues =
         Node.isPropertyAccessExpression(parent) && parent.getExpression() === candidate;
-      if (!continues) paths.push(candidate.getText().replace(/\?\./g, '.').split('.'));
+      const segments = candidate.getText().replace(/\?\./g, '.').split('.');
+      // `x.items.filter(...)` reads `x.items`: the method name is not a value.
+      if (!continues) paths.push(isCallee ? segments.slice(0, -1) : segments);
     } else if (Node.isIdentifier(candidate)) {
       const isMember =
         Node.isPropertyAccessExpression(parent) && parent.getNameNode() === candidate;
       const isRoot =
         Node.isPropertyAccessExpression(parent) && parent.getExpression() === candidate;
-      if (!isMember && !isRoot) paths.push([candidate.getText()]);
+      // `Boolean(x)` and `String(x)` read `x`, not a value called `Boolean`.
+      if (!isMember && !isRoot && !isCallee) paths.push([candidate.getText()]);
     }
   }
   return paths;
@@ -197,9 +208,10 @@ function keyProblem(element: JsxOpeningLikeElement): string | undefined {
   if (!key || !Node.isJsxAttribute(key)) return undefined;
   const keyPaths = accessPaths(key.getInitializer());
   const open = openValue(element);
-  const followsOpen =
-    (!open.alwaysOn && pathsRelated(open.paths, keyPaths)) || mentionsOpen(keyPaths);
-  return followsOpen
+  // The key changes with the value that closes the dialog when both are built from the same values.
+  const sameValues =
+    !open.alwaysOn && dependsOnlyOn(keyPaths, open.paths) && dependsOnlyOn(open.paths, keyPaths);
+  return sameValues || mentionsOpen(keyPaths)
     ? `The \`key\` of <${element.getTagNameNode().getText()}> is built from the value that opens it, so closing swaps in a new instance and cuts the exit; key it with the count of openings (\`useOpenGeneration\`) instead.`
     : undefined;
 }
