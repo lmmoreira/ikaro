@@ -138,6 +138,9 @@ describe('the component catalog', () => {
       expect(container.ownerDocument.body.textContent?.trim().length).toBeGreaterThan(0);
       expect(await axe(container.ownerDocument.body)).toHaveNoViolations();
     },
+    // An axe pass over a whole page story is real work whose cost follows the runner: a shared CI
+    // runner running the full suite needed more than the suite-wide 10 s for a few pattern stories.
+    30_000,
   );
 
   it('has stories for the eight foundation entries, none with a generated folder', () => {
