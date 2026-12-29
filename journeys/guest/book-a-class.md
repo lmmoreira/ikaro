@@ -3,7 +3,9 @@
 **Actor(s):** GUEST  
 **Goal:** Anonymous visitor browses a tenant's class agenda, verifies email, and requests a trial/drop-in seat without creating an account  
 **UCs covered:** UC-085 (browse), UC-090 (waitlist boundary), UC-097 (email verification + request), UC-088 (verified guest books multiple named units in one action — a state within `02-class-access.html`'s existing verification flow, not a separate screen)  
-**Status:** Draft — M24, Multi-Vertical Scheduling, Cluster 4 (Classes/Sessions). Stories: `M24-S19` (frontend), `M24-S20` (class entry point).
+<!-- journey:status:start -->
+**Status:** Draft — M24 Cluster 4. Stories: M24-S19, M24-S20
+<!-- journey:status:end -->
 
 > Promoted from `docs/discovery/multivertical-booking/multivertical-booking_USECASES.md` (CAND-21, 24 A3, 33) via `/discovery-to-milestone`. Parallel to `guest/book-a-service.md` (appointment booking) — this is the SESSION-family equivalent for an anonymous visitor. See `docs/DOMAIN_MODEL.md` § `ClassSessionBooking`.
 

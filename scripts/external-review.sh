@@ -287,7 +287,7 @@ cmd_dispatch() {
     local common marker_dir
     common="$(git rev-parse --git-common-dir 2>/dev/null || true)"
     marker_dir="${PR_ROUND_MARKER_DIR:-${common:+${common}/pr-rounds}}"
-    if [ -n "$marker_dir" ]; then mkdir -p "${marker_dir}/${session}" && : > "${marker_dir}/${session}/${id}"; fi
+    if [ -n "$marker_dir" ]; then mkdir -p "${marker_dir}/${session}" && : > "${marker_dir}/${session}/${id}" && rm -f "${marker_dir}/${session}/${id}.blocks"; fi
   fi
 
   # Codex first, always. Claude is chosen explicitly by a caller that is running the fallback.

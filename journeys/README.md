@@ -740,7 +740,7 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 
 ## Index
 
-A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its two tables and its prototype `index.html` generated: edit the manifest, then run `pnpm --filter @ikaro/architecture-check journey-manifest`. Between `journey:…:start` and `:end` markers, and in a hub that says it is generated, a hand edit is overwritten.
+A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its Status line, its two tables and its prototype `index.html` generated: edit the manifest, then run `pnpm --filter @ikaro/architecture-check journey-manifest`. Between `journey:…:start` and `:end` markers, and in a hub that says it is generated, a hand edit is overwritten.
 
 | Journey | Folder | Prototype | Status |
 |---|---|---|---|

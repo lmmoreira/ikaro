@@ -43,6 +43,19 @@ describe('runJourneyManifest', () => {
     expect(run(root)).toEqual({ code: 0, out: '', err: '' });
   });
 
+  it('rewrites the journey Status line when the lifecycle changes', () => {
+    const root = repo(tree(manifest({ lifecycle: 'exploration' })));
+    run(root);
+    expect(read(root, 'journeys/manager/team.md')).toContain('**Status:** Draft. Stories: M13-S43');
+    writeFileSync(
+      join(root, 'journeys/manager/team.manifest.json'),
+      JSON.stringify(manifest({ lifecycle: 'approved' })),
+    );
+    expect(run(root, '--check').err).toContain('out of date: journeys/manager/team.md');
+    run(root);
+    expect(read(root, 'journeys/manager/team.md')).toContain('**Status:** Approved.');
+  });
+
   it('under --check names the stale files, exits 1 and writes nothing', () => {
     const root = repo(tree());
     const result = run(root, '--check');

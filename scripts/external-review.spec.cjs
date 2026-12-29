@@ -808,6 +808,10 @@ test('a PR review dispatch records the open round in the marker, a dry run and a
   assert.equal(dry.code, 0);
   assert.equal(fs.existsSync(path.join(dir, 'session-a')), false);
 
+  // A counter left by an earlier round of the same PR must not shorten this one.
+  fs.mkdirSync(path.join(dir, 'session-a'));
+  fs.writeFileSync(path.join(dir, 'session-a/987.blocks'), '40');
+
   const sb = sandbox();
   const codex = sb.fake('codex', 'exit 0');
   const live = run(['dispatch', '--kind', 'pr-review', '--id', '987', '--wait'], {

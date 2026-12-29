@@ -10,6 +10,7 @@ import {
   renderHub,
   renderPagesTable,
   renderPrototypeTable,
+  renderStatusLine,
   replaceIndexRow,
   replaceRegion,
 } from './journey-manifest-render';
@@ -73,7 +74,8 @@ function journeyOutputs(
   reader: ManifestReader,
 ): [string, string][] {
   const doc = `journeys/${manifest.id}.md`;
-  const withPages = replaceRegion(reader.read(doc), 'pages', renderPagesTable(manifest));
+  const withStatus = replaceRegion(reader.read(doc), 'status', renderStatusLine(manifest));
+  const withPages = replaceRegion(withStatus, 'pages', renderPagesTable(manifest));
   const tables = replaceRegion(withPages, 'prototype', renderPrototypeTable(manifest));
   if (manifest.lifecycle === 'retired') return [[doc, tables]];
   return [

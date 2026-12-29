@@ -64,6 +64,9 @@ export function manifest(overrides: Partial<JourneyManifest> = {}): JourneyManif
 
 export const DOC = [
   '# Team',
+  '<!-- journey:status:start -->',
+  '**Status:** Old',
+  '<!-- journey:status:end -->',
   '<!-- journey:pages:start -->',
   'old pages',
   '<!-- journey:pages:end -->',

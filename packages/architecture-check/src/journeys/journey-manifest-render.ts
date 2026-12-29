@@ -177,6 +177,13 @@ export function renderIndexRow(manifest: JourneyManifest): string {
   return `| ${cells.map(cell).join(' | ')} |`;
 }
 
+// The journey doc's own Status line, so the lifecycle is written only in the manifest.
+export function renderStatusLine(manifest: JourneyManifest): string {
+  const note = manifest.indexNote ? ` — ${manifest.indexNote}` : '';
+  const stories = manifest.stories.length ? `. Stories: ${manifest.stories.join(', ')}` : '';
+  return `**Status:** ${INDEX_STATUS[manifest.lifecycle]}${note}${stories}`;
+}
+
 // An HTML comment inside a markdown table ends the table, so the README rows carry no markers: a row
 // is found by its journey cell. A retired journey loses its row.
 export function replaceIndexRow(readme: string, manifest: JourneyManifest): string {
