@@ -30,6 +30,7 @@ const config: Config = {
   moduleFileExtensions: ['js', 'json', 'ts'],
   testRegex: '.*\\.spec\\.ts$',
   testEnvironment: 'node',
+  setupFilesAfterEnv: ['<rootDir>/test/component-lock-guard.ts'],
 };
 
 export default config;

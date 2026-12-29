@@ -55,18 +55,15 @@ function spawnInvocation(invocation, report) {
   return result.status === null ? 1 : result.status;
 }
 
-// `test:integration` runs the whole suite and takes `--report` only. Any other argument (a path,
+// The script runs the whole suite and takes `--report` only. Any other argument (a path,
 // `--shard=1/4`) would be ignored and the whole suite would run, ten minutes of the wrong thing.
 function parseArgs(argv) {
   const unsupported = argv.filter((arg) => arg !== '--report');
   if (unsupported.length > 0) {
     throw new Error(
       `unsupported argument(s): ${unsupported.join(' ')}. ` +
-        'test:integration runs the whole suite and takes only --report. For one spec run ' +
-        '`npx jest <path> --selectProjects integration` from apps/backend (a spec whose file ' +
-        'name contains `gcs`: `--selectProjects integration-gcs` with ' +
-        'NODE_OPTIONS=--experimental-vm-modules); for one project or a shard use ' +
-        '`pnpm --filter @ikaro/backend test:integration:main` or `test:integration:gcs`.',
+        'This script runs the whole suite and takes only --report. For chosen specs run ' +
+        '`pnpm local:int backend <path>`.',
     );
   }
   return { report: argv.includes('--report') };

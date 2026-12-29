@@ -29,7 +29,7 @@
 ├── infra/
 │   └── terraform/        # GCP resources (Cloud Run, Cloud SQL, Pub/Sub, Secret Manager) — modules/, envs/{staging,prod}/, foundation/; see infra/terraform/README.md
 ├── .github/workflows/    # CI/CD pipeline YAML files
-├── scripts/              # repo tooling: pre-pr.sh, ci-local.sh, infra-e2e.sh, provision-tenant.sh, relay-vm-up/down.sh, dep-cruise, attw and knip helpers
+├── scripts/              # repo tooling: pre-pr.sh, heavy-lock.sh, local-int.sh, infra-e2e.sh, provision-tenant.sh, relay-vm-up/down.sh, dep-cruise, attw and knip helpers
 ├── knip.config.ts · sonar-project.properties  # unused-code and SonarCloud configuration
 ├── docker/               # docker-compose.yml, init-db.sh (local dev); each app owns its Dockerfile
 ├── .copilot/context.md   # canonical agent context (symlinked as AGENTS.md, CLAUDE.md, gemini.md)

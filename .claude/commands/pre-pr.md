@@ -178,30 +178,22 @@ Wait for all invocations to complete before continuing. The audit reports findin
 
 ## Step 4 — Integration tests (autonomous)
 
-**Before starting, check the machine.** Push hooks queue behind each other now (`scripts/pre-push-lock.sh`, TD72), but a run you start by hand does not take that lock. Run `free -m` and `pgrep -af '^git push|jest'`: another session's push hook or test run alongside this one has made earlyoom SIGTERM jest workers (a failed hook with every test green, M26-S22), and Claude Code kills a background run when memory is critically low. Start only with about 6 GB free and nothing else running, run the two suites below one at a time, and if one was killed for memory, restart it only once the machine is quiet. A SIGTERM is never a code failure and never a reason for `--no-verify`.
+**Run integration and component specs only through `pnpm local:int`** (`scripts/local-int.sh`, TD82). It takes the lock that push hooks and other sessions also take, so it waits its turn and prints who holds it; a direct `jest` run of these specs is refused. Never kill the holder, and never run a full suite to be safe: CI runs both full suites on every app change.
 
-**Run the whole backend suite in four shards when memory is tight.** One jest process over all the suites outgrows the host and `earlyoom` kills it (and sometimes the Postgres container, after which every later suite fails with `ECONNREFUSED`). Put a loop in a script file and run it with `run_in_background: true`: for `i` in 1..4, `NODE_OPTIONS="--max-old-space-size=4096" npx jest --selectProjects integration --maxWorkers=1 --shard=$i/4 > <scratchpad>/be-integration-shard$i.log`, then once more for the real-storage specs, `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=4096" npx jest --selectProjects integration-gcs --maxWorkers=1 > <scratchpad>/be-integration-gcs.log` (the integration suite is two Jest projects: only the specs whose file name contains `gcs` need the flag), then read each log's `Test Suites:` and `Tests:` lines. The shards are the same suite, so the "run all" decision above still holds. `docs/CI_TRAPS.md` has the symptoms of a killed run.
-
-**Choose the backend scope from the diff, not by habit.** `jest --findRelatedTests` selects the integration specs that import a changed file, directly or through other files, so the dependency graph does the picking and no list is written by hand. Count first, run nothing:
+**Choose the backend scope from the diff, not by habit.** `jest --findRelatedTests` selects the integration specs that import a changed file, directly or through other files. Count first, run nothing:
 
 ```bash
 cd apps/backend
-npx jest --listTests --selectProjects integration integration-gcs --findRelatedTests <every changed non-spec file under apps/backend/src, relative to apps/backend> | grep -c '\.spec\.ts'
-npx jest --listTests --selectProjects integration integration-gcs | grep -c '\.spec\.ts'   # not `wc -l`: it also counts jest's banner lines (182 against 179 in M26-S26)
+pnpm exec jest --selectProjects integration integration-gcs --listTests --findRelatedTests <every changed non-spec file under apps/backend/src, relative to apps/backend> | grep -c '\.spec\.ts'
+pnpm exec jest --selectProjects integration integration-gcs --listTests | grep -c '\.spec\.ts'   # not `wc -l`: it also counts jest's banner lines
 ```
 
-- **Run only the related specs** when the related count is under about 60% of the suite **and** the diff changes no widely imported file. New code in a module few specs boot, or a contained change to one flow, is this case. Run `npx jest --selectProjects integration --maxWorkers=1 --findRelatedTests <files>` with `NODE_OPTIONS="--max-old-space-size=5120"` (flags before the file list, because it consumes everything after it), and the same with `--selectProjects integration-gcs --maxWorkers=1` and `NODE_OPTIONS="--experimental-vm-modules"` when the related list holds a `gcs` spec.
-- **Run the whole suite** when the related count is about 60% or more, when the diff touches a widely imported file (anything under `src/shared/`, a shared domain error or base class, the test harness under `src/test/`, a `*.module.ts` that many test apps boot), or when the PR changes many existing flows. Counting is cheap, so do it before deciding; M26-S22 was a mostly new feature, yet its 28 changed files reached 152 of 159 suites through one widely imported domain error and the shared test apps, so it ran everything.
-- A brand-new file wired into a module is not isolated: it reaches every spec that boots that module (M26-S22's new slug files each reached 56 suites through `platform.module.ts`).
-- State the choice and both counts in the PR body (`related N of M, ran related | ran all`). CI always runs the whole suite, so a narrowed local run never replaces it; it only decides how much of it runs here first.
-- The BFF component suite is small (about 30 suites) and always runs whole.
+- **Under about 60% of the suite:** run the related specs, `pnpm local:int backend --findRelatedTests <files>` (it runs both Jest projects, each with its own Node options).
+- **About 60% or more** (a widely imported file: `src/shared/`, the test harness, a `*.module.ts` many test apps boot): run the specs the story's test plan names, `pnpm local:int backend <path> [<path>…]`, and leave the rest to CI.
+- **BFF:** `pnpm local:int bff --findRelatedTests <changed files under apps/bff, relative to it>`.
+- State in the PR body what ran and both counts (`related N of M, ran related | ran the test plan's specs`).
 
-```bash
-pnpm --filter @ikaro/backend test:integration > <scratchpad>/be-integration.log 2>&1   # both Jest projects, one after the other
-pnpm --filter @ikaro/bff test:component > <scratchpad>/bff-component.log 2>&1
-```
-
-Run each as its own command with `run_in_background: true` and wait for its completion notice, never in the foreground. The backend suite takes about 5 minutes in CI (5m17s for 171 suites at TD62 Story 1's merge) and longer on a small local host, close enough to the foreground timeout ceiling that a foreground run can reach it: a foreground run that reaches it is killed and takes its test containers with it, and the failures printed at the end (`terminating connection due to administrator command`, `the database system is shutting down`) are that teardown, not a test failure. Read the `Test Suites:` and `Tests:` lines of each log and `grep '^FAIL'` it.
+Run each as its own command with `run_in_background: true` and wait for its completion notice: a foreground run that reaches the tool timeout is killed and takes its test containers with it, and the failures printed at the end (`terminating connection due to administrator command`, `the database system is shutting down`) are that teardown, not a test failure. Read the `Test Suites:` and `Tests:` lines of each log and `grep '^FAIL'` it. A SIGTERM from `earlyoom` is never a code failure and never a reason for `--no-verify`.
 
 ```
 ### Step 4 — Integration tests

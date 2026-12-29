@@ -103,7 +103,7 @@ const config: Config = {
     {
       // The real-storage specs, run with `--experimental-vm-modules` by `test:integration:gcs`. It
       // shares the global setup of `integration` (the same module path, so Jest runs it once when
-      // both projects are selected, as `pnpm test` does).
+      // both projects are selected, as a bare `jest` run does).
       displayName: 'integration-gcs',
       cacheDirectory,
       moduleFileExtensions: ['js', 'json', 'ts'],

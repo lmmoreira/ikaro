@@ -70,10 +70,7 @@ test('refuses a path or a shard instead of silently running the whole suite', ()
   for (const argv of [['src/a.integration.spec.ts'], ['--shard=1/4'], ['--report', '--', 'x']]) {
     assert.throws(() => parseArgs(argv), /unsupported argument/);
   }
-  assert.throws(
-    () => parseArgs(['src/a.integration.spec.ts']),
-    /npx jest <path> --selectProjects integration.*test:integration:main/s,
-  );
+  assert.throws(() => parseArgs(['src/a.integration.spec.ts']), /pnpm local:int backend <path>/);
 });
 
 test('main exits 2 before starting anything when given an unsupported argument', () => {

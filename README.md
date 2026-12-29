@@ -80,16 +80,13 @@ Each `.http` file covers the full scenario set for a resource: happy path, 4xx e
 
 ## Local CI (run before opening a PR)
 
-These commands replicate the CI pipeline locally using only Docker — no tokens required.
+Run the fast checks and the specs you touched; CI runs the full integration suites, the image builds and the scans.
 
 ```bash
 pnpm ci:fast    # ~60s warm / ~90s cold — lint + prettier + type-check + architecture-check + unit tests
                 # Runs automatically on every git push (pre-push hook)
 
-pnpm ci:local   # ~5min — everything above + integration tests
-                #         + gitleaks secret scan (Docker)
-                #         + docker build × 3
-                #         + trivy image scan × 3 (Docker)
+pnpm local:int backend <path>   # integration specs, one run at a time on this machine (bff too)
 ```
 
 **Enable the pre-push hook once** after cloning:

@@ -4,6 +4,7 @@ import { Storage } from '@google-cloud/storage';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import 'reflect-metadata';
+import { assertHeavyLockOwned } from '../../../../scripts/heavy-lock-guard.cjs';
 import { DataSource } from 'typeorm';
 import { BookingLineEntity } from '../contexts/booking/infrastructure/entities/booking-line.entity';
 import { BookingEntity } from '../contexts/booking/infrastructure/entities/booking.entity';
@@ -161,6 +162,7 @@ import { GrantRelayReadAccess1748400000008 } from '../shared/infrastructure/migr
 import { AddOutboxLease1748500000001 } from '../shared/infrastructure/migrations/1748500000001-AddOutboxLease';
 
 export default async function globalSetup(): Promise<void> {
+  assertHeavyLockOwned();
   const pgContainer = await new PostgreSqlContainer('postgres:17-alpine').start();
 
   process.env['TEST_DATABASE_URL'] = pgContainer.getConnectionUri();

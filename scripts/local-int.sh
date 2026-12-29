@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# scripts/local-int.sh — the local entry point for integration and component specs (TD82). It takes the
+# shared lock (scripts/heavy-lock.sh); CI runs the suites directly.
+#
+#   pnpm local:int backend <jest args>   integration specs, both Jest projects
+#   pnpm local:int bff <jest args>       component specs
+#   pnpm local:int <backend|bff> --all   the whole suite
+set -u
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+usage() {
+  echo "usage: pnpm local:int <backend|bff> <jest args...> | --all" >&2
+  echo "  e.g. pnpm local:int backend src/contexts/booking/x.integration.spec.ts" >&2
+  echo "       pnpm local:int backend --findRelatedTests src/contexts/booking/x.ts" >&2
+  exit 2
+}
+
+# Runs each backend project that has a matching spec. The specs are listed first, so a Jest failure is
+# never read as "no match". Returns the first non-zero status.
+run_backend() {
+  local entry script project listed status=0 code matched=false
+  cd "$root/apps/backend" || return 1
+  for entry in main:integration gcs:integration-gcs; do
+    script="test:integration:${entry%%:*}"
+    project=${entry#*:}
+    if ! listed=$(pnpm exec jest --selectProjects "$project" --listTests "$@"); then
+      echo "local:int: jest could not list the specs of $project" >&2
+      [ "$status" -ne 0 ] || status=1
+      continue
+    fi
+    grep -q '\.spec\.ts$' <<<"$listed" || continue
+    matched=true
+    pnpm run "$script" "$@"
+    code=$?
+    [ "$status" -ne 0 ] || status=$code
+  done
+  if [ "$matched" = false ] && [ "$status" -eq 0 ]; then
+    echo "local:int: no integration spec matches: $*" >&2
+    return 1
+  fi
+  return "$status"
+}
+
+# `test:component` selects by a path pattern, which Jest would add to (not intersect with) a path given
+# here. With arguments, unit specs are ignored instead.
+run_bff() {
+  cd "$root/apps/bff" || return 1
+  if [ "$#" -eq 0 ]; then
+    pnpm run test:component
+    return
+  fi
+  # The flag takes several values, so it goes after the arguments: before them it would swallow their paths.
+  pnpm exec jest "$@" '--testPathIgnorePatterns=^(?!.*component\.spec\.ts$)'
+}
+
+locked=false
+if [ "${1:-}" = "--locked" ]; then
+  locked=true
+  shift
+fi
+
+target=${1:-}
+case "$target" in
+  backend | bff) shift ;;
+  *) usage ;;
+esac
+[ "${1:-}" != "--" ] || shift
+[ "$#" -gt 0 ] || usage
+
+if [ "$locked" = false ]; then
+  exec bash "$root/scripts/heavy-lock.sh" "local:int $target" bash "$root/scripts/local-int.sh" --locked "$target" "$@"
+fi
+
+[ "$*" != "--all" ] || set --
+"run_$target" "$@"

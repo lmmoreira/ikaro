@@ -56,9 +56,10 @@ jobs:
       # one pins what the helper returns.
       - run: pnpm jest-cache-directory:test
 
-      # The lock wrapper the pre-push hook runs its heavy command under (TD72): serialization across
-      # worktrees, release when the holder dies, cancel while waiting, and the hook's own wiring.
-      - run: pnpm pre-push-lock:test
+      # The lock heavy local runs take (TD82), its `local:int` entry point and the Jest guard. The
+      # guard's spec starts real Jest, which needs the workspace packages built.
+      - run: pnpm build:test-deps
+      - run: pnpm heavy-lock:test
 
   dependency-cruise:
     name: Dependency graph validation

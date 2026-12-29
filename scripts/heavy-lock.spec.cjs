@@ -1,8 +1,9 @@
 'use strict';
 
-// Specs of scripts/pre-push-lock.sh and of the glue in .githooks/pre-push that calls it (TD72). Every test
-// runs the real script (and, for the glue, the real hook file copied into a temp tree) as real processes, in a
-// real temp git repository with a real linked worktree. Only `pnpm` is faked for the hook tests.
+// Specs of scripts/heavy-lock.sh and of the glue in .githooks/pre-push that calls it (TD72, TD82). Every
+// test runs the real script (and, for the glue, the real hook file copied into a temp tree) as real
+// processes, in a real temp git repository with a real linked worktree and its own lock directory, so the
+// developer's real locks are never touched. Only `pnpm` is faked, in some hook tests.
 //
 // Ordering is never decided by a sleep. A test that needs "the first caller holds the lock" waits for a file
 // the holder writes once it runs; one that needs "the second caller is waiting" waits for the waiting line on
@@ -15,9 +16,13 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const script = path.resolve(__dirname, 'pre-push-lock.sh');
+const script = path.resolve(__dirname, 'heavy-lock.sh');
 const hookSource = path.resolve(__dirname, '..', '.githooks', 'pre-push');
-const WAITING = /waiting for them to finish/;
+const WAITING = /no free slot, waiting/;
+
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith('IKARO_')) delete process.env[name];
+}
 
 function resolveBin(name) {
   for (const dir of (process.env.PATH || '').split(path.delimiter)) {
@@ -61,7 +66,8 @@ function git(cwd, ...args) {
 
 // A repository with one commit, a linked worktree of it and a subfolder.
 function makeRepo() {
-  const root = tmp('pre-push-lock-');
+  const root = tmp('heavy-lock-');
+  process.env.IKARO_LOCK_DIR = path.join(root, 'locks');
   const repo = path.join(root, 'repo');
   fs.mkdirSync(repo);
   git(repo, 'init', '-q');
@@ -93,8 +99,36 @@ function launch(command, args, { cwd, env, detached = false, input } = {}) {
 }
 
 function lock(args, options) {
-  return launch(BASH, [script, ...args], options);
+  return launch(BASH, [script, 'spec', ...args], options);
 }
+const run = (args, options) => launch(BASH, [script, ...args], options);
+const withEnv = (extra) => ({ ...process.env, ...extra });
+const lockFile = (n = 1) => path.join(process.env.IKARO_LOCK_DIR, `heavy-${n}.lock`);
+
+function alive(pid) {
+  try {
+    return !/State:\s+Z/.test(fs.readFileSync(`/proc/${pid}/status`, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+const pidIn = (dir, name) => Number(fs.readFileSync(path.join(dir, name), 'utf8').trim());
+const hasPid = (dir, name) => () =>
+  fs.existsSync(path.join(dir, name)) &&
+  fs.readFileSync(path.join(dir, name), 'utf8').endsWith('\n');
+// Ends the command's process group, which the supervisor made separate from its own.
+const killGroup = (pid) => {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // already gone
+  }
+};
+// A command that ignores SIGTERM, with a grandchild that inherits that.
+const STUBBORN = 'trap "" TERM; sleep 60 & echo $! > "$1/grand"; echo $$ > "$1/child"; wait';
+const slotIsFree = async (cwd) =>
+  (await lock([BASH, '-c', 'true'], { cwd, env: withEnv({ IKARO_LOCK_NO_WAIT: '1' }) }).done)
+    .code === 0;
 
 async function waitFor(check, what, ms = 15000) {
   const end = Date.now() + ms;
@@ -191,34 +225,39 @@ test('three waiters at once never run together', async () => {
   assert.equal(log[0], 'holder-end');
 });
 
-test('the repo root, a subfolder and a linked worktree share one lock', async () => {
-  const { repo, worktree, sub } = makeRepo();
+test('the repo root, a subfolder, a linked worktree and another clone share one lock', async () => {
+  const { root, repo, worktree, sub } = makeRepo();
+  const clone = path.join(root, 'clone');
+  git(root, 'clone', '-q', repo, clone);
   const dir = gate();
   const first = lock([...HOLD, dir], { cwd: repo });
   await waitFor(held(dir), 'the holder to run');
   const fromWorktree = lock([...EXCLUSIVE, dir, 'worktree'], { cwd: worktree });
   const fromSub = lock([...EXCLUSIVE, dir, 'sub'], { cwd: sub });
+  const fromClone = run(['ci:fast', ...EXCLUSIVE, dir, 'clone'], { cwd: clone });
   await waitFor(
-    () => WAITING.test(fromWorktree.err()) && WAITING.test(fromSub.err()),
-    'both callers to wait on the root holder',
+    () => [fromWorktree, fromSub, fromClone].every((caller) => WAITING.test(caller.err())),
+    'every caller to wait on the root holder',
   );
   release(dir);
-  await Promise.all([first.done, fromWorktree.done, fromSub.done]);
+  await Promise.all([first.done, fromWorktree.done, fromSub.done, fromClone.done]);
   const log = readLog(dir);
   assert.ok(!log.includes('OVERLAP'));
-  assert.deepEqual(log.slice(1).sort(), ['ran sub', 'ran worktree']);
+  assert.deepEqual(log.slice(1).sort(), ['ran clone', 'ran sub', 'ran worktree']);
 });
 
-test('killing the holder process group frees the lock at once', async () => {
+test('killing the holder and its command frees the lock at once', async () => {
   const { repo } = makeRepo();
   const dir = gate();
-  const holder = lock([...HOLD, dir], { cwd: repo, detached: true });
-  await waitFor(held(dir), 'the holder to run');
-  process.kill(-holder.child.pid, 'SIGKILL');
+  const holder = lock([BASH, '-c', 'echo $$ > "$1/child"; sleep 60', '_', dir], { cwd: repo });
+  await waitFor(hasPid(dir, 'child'), 'the holder to run');
+  process.kill(holder.child.pid, 'SIGKILL');
+  killGroup(pidIn(dir, 'child'));
   await holder.done;
+  await waitFor(() => !alive(pidIn(dir, 'child')), 'the command to be gone');
   const next = await lock([BASH, '-c', 'echo next'], { cwd: repo }).done;
   assert.equal(next.stdout, 'next\n');
-  assert.equal(next.stderr, '', 'the next push must not wait');
+  assert.equal(next.stderr, '', 'the next run must not wait');
 });
 
 test('a child that outlives its killed parent keeps the lock until it ends', async () => {
@@ -238,7 +277,7 @@ test('a child that outlives its killed parent keeps the lock until it ends', asy
   );
   await waitFor(held(dir), 'the surviving child to run');
   process.kill(holder.child.pid, 'SIGKILL');
-  await holder.done;
+  await exited(holder.child);
   const second = lock([BASH, '-c', 'echo second >> "$1/log"', '_', dir], { cwd: repo });
   await waitFor(() => WAITING.test(second.err()), 'the waiting line while the child lives');
   release(dir);
@@ -250,60 +289,52 @@ for (const [signal, code] of [
   ['SIGTERM', 143],
   ['SIGINT', 130],
 ]) {
-  test(`a waiter canceled with ${signal} never starts its command and leaves no flock behind`, async () => {
+  test(`a waiter canceled with ${signal} never starts its command`, async () => {
     const { repo } = makeRepo();
     const dir = gate();
     const first = lock([...HOLD, dir], { cwd: repo });
     await waitFor(held(dir), 'the holder to run');
     const waiter = lock([BASH, '-c', 'touch "$1/ran"', '_', dir], { cwd: repo });
     await waitFor(() => WAITING.test(waiter.err()), 'the waiting line');
-    // Only this waiter's own flock child: another push or another run of this spec may be waiting on the host.
-    const flocks = () =>
-      spawnSync('pgrep', ['-x', '-P', String(waiter.child.pid), 'flock'])
-        .stdout.toString()
-        .split('\n')
-        .filter(Boolean).length;
-    // The waiting line is printed before flock is started, so wait for the child itself.
-    await waitFor(() => flocks() === 1, 'the waiter to start its blocked flock');
     process.kill(waiter.child.pid, signal);
     const result = await waiter.done;
     assert.equal(result.code, code);
-    assert.ok(!fs.existsSync(path.join(dir, 'ran')), 'a canceled waiter must not run its command');
-    await waitFor(() => flocks() === 0, 'the blocked flock to be gone');
     release(dir);
     await first.done;
+    assert.ok(await slotIsFree(repo));
+    assert.ok(!fs.existsSync(path.join(dir, 'ran')), 'a canceled waiter must not run its command');
   });
 }
 
-test('flock missing from PATH: one warning, the command runs, its status passes through', async () => {
+test('flock missing from PATH: nothing runs', async () => {
   const { repo } = makeRepo();
-  const emptyBin = tmp('pre-push-empty-bin-');
-  const env = { ...process.env, PATH: emptyBin };
-  const result = await lock([BASH, '-c', 'echo ran; exit 7'], { cwd: repo, env }).done;
-  assert.equal(result.code, 7);
-  assert.equal(result.stdout, 'ran\n');
-  assert.match(result.stderr, /flock is not installed, running without the push lock/);
-  assert.equal(result.stderr.trim().split('\n').length, 1);
+  const dir = gate();
+  const env = withEnv({ PATH: tmp('heavy-lock-empty-bin-') });
+  const result = await lock([BASH, '-c', 'touch "$1/ran"', '_', dir], { cwd: repo, env }).done;
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /flock is required/);
+  assert.ok(!fs.existsSync(path.join(dir, 'ran')));
 });
 
 test('a lock file that cannot be opened rejects the push and never runs the command', async () => {
   const { repo } = makeRepo();
   const dir = gate();
   // A directory where the lock file belongs: a deterministic open failure, even for a privileged user.
-  fs.mkdirSync(path.join(repo, '.git', 'ikaro-pre-push.lock'));
+  fs.mkdirSync(lockFile(), { recursive: true });
   const result = await lock([BASH, '-c', 'touch "$1/ran"', '_', dir], { cwd: repo }).done;
   assert.equal(result.code, 1);
-  assert.match(result.stderr, /cannot open the push lock/);
+  assert.match(result.stderr, /cannot open the lock/);
   assert.ok(!fs.existsSync(path.join(dir, 'ran')));
 });
 
-test('outside a git repository the push is rejected and the command never runs', async () => {
-  const outside = tmp('pre-push-outside-');
+test('a lock directory that cannot be created: nothing runs', async () => {
+  const { root, repo } = makeRepo();
   const dir = gate();
-  const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(outside) };
-  const result = await lock([BASH, '-c', 'touch "$1/ran"', '_', dir], { cwd: outside, env }).done;
+  fs.writeFileSync(path.join(root, 'file'), '');
+  const env = withEnv({ IKARO_LOCK_DIR: path.join(root, 'file', 'locks') });
+  const result = await lock([BASH, '-c', 'touch "$1/ran"', '_', dir], { cwd: repo, env }).done;
   assert.equal(result.code, 1);
-  assert.match(result.stderr, /cannot resolve the git common directory/);
+  assert.match(result.stderr, /cannot create the lock directory/);
   assert.ok(!fs.existsSync(path.join(dir, 'ran')));
 });
 
@@ -327,6 +358,174 @@ test('no command is a usage error', async () => {
   assert.match(result.stderr, /usage/);
 });
 
+test('a waiter is told the PID, label, worktree and start time of the holder', async () => {
+  const { repo, worktree } = makeRepo();
+  const dir = gate();
+  const first = run(['first-label', ...HOLD, dir], { cwd: worktree });
+  await waitFor(held(dir), 'the holder to run');
+  const second = lock([BASH, '-c', 'true'], { cwd: repo });
+  await waitFor(() => WAITING.test(second.err()), 'the waiting line');
+  const details = new RegExp(
+    `held by pid ${first.child.pid}, first-label in ${fs.realpathSync(worktree)}, since \\d{4}-`,
+  );
+  await waitFor(() => details.test(second.err()), 'the holder details');
+  release(dir);
+  await Promise.all([first.done, second.done]);
+});
+
+test('no-wait exits 75 without running the command', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const first = lock([...HOLD, dir], { cwd: repo });
+  await waitFor(held(dir), 'the holder to run');
+  const env = withEnv({ IKARO_LOCK_NO_WAIT: '1' });
+  const result = await lock([BASH, '-c', 'touch "$1/ran"', '_', dir], { cwd: repo, env }).done;
+  assert.equal(result.code, 75);
+  assert.match(result.stderr, /no free slot[\s\S]*held by pid/);
+  assert.ok(!fs.existsSync(path.join(dir, 'ran')));
+  release(dir);
+  await first.done;
+});
+
+test('with 2 slots two run together and a third waits for whichever frees first', async () => {
+  const { repo } = makeRepo();
+  const env = withEnv({ IKARO_LOCK_SLOTS: '2' });
+  const [one, two, log] = [gate(), gate(), gate()];
+  const first = lock([...HOLD, one], { cwd: repo, env });
+  await waitFor(held(one), 'the first holder');
+  const second = lock([...HOLD, two], { cwd: repo, env });
+  await waitFor(held(two), 'the second holder, next to the first');
+  const third = lock([BASH, '-c', 'echo third >> "$1/log"', '_', log], { cwd: repo, env });
+  await waitFor(() => WAITING.test(third.err()), 'the third to wait');
+  release(two);
+  assert.equal((await third.done).code, 0);
+  assert.deepEqual(readLog(log), ['third']);
+  release(one);
+  await Promise.all([first.done, second.done]);
+});
+
+test('an invalid slot count or time limit is an error and nothing runs', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  for (const name of ['IKARO_LOCK_SLOTS', 'IKARO_LOCK_TIMEOUT']) {
+    for (const value of ['0', '-1', 'abc', '1.5']) {
+      const env = withEnv({ [name]: value });
+      const result = await lock([BASH, '-c', 'touch "$1/ran"', '_', dir], { cwd: repo, env }).done;
+      assert.equal(result.code, 1, `${name}=${value}`);
+      assert.match(result.stderr, new RegExp(`${name} must be a positive integer`));
+    }
+  }
+  assert.ok(!fs.existsSync(path.join(dir, 'ran')));
+});
+
+test('a nested call runs at once and takes no second slot', async () => {
+  const { repo } = makeRepo();
+  const env = withEnv({ IKARO_LOCK_NO_WAIT: '1', IKARO_LOCK_SLOTS: '2' });
+  const result = await lock(
+    [BASH, script, 'inner', BASH, '-c', `[ ! -e "${lockFile(2)}" ] && echo inner`],
+    { cwd: repo, env },
+  ).done;
+  assert.equal(result.code, 0);
+  assert.equal(result.stdout, 'inner\n');
+});
+
+test('--owns is true only under a held slot of an ancestor with the recorded start time', async () => {
+  const { repo } = makeRepo();
+  const owns = () => run(['--owns'], { cwd: repo }).done;
+  assert.equal((await owns()).code, 1, 'free lock');
+  const inside = await lock([BASH, script, '--owns'], { cwd: repo }).done;
+  assert.equal(inside.code, 0, 'a descendant of the holder');
+  assert.equal((await owns()).code, 1, 'after the holder ended, its record is stale');
+
+  const dir = gate();
+  const first = lock([...HOLD, dir], { cwd: repo });
+  await waitFor(held(dir), 'the holder to run');
+  assert.equal((await owns()).code, 1, 'another process holds the lock');
+  release(dir);
+  await first.done;
+
+  const reused = await lock(
+    [BASH, '-c', 'sed -i "s/^start=.*/start=1/" "$1"; bash "$2" --owns', '_', lockFile(), script],
+    { cwd: repo },
+  ).done;
+  assert.equal(reused.code, 1, 'the same PID with another start time is another process');
+});
+
+test('the time limit ends a command and grandchild that ignore SIGTERM, and nothing else', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const bystander = launch('sleep', ['60']);
+  const result = await lock([BASH, '-c', STUBBORN, '_', dir], {
+    cwd: repo,
+    env: withEnv({ IKARO_LOCK_TIMEOUT: '1' }),
+  }).done;
+  assert.equal(result.code, 124);
+  assert.match(result.stderr, /passed the time limit of 1s/);
+  await waitFor(
+    () => !alive(pidIn(dir, 'child')) && !alive(pidIn(dir, 'grand')),
+    'the group to end',
+  );
+  assert.ok(alive(bystander.child.pid));
+  bystander.child.kill();
+  assert.ok(await slotIsFree(repo));
+});
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  test(`a group ${signal} through \`pnpm run\` ends the whole tree and frees the lock`, async () => {
+    const { repo } = makeRepo();
+    const dir = gate();
+    fs.writeFileSync(path.join(dir, 'job.sh'), STUBBORN);
+    fs.writeFileSync(
+      path.join(repo, 'package.json'),
+      JSON.stringify({
+        name: 'spec',
+        private: true,
+        scripts: { job: `bash ${script} job bash ${dir}/job.sh ${dir}` },
+      }),
+    );
+    const job = launch('pnpm', ['run', 'job'], { cwd: repo, detached: true });
+    await waitFor(hasPid(dir, 'child'), `the command to run (${job.err()})`, 60000);
+    process.kill(-job.child.pid, signal);
+    await waitFor(
+      () => !alive(pidIn(dir, 'child')) && !alive(pidIn(dir, 'grand')),
+      'the tree to end',
+    );
+    await job.done;
+    assert.ok(await slotIsFree(repo));
+  });
+}
+
+test('a killed supervisor leaves the slot held while its command lives', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const holder = lock([BASH, '-c', 'echo $$ > "$1/child"; sleep 60', '_', dir], { cwd: repo });
+  await waitFor(hasPid(dir, 'child'), 'the command to run');
+  const command = pidIn(dir, 'child');
+  try {
+    process.kill(holder.child.pid, 'SIGKILL');
+    await exited(holder.child);
+    assert.ok(alive(command));
+    assert.ok(!(await slotIsFree(repo)));
+  } finally {
+    killGroup(command);
+  }
+  await waitFor(() => !alive(command), 'the command to be gone');
+  assert.ok(await slotIsFree(repo));
+});
+
+test('--status shows every slot, held or free', async () => {
+  const { repo } = makeRepo();
+  const env = withEnv({ IKARO_LOCK_SLOTS: '2' });
+  const dir = gate();
+  const first = run(['busy-label', ...HOLD, dir], { cwd: repo, env });
+  await waitFor(held(dir), 'the holder to run');
+  const status = await run(['--status'], { cwd: repo, env }).done;
+  assert.equal(status.code, 0);
+  assert.match(status.stdout, /slot 1: held by pid \d+, busy-label[\s\S]*slot 2: free/);
+  release(dir);
+  await first.done;
+});
+
 // --- the glue in .githooks/pre-push -------------------------------------------------------------------------------
 
 // The real hook file and script copied into <root>/hooks/{.githooks,scripts}, the way the main checkout lays them
@@ -340,7 +539,7 @@ function makeHookTree() {
   const hook = path.join(hooks, '.githooks', 'pre-push');
   fs.copyFileSync(hookSource, hook);
   fs.chmodSync(hook, 0o755);
-  fs.copyFileSync(script, path.join(hooks, 'scripts', 'pre-push-lock.sh'));
+  fs.copyFileSync(script, path.join(hooks, 'scripts', 'heavy-lock.sh'));
 
   const bin = path.join(repoSet.root, 'bin');
   const state = path.join(repoSet.root, 'state');
@@ -445,4 +644,31 @@ test('hook: invoked by absolute path from a worktree that has no scripts folder,
   const result = await tree.runHook('app', { cwd: tree.worktree }).done;
   assert.equal(result.code, 0);
   assert.deepEqual(tree.pnpmLog(), ['pnpm ci:fast']);
+});
+
+test('hook: the real `pnpm ci:fast` chain nests inside the hook lock without waiting', async () => {
+  const tree = makeHookTree();
+  const root = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
+  assert.equal(root.scripts['ci:fast'], 'bash scripts/heavy-lock.sh ci:fast pnpm ci:fast:run');
+  fs.writeFileSync(
+    path.join(tree.repo, 'package.json'),
+    JSON.stringify({
+      name: 'spec',
+      private: true,
+      scripts: {
+        'ci:fast': `bash ${script} ci:fast pnpm ci:fast:run`,
+        'ci:fast:run': 'echo heavy-ran',
+      },
+    }),
+  );
+  const head = git(tree.repo, 'rev-parse', 'HEAD');
+  const base = git(tree.repo, 'rev-parse', 'HEAD~2');
+  const hook = path.join(tree.root, 'hooks', '.githooks', 'pre-push');
+  const result = await launch(hook, [], {
+    cwd: tree.repo,
+    input: `refs/heads/b ${head} refs/heads/b ${base}\n`,
+    env: withEnv({ IKARO_LOCK_NO_WAIT: '1' }),
+  }).done;
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /heavy-ran/);
 });

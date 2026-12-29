@@ -107,7 +107,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Same run as `test:integration`, plus per-suite time and heap (TD62). The script prints the
+      # Both integration Jest projects, with per-suite time and heap (TD62). The script prints the
       # summary and appends it to the job summary itself, pass or fail.
       - name: Run integration tests
         run: pnpm --filter @ikaro/backend test:integration:report

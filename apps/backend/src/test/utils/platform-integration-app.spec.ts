@@ -12,7 +12,7 @@ describe('createPlatformIntegrationApp with real storage', () => {
     delete process.env['NODE_OPTIONS'];
 
     await expect(createPlatformIntegrationApp({ useRealStorage: true })).rejects.toThrow(
-      /test:integration:gcs/,
+      /pnpm local:int backend/,
     );
   });
 });

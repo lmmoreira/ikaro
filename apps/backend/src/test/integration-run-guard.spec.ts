@@ -22,7 +22,7 @@ describe('assertRealStorageRunEnvironment', () => {
     'rejects %p with a message that names the project and the script to use',
     (nodeOptions) => {
       expect(() => assertRealStorageRunEnvironment(nodeOptions)).toThrow(
-        /integration-gcs.*pnpm --filter @ikaro\/backend test:integration:gcs|pnpm --filter @ikaro\/backend test:integration:gcs.*integration-gcs/s,
+        /pnpm local:int backend.*integration-gcs/s,
       );
     },
   );
