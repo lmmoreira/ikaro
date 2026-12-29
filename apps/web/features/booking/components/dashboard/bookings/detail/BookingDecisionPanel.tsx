@@ -1,5 +1,6 @@
 'use client';
 
+import { useRetainedValue } from '@/shared/lib/dialog/use-retained-value';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { BOOKING_STATUS, type StaffBookingDetailResponse } from '@ikaro/types';
@@ -54,7 +55,9 @@ export function BookingDecisionPanel({
   const tx = useTranslations('dashboard.schedulingExceptionsPage');
   const router = useRouter();
   const decision = useBookingDecision({ bookingId: booking.bookingId, onBookingRefreshed });
-  const { entries, sheet } = decision;
+  const { entries } = decision;
+  // The sheet state is cleared as a sheet closes; the last one is kept while the sheet leaves.
+  const shownSheet = useRetainedValue(decision.sheet);
 
   // The resolve went through but the booking could not be reloaded: every entry shown here is
   // stale, so no action is offered (a second click would act on state that no longer exists).
@@ -155,21 +158,21 @@ export function BookingDecisionPanel({
         mobileActions={renderBody('-mobile')}
       />
 
-      {sheet && (
+      {shownSheet && (
         <>
           <ReassignSheet
-            key={`reassign-${sheet.nonce}`}
-            open={sheet.kind === 'reassign'}
-            items={entries.filter((e) => sheet.ids.includes(e.id))}
+            key={`reassign-${shownSheet.nonce}`}
+            open={decision.sheet?.kind === 'reassign'}
+            items={entries.filter((e) => shownSheet.ids.includes(e.id))}
             isSubmitting={decision.isSubmitting}
             error={decision.sheetError}
             onClose={decision.closeSheet}
             onSubmit={decision.submitReassign}
           />
           <CancelSheet
-            key={`cancel-${sheet.nonce}`}
-            open={sheet.kind === 'cancel'}
-            count={sheet.ids.length}
+            key={`cancel-${shownSheet.nonce}`}
+            open={decision.sheet?.kind === 'cancel'}
+            count={shownSheet.ids.length}
             isSubmitting={decision.isSubmitting}
             error={decision.sheetError}
             onClose={decision.closeSheet}

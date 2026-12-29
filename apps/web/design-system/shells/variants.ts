@@ -46,94 +46,36 @@ export interface DrillDownFamily {
   readonly bareBackLink: boolean;
 }
 
-export const DRILL_DOWN_FAMILIES: readonly DrillDownFamily[] = [
-  {
-    family: 'booking-detail',
-    role: 'manager',
-    route: '/dashboard/bookings/booking-1',
-    bareBackLink: true,
-  },
-  {
-    family: 'booking-detail',
-    role: 'staff',
-    route: '/dashboard/bookings/booking-1',
-    bareBackLink: true,
-  },
-  {
-    family: 'booking-create',
-    role: 'manager',
-    route: '/dashboard/bookings/new',
-    bareBackLink: true,
-  },
-  {
-    family: 'recurring-detail',
-    role: 'manager',
-    route: '/dashboard/bookings/recurring/schedule-1',
-    bareBackLink: true,
-  },
-  {
-    family: 'recurring-create',
-    role: 'manager',
-    route: '/dashboard/bookings/recurring/new',
-    bareBackLink: true,
-  },
-  {
-    family: 'service-action',
-    role: 'manager',
-    route: '/dashboard/services/service-1/edit',
-    bareBackLink: true,
-  },
-  {
-    family: 'service-create',
-    role: 'manager',
-    route: '/dashboard/services/new',
-    bareBackLink: true,
-  },
-  {
-    family: 'loyalty-detail',
-    role: 'manager',
-    route: '/dashboard/loyalty/customer-1',
-    bareBackLink: false,
-  },
-  { family: 'team-invite', role: 'manager', route: '/dashboard/team/invite', bareBackLink: true },
-  { family: 'team-detail', role: 'manager', route: '/dashboard/team/staff-1', bareBackLink: false },
-  {
-    family: 'resource-create',
-    role: 'manager',
-    route: '/dashboard/resources/new',
-    bareBackLink: true,
-  },
-  {
-    family: 'resource-detail',
-    role: 'manager',
-    route: '/dashboard/resources/resource-1',
-    bareBackLink: true,
-  },
-  {
-    family: 'scheduling-exception-reschedule',
-    role: 'manager',
-    route: '/dashboard/scheduling-exceptions/exception-1/reschedule',
-    bareBackLink: true,
-  },
-  {
-    family: 'billing-cancel',
-    role: 'manager',
-    route: '/dashboard/billing/cancel',
-    bareBackLink: true,
-  },
-  {
-    family: 'billing-discard',
-    role: 'manager',
-    route: '/dashboard/billing/discard',
-    bareBackLink: true,
-  },
-  {
-    family: 'platform-account-action',
-    role: 'owner',
-    route: '/dashboard/platform/accounts/account-1/suspend',
-    bareBackLink: true,
-  },
+// One row per family: its name, the role that opens it and its route.
+const DRILL_DOWN_ROWS: ReadonlyArray<readonly [string, DashboardRoleKey, string]> = [
+  ['booking-detail', 'manager', '/dashboard/bookings/booking-1'],
+  ['booking-detail', 'staff', '/dashboard/bookings/booking-1'],
+  ['booking-create', 'manager', '/dashboard/bookings/new'],
+  ['recurring-detail', 'manager', '/dashboard/bookings/recurring/schedule-1'],
+  ['recurring-create', 'manager', '/dashboard/bookings/recurring/new'],
+  ['service-action', 'manager', '/dashboard/services/service-1/edit'],
+  ['service-create', 'manager', '/dashboard/services/new'],
+  ['loyalty-detail', 'manager', '/dashboard/loyalty/customer-1'],
+  ['team-invite', 'manager', '/dashboard/team/invite'],
+  ['team-detail', 'manager', '/dashboard/team/staff-1'],
+  ['resource-create', 'manager', '/dashboard/resources/new'],
+  ['resource-detail', 'manager', '/dashboard/resources/resource-1'],
+  [
+    'scheduling-exception-reschedule',
+    'manager',
+    '/dashboard/scheduling-exceptions/exception-1/reschedule',
+  ],
+  ['billing-cancel', 'manager', '/dashboard/billing/cancel'],
+  ['billing-discard', 'manager', '/dashboard/billing/discard'],
+  ['platform-account-action', 'owner', '/dashboard/platform/accounts/account-1/suspend'],
 ];
+
+// The families whose page writes its own back target into the topbar: the bare shell has none.
+const OWN_BACK_TARGET: ReadonlySet<string> = new Set(['loyalty-detail', 'team-detail']);
+
+export const DRILL_DOWN_FAMILIES: readonly DrillDownFamily[] = DRILL_DOWN_ROWS.map(
+  ([family, role, route]) => ({ family, role, route, bareBackLink: !OWN_BACK_TARGET.has(family) }),
+);
 
 export function isDrillDown(variant: Pick<ShellVariant, 'attrs'>): boolean {
   return DRILL_DOWN_FAMILIES.some(

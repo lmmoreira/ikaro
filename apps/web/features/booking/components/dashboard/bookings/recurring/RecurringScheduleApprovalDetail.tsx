@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useRetainedValue } from '@/shared/lib/dialog/use-retained-value';
 import { useStaffCustomer } from '@/features/customer/hooks/useStaffCustomer';
 import { useRecurrenceDescription } from '@/features/booking/hooks/useRecurrenceDescription';
 import {
@@ -64,6 +65,8 @@ export function RecurringScheduleApprovalDetail({
   const refreshAfterDecision = useInvalidateAfterDecision();
   const [outcome, setOutcome] = useState<DecisionOutcome | null>(null);
   const [sheet, setSheet] = useState<DecisionAction | null>(null);
+  // `sheet` is cleared as the sheet closes; the kind it showed is kept while it leaves.
+  const shownSheet = useRetainedValue(sheet);
   const isSubmitting = approve.isPending || reject.isPending;
 
   // One row per requirement of the service; if the service could not be read, the picks the schedule
@@ -142,7 +145,7 @@ export function RecurringScheduleApprovalDetail({
   }
 
   const sheetSummary =
-    sheet === 'approve'
+    shownSheet === 'approve'
       ? t('approveSheetBody', {
           name: customerName,
           period: t('periodRange', {
@@ -197,7 +200,7 @@ export function RecurringScheduleApprovalDetail({
       </div>
 
       <RecurringDecisionSheet
-        kind={sheet ?? 'approve'}
+        kind={shownSheet ?? 'approve'}
         open={sheet !== null}
         summary={sheetSummary}
         isSubmitting={isSubmitting}

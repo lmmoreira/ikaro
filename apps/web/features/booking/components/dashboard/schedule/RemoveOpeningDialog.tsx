@@ -2,6 +2,7 @@
 
 import type { ScheduleOpening } from '@ikaro/types';
 import { useTranslations } from 'next-intl';
+import { useRetainedValue } from '@/shared/lib/dialog/use-retained-value';
 import { ScheduleRemovalDialog } from './ScheduleRemovalDialog';
 
 interface RemoveOpeningDialogProps {
@@ -21,21 +22,23 @@ export function RemoveOpeningDialog({
 }: RemoveOpeningDialogProps): React.JSX.Element | null {
   const t = useTranslations('dashboard.schedule');
 
-  if (!open || !target) return null;
+  // The page clears the target as it closes the dialog; the last one is kept while it leaves.
+  const shown = useRetainedValue(target);
+  if (!shown) return null;
 
-  const resourceName = target.resourceId ? resourceNameById.get(target.resourceId) : undefined;
+  const resourceName = shown.resourceId ? resourceNameById.get(shown.resourceId) : undefined;
 
   return (
     <ScheduleRemovalDialog
       open={open}
-      target={target}
+      target={shown}
       onClose={onClose}
       onSubmit={onSubmit}
       title={t('removeOpeningTitle')}
       description={t('removeOpeningDescription')}
       submitLabel={t('submitRemoveOpening')}
       submitVariant="destructive"
-      rangeLabel={`${target.startTime}–${target.endTime}`}
+      rangeLabel={`${shown.startTime}–${shown.endTime}`}
       notesLabel={t('notesLabel')}
       resourceLabel={resourceName ? `${t('resourcePickerLabel')}: ${resourceName}` : null}
     />

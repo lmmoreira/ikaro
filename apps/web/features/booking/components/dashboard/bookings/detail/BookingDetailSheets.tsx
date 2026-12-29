@@ -18,6 +18,7 @@ import {
   type CorrectNoShowFailureState,
   type NoShowFailureState,
 } from '@/features/booking/model/booking-no-show';
+import { useOpenGeneration } from '@/shared/lib/dialog/use-open-generation';
 import type { BookingDetailSheetState } from '@/features/booking/model/booking-detail-state';
 import { AdminCancelBookingSheet } from '../sheets/AdminCancelBookingSheet';
 import { CorrectNoShowSheet } from '../sheets/CorrectNoShowSheet';
@@ -85,113 +86,111 @@ export function BookingDetailSheets({
   const cancelBookingMutation = useCancelBooking();
   const markNoShowMutation = useMarkNoShow();
   const correctNoShowMutation = useCorrectNoShow();
+  // The sheets stay mounted so each one leaves with its exit animation; a fresh state per opening
+  // comes from a key that changes when a sheet opens, never when it closes.
+  const generation = useOpenGeneration(sheetState !== null);
 
   return (
     <>
-      {sheetState === 'reject' && (
-        <RejectBookingSheet
-          open
-          isSubmitting={isSubmitting}
-          onClose={onClose}
-          onSubmit={async (reason) => {
-            onSubmittingStart();
-            try {
-              await rejectBookingMutation.mutateAsync({ id: bookingId, body: { reason } });
-              onRejected(reason);
-            } catch (err) {
-              const validationMessage = extractValidationMessage(err, 'reason', locale);
-              const message = validationMessage ?? t('rejectError');
-              onSettleError(message, validationMessage !== null);
-              throw new Error(message);
-            }
-          }}
-        />
-      )}
+      <RejectBookingSheet
+        key={`reject-${generation}`}
+        open={sheetState === 'reject'}
+        isSubmitting={isSubmitting}
+        onClose={onClose}
+        onSubmit={async (reason) => {
+          onSubmittingStart();
+          try {
+            await rejectBookingMutation.mutateAsync({ id: bookingId, body: { reason } });
+            onRejected(reason);
+          } catch (err) {
+            const validationMessage = extractValidationMessage(err, 'reason', locale);
+            const message = validationMessage ?? t('rejectError');
+            onSettleError(message, validationMessage !== null);
+            throw new Error(message);
+          }
+        }}
+      />
 
-      {sheetState === 'info' && (
-        <RequestInfoSheet
-          open
-          isSubmitting={isSubmitting}
-          onClose={onClose}
-          onSubmit={async (message) => {
-            onSubmittingStart();
-            try {
-              await requestMoreInfoMutation.mutateAsync({ id: bookingId, body: { message } });
-              onInfoRequested(message);
-            } catch (err) {
-              const validationMessage = extractValidationMessage(err, 'message', locale);
-              const errorMessage = validationMessage ?? t('requestInfoError');
-              onSettleError(errorMessage, validationMessage !== null);
-              throw new Error(errorMessage);
-            }
-          }}
-        />
-      )}
+      <RequestInfoSheet
+        key={`info-${generation}`}
+        open={sheetState === 'info'}
+        isSubmitting={isSubmitting}
+        onClose={onClose}
+        onSubmit={async (message) => {
+          onSubmittingStart();
+          try {
+            await requestMoreInfoMutation.mutateAsync({ id: bookingId, body: { message } });
+            onInfoRequested(message);
+          } catch (err) {
+            const validationMessage = extractValidationMessage(err, 'message', locale);
+            const errorMessage = validationMessage ?? t('requestInfoError');
+            onSettleError(errorMessage, validationMessage !== null);
+            throw new Error(errorMessage);
+          }
+        }}
+      />
 
-      {sheetState === 'cancel' && (
-        <AdminCancelBookingSheet
-          open
-          isSubmitting={isSubmitting}
-          onClose={onClose}
-          onSubmit={async (reason) => {
-            onSubmittingStart();
-            try {
-              await cancelBookingMutation.mutateAsync({
-                id: bookingId,
-                ...(reason ? { body: { reason } } : {}),
-              });
-              onCancelled(reason);
-            } catch {
-              onSettleError(t('cancelError'), false);
-              throw new Error(t('cancelError'));
-            }
-          }}
-        />
-      )}
+      <AdminCancelBookingSheet
+        key={`cancel-${generation}`}
+        open={sheetState === 'cancel'}
+        isSubmitting={isSubmitting}
+        onClose={onClose}
+        onSubmit={async (reason) => {
+          onSubmittingStart();
+          try {
+            await cancelBookingMutation.mutateAsync({
+              id: bookingId,
+              ...(reason ? { body: { reason } } : {}),
+            });
+            onCancelled(reason);
+          } catch {
+            onSettleError(t('cancelError'), false);
+            throw new Error(t('cancelError'));
+          }
+        }}
+      />
 
-      {sheetState === 'no-show' && (
-        <NoShowSheet
-          open
-          isSubmitting={isSubmitting}
-          contactName={contactName}
-          onClose={onClose}
-          onSubmit={async (reason) => {
-            onSubmittingStart();
-            try {
-              await markNoShowMutation.mutateAsync({
-                id: bookingId,
-                ...(reason ? { body: { reason } } : {}),
-              });
-              onNoShowMarked();
-            } catch (err) {
-              onNoShowFailed(resolveNoShowFailureState(err));
-            }
-          }}
-        />
-      )}
+      <NoShowSheet
+        key={`no-show-${generation}`}
+        open={sheetState === 'no-show'}
+        isSubmitting={isSubmitting}
+        contactName={contactName}
+        onClose={onClose}
+        onSubmit={async (reason) => {
+          onSubmittingStart();
+          try {
+            await markNoShowMutation.mutateAsync({
+              id: bookingId,
+              ...(reason ? { body: { reason } } : {}),
+            });
+            onNoShowMarked();
+          } catch (err) {
+            onNoShowFailed(resolveNoShowFailureState(err));
+          }
+        }}
+      />
 
-      {sheetState === 'correct-no-show' && (
-        <CorrectNoShowSheet
-          open
-          isSubmitting={isSubmitting}
-          contactName={contactName}
-          points={correctionPoints}
-          services={correctionServices}
-          onClose={onClose}
-          onSubmit={async (reason) => {
-            onSubmittingStart();
-            try {
-              await correctNoShowMutation.mutateAsync({
-                id: bookingId,
-                body: { correctedStatus: 'COMPLETED', reason },
-              });
-              onNoShowCorrected();
-            } catch (err) {
-              onCorrectFailed(resolveCorrectFailureState(err));
-            }
-          }}
-        />
-      )}
+      <CorrectNoShowSheet
+        key={`correct-no-show-${generation}`}
+        open={sheetState === 'correct-no-show'}
+        isSubmitting={isSubmitting}
+        contactName={contactName}
+        points={correctionPoints}
+        services={correctionServices}
+        onClose={onClose}
+        onSubmit={async (reason) => {
+          onSubmittingStart();
+          try {
+            await correctNoShowMutation.mutateAsync({
+              id: bookingId,
+              body: { correctedStatus: 'COMPLETED', reason },
+            });
+            onNoShowCorrected();
+          } catch (err) {
+            onCorrectFailed(resolveCorrectFailureState(err));
+          }
+        }}
+      />
     </>
   );
 }

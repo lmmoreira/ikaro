@@ -23,7 +23,7 @@ export const Focused: Story = {
       </main>
     </div>
   ),
-  play: async ({ canvasElement }) => {
+  play: ({ canvasElement }) => {
     canvasElement.querySelector<HTMLAnchorElement>('a[href^="#"]')?.focus();
   },
 };

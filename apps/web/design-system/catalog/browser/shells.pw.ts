@@ -40,7 +40,7 @@ async function focusIsIn(page: Page, selector: string): Promise<boolean> {
 
 test('the catalog has the five shell entries and their stories', () => {
   const titles = new Set(SHELL_STORIES.map((story) => story.title));
-  expect([...titles].sort()).toEqual([
+  expect([...titles].sort((a, b) => a.localeCompare(b))).toEqual([
     'Shells/Customer account',
     'Shells/Dashboard',
     'Shells/Hotsite',
@@ -275,17 +275,25 @@ async function animationAfter(
   }, handle);
 }
 
+async function openMoreSheet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+}
+
+async function openBookingSheet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Recusar solicitação' }).click();
+}
+
 const SHEETS = [
   {
     name: 'the "Mais" sheet',
     story: 'shells-dashboard--manager',
-    open: async (page: Page) => page.getByRole('button', { name: 'Mais opções' }).click(),
+    open: openMoreSheet,
     panel: (page: Page) => page.getByTestId('more-sheet-panel'),
   },
   {
     name: 'a booking action sheet',
     story: 'components-dialog-family--booking-action-sheet-from-state',
-    open: async (page: Page) => page.getByRole('button', { name: 'Recusar solicitação' }).click(),
+    open: openBookingSheet,
     panel: (page: Page) => page.getByRole('dialog', { name: 'Recusar solicitação' }),
   },
 ] as const;

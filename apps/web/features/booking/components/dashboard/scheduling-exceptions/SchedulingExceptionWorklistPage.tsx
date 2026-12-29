@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { SchedulingExceptionItem } from '@ikaro/types';
+import { useRetainedValue } from '@/shared/lib/dialog/use-retained-value';
 import { Button } from '@/shared/components/ui/button';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { Card, CardContent } from '@/shared/components/ui/card';
@@ -56,21 +57,23 @@ export function SchedulingExceptionWorklistPage(): React.JSX.Element {
   }
 
   const { sheet } = actions;
-  const sheets = sheet ? (
+  // The sheet state is cleared as a sheet closes; the last one is kept while the sheet leaves.
+  const shownSheet = useRetainedValue(sheet);
+  const sheets = shownSheet ? (
     <>
       <ReassignSheet
-        key={`reassign-${sheet.nonce}`}
-        open={sheet.kind === 'reassign'}
-        items={actions.entriesFor(sheet.ids)}
+        key={`reassign-${shownSheet.nonce}`}
+        open={sheet?.kind === 'reassign'}
+        items={actions.entriesFor(shownSheet.ids)}
         isSubmitting={actions.isSubmitting}
         error={actions.sheetError}
         onClose={actions.closeSheet}
         onSubmit={actions.submitReassign}
       />
       <CancelSheet
-        key={`cancel-${sheet.nonce}`}
-        open={sheet.kind === 'cancel'}
-        count={sheet.ids.length}
+        key={`cancel-${shownSheet.nonce}`}
+        open={sheet?.kind === 'cancel'}
+        count={shownSheet.ids.length}
         isSubmitting={actions.isSubmitting}
         error={actions.sheetError}
         onClose={actions.closeSheet}
