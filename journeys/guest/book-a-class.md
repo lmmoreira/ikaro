@@ -34,11 +34,13 @@ flowchart TD
 
 ## Pages referenced
 
+<!-- journey:pages:start -->
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
 | `/{slug}/aulas/agenda` | `GuestClassAgendaPage` | M24-S19 | ❓ GAP |
 | `/{slug}/aulas/[sessionId]/acesso` | `GuestClassAccessFlow` (+ `GuestClassVerificationPending` for the e-mail verification landing state) | M24-S19 | ❓ GAP |
 | `/{slug}/aulas/[sessionId]/fila` | `GuestClassWaitlistStatus` | M24-S19 | ❓ GAP |
+<!-- journey:pages:end -->
 
 ## BFF calls in this flow
 
@@ -55,14 +57,19 @@ Full request/response shapes: `docs/API_CONTRACTS.md` § Classes & Sessions.
 
 Folder: `guest/prototypes/book-a-class/` — relocated from `docs/discovery/multivertical-booking/prototype/public-{02b,06,06b,06c,10,10b,16}*.html`.
 
+<!-- journey:prototype:start -->
 | File | Screen | UC | Status |
 |---|---|---|---|
+| `index.html` | Navigation hub + dry-run checklist | — | ❓ GAP |
 | `01-class-agenda.html` | Agenda de turmas por dia (após escolher um serviço de turma) | UC-085 | ❓ GAP |
 | `02-class-access.html` | Reserva de vaga (3 estados de autenticação: anônimo/logado sem contrato/logado com contrato); o estado anônimo também cobre UC-088's multi-attendee group checkout | UC-086/087/088/097 | ❓ GAP |
 | `02c-guest-verified.html` | Link de verificação confirmado | UC-097 step 2 | ❓ GAP |
 | `02d-guest-verification-expired.html` | Link de verificação expirado | UC-097 A1 | ❓ GAP |
-| `03-waitlist.html` / `03b-waitlist-erro.html` | Entrada na fila + erro (duplicado/não autenticado) | UC-090 | ❓ GAP |
+| `03-waitlist.html` | Entrada na fila | UC-090 | ❓ GAP |
+| `03b-waitlist-erro.html` | Erro de fila (duplicado/não autenticado) | UC-090 | ❓ GAP |
 | `04-business-profile.html` | Perfil do negócio (cliente logado) — **sem CAND direto**, supplementary screen | — | ❓ GAP |
+| `dev-notes.md` | Implementation handoff | — | ❓ GAP |
+<!-- journey:prototype:end -->
 
 **Not relocated, superseded reference only:** `public-02-class-session-picker.html` — superseded by agenda-first `01-class-agenda.html`; must not be presented as a parallel public route (`docs/discovery/multivertical-booking/prototype/ROUTE_MAP.md`).
 

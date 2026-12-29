@@ -1,0 +1,153 @@
+{
+  "id": "guest/book-a-class",
+  "actor": "guest",
+  "context": "tenant-branded",
+  "lifecycle": "exploration",
+  "title": "GUEST — Book a Class (Trial/Drop-In)",
+  "ucs": [
+    "UC-085",
+    "UC-088",
+    "UC-090",
+    "UC-097"
+  ],
+  "stories": [
+    "M24-S19",
+    "M24-S20"
+  ],
+  "prototypeDir": "journeys/guest/prototypes/book-a-class",
+  "entry": {
+    "screen": "01-class-agenda.html"
+  },
+  "indexNote": "M24 Cluster 4",
+  "hub": {
+    "documentTitle": "Book a Class — Navigation Hub",
+    "heading": "GUEST — Book a Class",
+    "subtitle": "UC-085/090/097 — M24 Cluster 4, stories M24-S19/S20",
+    "groups": [
+      {
+        "screens": [
+          "01-class-agenda.html",
+          "02-class-access.html",
+          "02c-guest-verified.html",
+          "02d-guest-verification-expired.html",
+          "03-waitlist.html",
+          "03b-waitlist-erro.html",
+          "04-business-profile.html"
+        ]
+      }
+    ],
+    "checklist": [],
+    "links": [
+      {
+        "label": "dev-notes.md",
+        "href": "dev-notes.md"
+      },
+      {
+        "label": "../../book-a-class.md",
+        "href": "../../book-a-class.md"
+      }
+    ],
+    "note": "Superseded (não relocado): `public-02-class-session-picker.html`"
+  },
+  "screens": [
+    {
+      "file": "01-class-agenda.html",
+      "label": "Agenda de turmas",
+      "summary": "Agenda de turmas por dia (após escolher um serviço de turma)",
+      "uc": "UC-085",
+      "components": [
+        {
+          "name": "GuestClassAgendaPage"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02-class-access.html",
+      "label": "Reserva de vaga",
+      "summary": "Reserva de vaga (3 estados de autenticação: anônimo/logado sem contrato/logado com contrato); o estado anônimo também cobre UC-088's multi-attendee group checkout",
+      "uc": "UC-086/087/088/097",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02c-guest-verified.html",
+      "label": "Link de verificação confirmado",
+      "summary": "Link de verificação confirmado",
+      "uc": "UC-097 step 2",
+      "components": [
+        {
+          "name": "GuestClassVerificationPending"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02d-guest-verification-expired.html",
+      "label": "Link expirado",
+      "summary": "Link de verificação expirado",
+      "uc": "UC-097 A1",
+      "components": [
+        {
+          "name": "GuestClassVerificationPending"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "03-waitlist.html",
+      "label": "Entrar na fila",
+      "summary": "Entrada na fila",
+      "uc": "UC-090",
+      "components": [
+        {
+          "name": "GuestClassWaitlistStatus"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "03b-waitlist-erro.html",
+      "label": "Erro — fila",
+      "summary": "Erro de fila (duplicado/não autenticado)",
+      "uc": "UC-090",
+      "components": [
+        {
+          "name": "GuestClassWaitlistStatus"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "04-business-profile.html",
+      "label": "Perfil do negócio (sem CAND direto)",
+      "summary": "Perfil do negócio (cliente logado) — **sem CAND direto**, supplementary screen",
+      "components": [],
+      "status": "GAP"
+    }
+  ],
+  "pages": [
+    {
+      "route": "`/{slug}/aulas/agenda`",
+      "component": "`GuestClassAgendaPage`",
+      "story": "M24-S19",
+      "status": "❓ GAP"
+    },
+    {
+      "route": "`/{slug}/aulas/[sessionId]/acesso`",
+      "component": "`GuestClassAccessFlow` (+ `GuestClassVerificationPending` for the e-mail verification landing state)",
+      "story": "M24-S19",
+      "status": "❓ GAP"
+    },
+    {
+      "route": "`/{slug}/aulas/[sessionId]/fila`",
+      "component": "`GuestClassWaitlistStatus`",
+      "story": "M24-S19",
+      "status": "❓ GAP"
+    }
+  ]
+}
