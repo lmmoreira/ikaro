@@ -120,6 +120,15 @@ describe('README index row', () => {
     expect(replaceIndexRow(result, retired)).toBe(result);
   });
 
+  it('finds and retires the row of a title that holds a pipe', () => {
+    const value = manifest({ title: 'Team | staff' });
+    const written = replaceIndexRow(README, value);
+    expect(replaceIndexRow(written, value)).toBe(written);
+    expect(replaceIndexRow(written, { ...value, lifecycle: 'retired' })).not.toContain(
+      'manager/team.md',
+    );
+  });
+
   it.each([
     ['absent', '| a | `b.md` | c | d |'],
     ['doubled', `${README}${README}`],

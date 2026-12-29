@@ -87,6 +87,7 @@ const HUB_STYLE = `    body { max-width: 640px; margin: 2rem auto; padding: 0 1.
     .section-title { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; opacity: 0.55; margin-bottom: 0.75rem; }
     .screen-list { display: flex; flex-direction: column; gap: 0.5rem; }
     .screen-link { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--ba-secondary); border-radius: var(--ba-radius); text-decoration: none; color: var(--ba-text); font-size: 0.9375rem; }
+    .screen-link:hover { box-shadow: inset 0 0 0 1px var(--ba-primary); }
     .screen-num { font-size: 0.75rem; font-weight: 700; opacity: 0.55; width: 1.5rem; }
     .uc-tag, .gap-tag { font-size: 0.6875rem; font-weight: 700; border-radius: 4px; padding: 0.125rem 0.375rem; margin-left: auto; border: 1px solid var(--ba-primary); }
     .gap-tag { border-style: dashed; }
@@ -182,7 +183,7 @@ export function replaceIndexRow(readme: string, manifest: JourneyManifest): stri
   const lines = readme.split('\n');
   const key = `\`${manifest.id}.md\``;
   const found = lines.flatMap((line, index) =>
-    line.startsWith('|') && line.split('|')[2]?.trim() === key ? [index] : [],
+    line.startsWith('|') && line.split(/(?<!\\)\|/)[2]?.trim() === key ? [index] : [],
   );
   const retired = manifest.lifecycle === 'retired';
   if (retired && found.length === 0) return readme;

@@ -63,6 +63,15 @@ describe('loadManifest', () => {
     expect(problemsOf(files)).toContain('02-new.html is not listed');
   });
 
+  it('rejects index.html as a screen, which the hub would overwrite', () => {
+    const files = withScreen(0, { file: 'index.html' });
+    expect(problemsOf(files)).toContain('is the generated hub');
+  });
+
+  it('rejects a line break in a value, which would break a table row', () => {
+    expect(problemsOf(tree(manifest({ title: 'Team\nOutside' })))).toContain('title');
+  });
+
   it('fails on a screen listed twice', () => {
     const screens = [...manifest().screens, manifest().screens[0]];
     expect(problemsOf(tree(manifest({ screens })))).toContain('"01-list.html" is listed twice');

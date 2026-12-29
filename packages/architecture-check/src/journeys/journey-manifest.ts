@@ -30,7 +30,8 @@ export interface ManifestReader {
   list(folder: string): string[];
 }
 
-const text = z.string().min(1);
+// One line: a value lands in a markdown table row or an HTML attribute.
+const text = z.string().regex(/^[^\r\n]+$/);
 const fileName = z.string().regex(/^[\w-]+(\.[\w-]+)*\.(html|md)$/);
 const link = z.strictObject({ label: text, href: text });
 
@@ -103,6 +104,7 @@ function referenceProblems(manifest: JourneyManifest): string[] {
   const files = manifest.screens.map((item) => item.file);
   const grouped = manifest.hub.groups.flatMap((group) => group.screens);
   return [
+    ...(files.includes('index.html') ? ['"index.html" is the generated hub, not a screen'] : []),
     ...duplicates(files).map((file) => `screen "${file}" is listed twice`),
     ...duplicates(grouped).map((file) => `screen "${file}" is grouped twice`),
     ...grouped.filter((file) => !files.includes(file)).map((file) => `unknown screen "${file}"`),
