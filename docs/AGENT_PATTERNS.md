@@ -42,23 +42,28 @@ export interface IXxxRepository {
 ```typescript
 // src/contexts/<ctx>/domain/errors/xxx-domain.error.ts
 export class XxxDomainError extends Error {
-  constructor(message: string) {
+  readonly code: XxxErrorCode; // from @ikaro/types
+  readonly field?: string;
+
+  constructor(message: string, code: XxxErrorCode, field?: string) {
     super(message);
     Object.setPrototypeOf(this, new.target.prototype); // required — instanceof fails without this
     this.name = 'XxxDomainError';
+    this.code = code;
+    this.field = field;
   }
 }
 
 export class XxxNotFoundError extends XxxDomainError {
   constructor(id: string) {
-    super(`Xxx not found: ${id}`);
+    super(`Xxx not found: ${id}`, XxxErrorCode.NOT_FOUND);
     this.name = 'XxxNotFoundError';
   }
 }
 
 export class XxxInvalidStateError extends XxxDomainError {
   constructor(message: string) {
-    super(message);
+    super(message, XxxErrorCode.INVALID_STATE);
     this.name = 'XxxInvalidStateError';
   }
 }
@@ -370,7 +375,7 @@ Canonical example: `apps/backend/http/customer/customers.http`
 
 ### Test Utilities — Complete Reference
 
-These tables are **not exhaustive** — they show the common entries. `ls` the directory and `grep` the production module for the full set before writing a new double, builder, helper or world (a spec that rebuilds what a module or a harness option already provides is a defect, `docs/ENGINEERING_RULES_TESTING.md` § An integration spec takes every bean from its context's integration app): `apps/backend/src/test/{builders/<ctx>,infrastructure,repositories,factories,utils}`. Builder contexts: `booking`, `customer`, `loyalty`, `notification`, `platform`, `shared`, `staff`; `infrastructure/` holds about 28 `InMemory*` port doubles and `repositories/` about 30 in-memory repositories (including `loyalty/`); `utils/` also has `loyalty-integration-app.ts` and `platform-integration-app.ts`.
+These tables are **not exhaustive** — they show the common entries. `ls` the directory and `grep` the production module for the full set before writing a new double, builder, helper or world (a spec that rebuilds what a module or a harness option already provides is a defect, `docs/ENGINEERING_RULES_TESTING.md` § An integration spec takes every bean from its context's integration app): `apps/backend/src/test/{builders/<ctx>,infrastructure,repositories,factories,utils}`. Builder contexts: `billing`, `booking`, `customer`, `loyalty`, `notification`, `platform`, `shared`, `staff`; `infrastructure/` holds about 40 `InMemory*` port doubles and `repositories/` about 45 in-memory repositories (including `billing/` and `loyalty/`); `utils/` also has `loyalty-integration-app.ts`, `platform-integration-app.ts` and `staff-integration-app.ts`.
 
 #### Helpers (`apps/backend/src/test/utils/`)
 
@@ -748,14 +753,26 @@ describe('XxxController (integration)', () => {
     const { body: a } = await request(app.getHttpServer())
       .post('/internal/tenants')
       .set('X-Platform-Admin-Key', TEST_KEY)
-      .send({ name: 'Xxx Tenant A', slug: `xxx-a-${uuidv7()}`, adminEmail: 'a@xxx.test' })
+      .send({
+        name: 'Xxx Tenant A',
+        slug: `xxx-a-${uuidv7()}`,
+        adminEmail: 'a@xxx.test',
+        country_code: 'BR',
+        registrationId: TEST_REGISTRATION_ID, // test/utils/test-registration-id
+      })
       .expect(201);
     tenantAId = a.tenantId as string;
 
     const { body: b } = await request(app.getHttpServer())
       .post('/internal/tenants')
       .set('X-Platform-Admin-Key', TEST_KEY)
-      .send({ name: 'Xxx Tenant B', slug: `xxx-b-${uuidv7()}`, adminEmail: 'b@xxx.test' })
+      .send({
+        name: 'Xxx Tenant B',
+        slug: `xxx-b-${uuidv7()}`,
+        adminEmail: 'b@xxx.test',
+        country_code: 'BR',
+        registrationId: TEST_REGISTRATION_ID, // test/utils/test-registration-id
+      })
       .expect(201);
     tenantBId = b.tenantId as string;
   });
@@ -864,7 +881,7 @@ export class XxxsController {
 }
 ```
 
-**`BackendHttpService` methods:** `.get<T>(path)` · `.post<T>(path, body)` · `.patch<T>(path, body)` · `.delete<T>(path)` · `.put<T>(path, body)` · `.getForPublic<T>(path)` (no auth headers forwarded) · `.postForPublic<T>(path, body)` · `.patchForPublic<T>(path, body, tenantId)`
+**`BackendHttpService` methods:** `.get<T>(path)` · `.post<T>(path, body)` · `.patch<T>(path, body)` · `.delete<T>(path)` · `.put<T>(path, body)` · `.getForPublic<T>(path)` (no auth headers forwarded) · `.postForPublic<T>(path, body)` · `.patchForPublic<T>(path, body, tenantId)` · `.getWithoutTenant<T>(path)` · `.postWithoutTenant<T>(path, body, timeoutMs?)` (no `X-Tenant-ID`; the access read of a purging tenant uses the first)
 
 Canonical example: `apps/bff/src/features/customer/customers.controller.ts`
 
@@ -1150,6 +1167,8 @@ return this.workService.execute({ tenantId, jobId, participant: 'LOYALTY', corre
 - **Stored values are plain objects with integer numbers only** (checkpoint, unknown outcomes, metadata) and fit their size caps as PostgreSQL stores them; a fraction travels as a string.
 - **An unknown outcome blocks completion until resolved.** `recordUnknownOutcome` keeps it on the row; `resolveUnknownOutcome` marks it resolved, and the participant must then report it in the final `metadata`. The row clears it in the transaction that stores the result, so a crash before then leaves it recorded for the redelivery.
 - **Time budget:** `ensureTimeLeft()` between external calls and `continueWith(checkpoint)` when work remains. The kit republishes the participant's own phase event (`TenantPurgeRootRequested` for PLATFORM) as the continuation.
+- **A new table in a purged schema must be listed in that context's `domain/<ctx>-purge-tables.ts`**, in FK delete order (or in its kept-tables list where one exists): the eraser's completeness integration spec fails until it is. Platform (the root step, `purge-tenant-root.use-case.ts`) has no table list or completeness spec, so a new `platform` tenant table must be added there by hand. A new tenant storage folder is one more entry in `platform/domain/tenant-storage-prefixes.ts`.
+- **A batch that deletes by `ctid` or returns 0 rows is not proof the table is empty** (a concurrently updated row is skipped): every eraser runs a verify pass, and `UPDATE` batches pick by primary key.
 - **The handler class name is unique across the codebase**, passes `event.correlationId` into the use case and rethrows with the `[PARTICIPANT]` prefix (the base class does it).
 - **Use it when** the context holds tenant data to erase. Admission (is the job active) is the kit's, through the dispatch validator port Billing implements; a participant never reads the Billing job.
 
@@ -1223,7 +1242,6 @@ A feature screen whose state outgrows its markup (a form draft, the active tab, 
 export function ThingEditPage({ thing }: ThingEditPageProps): React.JSX.Element {
   const form = useFormFeedback();
   const session = useThingEditSession({ thing, feedback: form });
-  useThingTopbarBadge(session.isActive); // the PAGE shows its status badge through the shell's hook
   const details = useThingDetailsForm({
     thing,
     feedback: form,
@@ -1233,6 +1251,7 @@ export function ThingEditPage({ thing }: ThingEditPageProps): React.JSX.Element 
 
   return (
     <form onSubmit={details.handleSubmit}>
+      <ThingTopbarBadge isActive={session.isActive} /> {/* the PAGE renders its status badge */}
       <ThingEditTabBar activeTab={session.activeTab} onTabChange={session.setActiveTab} />
       <ThingEditDetailsTab name={details.name} onNameChange={details.onNameChange} feedback={form} />
       <ThingEditActionPanels isSubmitting={details.isSubmitting} feedback={form.feedback} />

@@ -349,8 +349,8 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | New notification type | `docs/ENGINEERING_RULES_BACKEND.md` § Adding a new notification type |
 | New error code (`@ikaro/types`) | `docs/ENGINEERING_RULES_SHARED.md` § Adding a new error — checklist (step 2: translation entry in **both** locale files, or CI's exhaustiveness test fails) + `docs/ERROR_CATALOG.md` § Code Origins (where each code originates) |
 | New UI copy / locale key | `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys + `docs/CODE_STANDARDS.md` (19 KB) |
-| Hotsite / public frontend | `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (103 KB) — the task's numbered section only: `grep -n '^## ' docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (new module: § Adding a New Module) + `docs/API_CONTRACTS.md` § Tenant Hotsite Manifest + `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (41 KB) + `docs/ENGINEERING_RULES_FRONTEND.md` (95 KB) |
-| Dashboard / admin frontend | `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (41 KB) + `docs/API_CONTRACTS.md` § Base Standards + the resource's numbered section + `docs/ENGINEERING_RULES_FRONTEND.md` (95 KB) |
+| Hotsite / public frontend | `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (103 KB) — the task's numbered section only: `grep -n '^## ' docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (new module: § Adding a New Module) + `docs/API_CONTRACTS.md` § Tenant Hotsite Manifest + `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (49 KB) + `docs/ENGINEERING_RULES_FRONTEND.md` (95 KB) |
+| Dashboard / admin frontend | `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (49 KB) + `docs/API_CONTRACTS.md` § Base Standards + the resource's numbered section + `docs/ENGINEERING_RULES_FRONTEND.md` (95 KB) |
 | A surface that depends on a Billing feature (a hotsite section or its buttons, a customer tab or page, a Configurações section, a dashboard item) or on a suspended tenant | `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement (the adding-a-feature checklist) + `docs/ENGINEERING_RULES_FRONTEND.md` § A surface of a missing feature or a suspended tenant |
 | BFF implementation | `docs/BFF_ARCHITECTURE.md` (58 KB) — the task's own section only (a new controller: § Module & Controller Naming Conventions) + `docs/API_CONTRACTS.md` § Base Standards + the resource's numbered section + `docs/ENGINEERING_RULES_BACKEND.md` § Backend read use cases for cross-context access (also § Express `Request.user` typing) |
 | Web → BFF transport | `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer |
@@ -359,7 +359,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Testing patterns | `docs/TESTING_STRATEGY.md` § Mandatory Patterns (+ the layer's section) + `docs/ENGINEERING_RULES_TESTING.md` (98 KB, read whole); billing: § Testing the billing provider |
 | apps/web test infrastructure | `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure |
 | Value objects / mappers | `docs/VALUE_OBJECTS_REFERENCE.md` + `docs/ENGINEERING_RULES_SHARED.md` (62 KB) |
-| CI / pipelines | `docs/CI_CD_PIPELINE.md` + `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (21 KB) |
+| CI / pipelines | `docs/CI_CD_PIPELINE.md` + `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (25 KB) |
 | Deployment / infra | `docs/DEPLOYMENT_STRATEGY.md` + `docs/TECH_STACK_DECISIONS.md` (54 KB) — the decision's numbered section only: `grep -n '^## [0-9]' docs/TECH_STACK_DECISIONS.md` + `docs/ENGINEERING_RULES_INFRA.md` (40 KB) |
 | Writing Terraform / infra code | vendored HashiCorp Terraform skills (`.claude/skills/`) + `plan/M17-CLOUD-DEPLOY.md` §0–§2 (299 KB doc: those sections only) + `infra/terraform/README.md` § Layout (68 KB; a new resource: § New-resource PR-sequencing playbook; IAM: § IAM binding review discipline) + `docs/ENGINEERING_RULES_INFRA.md` (40 KB) |
 | Foundation / IAM ownership | `infra/terraform/foundation/README.md` + `infra/terraform/README.md` § IAM binding review discipline, before editing Terraform or workflows |

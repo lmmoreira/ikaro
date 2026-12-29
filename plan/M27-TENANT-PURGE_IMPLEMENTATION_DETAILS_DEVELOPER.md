@@ -714,7 +714,7 @@ Writers that are not event handlers check explicitly. Customer creation is pre-a
     if (access.purging === true) throw new CustomerTenantPurgingError(input.tenantId);
 ```
 
-`ExpirePointsJob` reads `listPurgingTenantIds()` once per run and skips those tenants. Staff Google-account linking uses an update-only write, so an erased row stays erased.
+`ExpirePointsJob` and `NotifyExpiringPointsJob` each read `listPurgingTenantIds()` once per run and skip those tenants. Staff Google-account linking uses an update-only write, so an erased row stays erased.
 
 There is no lock between "check" and "write", so a window of milliseconds remains. The verify passes make a leftover very unlikely; the plan records it as an accepted residual risk.
 

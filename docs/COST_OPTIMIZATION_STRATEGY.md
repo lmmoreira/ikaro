@@ -33,6 +33,8 @@ For a small startup, being **finance conscious** means maximizing the value of e
 | **Observability** | Google Cloud Trace, Logging and Monitoring, Managed Service for Prometheus | usage-based, ~$0 at MVP volume | No VM to run; no self-hosted Grafana or Prometheus exists (see `docs/OBSERVABILITY_STRATEGY.md`). |
 | **Total MVP Cost** | | **~$20 - $50** | A professional, scalable SaaS for the price of a dinner. Indicative lean-startup range (the paid rows above sum to $25 - $55 at their extremes; ~$20 compute at launch plus the small database lands near the low-to-middle of it); the canonical, line-itemised launch cost of the committed GCP stack is `docs/TECH_STACK_DECISIONS.md` § COST SUMMARY (~$43/month). |
 
+**Scheduled jobs (not a row above):** Cloud Scheduler has 15 cron jobs per environment (`locals.jobs` in `infra/terraform/modules/scheduler/main.tf`; a list price of $0.10 per job per month), so each new cron job adds to the bill. The daily tenant purge (M27) is one of them; in production it is created paused with the other billing jobs (`paused_billing_scheduler_jobs` in `infra/terraform/envs/prod/main.tf`).
+
 ---
 
 ## 3. Infrastructure Optimization Patterns

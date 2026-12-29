@@ -22,7 +22,7 @@ The exact job list can evolve; do not duplicate it in milestone plans. Read the 
 
 ## Local pre-push validation
 
-`git push` runs the repository's `ci:fast` hook. Do not bypass it with `--no-verify`. The hook's heavy command runs under a lock slot shared by every worktree and clone of the developer (`scripts/heavy-lock.sh`, TD72 and TD82), so a second push waits for the first instead of running beside it. `pnpm ci:fast` takes the same lock when run by hand, as does `pnpm local:int`, the only local way to run integration and component specs; `IKARO_LOCK_SLOTS` (default 1) sets how many run together and `pnpm lock:status` shows the holders. A push that changes only docs or tooling files (`*.md`, `td/`, `plan/`, `scripts/`, `infra/terraform/`, `.agents/`, `.claude/`, `.copilot/`, `.github/`, `.githooks/`) skips the rest of `ci:fast` but still runs `architecture-check`, which guards dead doc pointers, doc headers and the `.copilot/context.md` size budget. For the project-specific PR preparation and review sequence, use the procedures in `.copilot/context.md` §9 and `scripts/pre-pr.sh`. CI runs the full integration and component suites.
+`git push` runs the repository's `ci:fast` hook. Do not bypass it with `--no-verify`. The hook's heavy command runs under a lock slot shared by every worktree and clone of the developer (`scripts/heavy-lock.sh`, TD72 and TD82), so a second push waits for the first instead of running beside it. `pnpm ci:fast` takes the same lock when run by hand, as does `pnpm local:int`, the only local way to run integration and component specs; `IKARO_LOCK_SLOTS` (default 1) sets how many run together and `pnpm lock:status` shows the holders. A push that changes only docs or tooling files (`*.md`, `td/`, `plan/`, `scripts/`, `infra/terraform/`, `.agents/`, `.claude/`, `.copilot/`, `.github/`, `.githooks/`, `journeys/`, `docs/`, `archive/`) skips the rest of `ci:fast` but still runs `architecture-check`, which guards dead doc pointers, doc headers and the `.copilot/context.md` size budget. For the project-specific PR preparation and review sequence, use the procedures in `.copilot/context.md` §9 and `scripts/pre-pr.sh`. CI runs the full integration and component suites.
 
 ## Staging deployment
 
@@ -42,7 +42,7 @@ Before the migration, both `migrate-and-deploy` jobs sync the hotsite template c
 ## Production promotion and rollback
 
 - `.github/workflows/deploy-production.yml` promotes reviewed artifacts to production through the protected production workflow; its `migrate-and-deploy` job runs the same catalogue asset sync and `--verify` before the migration (it has no overwrite-attempt check; that proof is staging's).
-- `.github/workflows/rollback-production.yml` performs the explicit production traffic rollback procedure.
+- `.github/workflows/rollback-production.yml` performs the explicit production traffic rollback procedure. It moves traffic with `update-traffic --to-revisions=<revision>=100`, which pins the service to that revision, and `deploy-production.yml` runs no `update-traffic`: once a fixed revision is ready, run `gcloud run services update-traffic <service> --to-latest`, or later promotions report success while traffic stays on the old revision (`infra/terraform/README.md` § Gotchas, traffic-pin precedent).
 
 Production is a promotion of known artifacts, not an independent rebuild. After a manual Cloud Run diagnostic deployment, verify that traffic points to the latest revision; see `infra/terraform/README.md` § Gotchas.
 

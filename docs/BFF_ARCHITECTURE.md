@@ -319,7 +319,7 @@ Browser
 
 ## Backend HTTP Service
 
-The `BackendHttpService` is the single class that all BFF modules use to call the backend. It prevents tenant headers from being forgotten on any call.
+The `BackendHttpService` is the class that BFF feature code uses to call the backend. It prevents tenant headers from being forgotten on any call. The one exception is `BackendInternalClient` (`shared/http/backend-internal-client.ts`), the singleton used by `ActiveStaffGuard`, which cannot inject the request-scoped service and takes the request as an argument instead.
 
 **A caller-supplied value interpolated into a backend path is encoded:** `` `/internal/tenants/by-slug/${encodeURIComponent(slug)}` ``. Express decodes `%2f` in a route param, so an unencoded slug such as `../<uuid>` walks to another route (M25-S33: a Critical in the manifest handler and in `findTenantBySlug`). Pin it with a spec that passes `../<uuid>` and asserts the encoded path. `docs/ANTI_PATTERNS.md` carries the row.
 
@@ -345,7 +345,8 @@ export class BackendHttpService {
   }
 
   // get / post / patch / put / delete use headers() (JWT actor);
-  // postWithoutTenant uses tenantlessHeaders() (X-Internal-Key + X-Correlation-ID, no tenant header: the provider webhook and the signup flow's calls);
+  // getWithoutTenant / postWithoutTenant use tenantlessHeaders() (X-Internal-Key + X-Correlation-ID, no tenant header:
+  // the tenant-access read, the provider webhook and the signup flow's calls);
   // getForPublic / postForPublic / patchForPublic use publicHeaders(tenantId) (X-Tenant-ID + X-Internal-Key only).
   async get<T>(path: string, params?: Record<string, unknown>): Promise<T> {
     return this.call(
@@ -403,11 +404,14 @@ Full pattern (code catalog, naming convention, frontend resolver, "adding a new 
 | `GET /billing/summary` (UC-117, M26-S14), `GET /billing/charges` (UC-117, M26-S14), `GET /billing/plan` and `POST /billing/plan/preview` (UC-136, M26-S17), `PUT /billing/plan` and `POST /billing/plan/confirm` (UC-136, M26-S19b) | JWT | No | MANAGER |
 | `GET /billing/identity`, `PUT /billing/identity` (UC-118, M26-S16) | JWT | No | MANAGER |
 | `POST /billing/charges/:chargeId/payment-link`, `POST /billing/charges/:chargeId/payment-return` (UC-119, M26-S15) | JWT | No | MANAGER |
+| `POST /billing/cancel` (UC-133), `POST /billing/reactivate` (UC-134), `POST /billing/discard` (UC-141, M27) | JWT | No | MANAGER |
+| `GET /billing/operator/context`, `GET /billing/operator/accounts`, `POST /billing/operator/accounts/:tenantId/{suspend,unsuspend,grace,delete,purge/retry}`, `PUT /billing/operator/accounts/:tenantId/exempt`, `GET`/`PUT /billing/operator/prices`, `POST /billing/operator/prices/adjust`, `POST /billing/operator/prices/:featureKey/:countryCode/:tier/versions` (the platform owner's routes, M26-S42 and M27; a pure forward: the backend's `PlatformOwnerGuard` answers `404` to every other tenant, and `context` answers `false` instead) | JWT | No | MANAGER |
 | `GET /public/billing/prices` (UC-128, M26-S23) | No (`@Public()`) | No | — |
 | `POST /public/billing/webhooks/asaas` (UC-114, M26-S04; `@Public()` and `@SkipThrottle()`, authenticated by the provider's `asaas-access-token` header checked in the BFF, not by a JWT) | No | No | — |
 | `GET /public/platform/manifest/:slug` | No | No (slug is the path param) | — |
 | `GET /public/platform/published-hotsites` | No | No | — |
 | `GET /public/signup/slug-availability`, `GET /public/signup/session`, `POST /public/signup/tenant` (UC-127, UC-128; the last two need the signup-session cookie) | No (`@Public()`; the session routes answer `401` without the cookie) | No | — |
+| `POST /public/signup/resend` (UC-127 A10: resends the first-manager invitation; needs the `signup_resend` credential cookie set by the `201`, else `401`) | No (`@Public()`) | No | — |
 | `GET /public/platform/chatbot/status`, `POST /public/platform/chatbot/messages` | No | X-Tenant-Slug | — |
 | `GET /public/platform/lead-form/:slug`, `POST /public/platform/lead-form/:slug/submissions` | No | X-Tenant-Slug | — |
 | `GET /public/services` | No | X-Tenant-Slug | — |
@@ -483,6 +487,7 @@ ThrottlerModule.forRoot([
 | `/auth/*` (whole controller) | 10/min per IP | Brute-force insurance on OAuth/tenant-switching |
 | `/auth/dev-login` | unlimited (`@SkipThrottle()`) | Already hard-gated by `ENABLE_DEV_AUTH=true` + blocked outright when `APP_ENV=production` — never reachable by real traffic, so exempting it from the `/auth/*` tier doesn't weaken brute-force protection. Without this, CI's own dev-login test-helper (called once per E2E test, all from one runner IP) exhausts the bucket and every subsequent test fails at setup |
 | `/public/signup/tenant` | 10/min per IP | The signup `POST`; answers `SIGNUP_RATE_LIMITED` (`@ThrottleErrorCode`). The hard controls are Turnstile and the trial rule, not this limit |
+| `/public/signup/resend` | 10/min per IP | Same tier and `SIGNUP_RATE_LIMITED` answer as the signup `POST` |
 | `/public/signup/slug-availability` | 30/min per IP | `Cache-Control: no-store` |
 | `/auth/dev-signup-session` | unlimited (`@SkipThrottle()`) | Gated like `dev-login` (`ENABLE_DEV_AUTH`, refused in production) |
 | `/bookings/attachments/signed-url` | 10/min per IP | `@Public()` — no auth at all, so IP-based limiting is the only throttle available |
@@ -545,45 +550,24 @@ The full schema is `apps/bff/src/config/env.validation.ts`; `apps/bff/.env.examp
 
 ## Deployment
 
-> **Stale (pre-M17 Terraform infra) — flagged, not fully rewritten in this PR.** This whole
-> section predates the real Terraform-managed deployment (`infra/terraform/envs/*`,
-> `docs/DEPLOYMENT_STRATEGY.md`): service names, region, memory, and the
-> `gcloud run deploy --set-secrets`/`--set-env-vars` commands below no longer match how BFF is
-> actually deployed. Out of scope for TD38 to fully correct — needs a dedicated `/docs-audit`
-> pass. The **Ingress** row directly below is corrected as part of TD38, since leaving it
-> would actively contradict this PR's own change.
+Terraform owns the deployed service: `module "cloudrun_bff"` in `infra/terraform/envs/{staging,prod}/main.tf` (module `modules/cloudrun-service`); images are built and rolled out by the deploy workflows (§ CI/CD). Do not deploy by hand with `gcloud run deploy` (`infra/terraform/README.md` § Gotchas, traffic pin).
 
 | Property | Staging | Production |
 |---|---|---|
-| **Service name** | `ikaro-bff-staging` | `ikaro-bff` |
-| **Cloud Run project** | `ikaro-staging` | `ikaro-prod` |
-| **Ingress** | `INGRESS_TRAFFIC_INTERNAL_ONLY` (TD38 — `ikaro-web` only, via IAM + shared secret) | `INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER` (unchanged — Story B, not yet done) |
-| **Domain** | `ikaro-bff-staging-<hash>-uc.a.run.app` | `bff.<ikaro-domain>` (Cloud Run domain mapping) |
-| **Memory** | 256 Mi | 256 Mi |
-| **CPU** | 1 | 1 |
-| **Min instances** | 0 | 1 |
-| **Max instances** | 10 | 100 |
-| **Service account** | `ikaro-backend@ikaro-staging` | `ikaro-backend@ikaro-prod` |
+| **Service name** | `ikaro-bff` | `ikaro-bff` (projects differ) |
+| **Region** | `southamerica-east1` | `southamerica-east1` |
+| **Ingress** | `INGRESS_TRAFFIC_INTERNAL_ONLY` (TD38: reached only by `ikaro-web`, via IAM + shared secret) | `INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER` (not yet locked down like staging); prod is still bootstrap scaffolding, not live |
+| **Host** | the service's `*.run.app` URL, called by `ikaro-web` | `bff.ikaro.online` (prod edge module; unreachable until `enable_edge` and go-live) |
+| **Egress** | `ALL_TRAFFIC` through the VPC | `ALL_TRAFFIC` through the VPC |
+| **Port / health** | `3002`; `/v1/health/ready`, `/v1/health/live` | same |
+| **Memory / CPU** | 512 Mi / 1 (module defaults) | same |
+| **Min / max instances** | 0 / 20 (`bff_max_instances`) | 0 / 20 |
+| **Service account** | `ikaro-bff@<project>` | `ikaro-bff@<project>` |
+| **Sidecar** | OTel collector | OTel collector |
 
-**Secrets injected at runtime via `--set-secrets`:**
-```bash
-gcloud run deploy ikaro-bff \
-  --set-secrets JWT_SECRET=jwt-secret:latest,\
-GOOGLE_CLIENT_ID=google-oauth-client-id:latest,\
-GOOGLE_CLIENT_SECRET=google-oauth-client-secret:latest
-```
+**Secrets** (Secret Manager, injected by Terraform `secret_env_vars`): `JWT_SECRET`, `INTERNAL_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `WEB_INTERNAL_KEY`, `ASAAS_WEBHOOK_TOKEN`, `STRIPE_WEBHOOK_SECRET`.
 
-**BACKEND_INTERNAL_URL** is set as a plain environment variable (not a secret) because it is the Cloud Run service URL — not sensitive:
-```bash
-gcloud run deploy ikaro-bff \
-  --set-env-vars BACKEND_INTERNAL_URL=https://ikaro-backend-<hash>-uc.a.run.app
-```
-
-> **How to get `BACKEND_INTERNAL_URL`:** after deploying the backend, run:
-> ```bash
-> terraform -chdir=infra/terraform/envs/prod output backend_service_uri
-> ```
-> Or: `gcloud run services describe ikaro-backend --region southamerica-east1 --project ikaro-prod --format 'value(status.url)'`
+**Plain env vars** set by Terraform: `NODE_ENV=production`, `APP_ENV`, `GCP_PROJECT`, `BACKEND_INTERNAL_URL` (the backend module's `service_uri`), `GOOGLE_CALLBACK_URL`, `ALLOWED_ORIGINS`, `FRONTEND_URL`, `BACKEND_AUTH_MODE=iam`; staging also `ENABLE_DEV_AUTH=true` and `LOG_LEVEL=DEBUG`; prod also `OTEL_TRACES_SAMPLER_ARG=0.1`.
 
 ---
 

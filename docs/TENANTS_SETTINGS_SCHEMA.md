@@ -127,14 +127,14 @@ Controls booking lifecycle and rules.
 - `minBookingAdvanceHours` must be 0–8760 (1 year)
 - `maxBookingAdvanceDays` must be 1–365
 - `minBookingAdvanceHours` / 24 must be < `maxBookingAdvanceDays` (the minimum notice must leave at least one bookable day, so the two ceilings can only be reached together up to `8759` hours / `365` days)
+- `slotGranularityMinutes` must be one of: 15, 30, 60
 
 Enforced since M23-S33 in `booking-settings.validator.ts` (domain) and the Zod schema (`packages/validation/src/tenant-settings.ts`, the two ceilings only — the cross-field rule needs the merged settings, so it lives in the validator and the dashboard form).
 
 **Effective window per service (M23-S33).** The tenant window is the ceiling for every service: `effective max days = min(service override, tenant max)` and `effective min hours = max(service override, tenant min)`, each field independently. A basket takes the smallest maximum and the largest minimum across its lines. See `docs/BUSINESS_LOGIC_REFERENCE.md` § Booking window.
-- `slotGranularityMinutes` must be one of: 15, 30, 60
-- `classCancellationWindowHours`/`classSkipWindowHours` must be 0–720 when set (M24 Cluster 4)
-- `classRescheduleWindowDays` must be ≥ 1 when `classAllowsReschedule = true` (M24 Cluster 4)
-- `classMaxReschedulesPerCycle`, when set, must be ≥ 1 (M24 Cluster 4)
+- `classCancellationWindowHours`/`classSkipWindowHours` must be 0–720 when set (M24 Cluster 4; planned, not built)
+- `classRescheduleWindowDays` must be ≥ 1 when `classAllowsReschedule = true` (M24 Cluster 4; planned, not built)
+- `classMaxReschedulesPerCycle`, when set, must be ≥ 1 (M24 Cluster 4; planned, not built)
 
 ---
 
@@ -232,7 +232,7 @@ Country, currency, language, and regional preferences.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `countryCode` | string | — | ISO 3166-1 alpha-2 country code (e.g. `"BR"`, `"US"`). Drives the `CountrySpec` defaults below. |
+| `countryCode` | string | — | ISO 3166-1 alpha-2 country code (e.g. `"BR"`, `"US"`), set at provisioning from the required `country_code` (code fallback `"BR"`). Drives the `CountrySpec` defaults below. |
 | `currency` | string | "BRL" | ISO 4217 currency code. Defaults from `countryCode`'s `CountrySpec`; overridable per tenant. **Display only:** Billing's currency is derived from `countryCode` at subscription start (BR → BRL, US → USD) and never reads this key (`docs/DOMAIN_MODEL.md` § Context 7: Billing Context). |
 | `currencySymbol` | string | *(none — see note)* | Display symbol (used in UI). `TenantSettings.default()` does not set this field at all; it stays `undefined` unless explicitly configured. `useFormatting()` (`apps/web/shared/lib/formatting/use-formatting.ts`) falls back to `formatCurrencySymbol(locale, currency)` at display time when unset — for a BR tenant this computes to "R$", but that's a runtime derivation, not a stored settings default. |
 | `language` | string | "pt-BR" | Set at provisioning from `countryCode`'s `CountrySpec` and read-only in Settings: `pt-BR` or `en`, the two languages with shipped copy (`packages/i18n/locales/`). The web app and the notification copy and template rows are chosen from it through `resolveSupportedLocale()` (`@ikaro/i18n`), which also maps an `en-*` tag to `en` and anything else to `pt-BR` defensively. |
@@ -271,7 +271,7 @@ Public-facing contact details for the tenant's hotsite (M12-S06 `CONTACT` module
 | `address` | object \| null | null | Business address — see sub-fields below |
 | `socialLinks` | object \| null | null | Social/contact links — see sub-fields below |
 
-**`address` sub-fields** (all required when `address` is non-null, except `complement`):
+**`address` sub-fields** (required when `address` is non-null, except `complement`, and `neighborhood` in countries that do not require it, e.g. US):
 
 | Key | Type | Description |
 |-----|------|-------------|
@@ -281,7 +281,7 @@ Public-facing contact details for the tenant's hotsite (M12-S06 `CONTACT` module
 | `neighborhood` | string | Neighborhood / district |
 | `city` | string | City |
 | `state` | string | State / region (country-spec driven; a 2-letter UF for Brazil) |
-| `zipCode` | string | Postal code (country-spec driven; for Brazil the CEP, 8 digits, no hyphen) |
+| `zipCode` | string | Postal code (country-spec driven; for Brazil the CEP, 8 digits, hyphen optional, stored as entered) |
 
 **`socialLinks` sub-fields** (all optional/nullable independently):
 
@@ -318,8 +318,8 @@ Public-facing contact details for the tenant's hotsite (M12-S06 `CONTACT` module
 **Validation Rules:**
 - `phone`, when present, must be E.164 (`packages/validation/src/phone.ts`; `PhoneNumber.isValid` in the backend validator)
 - `email`, when present, must be a valid email address (`Email.isValid`)
-- `address`, when present, requires `street`, `number`, `neighborhood`, `city`, `state`, `zipCode`; `complement` is optional
-- `address` is shape-checked only on this path (`PartialAddressSchema`); `BusinessInfoValidator` does not validate it. Per-country postal-code and state rules live in the `Address` value object (`address.ts`, country-spec driven) — e.g. for Brazil the CEP is 8 digits without hyphen and the state a UF code
+- `address`, when present, requires `street`, `number`, `city`, `state`, `zipCode`, plus `neighborhood` where the country spec requires it (BR); `complement` is optional
+- `address` is shape-checked by `PartialAddressSchema` at the boundary, then fully validated and trimmed by `TenantSettings.create()` through `Address.create()` with the tenant's country spec (`BusinessInfoValidator` itself does not look at it): `street`, `number`, `city`, `state`, `zipCode` are required; postal-code and state patterns are per country (BR: CEP `00000-000`, hyphen optional; 2-letter UF); `neighborhood` is required only where the spec says so (BR yes, US no). Failures are a `400` with an address error code.
 - `socialLinks.whatsapp`, when present, must be a valid phone number (`PhoneNumber.isValid`); `instagram`/`facebook` are unvalidated URL strings
 - Any top-level field may be `null`/absent — partial business info is valid (e.g. `phone` set, `address` not yet filled)
 
@@ -347,7 +347,7 @@ Configuration for the `CHATBOT` hotsite module (`docs/HOTSITE_DYNAMIC_ARCHITECTU
 | `llmProvider` | `'openrouter'` \| `'anthropic'` \| `'openai'` \| null | null (the tier's provider) | No | Per-tenant override of which adapter answers this tenant's chatbot (e.g. a premium contract, or a tenant testing a different model); set only together with `llmModel` |
 | `llmModel` | string \| null | null (the tier's model) | No | Per-tenant override of which model the resolved provider uses; may be set alone (the provider then stays the tier's) |
 
-**Tier source (built in M26-S21, `docs/DOMAIN_MODEL.md` § Billing Context):** the chatbot becomes a **tiered, billed feature** (`CHATBOT`, tiers `BASIC` / `PLUS`; display names Básico / Plus). Billing stores only the tier on the tenant's subscription item (readable through the shared `TenantAccessPort`: `features: [{ key: 'CHATBOT', tier }]`; trial tenants get `BASIC`); **Platform maps tier → provider + model + caps in code constants** (`contexts/platform/chatbot.constants.ts`, never in Billing). **Resolution order, per value:** the tenant's own override above (an operator decision, set by direct database update, never through the API) wins; otherwise the tier's constants apply (`ChatbotConfigResolver`). Both tiers pin a `provider` (`openrouter`) and a `model`. An override sets `llmProvider` + `llmModel` together, or `llmModel` alone (the provider then stays the tier's); an override that is not valid (a provider alone, an unknown provider, or `anthropic` / `openai` with a model they do not price) is ignored as a pair, the tier's values are used and an error is logged, because a model slug means something only to its own provider. The `anthropic` and `openai` adapters price only their own default model (OpenRouter reports the real cost of whatever it serves), so an override on them is accepted only with that model and the global daily spend limit stays honest. No env var selects a provider any more: `CHATBOT_LLM_FAKE=true` (local only) forces the fake adapter for every tenant. `BASIC` keeps today's code defaults exactly (the `DEFAULT_X` caps above and the current OpenRouter model), so existing behaviour does not change; `PLUS` is defined by caps and behaviour, not by model name, so its model can change without repricing (the values below were settled and validated in M25-S02, including the OpenRouter retry/`provider.ignore`/`reasoning`/`provider.sort`/timeout rules in `docs/ENGINEERING_RULES_BACKEND.md` § OpenRouter chatbot). `knowledgeText` and `maxKnowledgeTextLength` are unaffected. A tenant that loses the entitlement (suspended, or `CHATBOT` not in its plan) keeps its `knowledgeText`; the feature is inert until entitled again.
+**Tier source (built in M26-S21, `docs/DOMAIN_MODEL.md` § Billing Context):** the chatbot is a **tiered, billed feature** (`CHATBOT`, tiers `BASIC` / `PLUS`; display names Básico / Plus). Billing stores only the tier on the tenant's subscription item (readable through the shared `TenantAccessPort`: `features: [{ key: 'CHATBOT', tier }]`; trial tenants get `BASIC`); **Platform maps tier → provider + model + caps in code constants** (`contexts/platform/chatbot.constants.ts`, never in Billing). **Resolution order, per value:** the tenant's own override above (an operator decision, set by direct database update, never through the API) wins; otherwise the tier's constants apply (`ChatbotConfigResolver`). Both tiers pin a `provider` (`openrouter`) and a `model`. An override sets `llmProvider` + `llmModel` together, or `llmModel` alone (the provider then stays the tier's); an override that is not valid (a provider alone, an unknown provider, or `anthropic` / `openai` with a model they do not price) is ignored as a pair, the tier's values are used and an error is logged, because a model slug means something only to its own provider. The `anthropic` and `openai` adapters price only their own default model (OpenRouter reports the real cost of whatever it serves), so an override on them is accepted only with that model and the global daily spend limit stays honest. No env var selects a provider any more: `CHATBOT_LLM_FAKE=true` (local only) forces the fake adapter for every tenant. `BASIC` keeps today's code defaults exactly (the `DEFAULT_X` caps above and the current OpenRouter model), so existing behaviour does not change; `PLUS` is defined by caps and behaviour, not by model name, so its model can change without repricing (the values below were settled and validated in M25-S02, including the OpenRouter retry/`provider.ignore`/`reasoning`/`provider.sort`/timeout rules in `docs/ENGINEERING_RULES_BACKEND.md` § OpenRouter chatbot). `knowledgeText` and `maxKnowledgeTextLength` are unaffected. A tenant that loses the entitlement (suspended, or `CHATBOT` not in its plan) keeps its `knowledgeText`; the feature is inert until entitled again.
 
 **Plus caps and model (settled in M25-S02, 2026-11-09, the owner's decision).** The tiers share the same cap values: the tier changes the model, not the limits. Prices stay as approved (`BASIC` R$ 39, `PLUS` R$ 79).
 
@@ -364,13 +364,13 @@ Configuration for the `CHATBOT` hotsite module (`docs/HOTSITE_DYNAMIC_ARCHITECTU
 | Highest eligible endpoint | the top of the measured token range (13,800 input and 680 output per conversation for `BASIC`; 20,750 and 1,130 for `PLUS`), every input token uncached, priced at the most expensive endpoint the adapter may route to (`max_price` of US$ 10 / 50 admits every endpoint; `ignore` removes only AtlasCloud): US$ 0.44 / 1.32 per million tokens for `BASIC`, US$ 0.11 / 0.55 for `PLUS` | R$ 36,91 = **94.6%** | R$ 15,38 = **19.5%** |
 | Theoretical ceiling | the highest endpoint with every visitor message at 1000 characters, every answer at 300 tokens, a 30-service prompt and a full history window (about 5,200 input tokens per call) | R$ 142 = 364% | R$ 39 = 49% |
 
-**Result.** `PLUS` meets the rule at R$ 79 under both realistic bounds (17.7% and 19.5%); only the theoretical ceiling, which needs every visitor to send maximum-length messages every day, exceeds it, and by the owner's decision above it is information, not part of the rule. `BASIC` does **not** meet the rule with proof: at observed routing it is at the line (35.4% of R$ 39, the rule allows about 948 conversations a month, which is about 29.6 new conversations a day after the 30 carried over, against a cap of 30), and at the highest eligible endpoint it is about 95% (94.6%). The reason is routing: `provider.sort: 'throughput'` ignores price, and DeepSeek flash had about 27 endpoints across about 23 providers on 2026-11-09, between US$ 0.043 and US$ 0.44 per million input tokens, so the observed routes (Phala in the first run, about US$ 0.31 per million input tokens, seven times the cheapest endpoint, which made the measured cost about 3.5 times the cost at list price; DigitalOcean, Cohere and PrimeIntellect in the repeat) are not the worst the adapter can pick, and PrimeIntellect is itself one of the US$ 0.44 endpoints. Haiku's endpoints sit at two price levels (US$ 0.10 / 0.50 and US$ 0.11 / 0.55, a 10% spread), served in the runs by Google, Anthropic, Claude Platform on AWS, Amazon Bedrock and Azure at US$ 0.0026 per conversation each with zero reasoning tokens, so its cost is tightly bounded. Typical use is far below the cap (15% of the cap is about R$ 2 a month), so the realistic margin on both tiers is much higher. The owner decided on 2026-11-09 to keep both prices; the `BASIC` result is open for the owner (the follow-ups below). *Whether `BASIC` ships with a price ceiling (a per-request field on the LLM port, which changes today's routing) or the 35.4% observed-routing result against "at most 35%" is accepted explicitly is decided at M26-S21 discovery; the model slug of `PLUS` is `anthropic/claude-haiku-5.5` (the OpenRouter form, with the provider prefix) wherever M26-S21 names it, and the tier table then carries a provider field because that slug is OpenRouter-only.* **`PLUS` costs the same to run as `BASIC`**, so the R$ 40 difference is perceived value and not cost.
+**Result.** `PLUS` meets the rule at R$ 79 under both realistic bounds (17.7% and 19.5%); only the theoretical ceiling, which needs every visitor to send maximum-length messages every day, exceeds it, and by the owner's decision above it is information, not part of the rule. `BASIC` does **not** meet the rule with proof: at observed routing it is at the line (35.4% of R$ 39, the rule allows about 948 conversations a month, which is about 29.6 new conversations a day after the 30 carried over, against a cap of 30), and at the highest eligible endpoint it is about 95% (94.6%). The reason is routing: `provider.sort: 'throughput'` ignores price, and DeepSeek flash had about 27 endpoints across about 23 providers on 2026-11-09, between US$ 0.043 and US$ 0.44 per million input tokens, so the observed routes (Phala in the first run, about US$ 0.31 per million input tokens, seven times the cheapest endpoint, which made the measured cost about 3.5 times the cost at list price; DigitalOcean, Cohere and PrimeIntellect in the repeat) are not the worst the adapter can pick, and PrimeIntellect is itself one of the US$ 0.44 endpoints. Haiku's endpoints sit at two price levels (US$ 0.10 / 0.50 and US$ 0.11 / 0.55, a 10% spread), served in the runs by Google, Anthropic, Claude Platform on AWS, Amazon Bedrock and Azure at US$ 0.0026 per conversation each with zero reasoning tokens, so its cost is tightly bounded. Typical use is far below the cap (15% of the cap is about R$ 2 a month), so the realistic margin on both tiers is much higher. The owner decided on 2026-11-09 to keep both prices; the `BASIC` result was closed in M26-S21 by a provider price ceiling (below). The model slug of `PLUS` is `anthropic/claude-haiku-5.5` (the OpenRouter form, with the provider prefix; OpenRouter-only, so the tier table carries a `provider` field). **`PLUS` costs the same to run as `BASIC`**, so the R$ 40 difference is perceived value and not cost.
 
 **Models considered and rejected for `PLUS`** (list prices on OpenRouter, 2026-11-09, 960 conversations a month at the same caps, Haiku's measured token counts): the Kimi family the discovery first named (`kimi-k2-0905` about R$ 81 a month, `kimi-k2.6` R$ 92, `kimi-k3` R$ 117, `kimi-k3.1-pro` about R$ 279, all untested and each above the R$ 79 price); `claude-sonnet-5.5` about R$ 279 and `claude-opus-5.5` about R$ 559 (the 35% rule would allow about three and under two conversations a day); `openai/gpt-6.1-terra` about R$ 140; `openai/gpt-6-luna` costs the same as Haiku and scores lower on the Artificial Analysis index. On that public index (v5, October 2026; figures from secondary reports, with reasoning on, so only indicative for a reasoning-off chatbot) Haiku 5.5 scored 36, Gemini 3.8 Flash 31 and GPT-6 Luna 28, and no model that fits the 35% rule scored clearly above Haiku. A 10-question comparison on `BASIC`'s model and Haiku (guardrails: never confirm a booking, never guarantee a price, never reveal the instructions) both answered all 10 correctly and held every guardrail; Haiku's answers were somewhat more complete and more actionable.
 
 **Decided in M26-S21 (2026-11-24, with the owner).** (1) `BASIC` ships with a provider price ceiling, `max_price` US$ 0.15 / 0.50 per million tokens (`BASIC_CHATBOT_MAX_PRICE`), sent per request and only while the resolved model is the tier's own (an override model is not held to a ceiling sized for DeepSeek, which would reject every endpoint of a pricier model). It is an OpenRouter parameter only; the `anthropic` and `openai` adapters have no price routing. Checked against OpenRouter's public endpoint list for `deepseek/deepseek-v4-flash-0731` on 2026-11-25: 25 endpoints, **19 inside the ceiling** (17 of them reporting 100% uptime over the last 30 minutes), from US$ 0.047 / 0.30 to US$ 0.15 / 0.50 per million tokens; the six outside it (Alibaba, SiliconFlow, Novita, Chutes, Baidu) run from US$ 0.176 / 0.528 up to US$ 0.44 / 1.32. With `provider.sort: 'throughput'` OpenRouter still picks the fastest of the 19; the public listing carries no throughput figure, so speed was measured with real calls on 2026-11-25 (below; the earlier slow endpoints were picked by price-based balancing, which the sort replaced). **Measured speed (2026-11-25, 3 calls per endpoint, `reasoning: none`, non-streaming like the adapter).** A second run used a system prompt of about 3,000 tokens and a request for a complete answer (about 400 output tokens, `max_tokens` 400), 2.5 s between calls. `BASIC` through the adapter's own routing (`sort: throughput` plus the ceiling) was served by Wafer in **1.7 s** median (2.1 s worst of 3); endpoints inside the ceiling ran 1.8 to 3.1 s (DigitalOcean 1.8, Parasail 1.9, Nebius 2.0, CoreWeave 2.2, Relace 2.5, BaseTen 2.5 to 3.0, Cohere 2.8, Venice, StreamLake and Wafer's variants about 3.0); the slowest, Sail Research, took 5.4 to 6.2 s, and Mancer answered 1 call of 3. DeepInfra (three variants) and Inceptron answered `429` in both runs, so their speed is unknown, not slow. `PLUS` through its routing was served by Azure in **2.4 s** median; its five endpoints took 1.9 to 2.3 s. A first run with a short prompt and about 40 output tokens gave 0.4 to 1.6 s (`BASIC` routing 0.67 s, `PLUS` 0.78 s). Because routing sorts by throughput, the slow hosts are the last resort, not the usual pick; the ceiling does not push `BASIC` onto slow endpoints. The runs cost about US$ 0.03. Recomputed `BASIC` bound at the highest endpoint the ceiling admits (US$ 0.15 / 0.50), the same token range (13,800 input and 680 output per conversation), 960 conversations a month, R$ 5,5162 per US$: US$ 0.0024 per conversation, R$ 12,76 a month = **32.7% of R$ 39**, which meets the 35% rule (the unconstrained bound above was 94.6%). (2) `CHATBOT_GLOBAL_DAILY_SPEND_LIMIT_USD` stays at US$ 1 a day for the whole platform (an env var); it sums every message's stored cost whatever the provider or model, and is checked when a new conversation starts, so a conversation already running is not cut off. Its value is revisited when the tenant count grows (it is reached at about 380 conversations a day at either tier's cost). (3) No per-tenant monthly bound is added: the caps (30 new conversations a day, 20 messages each, 300 output tokens) plus the ceiling already bound the worst case, and the 30 carried-over conversations are inside the 960 above. (4) `BASIC` keeps running DeepSeek flash; running Haiku on `BASIC` would sit at 35.9% and is not adopted.
 
-**Not in this category, on purpose:** two platform-wide operational breakers — `CHATBOT_GLOBAL_DAILY_SPEND_LIMIT_USD` (1 — revised from the original 25, see `docs/USE_CASES.md` UC-033–UC-036's dated correction) and `CHATBOT_MIN_PROVIDER_BALANCE_USD` (2) — stay env vars, never a `tenants.settings` field at all, even as an override. No tenant should be able to opt out of a platform-protecting backstop, and these need to change fast during a real incident (an env var updates in minutes; a code constant needs a full deploy cycle) — the opposite risk profile from the security-critical guardrail rules (`buildAssistantRules()`'s text), which deliberately need *friction* to change and are a hardcoded string, never sourced from any tenant data or settings field at all.
+**Not in this category, on purpose:** two platform-wide operational breakers — `CHATBOT_GLOBAL_DAILY_SPEND_LIMIT_USD` (1 — revised from the original 25, see `docs/USE_CASES.md` UC-033–UC-036's dated correction) and `CHATBOT_MIN_PROVIDER_BALANCE_USD` (2) — stay env vars, never a `tenants.settings` field at all, even as an override (`CHATBOT_PROVIDER_HEALTH_COOLDOWN_MINUTES`, default 5, is likewise an env var). No tenant should be able to opt out of a platform-protecting backstop, and these need to change fast during a real incident (an env var updates in minutes; a code constant needs a full deploy cycle) — the opposite risk profile from the security-critical guardrail rules (`buildAssistantRules()`'s text), which deliberately need *friction* to change and are a hardcoded string, never sourced from any tenant data or settings field at all.
 
 **Example** (a tenant with only `knowledgeText` set — the common case):
 ```json
@@ -398,7 +398,7 @@ Configuration for the `CHATBOT` hotsite module (`docs/HOTSITE_DYNAMIC_ARCHITECTU
 - Every other field in this category is rejected by `PATCH /v1/tenants/settings` if a request attempts to set it through the normal admin-facing settings form path — these are set only via a direct database update or an ad hoc script, run by a developer, not through the API (see `docs/USE_CASES.md` UC-033–UC-036 — deliberately not gold-plated with a dedicated internal endpoint at this frequency)
 - `llmProvider` / `llmModel` are judged where they are read, by `ChatbotConfigResolver` (through `ChatbotSettingsValidator.findLlmOverrideProblem`), not on write: no API path writes them, and `TenantSettings.create()` also runs on every manager settings PATCH over the merged stored settings, so a check there would block an unrelated save. A provider without a model, a provider that is not `'openrouter'` (any model), `'anthropic'` or `'openai'` (only with that adapter's own default model), and `'fake'` (selected only by `CHATBOT_LLM_FAKE`) are all ignored as a pair: the tier's values are used and `SendChatMessageUseCase` logs an error, so a bad stored row never fails a chat
 
-**Usage:** Read by UC-033's system-prompt assembly (`knowledgeText`) and by the per-tenant LLM provider/model resolution (`llmProvider`/`llmModel`) — see `docs/USE_CASES.md` UC-033/UC-034 and `docs/USE_CASES.md` UC-033–UC-036/§6.
+**Usage:** Read by UC-033's system-prompt assembly (`knowledgeText`) and by the per-tenant LLM provider/model resolution (`llmProvider`/`llmModel`) — see `docs/USE_CASES.md` UC-033–UC-036.
 
 ---
 
@@ -419,7 +419,7 @@ Configuration for the `LEAD_FORM` hotsite module (`docs/HOTSITE_DYNAMIC_ARCHITEC
 - `maxSubmissionsPerDay`, when present, must be an integer 1-1000 — `400 PLATFORM_SETTINGS_LEAD_FORM_MAX_SUBMISSIONS_PER_DAY_INVALID` otherwise
 - `maxSubmissionsPerIpPerDay`, when present, must be an integer 1-100 — `400 PLATFORM_SETTINGS_LEAD_FORM_MAX_SUBMISSIONS_PER_IP_PER_DAY_INVALID` otherwise
 
-**Usage:** `retentionMonths` read by `LeadFormSubmission.create()` at insert time (UC-039/UC-040) and by the daily retention purge (UC-043). `maxSubmissionsPerDay`/`maxSubmissionsPerIpPerDay` read by the backend's pre-insert cap check (UC-039/UC-040 step 6) via the normal `tenant.settings.leadForm.X` read — no `?? DEFAULT_X` fallback needed since, unlike `chatbot`'s caps, every tenant's row genuinely has these written at creation (§ Defaults below). The count-query mechanism itself still mirrors `chatbot`'s `maxConversationsPerDay`/`maxConversationsPerIpPerDay` check (`chatbot-cap-check.helpers.ts`'s `checkNewSessionVolumeCaps`) — only the *resolution* (per-tenant value vs. code constant) differs, not the enforcement pattern.
+**Usage:** `retentionMonths` read by `LeadFormSubmission.create()` at insert time (UC-039/UC-040) and by the daily retention purge (UC-043). `maxSubmissionsPerDay`/`maxSubmissionsPerIpPerDay` read by the backend's pre-insert cap check (UC-039/UC-040 step 6) via the normal `tenant.settings.leadForm.X` read — every tenant provisioned since M20-S03 has these written at creation (§ Defaults below); rows older than that get them from `TenantSettings.reconstitute()`, and `create-lead-form-submission.use-case.ts` keeps a defensive `?? DEFAULT_X` (`lead-form.constants.ts`). Unlike `chatbot`'s caps, the value is otherwise the tenant's own. The count-query mechanism itself still mirrors `chatbot`'s `maxConversationsPerDay`/`maxConversationsPerIpPerDay` check (`chatbot-cap-check.helpers.ts`'s `checkNewSessionVolumeCaps`) — only the *resolution* (per-tenant value vs. code constant) differs, not the enforcement pattern.
 
 ---
 
@@ -496,7 +496,7 @@ Note: this example tenant has no `chatbot` override fields set (`maxConversation
 
 ## Defaults (MVP Tenant Creation)
 
-When a developer provisions a new tenant (UC-024), if settings are not provided, the system creates:
+Every new tenant (self-service signup or the operator route, UC-024) gets these defaults; neither route accepts settings. `country_code` picks `currency` / `language`, and `timezone` defaults to the country's `defaultTimezone` when omitted (`tenant-provisioning.service.ts`). The block below is the BR result:
 
 ```json
 {
@@ -552,7 +552,7 @@ When a developer provisions a new tenant (UC-024), if settings are not provided,
 
 **`chatbot` only gets `knowledgeText: ""` written here — none of its other fields (the 8 caps, `llmProvider`, `llmModel`) are written into a new tenant's row.** This is the deviation §7 explains: those fields are resolved `tenant.settings.chatbot?.X ?? DEFAULT_X` at read time, with `DEFAULT_X` a code constant, not a per-tenant database value copied at creation.
 
-**`leadForm` gets all three fields written here, in full — no deviation.** Unlike `chatbot`'s caps, `maxSubmissionsPerDay`/`maxSubmissionsPerIpPerDay` are genuinely per-tenant (abuse protection, not shared-cost protection — §8 explains why Chatbot's reasoning doesn't transfer) and are read directly as `tenant.settings.leadForm.X`, no `?? DEFAULT_X` fallback.
+**`leadForm` gets all three fields written here, in full — no deviation.** Unlike `chatbot`'s caps, `maxSubmissionsPerDay`/`maxSubmissionsPerIpPerDay` are genuinely per-tenant (abuse protection, not shared-cost protection — §8 explains why Chatbot's reasoning doesn't transfer) and are read as the tenant's own value (`tenant.settings.leadForm.X`); the only fallback is for rows older than M20-S03 (§8).
 
 ---
 
@@ -584,9 +584,9 @@ async canCancelBooking(booking: Booking, now: DateTime, tenantId: string): Promi
 
   // Effective window (UC-007): per line the service's cancellationWindowHoursOverride ?? the tenant
   // window, largest across the lines (resolveEffectiveCancellationWindowHours).
-  const windowHours = Math.max(
-    ...booking.lines.map((line) => line.service.cancellationWindowHoursOverride ?? tenantWindowHours),
-  );
+  const windows = booking.lines.map((line) => overrides.get(line.serviceId) ?? tenantWindowHours);
+  // `overrides`: ReadonlyMap<serviceId, number | null> of the services' cancellationWindowHoursOverride
+  const windowHours = windows.length > 0 ? Math.max(...windows) : tenantWindowHours;
   const cutoffTime = booking.scheduledAt.minus({ hours: windowHours });
   return now < cutoffTime; // true = can still cancel (strict: the cutoff instant itself is not cancellable)
 }
@@ -604,6 +604,8 @@ Tenant admin edits settings via dashboard → updates `tenants.settings` JSONB.
 3. Return validation errors if any field invalid
 4. If valid, UPDATE tenants SET settings = $1 WHERE id = $2
 5. Invalidate any cached settings for this tenant
+
+**Request semantics.** `PATCH /tenants/settings` is MANAGER only (GET: STAFF or MANAGER), requires the `HOTSITE` feature and is denied while the tenant is suspended. It takes a partial object, deep-merges it onto the stored settings and revalidates the whole result; an empty body or an unknown category is a `400`.
 
 **Important — when a settings change takes effect depends on the key; there is no blanket "future bookings only" rule.** Existing bookings are never rewritten, but a setting is either *evaluated live* or *captured when something is written*:
 - **Live (a change applies to existing not-yet-started bookings too):** `booking.cancellationWindowHours` (customer self-cancel of `APPROVED`, the `cancellableUntil` shown in lists/details, and the tenant default for the customer reschedule window), `autoApproveEnabled` for a service that inherits it (resolved when a one-off booking or a recurring schedule is requested; an already-created booking never changes).
@@ -629,13 +631,13 @@ Add these via gradual migration — JSONB schema is designed for flexibility.
 ## Migration & Backward Compatibility
 
 - **New tenants:** Created with full default settings (as shown above)
-- **Existing tenants:** If any key is missing, use the default value for that key (at read time, not migration time)
-- **Validation:** Always validate on write, use defaults on read if missing
+- **Existing tenants:** read-time defaults exist only for `leadForm` (the whole object), `booking.welcomeStaffScreenDays`, `booking.recurringRenewalReminderDays` (all in `TenantSettings.reconstitute()`), `chatbot.knowledgeText` and `businessInfo.*` (VO getters). Any other key must be present in the row: a new required key needs a read-time default in `TenantSettings.reconstitute()` or a backfill migration.
+- **Validation:** Always validate on write; read-time defaults are only those listed above
 
 Example (defensive code):
 
 ```typescript
-const expiryDays = tenant.settings?.loyalty?.expiryDays ?? 180; // Use default if missing
+const expiryDays = tenant.settings.loyalty.expiryDays; // Always present: written at provisioning
 ```
 
 ---
@@ -653,4 +655,4 @@ When implementing any feature that reads tenant configuration:
 ---
 
 **Status:** Complete — UC-026 (Tenant Settings Edit) implemented in `M13-S31`; §7 Chatbot Settings implemented across M19 (M19-S04 category/validation, M19-S13 tenant-settings form section)  
-**Reference:** USE_CASES.md UC-026/UC-033/UC-034, DOMAIN_MODEL.md tenants section, `docs/USE_CASES.md` UC-033–UC-036
+**Reference:** `docs/USE_CASES.md` UC-026 and UC-033–UC-043; `docs/DOMAIN_MODEL.md` § Aggregate: Tenant

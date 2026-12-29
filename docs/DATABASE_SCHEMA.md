@@ -15,10 +15,10 @@ Single PostgreSQL instance
 ├── staff      (Staff Context)
 ├── loyalty    (Loyalty Context)
 ├── notification (Notification Context)
-└── billing    (Billing Context — schema built (M25-S03); built in M25: the price list, `Subscription` / `BillingAccount` / `SignupRegistration` / operator audit, the access read and the operator, registration and dev-clock routes; the `Charge` / `ChargeLine` / `ProviderEvent` model and repositories are built (M26-S02); the six cron topics, trigger handlers and jobs are built (M26-S05 to S10), and the money loop around them is partly built; the real Asaas provider adapter is not built, only the fake provider)
+└── billing    (Billing Context — schema built (M25-S03); built in M25: the price list, `Subscription` / `BillingAccount` / `SignupRegistration` / operator audit, the access read and the operator, registration and dev-clock routes; the `Charge` / `ChargeLine` / `ProviderEvent` model and repositories are built (M26-S02); the six cron topics, trigger handlers and jobs are built (M26-S05 to S10), and the Asaas adapter are built (the adapter is served only when `ASAAS_API_KEY` is set, otherwise the fake provider); the tenant-purge tables, sweep and routes are built (M27); Billing is not launched in production (M26-S39))
 ```
 
-Plus a `shared` schema (not a bounded context) holding the transactional outbox/inbox transport tables (see **Schema: `shared`** below).
+Plus a `shared` schema (not a bounded context) holding the transactional outbox/inbox transport tables and the tenant-purge work table (see **Schema: `shared`** below).
 
 **Multi-tenant isolation within each schema** is enforced by a `tenant_id` column on every table (exemptions: `shared.inbox`, which carries none; `platform.chatbot_provider_balance`, platform-operator data; `loyalty.balance_expiry_log`, keyed by `entry_id` alone; `loyalty.expiry_sweep_state`, the expiry sweep's single system-wide row; `platform.tenants`, which is the tenant itself; and the Billing platform-wide tables `billing.feature_prices`, `billing.feature_price_versions` and `billing.provider_health`, plus the primary key of `billing.provider_events`, and `billing.signup_registrations.tenant_id`, which is NULL until the registration completes — see `docs/TENANT_ISOLATION_STRATEGY.md`), composite indexes starting with `tenant_id`, and composite FK constraints within a context.
 
@@ -47,7 +47,7 @@ All domain entities, value objects, and test factories that generate IDs must us
 |---|---|---|
 | `tenant_id` → `platform.tenants(id)` | ⚠️ Only for tables in the `platform` schema (`hotsite_configs`, `lead_form_configs`, `lead_form_submissions`, `chatbot_sessions`; the child tables `chatbot_messages`, `lead_form_answers` and `lead_form_submission_question_refs` carry only a composite `(tenant_id, …)` FK to their parent) | The `booking`, `customer`, `staff`, `loyalty`, `notification` and `billing` migrations store `tenant_id` as a plain NOT NULL UUID with **no** FK, the same as any other cross-schema reference. Tenant existence is guaranteed by the request context (the BFF rejects unknown tenants), not by the database. Adding the FKs would be a deliberate design change (cross-schema coupling vs. DB-level integrity), not a doc fix. |
 | Intra-context (same schema) | ✅ Yes | Always enforce referential integrity within a context |
-| Cross-context (different schemas) | ❌ No | Store UUID only. Integrity enforced at application level via events. |
+| Cross-context (different schemas) | ❌ No | Store UUID only. Integrity enforced at application level via events. One exception: `shared.tenant_purge_work` → `billing.tenant_purge_jobs` (`shared` is not a bounded context). |
 
 This is a direct consequence of the Context Isolation Contract in `docs/BOUNDED_CONTEXTS.md` (Rule 3).
 
@@ -74,7 +74,7 @@ Owned by: **Platform Context** (`src/contexts/platform/`)
 |--------|------|-------------|
 | id | UUID | PRIMARY KEY |
 | name | VARCHAR(255) | NOT NULL |
-| slug | VARCHAR(100) | UNIQUE, NOT NULL — the `Slug` VO is regex-only today; the Billing release adds length 3–30, no leading/trailing hyphen and a reserved-word list (no schema change) |
+| slug | VARCHAR(100) | UNIQUE, NOT NULL — the `Slug` VO checks characters only; `SlugPolicy` (`contexts/platform/domain/slug-policy.ts`) enforces length 3–30, no leading/trailing hyphen and the reserved-word list (no schema change) |
 | settings | JSONB | NOT NULL DEFAULT `'{}'` — full schema → `docs/TENANTS_SETTINGS_SCHEMA.md` |
 | created_at | TIMESTAMP WITH TIME ZONE | DEFAULT now() |
 | updated_at | TIMESTAMP WITH TIME ZONE | DEFAULT now() |
@@ -85,8 +85,8 @@ Owned by: **Platform Context** (`src/contexts/platform/`)
 |--------|------|-------------|
 | id | UUID | PRIMARY KEY |
 | tenant_id | UUID | NOT NULL, FK → `platform.tenants(id)`, UNIQUE |
-| branding | JSONB | `HotsiteBranding` shape — ~21 fields (colors, fonts, logo, borderRadius, buttonRadius, buttonStyle, spacing, shadowStyle, headingWeight, headingTransform, brand identity); see `docs/DOMAIN_MODEL.md`'s `HotsiteConfig` aggregate for the full field list, not just `primary_color`/`logo_url`/`font` |
-| layout | JSONB | Array of modules: `[{ type, data }]` |
+| branding | JSONB | NOT NULL DEFAULT '{}'. `HotsiteBranding` shape — ~21 fields (colors, fonts, logo, borderRadius, buttonRadius, buttonStyle, spacing, shadowStyle, headingWeight, headingTransform, brand identity); see `docs/DOMAIN_MODEL.md`'s `HotsiteConfig` aggregate for the full field list, not just `primary_color`/`logo_url`/`font` |
+| layout | JSONB | NOT NULL DEFAULT '[]'. Array of modules: `[{ type, data }]` |
 | seo | JSONB | NOT NULL DEFAULT `'{"title": null, "description": null}'::jsonb` — `{ title, description }`, both nullable; tenant-configured SEO overrides |
 | is_published | BOOLEAN | NOT NULL DEFAULT false |
 | created_at | TIMESTAMP WITH TIME ZONE | NOT NULL DEFAULT now() |
@@ -125,8 +125,8 @@ The actual chat log — visitor questions and bot answers, both sides, not just 
 | tenant_id | UUID | NOT NULL — first column of the composite FK `(tenant_id, session_id)` below; no direct FK to `platform.tenants` |
 | role | VARCHAR(9) | NOT NULL — `'USER'` \| `'ASSISTANT'` |
 | content | TEXT | NOT NULL |
-| input_tokens | INTEGER | NOT NULL DEFAULT 0 |
-| output_tokens | INTEGER | NOT NULL DEFAULT 0 |
+| input_tokens | INTEGER | NOT NULL DEFAULT 0, `CHECK (>= 0)` |
+| output_tokens | INTEGER | NOT NULL DEFAULT 0, `CHECK (>= 0)` |
 | model_id | VARCHAR(100) | NOT NULL — recorded per-message since a tenant can override its LLM provider/model |
 | cost_usd | NUMERIC(12,8) | NOT NULL DEFAULT 0, `CHECK (cost_usd >= 0)` — added by a follow-up migration (`1748400000011`, after `1748400000010` had already shipped to staging). Computed and stored once, at send-time, by the adapter that produced the message: OpenRouter's adapter reads its provider-confirmed `usage.cost`; Anthropic's and OpenAI's adapters compute it from `input_tokens`/`output_tokens` against their own private pricing constant, since neither provider returns cost in its response. Stored directly rather than reconstructed later from tokens, so a mid-day pricing-constant change never retroactively re-prices messages already sent under the old rate. Scale 8 (not `chatbot_provider_balance.remaining_usd`'s 4) — a single message routinely costs a small fraction of a cent |
 | created_at | TIMESTAMP WITH TIME ZONE | NOT NULL DEFAULT now() |
@@ -160,7 +160,7 @@ One row per tenant — question catalog + audience gating for the `LEAD_FORM` ho
 
 | Column | Type | Constraints |
 |--------|------|-------------|
-| tenant_id | UUID | PRIMARY KEY, FK → `platform.tenants(id)`, UNIQUE |
+| tenant_id | UUID | PRIMARY KEY, FK → `platform.tenants(id)` |
 | audience_mode | VARCHAR(20) | NOT NULL DEFAULT `'GUEST_AND_CUSTOMER'` — `'GUEST_AND_CUSTOMER'` \| `'CUSTOMER_ONLY'` |
 | questions | JSONB | NOT NULL DEFAULT `'[]'` — array, ≤20 entries, `{id, label, type, required, options?, order}` |
 | updated_at | TIMESTAMP WITH TIME ZONE | NOT NULL DEFAULT now() |
@@ -230,6 +230,8 @@ One row per **question** per submission (not one row per submission) — `MULTIP
 
 **Advanced search** (structured, ANDed filters — e.g. "estado civil contém casado" AND "mora contém São Paulo"), same explicit `tenant_id` scoping: one `EXISTS (SELECT 1 FROM lead_form_answers a WHERE a.tenant_id = s.tenant_id AND a.submission_id = s.id AND a.question_label = :label AND a.answer_value ILIKE '%' || :value || '%')` per filter row, ANDed in the outer `WHERE`.
 
+**Tenant purge (M27-S14).** The PLATFORM step runs last, after the other eight participants, and erases `chatbot_messages`, `chatbot_sessions`, `lead_form_submission_question_refs`, `lead_form_answers`, `lead_form_submissions`, `lead_form_configs`, `hotsite_configs`, then the `tenants` row (which frees the slug), and then revalidates the frontend. `chatbot_provider_balance` is global and stays.
+
 ---
 
 ## Schema: `customer`
@@ -279,7 +281,7 @@ Owned by: **Staff Context** (`src/contexts/staff/`)
 | **UNIQUE** | (tenant_id, google_oauth_id) WHERE google_oauth_id IS NOT NULL — `UQ_staff_tenant_google_oauth_id` | Partial, because a pending invite has no `google_oauth_id` yet. Per-tenant unique — this is what *allows* the same person to have separate active rows at multiple tenants, not what prevents it (staff are multi-tenant, same shape as customers) |
 | **UNIQUE** | (tenant_id, email) | Required for invite flow (UC-025, UC-028) |
 | **INDEX** | (tenant_id) — `IDX_staff_staff_tenant_id` | Tenant base filter |
-| **INDEX** | (tenant_id, email) — `IDX_staff_staff_tenant_email` | Plain index beside the `UQ_staff_tenant_email` unique (created by the first migration) |
+| **INDEX** | (tenant_id, email) — `IDX_staff_staff_tenant_email` | Plain index beside the `UQ_staff_tenant_email` unique (created unquoted, so the database name is lower-case, `uq_staff_tenant_email`) (created by the first migration) |
 | **INDEX** | (tenant_id, google_oauth_id) — `IDX_staff_staff_tenant_oauth` | Plain (non-partial) OAuth lookup beside the partial unique above |
 
 Tenant purge (UC-132, M27-S08): the schema's tables are erased in the order of `STAFF_PURGE_TABLES` (`src/contexts/staff/domain/staff-purge-tables.ts`). It lists every table of this schema (no foreign key leaves or enters the schema; Booking's `created_by_staff_id`, `ref_id` and `owner_staff_id` are plain UUID columns erased by the BOOKING step), and `typeorm-staff-tenant-eraser.repository.integration.spec.ts` fails if a table or a foreign-key order is missing from it. A new `staff` table is added to the list in the same change. Deleting `WHERE tenant_id = $1` leaves the same Google account's rows at other tenants untouched. No `StaffDeactivated` event is published, so Booking's staff-deactivation cascade never runs against a tenant being erased. The Google link (`google_oauth_id`, `name`) is written by an update-only statement, so a row erased meanwhile is never re-created.
@@ -412,7 +414,7 @@ One row per service unit. Snapshots from `booking.services` at request time — 
 | **INDEX** | (tenant_id, resource_id, date) | Resource-scoped date lookup (M21 Cluster 1) |
 
 **Rules:**
-- `start_time` and `end_time` are either both null (full-day) or both set (partial window)
+- `start_time` and `end_time` are either both null (full-day) or both set (partial window) (DB CHECK `CHK_booking_schedule_closures_time_pair`)
 - When both set: `end_time > start_time`
 - No overlapping `(tenant_id, resource_id, date)` windows — enforced by the use case (not a DB unique constraint, since arbitrary time-range overlap cannot be expressed as a simple unique index). No constraint trap here: this rule was already app-enforced, not a DB unique, so it extends cleanly to resource scope (M21 Cluster 1). **Race closed via advisory lock (M21-S03, PR #460 round 4):** `CloseScheduleUseCase` acquires the same per-`(tenant_id, date)` `pg_advisory_xact_lock` (`ITenantLockPort`, shared with `schedule_openings`' checks below; booking creation does not take it, see `docs/LOCK_CATALOG.md` § Known hazards (H6)) before re-running the overlap check inside the write transaction — two concurrent closure creates for overlapping windows on the same date can no longer both pass the check before either commits.
 - A tenant-wide closure (`resource_id IS NULL`) blocks every resource; a resource-scoped closure blocks only that resource, even when a tenant-wide opening exists for the same date.
@@ -438,7 +440,7 @@ One row per service unit. Snapshots from `booking.services` at request time — 
 **Constraint trap fixed here (M21 Cluster 1):** the original plain `UNIQUE(tenant_id, date)` would silently stop enforcing "one opening per date" the moment `resource_id` became nullable — Postgres treats `NULL ≠ NULL`, so two tenant-wide openings for the same date would no longer collide under a naive `UNIQUE(tenant_id, resource_id, date)`. The two partial unique indexes above are the fix; a tenant-wide opening and a resource-scoped opening for the same date never collide with each other either way.
 
 **Rules:**
-- `end_time > start_time`
+- `end_time > start_time` (DB CHECK `CHK_booking_schedule_openings_time`)
 - The day-of-week for `date` must be closed in the *effective* hours source (enforced by use case, not DB): for a tenant-wide opening (`resource_id IS NULL`), that source is `businessHours`; for a resource-scoped opening, it's the resource's own `working_hours[day]` when the resource has a non-null `working_hours`, falling back to the tenant's `businessHours[day]` when the resource's `working_hours` is `null` (inherits — matches `Resource`'s own documented inheritance rule). A resource can never be open on a day the tenant is closed (`Resource.create()`'s subset-of-tenant-hours validation already forbids that), so only the narrowing direction (resource closed on a day the tenant is open) is reachable in practice. (Corrected M21-S03, PR #460 round 1 — the original text here only mentioned `businessHours` unconditionally, contradicting UC-010f's own precondition text; Codex's review caught the drift.)
 - A `ScheduleOpening` takes priority over `ScheduleClosure` and `businessHours` in the availability algorithm
 - **A resource-scoped opening's window must always fit inside something the tenant itself has open for that date** (enforced by use case, not DB) — it never extends beyond a tenant opening/window. What bounds it depends on whether the day is normally open for the tenant: if `businessHours[day]` is set, that window *is* the bound directly — no explicit tenant-wide `ScheduleOpening` row is required, since the day is inherently open already (this is what makes the narrowing-direction scenario above reachable: a resource closed on a day the tenant is open, e.g. one stylist's day off, needs no separate tenant-wide opening to bound against). If `businessHours[day]` is `null` (the tenant is normally closed that day), an explicit tenant-wide opening must already exist for that date before a resource-scoped opening can be created at all — the manager/staff must open the tenant level first (`BOOKING_TENANT_OPENING_REQUIRED`, `422`, if none exists yet). (Corrected M21-S03, PR #460 round 3 — the original text here described this bound as optional whenever no tenant-wide opening happened to exist yet, which let a resource-scoped opening on an otherwise-closed date go completely unbounded; Codex's review caught this too, across two further rounds.)
@@ -452,7 +454,7 @@ One row per service unit. Snapshots from `booking.services` at request time — 
 
 > Introduced by M21 — Multi-Vertical Scheduling, Cluster 1 (Foundation). See `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` §2 for the full worked-example rationale.
 
-Generic bookable unit. Every existing tenant receives one active `LOCATION` resource during the M21 backfill migration — see `Migrations` below.
+Generic bookable unit. Every existing tenant receives one active `LOCATION` resource during the M21 backfill migration (`1748500000008-BackfillLocationResources`).
 
 | Column | Type | Constraints |
 |--------|------|-------------|
@@ -474,6 +476,7 @@ Generic bookable unit. Every existing tenant receives one active `LOCATION` reso
 | **CHECK** | `(type = 'STAFF') = (ref_id IS NOT NULL)` | A staff wrapper must reference a Staff ID; every other resource type must not |
 | **CHECK** | `type != 'STAFF' OR max_capacity IS NULL` | `max_capacity` is a physical ceiling for LOCATION/ROOM/EQUIPMENT only — never set for STAFF |
 | **INDEX** | (tenant_id, type, is_active) | Resource pickers filtered by type |
+| **INDEX** | (tenant_id) — `IDX_booking_resources_tenant_id` | |
 
 **Rules:**
 - Every `working_hours` window must be a subset of the tenant's recurring `businessHours` window — application-enforced (aggregate/use-case validation), not a DB constraint.
@@ -508,10 +511,10 @@ Generic bookable unit. Every existing tenant receives one active `LOCATION` reso
 | pricing_increment_minutes | INT | NULLABLE CHECK > 0 — set iff `pricing_policy = 'PER_TIME_INCREMENT'`; a genuinely separate granularity from `duration_increment_minutes` — booking selection and billing don't have to be the same number |
 | price_per_increment_amount | NUMERIC(10,2) | NULLABLE — set iff `pricing_policy = 'PER_TIME_INCREMENT'` |
 | minimum_charge_amount | NUMERIC(10,2) | NULLABLE — optional floor applied after the per-increment calculation, rounding a partial increment **up** |
-| **CHECK** | `(duration_policy = 'CUSTOMER_SELECTED') = (pricing_policy IS NOT NULL AND pricing_policy != 'FIXED' OR duration_policy = 'FIXED')` (app-enforced, not expressible as a single clean CHECK) | A variable-duration service must declare a non-default pricing policy in the same save — UC-055 A2 |
+| **RULE** | app-enforced, no DB CHECK: `CUSTOMER_SELECTED` requires a non-`FIXED` pricing policy; `PER_TIME_INCREMENT` requires `CUSTOMER_SELECTED` | A variable-duration service must declare a non-default pricing policy in the same save — UC-055 A2 |
 | **INDEX** | (tenant_id, booking_model) | Filtering services by family |
 
-`bookingModel`, `resourceRequirements`, `legs`, and `classResourceSlots` (the array-shaped fields) are normalized into the child tables below, not stored as JSONB columns on `services` itself — matching this schema's existing normalization discipline (`docs/DATABASE_SCHEMA`'s own convention, not JSONB-for-everything).
+`bookingModel`, `resourceRequirements`, `legs`, and `classResourceSlots` (the array-shaped fields) are normalized into the child tables below, not stored as JSONB columns on `services` itself — matching this schema's existing normalization discipline (not JSONB-for-everything).
 
 ### `booking.services` — public page (TD56-S03)
 
@@ -541,8 +544,9 @@ Normalizes `Service.resourceRequirements[]`. Today's car wash is the degenerate 
 | | label | VARCHAR(80) | NULLABLE — tenant-entered name; NULL shows the type alone (TD72) |
 | | position | INT | NOT NULL DEFAULT 0 — persisted order; reads `ORDER BY position, id` (TD72) |
 | | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_resource_requirement_pool`. The former unique on `(tenant_id, service_id, resource_type)` was dropped by migration `1748500000056` (TD72): a requirement is identified by its `id`, and the aggregate (TD72 Story 4) limits the set: at most 4 requirements per type, a total `requiredQuantity` of at most 8, one `LOCATION`, a label on every requirement of a repeated type (unique per type, case-insensitive), and a combined demand the pools can fill |
+| | **INDEX** | (tenant_id, service_id, position) — `IDX_service_resource_requirements_tenant_service_position` | |
 | `service_resource_requirement_pool` | tenant_id | UUID | NOT NULL |
-| | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_resource_requirements` |
+| | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_resource_requirements`, `ON DELETE CASCADE` |
 | | resource_id | UUID | NOT NULL — FK (tenant_id, resource_id) → `resources` |
 | | **PK** | (tenant_id, requirement_id, resource_id) | |
 
@@ -563,15 +567,16 @@ For `ServiceLeg[]`. A leg needs the same one-to-many resource-requirement shape 
 | | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_leg_resource_requirements` |
 | `service_leg_resource_requirements` | id | UUID | PRIMARY KEY |
 | | tenant_id | UUID | NOT NULL |
-| | leg_id | UUID | NOT NULL — FK (tenant_id, leg_id) → `service_legs` |
+| | leg_id | UUID | NOT NULL — FK (tenant_id, leg_id) → `service_legs`, `ON DELETE CASCADE` |
 | | resource_type | VARCHAR(20) | NOT NULL |
-| | selection_mode | VARCHAR(30) | NOT NULL |
+| | selection_mode | VARCHAR(30) | NOT NULL — CHECK IN ('NONE','CUSTOMER_CHOICE','AUTO_ANY','AUTO_FUNGIBLE_POOL') |
 | | required_quantity | INT | NOT NULL DEFAULT 1 CHECK > 0 |
 | | label | VARCHAR(80) | NULLABLE — tenant-entered name; NULL shows the type alone (TD72) |
 | | position | INT | NOT NULL DEFAULT 0 — persisted order within the leg (TD72) |
 | | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_leg_resource_requirement_pool`. The former unique on `(tenant_id, leg_id, resource_type)` was dropped by migration `1748500000056` (TD72), same as the flat table |
+| | **INDEX** | (tenant_id, leg_id, position) — `IDX_service_leg_resource_requirements_tenant_leg_position` | |
 | `service_leg_resource_requirement_pool` | tenant_id | UUID | NOT NULL |
-| | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_leg_resource_requirements` |
+| | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_leg_resource_requirements`, `ON DELETE CASCADE` |
 | | resource_id | UUID | NOT NULL — FK (tenant_id, resource_id) → `resources` |
 | | **PK** | (tenant_id, requirement_id, resource_id) | |
 
@@ -582,7 +587,7 @@ The eligible-resource pool for a SESSION-model service's slots (`Service.classRe
 | Column | Type | Constraints |
 |---|---|---|
 | tenant_id | UUID | NOT NULL |
-| service_id | UUID | NOT NULL — FK (tenant_id, service_id) → `services` |
+| service_id | UUID | NOT NULL — FK (tenant_id, service_id) → `services`, `ON DELETE CASCADE` |
 | resource_type | VARCHAR(20) | NOT NULL — denormalized from `resources.type`, kept directly so the row is self-describing without a join when rendering the picker; also the natural key (no `slot_index`) |
 | resource_id | UUID | NOT NULL — FK (tenant_id, resource_id) → `resources` |
 | **PK** | (tenant_id, service_id, resource_type, resource_id) | |
@@ -635,8 +640,8 @@ A versioned, service-owned definition of booking questions, consent text/version
 | id | UUID | PRIMARY KEY |
 | tenant_id | UUID | NOT NULL |
 | booking_line_id | UUID | NOT NULL — FK (tenant_id, booking_line_id) → `booking_lines` (requires `booking_lines`' new `UNIQUE(tenant_id, line_id)`, added below) |
-| resource_id | UUID | NOT NULL — FK (tenant_id, resource_id) → `resources` |
-| resource_type | VARCHAR(20) | NOT NULL |
+| resource_id | UUID | NOT NULL — FK (tenant_id, resource_id, resource_type) → `resources` (tenant_id, id, type) |
+| resource_type | VARCHAR(20) | NOT NULL — CHECK IN ('LOCATION', 'STAFF', 'ROOM', 'EQUIPMENT') |
 | leg_index | INT | NULLABLE — null for flat (non-legged) services |
 | requirement_id | UUID | NULLABLE — snapshot of the requirement this row filled (TD72). A plain column, no FK: a requirement can be edited away and the assignment must keep rendering. Written by every booking since TD72 Story 1 (NULL only for the degenerate LOCATION of a service with no requirement, and for a row whose requirement no longer existed when migration `1748500000056` backfilled it by service, leg and type) |
 | quantity_position | INT | NULLABLE — set only for a fungible `requiredQuantity > 1` requirement, disambiguating which unit this row fills |
@@ -658,7 +663,7 @@ A versioned, service-owned definition of booking questions, consent text/version
 | source_type | VARCHAR(20) | NOT NULL — CHECK IN ('BOOKING_LINE', 'CLASS_SESSION') |
 | booking_line_resource_assignment_id | UUID | NULLABLE — FK (tenant_id, booking_line_resource_assignment_id) → `booking_line_resource_assignments`; set iff `source_type = 'BOOKING_LINE'` |
 | leg_index | INT | NULLABLE — null for flat services |
-| class_session_id | UUID | NULLABLE — FK (tenant_id, class_session_id) → `class_sessions` (table added Cluster 4); set iff `source_type = 'CLASS_SESSION'`. Unreachable in Cluster 2/3. |
+| class_session_id | UUID | NULLABLE — plain UUID, no FK yet (M24, not built, adds `class_sessions` and the FK (tenant_id, class_session_id)); set iff `source_type = 'CLASS_SESSION'`. Unreachable in Cluster 2/3. |
 | resource_name_at_assignment | VARCHAR(255) | NOT NULL — immutable display snapshot for either family |
 | starts_at / ends_at | TIMESTAMPTZ | NOT NULL — `ends_at` is the physical blocked end, including the effective service buffer / resource turnover (UC-059) |
 | gap_minutes | INT | NULLABLE — M18-S10: the trailing part of `ends_at` past the booking line's own end (service buffer or resource turnover). NULL = no gap, or a row written before this column existed (no backfill: the origin of an already-folded gap cannot be reconstructed) |
@@ -679,11 +684,11 @@ A versioned, service-owned definition of booking questions, consent text/version
 
 **Rules:**
 - Every manual-approval appointment inserts `lock_state='HOLD'` with its snapshotted expiry (the longest `Service.bookingPolicy.manualHoldMinutes` among the booking's services, never below 30); approval atomically converts it to `COMMITTED`. **`ExpireBookingHoldsJob` enforces the expiry (TD51):** a `PENDING` booking whose `HOLD` row is past `hold_expires_at` is cancelled by the system (`bookings.cancellation_reason = 'APPROVAL_EXPIRED'`, `cancelled_by` NULL, a `booking_status_transitions` row with actor `SYSTEM`) and its rows are deleted; `INFO_REQUESTED` bookings are not expired, and a customer's answer restarts the deadline (`docs/BUSINESS_LOGIC_REFERENCE.md` § `resource_occupancy.lock_state` lifecycle). Recurring schedules expire separately, through `approval_hold_expires_at`. A staff-created booking inserts `COMMITTED` directly, and so does a one-off request whose services all resolve to `AUTO_CONFIRM` (born `APPROVED`: `approved_by` and `created_by_staff_id` NULL, no transition row). A PENDING booking on a degenerate (LOCATION-fallback) service inserts `REQUESTED` instead of `HOLD` — approval converts it to `COMMITTED`, same as `HOLD`.
-- Every template create/edit/deactivate, appointment approval, and session-resource override acquires transaction-scoped advisory locks for its resources in canonical `resource_id` order — this serializes the read-check/write boundary for a not-yet-materialized future pattern (a `ClassScheduleTemplate` or `RecurringBookingSchedule` recurrence rule, Clusters 3–4), while the exclusion constraint above protects already-materialized occurrences. The mechanism shipped in Cluster 2 and is exercised from Cluster 3: a recurring-schedule request and its approval take the same locks (`FIXED_ASSIGNMENT` locks the chosen resources, `RESOLVE_PER_OCCURRENCE` locks the service), and the cap check runs under them.
+- Appointment approval and the recurring-schedule request and approval (and, once M24 is built, class template create/edit/deactivate and session-resource overrides) acquire transaction-scoped advisory locks for its resources in canonical `resource_id` order — this serializes the read-check/write boundary for a not-yet-materialized future pattern (a `ClassScheduleTemplate` or `RecurringBookingSchedule` recurrence rule, Clusters 3–4), while the exclusion constraint above protects already-materialized occurrences. The mechanism shipped in Cluster 2 and is exercised from Cluster 3: a recurring-schedule request and its approval take the same locks (`FIXED_ASSIGNMENT` locks the chosen resources, `RESOLVE_PER_OCCURRENCE` locks the service), and the cap check runs under them.
 
 **`booking.booking_lines` — modified (M22 Cluster 2):** `+ UNIQUE(tenant_id, line_id)` — today only `PRIMARY KEY (line_id)` exists; required so `resource_occupancy`/`booking_line_resource_assignments`' composite FKs to it are expressible.
 
-**Migration ordering (expand/contract), M22 Cluster 2:** ✅ Executed by M22-S03 (PR #483, merged 2026-09-17) — `1748500000012-CreateResourceOccupancy.ts` (expand), `1748500000013-BackfillResourceOccupancy.ts` (backfill), dual-read/write shipped in the same PR's use-case changes, and `1748500000014-DropTenantWideExclusion.ts` (contract — its own SQL mechanically verifies every APPROVED booking line has a COMMITTED `resource_occupancy` row before dropping the old constraint, rather than relying only on the manual pre-deploy check step 5 originally called for). Kept below as the original planning record.
+**Migration ordering (expand/contract), M22 Cluster 2:** ✅ Executed by M22-S03 (PR #483, merged 2026-09-17) — `1748500000012-CreateResourceOccupancy.ts` (expand), `1748500000013-BackfillResourceOccupancy.ts` (backfill), dual-read/write shipped in the same PR's use-case changes, and `1748500000014-DropTenantWideExclusion.ts` (contract — its own SQL mechanically verifies every APPROVED booking line has a COMMITTED `resource_occupancy` row before dropping the old constraint, rather than relying only on the manual pre-deploy check step 5 originally called for). Kept below as the original planning record; steps 1–5 have all been executed and are not instructions.
 1. **Expand:** create every table above, `UNIQUE(tenant_id, line_id)` on `booking_lines`, and every new `services` column, all with default values that leave every existing service as the flat/`NONE`/`LOCATION` degenerate case. Do not drop the current tenant-wide `EX_booking_bookings_approved_slot` exclusion yet.
 2. **Backfill:** insert the default `{ resource_type: 'LOCATION', selection_mode: 'NONE' }` requirement row for every existing APPOINTMENT service, referencing the Cluster 1 backfilled `LOCATION` resource.
 3. **Dual-read/write:** new booking writes populate `resource_occupancy`; availability reads it, plus tenant/resource schedules. The old whole-tenant exclusion constraint stays live through this window.
@@ -714,7 +719,7 @@ A versioned, service-owned definition of booking questions, consent text/version
 | created_by_staff_id | UUID | NULLABLE — no FK, cross-context; set when staff creates it for the customer |
 | created_at / updated_at | TIMESTAMPTZ | DEFAULT now() |
 | version | INTEGER | NOT NULL DEFAULT 1 — optimistic concurrency; every save() version-checks and increments it (mirrors `bookings.version`) |
-| **UNIQUE** | (tenant_id, id) | Composite FK target for the two child tables below |
+| **UNIQUE** | (tenant_id, id) | Composite FK target for the assignment table below and `bookings.recurring_schedule_id` |
 | **CHECK** | `(status = 'PENDING_APPROVAL') = (approval_hold_expires_at IS NOT NULL)` | |
 | **INDEX** | (tenant_id) | `IDX_booking_rbs_tenant` — the plain tenant-scoping index |
 | **INDEX** | (tenant_id, customer_id, status) | |
@@ -1277,9 +1282,9 @@ Replaced by `shared.inbox` (see **Schema: `shared`** below). Pre-production, so 
 
 ## Schema: `billing`
 
-> **Schema built (M25-S03); domain code for the price list (M25-S04) and for subscriptions and billing accounts (M25-S08).** The first migration (`CreateBillingSchema`, `apps/backend/src/contexts/billing/infrastructure/migrations/`) creates every table below except the ones marked *slice E/F2/H*. Entities, aggregates, repositories and use cases arrived with their own M25 and M26 stories, so a table described here (one marked *slice E/F2/H*, or `tenant_purge_*`) may still have no code reading or writing it. Today (M25 is complete, all 36 stories done): `feature_prices` and `feature_price_versions` have an entity and a read-only repository; `subscriptions` and `subscription_items` have entities and a read-write repository (decorated by `CachingSubscriptionRepository` for the access read); `billing_accounts`, `signup_registrations` (`SignupRegistrationEntity`, `typeorm-signup-registration.repository.ts`) and `operator_audit` (`OperatorAuditEntity`, `typeorm-operator-audit.repository.ts`) have an entity and a read-write repository. `charges` and `charge_lines` (`typeorm-charge.repository.ts`) and `provider_events` (`ProviderEventEntity`, `typeorm-provider-event.repository.ts`, M26-S04) have an entity and a read-write repository; `provider_health` (`ProviderHealthEntity`, `typeorm-provider-health.repository.ts`, M26-S06: the status sweep reads the frozen keys; reconcile and self-heal write it, built in M26-S07 and S08) has an entity and a read-write repository; `tenant_purge_jobs` and `tenant_purge_steps` have entities and a read-write repository (`TenantPurgeJobEntity`, `TenantPurgeStepEntity`, `typeorm-tenant-purge-job.repository.ts`, M27-S02); the coordinator (M27-S13) creates and advances jobs, but no route or job calls its request use case yet.
+> **Schema built (M25-S03); domain code for the price list (M25-S04) and for subscriptions and billing accounts (M25-S08).** The first migration (`CreateBillingSchema`, `apps/backend/src/contexts/billing/infrastructure/migrations/`) creates every table below except the ones marked *slice E/F2/H*. Entities, aggregates, repositories and use cases arrived with their own M25 and M26 stories, so a table described here (one marked *slice E/F2/H*, or `tenant_purge_*`) may still have no code reading or writing it. Today (M25 is complete, all 36 stories done): `feature_prices` and `feature_price_versions` have an entity and a read-only repository; `subscriptions` and `subscription_items` have entities and a read-write repository (decorated by `CachingSubscriptionRepository` for the access read); `billing_accounts`, `signup_registrations` (`SignupRegistrationEntity`, `typeorm-signup-registration.repository.ts`) and `operator_audit` (`OperatorAuditEntity`, `typeorm-operator-audit.repository.ts`) have an entity and a read-write repository. `charges` and `charge_lines` (`typeorm-charge.repository.ts`) and `provider_events` (`ProviderEventEntity`, `typeorm-provider-event.repository.ts`, M26-S04) have an entity and a read-write repository; `provider_health` (`ProviderHealthEntity`, `typeorm-provider-health.repository.ts`, M26-S06: the status sweep reads the frozen keys; reconcile and self-heal write it, built in M26-S07 and S08) has an entity and a read-write repository; `tenant_purge_jobs` and `tenant_purge_steps` have entities and a read-write repository (`TenantPurgeJobEntity`, `TenantPurgeStepEntity`, `typeorm-tenant-purge-job.repository.ts`, M27-S02); the coordinator (M27-S13) creates and advances jobs; the operator delete and retry routes, the manager discard and the daily `cron-billing-tenant-purge` sweep (UC-132, UC-141, UC-147, UC-149) drive it (the production scheduler job is paused until M26-S39).
 
-Owned by: **Billing Context** (`src/contexts/billing/`) — Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE_CASES.md` UC-110–UC-145). A new schema; the first migration touches no existing table (**expand only**). `tenant_id` is a plain NOT NULL UUID with **no** FK to `platform.tenants` (§2), which is also what lets the billing history outlive a purged tenant. Every composite FK is `(tenant_id, id)`.
+Owned by: **Billing Context** (`src/contexts/billing/`) — Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE_CASES.md` UC-110–UC-145 and UC-147–UC-150). A new schema; the first migration touches no existing table (**expand only**). `tenant_id` is a plain NOT NULL UUID with **no** FK to `platform.tenants` (§2), which is also what lets the billing history outlive a purged tenant. Every composite FK is `(tenant_id, id)`.
 
 **First-schema scope (BR-only):** the first migration is BR-only. Everything marked *slice E* (Stripe/US tax columns and `charge_tax_lines`, `feature_prices.tax_behavior`), *slice F2* (`charges.origin`) or *slice H* (annual billing) is **deferred** and added later by an expand migration; the provider port already carries the tax shape, so nothing else changes. `tax_amount_minor` etc. therefore do not exist until slice E. **Slice E is deferred beyond M28** (M28-S01 found Stripe Tax unavailable to Ikaro's Brazilian account, `docs/STRIPE_PROVIDER.md` § 1): M28 charges are taxless, so no tax column, no `charge_tax_lines` and no nullable `amount_minor` are created by it; the specification below waits for the US tax work.
 
@@ -1507,7 +1512,7 @@ Indexes: the partial unique `UQ_billing_tenant_purge_jobs_in_flight` on `(tenant
 
 **M27 additions (built, expand-only).** Preserve the existing status and reason checks. No progress, repair or due column is added (M27-S15 dropped the monitor, 2026-12-19): a stall is computed on read from the job's `updated_at` and the work rows' `updated_at`. `last_error` holds `[PARTICIPANT] CODE constraint` (at most 200 characters, no raw exception text). The one warning timestamp (`purge_warning_7_sent_at`) is cleared on reactivation; there is no notice table to scrub.
 
-**Shared technical persistence (M27, `shared.tenant_purge_work`, M27-S04, migration `1748500000054`, expand only).** One row per `(tenant_id, job_id, participant)`: primary key `(tenant_id, job_id, participant)`; `tenant_id`, `job_id` UUID NOT NULL; `participant` VARCHAR(20) NOT NULL with a CHECK over the nine `PURGE_PARTICIPANTS`; composite FK `(tenant_id, job_id)` to `billing.tenant_purge_jobs (tenant_id, id)` (`UQ_billing_tenant_purge_jobs_tenant_id`), so a work row for a missing or another tenant's job is rejected by the database; `counts` JSONB NOT NULL default `{}` (confirmed deletions only); `unknown_outcomes` JSONB NOT NULL default `{}` (operations whose result is not known, never counted as confirmed; finalize is refused while an entry is not resolved by the participant, and clears the resolved entries in the same transaction that stores the result, so a crash before finalize leaves them recorded for the redelivery); `checkpoint` JSONB NOT NULL default `{}` (a cursor or opaque ids, never personal data); `counts`, `unknown_outcomes` and `checkpoint` are each CHECKed to be a JSON object, and `checkpoint` and `unknown_outcomes` to at most 8192 bytes and `result` to at most 16384 bytes, measured as `octet_length(col::text)`, i.e. the text PostgreSQL renders (`": "` and `", "` separators), which the application measures the same way before writing; the kit stores integer numbers only in these objects, so a number prints the same in both forms; `lease_generation` BIGINT NOT NULL default 0 and `lease_expires_at` TIMESTAMPTZ; `next_due_at` TIMESTAMPTZ (built in S04 for a progress monitor; **dropped by M27-S15** with its two indexes, nothing reads it); `result` JSONB (`{ counts, metadata }`) and `completed_at` TIMESTAMPTZ, set together by a CHECK; `created_at`, `updated_at`. A claim alone has no completion meaning: only `result` and `completed_at` do. Indexes: the primary key (tenant first), and two standalone partial indexes built for a progress monitor, `(next_due_at) WHERE completed_at IS NULL` and `(lease_expires_at) WHERE lease_expires_at IS NOT NULL`, both **dropped by M27-S15** (no monitor reads them). Finalization clears the temporary slug and operational cursor (`checkpoint`) and the lease, and retains only the minimal completion evidence. Never infer shared work ownership via cross-context SQL: the Billing job is read only through the dispatch validator port. (A second shared table for outstanding external operations was part of the dropped write fence, S03c, and is not built.)
+**Shared technical persistence (M27, `shared.tenant_purge_work`, M27-S04, migration `1748500000054`, expand only).** One row per `(tenant_id, job_id, participant)`: primary key `(tenant_id, job_id, participant)`; `tenant_id`, `job_id` UUID NOT NULL; `participant` VARCHAR(20) NOT NULL with a CHECK over the nine `PURGE_PARTICIPANTS`; composite FK `(tenant_id, job_id)` to `billing.tenant_purge_jobs (tenant_id, id)` (`UQ_billing_tenant_purge_jobs_tenant_id`), so a work row for a missing or another tenant's job is rejected by the database; `counts` JSONB NOT NULL default `{}` (confirmed deletions only); `unknown_outcomes` JSONB NOT NULL default `{}` (operations whose result is not known, never counted as confirmed; finalize is refused while an entry is not resolved by the participant, and clears the resolved entries in the same transaction that stores the result, so a crash before finalize leaves them recorded for the redelivery); `checkpoint` JSONB NOT NULL default `{}` (a cursor or opaque ids, never personal data); `counts`, `unknown_outcomes` and `checkpoint` are each CHECKed to be a JSON object, and `checkpoint` and `unknown_outcomes` to at most 8192 bytes and `result` to at most 16384 bytes, measured as `octet_length(col::text)`, i.e. the text PostgreSQL renders (`": "` and `", "` separators), which the application measures the same way before writing; the kit stores integer numbers only in these objects, so a number prints the same in both forms; `lease_generation` BIGINT NOT NULL default 0 and `lease_expires_at` TIMESTAMPTZ; `result` JSONB (`{ counts, metadata }`) and `completed_at` TIMESTAMPTZ, set together by a CHECK; `created_at`, `updated_at`. A claim alone has no completion meaning: only `result` and `completed_at` do. Index: only the primary key (tenant first); the `next_due_at` column and the two partial indexes S04 built for a progress monitor were dropped by `DropPurgeWorkNextDueAt1748500000061` (M27-S15). Column table: § Schema: `shared`. Finalization clears the temporary slug and operational cursor (`checkpoint`) and the lease, and retains only the minimal completion evidence. Never infer shared work ownership via cross-context SQL: the Billing job is read only through the dispatch validator port. (A second shared table for outstanding external operations was part of the dropped write fence, S03c, and is not built.)
 
 Execution record only: suspension age, payment history and the seven-day warning mark decide automatic eligibility, and the job is **not** a `Subscription` status (`subscriptions.purge_requested_at` is the denial marker, set with the job). The `BILLING` step anonymizes in place: it keeps `subscriptions` (no personal data) and every `charges` / `charge_lines` / `charge_tax_lines` row for fiscal reasons (`tenant_id` stays as an opaque id), clears `payment_url`, `payment_url_expires_at` and `receipt_url`, anonymizes the `billing_accounts` personal fields (name, e-mail, tax id and type, address, `terms_accepted_by`, `auto_billing_label`), deletes the `signup_registrations` row, keeps `provider_events` (no personal data; opaque-id evidence tied to the kept charges, already on its own 30-day retention job), and sets every `operator_audit.payload` to `{}` **except** the `DELETE_TENANT` row, which keeps the fixed deletion reason code as accountability evidence (the `OperatorAudit` record must reconstitute from `{}`, with `reason = ''`). Built in M27-S12: `BILLING_PURGE_TABLES` (`src/contexts/billing/domain/billing-purge-tables.ts`) lists the four targets (`signup_registrations` deleted; `billing_accounts`, `operator_audit` and `charges` changed in place), each batch one statement filtered by `tenant_id` inside the purge kit's transaction; the `DELETE_TENANT` audit row is set to exactly `{"reason":"OPERATOR_REQUEST"}` and every other audit payload to `{}`; the charge update also bumps `version`; `typeorm-billing-tenant-eraser.repository.integration.spec.ts` fails if a `billing` table with a `tenant_id` is neither a target nor on its kept list.
 
@@ -1541,9 +1546,9 @@ Types are the minimum M25-S03 needs (the discovery data model lists column names
 | **INDEX** (standalone) | (occurred_at) — `IDX_billing_operator_audit_occurred_at` (M26-S36) | the operator-intervention KPI counts rows across every tenant since a date (`countSince`, the daily `billing_kpi_daily` line); a query with no `tenant_id` cannot seek the index above |
 
 ### Modified existing tables (Billing release)
-- `platform.tenants`: **one expand-only index**, a standalone `(created_at)` index (`AddTenantsCreatedAtIndex`, built in M26-S08, `(created_at, id)`) so the tenant-info port can list tenants by age for self-heal and the provisioning window; no column change — `is_active` keeps meaning offboarding; billing never flips it. `platform.hotsite_configs`: **no change** (`is_published` stays the manager's preference; the effective value is computed).
+- `platform.tenants`: **one expand-only index**, a standalone `(created_at)` index (`AddTenantsCreatedAtIndex`, built in M26-S08, `(created_at, id)`) so the tenant-info port can list tenants by age for self-heal and the provisioning window; no column change from Billing. `platform.tenants.is_active` no longer exists (dropped by M27-S03e, `DropTenantsIsActive1748500000059`): a Billing suspension is the only state that ends a tenant's access. `platform.hotsite_configs`: **no change** (`is_published` stays the manager's preference; the effective value is computed).
 - Platform-level (`tenant_id IS NULL`) Billing notification templates are inserted by migration (one row per template key and locale; content comes from `packages/i18n/locales/{pt-BR,en}/notifications.json`).
-- `Slug` value object (`apps/backend/src/shared/value-objects/slug.vo.ts`, not a table): add length 3–30, no leading/trailing hyphen and a reserved-word list with a typed error; existing tenants are unaffected (`Tenant.reconstitute()` takes an already-built `Slug` and does not re-validate; `Slug` itself has only `isValid`/`create`).
+- Slug rules (length 3–30, no leading/trailing hyphen, reserved words with a typed error) live in `apps/backend/src/contexts/platform/domain/slug-policy.ts`; the `Slug` value object (`apps/backend/src/shared/value-objects/slug.vo.ts`, only `isValid` / `create`) and existing tenants are unchanged (not a table).
 - `tenants.settings.chatbot.*` overrides stay, as operator-only values (a direct database edit; no API writes them). Each value resolves as the tenant's override, else the chatbot tier's constants in code (`docs/TENANTS_SETTINGS_SCHEMA.md`); no column change.
 
 ### Billing constraint naming and closed-value CHECKs (first migration, M25-S03)
@@ -1574,21 +1579,21 @@ Types are the minimum M25-S03 needs (the discovery data model lists column names
 | `operator_audit.action` | `GRACE`, `SUSPEND`, `UNSUSPEND`, `SET_EXEMPT`, `DELETE_TENANT` (M27-S01 added `DELETE_TENANT` and a sixth value for the operator deactivate action; M27-S03e removed that sixth value again; M27-S15 added `RETRY_PURGE`, migration `…060`) |
 | `tenant_purge_*`, `provider_health.*` | as specified in their own tables above |
 
-**Index and unique-constraint names** (the first migration; each name is also in the table it belongs to above where the doc gives one):
+**Index and unique-constraint names** (the first migration, plus indexes later migrations added; each name is also in the table it belongs to above where the doc gives one):
 
 | Table | Names |
 |---|---|
 | `feature_prices` | `UQ_billing_feature_prices_key` |
 | `feature_price_versions` | `UQ_billing_feature_price_versions_effective` (unique index), `IDX_billing_feature_price_versions_in_force` |
 | `billing_accounts` | `UQ_billing_billing_accounts_tenant`, `UQ_billing_billing_accounts_tenant_id`, `UQ_billing_billing_accounts_provider_customer`, `IDX_billing_billing_accounts_tax_id` |
-| `subscriptions` | `UQ_billing_subscriptions_tenant`, `UQ_billing_subscriptions_tenant_id`, `IDX_billing_subscriptions_issuing`, `IDX_billing_subscriptions_reminders`, `IDX_billing_subscriptions_status_past_due_since`, `IDX_billing_subscriptions_trial_ends_at`, `IDX_billing_subscriptions_cancel_at`, `IDX_billing_subscriptions_suspended_at` |
+| `subscriptions` | `UQ_billing_subscriptions_tenant`, `UQ_billing_subscriptions_tenant_id`, `IDX_billing_subscriptions_issuing`, `IDX_billing_subscriptions_reminders`, `IDX_billing_subscriptions_status_past_due_since`, `IDX_billing_subscriptions_trial_ends_at`, `IDX_billing_subscriptions_cancel_at`, `IDX_billing_subscriptions_suspended_at`, `IDX_billing_subscriptions_purge_requested_at` |
 | `subscription_items` | `EX_billing_subscription_items_window`, `IDX_billing_subscription_items_subscription` |
 | `charges` | `UQ_billing_charges_tenant_id`, `UQ_billing_charges_period`, `UQ_billing_charges_open_recovery`, `UQ_billing_charges_provider_charge`, `IDX_billing_charges_history`, `IDX_billing_charges_open`, `IDX_billing_charges_creation_retry`, `IDX_billing_charges_paid_recent`, `IDX_billing_charges_cancel_pending`, `IDX_billing_charges_ambiguous_creation` |
 | `charge_lines` | `IDX_billing_charge_lines_charge` |
 | `provider_events` | `IDX_billing_provider_events_received_at` |
 | `signup_registrations` | `UQ_billing_signup_registrations_tenant`, `IDX_billing_signup_registrations_google_sub` |
 | `tenant_purge_jobs` | `UQ_billing_tenant_purge_jobs_tenant_id`, `UQ_billing_tenant_purge_jobs_in_flight` |
-| `operator_audit` | `IDX_billing_operator_audit_tenant_occurred` |
+| `operator_audit` | `IDX_billing_operator_audit_tenant_occurred`, `IDX_billing_operator_audit_occurred_at` |
 
 ### Billing migration ordering
 1. (M25-S03) Create schema `billing`, `CREATE EXTENSION IF NOT EXISTS btree_gist`, and all first-schema tables (including `signup_registrations`, `provider_health`) — expand only, no existing table touched.
@@ -1598,18 +1603,19 @@ Types are the minimum M25-S03 needs (the discovery data model lists column names
 3b. (M25-S10, built) `AddExemptToSignupRegistrations1748500000043` adds `signup_registrations.exempt BOOLEAN NOT NULL DEFAULT false` (a constant default, no table rewrite), so the operator-only `exempt` flag travels on the registration and `TenantProvisioned` carries only the registration id.
 3c. (M26-S02, built) `AddChargeVersion1748500000046` adds `charges.version INT NOT NULL DEFAULT 0` (a constant default, no table rewrite; expand only, migration `…039` is not edited) for the charge's optimistic version.
 3d. (M26-S08, built) `AddHealthReadFailuresToProviderHealth1748500000048` adds `provider_health.health_read_failures SMALLINT NOT NULL DEFAULT 0` (a constant default, no table rewrite; expand only) for the consecutive failed provider health reads that start the suspension freeze.
-3g. (M26-S36, built) `AddOperatorAuditOccurredAtIndex1748500000052` adds the standalone index `IDX_billing_operator_audit_occurred_at` on `billing.operator_audit (occurred_at)` for the operator-intervention KPI's cross-tenant count (expand only; no column or constraint changes).
-3h. (M27-S01, built) `AddPurgeRequestedAtToSubscriptions1748500000053` adds `subscriptions.purge_requested_at TIMESTAMPTZ NULL` (no default, no table rewrite), the partial standalone index `IDX_billing_subscriptions_purge_requested_at` on `(purge_requested_at) WHERE purge_requested_at IS NOT NULL`, and widens `CHK_billing_operator_audit_action` with `DELETE_TENANT` and a sixth value for the operator deactivate action (`DROP` + `ADD … NOT VALID` + `VALIDATE`, the shape of `…042`; expand only; the sixth value is removed again by `…058`, 3i). `RETRY_PURGE` is not in it: M27-S15's own migration (`…060`, 3j) adds it. `down()` deletes the rows of the two new actions, then restores the four-action CHECK, so a rollback destroys those audit rows.
-3j. (M27-S03e, built) `DropTenantsIsActive1748500000059` drops `platform.tenants.is_active` (`NOT NULL DEFAULT true`): the operator deactivate action was dropped, nothing ever wrote `false`, and a Billing suspension is the only state that ends a tenant's access. A contract step that runs with the code that stopped mapping the column, so the previous revision (which still selects it) fails for the length of the rollout; nothing is in production. `down()` re-adds the column `NOT NULL DEFAULT true`.
-3i. (M27-S03e, built) `RemoveDeactivateTenantAuditAction1748500000058` narrows `CHK_billing_operator_audit_action` to `GRACE`, `SUSPEND`, `UNSUSPEND`, `SET_EXEMPT`, `DELETE_TENANT` (`DROP` + `ADD … NOT VALID` + `VALIDATE`), because the operator deactivate action (M27-S16) was dropped and nothing ever wrote the sixth value. A contract step, safe because no row can carry the value; `VALIDATE` fails closed if one did. `down()` restores the six-action CHECK. M27-S15's migration adds `RETRY_PURGE` on top.
-3l. (M27-S22, built) `DropPurgeWarning30SentAt1748500000063` drops `billing.subscriptions.purge_warning_30_sent_at` (`DROP COLUMN IF EXISTS`; a contract step taken under the pre-production exception of `docs/DEFINITION_OF_DONE.md`: the column was never written in any environment); `down()` re-adds it as a nullable column.
-3k. (M27-S16b, built) `AddSelfDiscardSuspensionReason1748500000062` adds `SELF_DISCARD` to `CHK_billing_subscriptions_suspension_reason_value` (`DROP` + `ADD … NOT VALID` + `VALIDATE`; expand only, so `VALIDATE` cannot fail on existing rows); the CHECK then lists `NON_PAYMENT`, `CANCELED`, `PAYMENT_REVERSED`, `OPERATOR`, `SELF_DISCARD`. An integration spec inserts every member of `BILLING_SUSPENSION_REASONS`, so the CHECK cannot drift from the shared list.
-3j. (M27-S15, built) `AddRetryPurgeAuditAction1748500000060` adds `RETRY_PURGE` to `CHK_billing_operator_audit_action` (`DROP` + `ADD … NOT VALID` + `VALIDATE`; expand only, so `VALIDATE` cannot fail on existing rows); the CHECK then lists `GRACE`, `SUSPEND`, `UNSUSPEND`, `SET_EXEMPT`, `DELETE_TENANT`, `RETRY_PURGE`. `down()` restores the five-action CHECK and fails closed (`VALIDATE`) if a `RETRY_PURGE` row exists. `DropPurgeWorkNextDueAt1748500000061` (shared schema) drops `shared.tenant_purge_work.next_due_at` and `IDX_shared_tenant_purge_work_due` and `IDX_shared_tenant_purge_work_lease`: a contract step, taken under the pre-production exception of `docs/DEFINITION_OF_DONE.md` (no code reached the kit yet, so no row exists in any environment); `down()` re-adds the column and both indexes.
-3f. (TD64, built) `AddAmbiguousCreationIndex1748500000051` adds the partial index `IDX_billing_charges_ambiguous_creation` on `billing.charges` (expand only; no column or constraint changes: `provider_creation_status = 'FAILED'` was already allowed by its CHECK).
 3e. (M26-S08, built) `AddWebhookReenabledAtToProviderHealth1748500000049` adds `provider_health.webhook_reenabled_at TIMESTAMPTZ NULL` (no default, no table rewrite; expand only) for the instant self-heal last re-enabled the provider's webhook queue.
+3f. (TD64, built) `AddAmbiguousCreationIndex1748500000051` adds the partial index `IDX_billing_charges_ambiguous_creation` on `billing.charges` (expand only; no column or constraint changes: `provider_creation_status = 'FAILED'` was already allowed by its CHECK).
+3g. (M26-S36, built) `AddOperatorAuditOccurredAtIndex1748500000052` adds the standalone index `IDX_billing_operator_audit_occurred_at` on `billing.operator_audit (occurred_at)` for the operator-intervention KPI's cross-tenant count (expand only; no column or constraint changes).
+3h. (M27-S01, built) `AddPurgeRequestedAtToSubscriptions1748500000053` adds `subscriptions.purge_requested_at TIMESTAMPTZ NULL` (no default, no table rewrite), the partial standalone index `IDX_billing_subscriptions_purge_requested_at` on `(purge_requested_at) WHERE purge_requested_at IS NOT NULL`, and widens `CHK_billing_operator_audit_action` with `DELETE_TENANT` and a sixth value for the operator deactivate action (`DROP` + `ADD … NOT VALID` + `VALIDATE`, the shape of `…042`; expand only; the sixth value is removed again by `…058`, 3j). `RETRY_PURGE` is not in it: M27-S15's own migration (`…060`, 3l) adds it. `down()` deletes the rows of the two new actions, then restores the four-action CHECK, so a rollback destroys those audit rows.
+3i. (M27-S04, built) `CreateSharedTenantPurgeWork1748500000054` creates `shared.tenant_purge_work` with its composite FK to `billing.tenant_purge_jobs` (expand only; § Schema: `shared`).
+3j. (M27-S03e, built) `RemoveDeactivateTenantAuditAction1748500000058` narrows `CHK_billing_operator_audit_action` to `GRACE`, `SUSPEND`, `UNSUSPEND`, `SET_EXEMPT`, `DELETE_TENANT` (`DROP` + `ADD … NOT VALID` + `VALIDATE`), because the operator deactivate action (M27-S16) was dropped and nothing ever wrote the sixth value. A contract step, safe because no row can carry the value; `VALIDATE` fails closed if one did. `down()` restores the six-action CHECK. M27-S15's migration adds `RETRY_PURGE` on top.
+3k. (M27-S03e, built) `DropTenantsIsActive1748500000059` drops `platform.tenants.is_active` (`NOT NULL DEFAULT true`): the operator deactivate action was dropped, nothing ever wrote `false`, and a Billing suspension is the only state that ends a tenant's access. A contract step that runs with the code that stopped mapping the column, so the previous revision (which still selects it) fails for the length of the rollout; nothing is in production. `down()` re-adds the column `NOT NULL DEFAULT true`.
+3l. (M27-S15, built) `AddRetryPurgeAuditAction1748500000060` adds `RETRY_PURGE` to `CHK_billing_operator_audit_action` (`DROP` + `ADD … NOT VALID` + `VALIDATE`; expand only, so `VALIDATE` cannot fail on existing rows); the CHECK then lists `GRACE`, `SUSPEND`, `UNSUSPEND`, `SET_EXEMPT`, `DELETE_TENANT`, `RETRY_PURGE`. `down()` restores the five-action CHECK and fails closed (`VALIDATE`) if a `RETRY_PURGE` row exists. `DropPurgeWorkNextDueAt1748500000061` (shared schema) drops `shared.tenant_purge_work.next_due_at` and `IDX_shared_tenant_purge_work_due` and `IDX_shared_tenant_purge_work_lease`: a contract step, taken under the pre-production exception of `docs/DEFINITION_OF_DONE.md` (no code reached the kit yet, so no row exists in any environment); `down()` re-adds the column and both indexes.
+3m. (M27-S16b, built) `AddSelfDiscardSuspensionReason1748500000062` adds `SELF_DISCARD` to `CHK_billing_subscriptions_suspension_reason_value` (`DROP` + `ADD … NOT VALID` + `VALIDATE`; expand only, so `VALIDATE` cannot fail on existing rows); the CHECK then lists `NON_PAYMENT`, `CANCELED`, `PAYMENT_REVERSED`, `OPERATOR`, `SELF_DISCARD`. An integration spec inserts every member of `BILLING_SUSPENSION_REASONS`, so the CHECK cannot drift from the shared list.
+3n. (M27-S22, built) `DropPurgeWarning30SentAt1748500000063` drops `billing.subscriptions.purge_warning_30_sent_at` (`DROP COLUMN IF EXISTS`; a contract step taken under the pre-production exception of `docs/DEFINITION_OF_DONE.md`: the column was never written in any environment); `down()` re-adds it as a nullable column.
 4. Add the Notification tenant-unavailable template migration (built, M25-S28: `AddTenantUnavailableCustomerTemplate`, the `tenant-unavailable-customer` global default rows in both locales plus a per-tenant copy for every existing tenant, every insert `ON CONFLICT DO NOTHING`); the Billing platform notification templates (built, M26-S11: `SeedBillingTemplates`, 34 global `EMAIL` rows, 17 platform-scoped keys × `pt-BR` and `en`, every insert `ON CONFLICT DO NOTHING`, no per-tenant copy and no backfill, a no-op `down()`). `notification_logs` is not changed (the status widening planned as M25-S23 was dropped, UC-123).
 5. Deploy code with transient-lookup fail-open only; the publisher and the Billing handler ship in the same release (the bus does not version-route). The handler does **not** tolerate a legacy payload: `CreateTrialSubscriptionUseCase` calls `CountryCode.create(input.countryCode)`, which throws on a missing value, and the handler rethrows so the message is retried (decision of M25-S11, 2026-11-12: there is no production data, so no `TenantProvisioned` without `countryCode` and `registrationId` can exist; `docs/DOMAIN_EVENTS.md` § `TenantProvisioned`).
-6. Terraform. **M25 adds no cron job and no secret** — only the two Billing event topics that had a class then (`SubscriptionSuspended`, `SubscriptionReactivated`) and the Platform subscriptions to them (M25-S28 adds Booking's subscription on `SubscriptionSuspended` and the `TenantUnavailableNoticeDue` topic with Notification's subscription), all generated from `infra/terraform/pubsub-catalog.json`, plus the plain env var `PLATFORM_OWNER_TENANT_SLUG` (M25-S07). **M26 adds** the other Billing topics in the same catalog (the events `ChargeIssued`, `ChargePaid`, `SubscriptionPastDue`, `SubscriptionCancelled`, `PlanChanged`, `SubscriptionPriceChangeAnnounced` and the `BillingReminderDue` command, each with its consumers; the last three events are in the catalog before any code raises them), six Cloud Scheduler jobs (`ikaro-cron-billing-issue-charges`, `-status-sweep` [hourly], `-reminders`, `-reconcile` [hourly, full pass once a day], `-self-heal` [hourly], `-provider-events-purge`) plus their Pub/Sub topics and subscriptions (`infra/terraform/pubsub-catalog.json` is generated), the Asaas secrets (sandbox and live separately), the web's `PLATFORM_OWNER_TENANT_SLUG`, through `env.validation.ts` and the infra env contract. The seventh job, tenant purge, is M27 (slice G).
+6. Terraform. **M25 adds no cron job and no secret** — only the two Billing event topics that had a class then (`SubscriptionSuspended`, `SubscriptionReactivated`) and the Platform subscriptions to them (M25-S28 adds Booking's subscription on `SubscriptionSuspended` and the `TenantUnavailableNoticeDue` topic with Notification's subscription), all generated from `infra/terraform/pubsub-catalog.json`, plus the plain env var `PLATFORM_OWNER_TENANT_SLUG` (M25-S07). **M26 adds** the other Billing topics in the same catalog (the events `ChargeIssued`, `ChargePaid`, `SubscriptionPastDue`, `SubscriptionCancelled`, `PlanChanged`, `SubscriptionPriceChangeAnnounced` and the `BillingReminderDue` command, each with its consumers; the last three events are in the catalog before any code raises them), six Cloud Scheduler jobs (`ikaro-cron-billing-issue-charges`, `-status-sweep` [hourly], `-reminders`, `-reconcile` [hourly, full pass once a day], `-self-heal` [hourly], `-provider-events-purge`) plus their Pub/Sub topics and subscriptions (`infra/terraform/pubsub-catalog.json` is generated), the Asaas secrets (sandbox and live separately), the web's `PLATFORM_OWNER_TENANT_SLUG`, through `env.validation.ts` and the infra env contract. M27 added the seventh job, `ikaro-cron-billing-tenant-purge` (slice G; built, paused in production until M26-S39).
 
 All Billing tables are new, and M25 changes no existing table's constraints, so no `CHECK` is added to a table that already holds rows (the `NOT VALID` + `VALIDATE` split does not apply).
 
@@ -1617,7 +1623,7 @@ All Billing tables are new, and M25 changes no existing table's constraints, so 
 
 ## Schema: `shared`
 
-Transport infrastructure for the transactional outbox/inbox pattern (TD24) — not a bounded context, and deliberately not tenant-scoped in its primary key (see `docs/TENANT_ISOLATION_STRATEGY.md` for the documented exemption rationale).
+Transport infrastructure for the transactional outbox/inbox pattern (TD24) and the tenant-purge work table (M27) — not a bounded context, and deliberately not tenant-scoped in its primary key (see `docs/TENANT_ISOLATION_STRATEGY.md` for the documented exemption rationale).
 
 ### `shared.outbox`
 
@@ -1685,6 +1691,26 @@ try {
 
 ---
 
+### `shared.tenant_purge_work`
+
+The purge kit's durable progress and lease row, one per `(tenant, job, participant)` (M27-S04; migrations `1748500000054`, `1748500000061`). Behaviour is described under § `billing.tenant_purge_jobs` / `billing.tenant_purge_steps`; the lock is P-K1 (`docs/LOCK_CATALOG.md`).
+
+| Column | Type | Notes |
+|---|---|---|
+| tenant_id | UUID | NOT NULL |
+| job_id | UUID | NOT NULL |
+| participant | VARCHAR(20) | NOT NULL, `CHK_shared_tenant_purge_work_participant`: the nine `PURGE_PARTICIPANTS` |
+| counts / unknown_outcomes / checkpoint | JSONB | NOT NULL DEFAULT '{}'; each a JSON object; `checkpoint` and `unknown_outcomes` at most 8192 bytes |
+| lease_generation | BIGINT | NOT NULL DEFAULT 0 |
+| lease_expires_at | TIMESTAMPTZ | NULLABLE |
+| result | JSONB | NULLABLE, at most 16384 bytes; set together with `completed_at` (CHECK) |
+| completed_at | TIMESTAMPTZ | NULLABLE |
+| created_at / updated_at | TIMESTAMPTZ | NOT NULL DEFAULT now() |
+| **PK** | (tenant_id, job_id, participant) | `PK_shared_tenant_purge_work`; no secondary index |
+| **FK** | (tenant_id, job_id) → `billing.tenant_purge_jobs` (tenant_id, id) | `FK_shared_tenant_purge_work_job` |
+
+---
+
 ## Event Publishing
 
 > **Context:** `docs/DOMAIN_EVENTS.md` states that event publication must be transactional with the state change that produced it. TD24 (S01–S03) implemented the transactional-outbox solution below for both aggregate-driven and cron-published events; TD24-S04 (above) closed the equivalent gap on the consumer/dedup side.
@@ -1712,7 +1738,7 @@ Every event/command consumer — each domain-event handler (including the per-co
 
 ## Indexing Strategy
 
-Every index **MUST** start with `tenant_id` to ensure query plans use tenant isolation first, **except** a standalone index that exists specifically to support a system-triggered, cross-tenant job's own unscoped scan (a retention purge or the tenant age listing) (`chatbot_messages.IDX_platform_chatbot_messages_created_at`/`ChatbotRetentionPurgeJob`; `lead_form_submissions.IDX_platform_lead_form_submissions_expires_at`/`LeadFormRetentionPurgeJob`, M20-S04; `loyalty_entries.IDX_loyalty_entries_expires_at`/`ExpirePointsJob` and `NotifyExpiringPointsJob`, TD60-S01; `chatbot_sessions.IDX_chatbot_sessions_started_at_last_message_at`/`ChatbotRetentionPurgeJob`'s orphaned-session delete; `resource_occupancy.IDX_booking_resource_occupancy_ends_at`/`ResourceOccupancyRetentionPurgeJob`, TD40-S02; `platform.tenants.IDX_platform_tenants_created_at`/Billing self-heal's tenant listing, M26-S08) — these jobs deliberately delete or list across every tenant in one pass (no tenant_id predicate, matching `ExpirePointsJob`'s own precedent), so a tenant_id-leading composite index can't be seeked for that query; the Billing cross-tenant jobs follow the same rule with standalone partial indexes (`billing.subscriptions` on `next_due_date` / `trial_ends_at` / `cancel_at` / `suspended_at`, `billing.charges` on open status and on provider creation status, `billing.provider_events` on `received_at`, `billing.operator_audit` on `occurred_at` (the KPI count, M26-S36), `billing.signup_registrations` on `google_sub`) because no tenant id arrives with a Cloud Scheduler trigger; per-tenant queries on the same column continue to use their own composite index as normal (Codex review finding, PR #422 — documented here to avoid future confusion, not itself a new pattern):
+Every index **MUST** start with `tenant_id` to ensure query plans use tenant isolation first, **except** a standalone index that exists specifically to support a system-triggered, cross-tenant job's own unscoped scan (a retention purge or the tenant age listing) (`chatbot_messages.IDX_platform_chatbot_messages_created_at`/`ChatbotRetentionPurgeJob`; `lead_form_submissions.IDX_platform_lead_form_submissions_expires_at`/`LeadFormRetentionPurgeJob`, M20-S04; `loyalty_entries.IDX_loyalty_entries_expires_at`/`ExpirePointsJob` and `NotifyExpiringPointsJob`, TD60-S01; `chatbot_sessions.IDX_chatbot_sessions_started_at_last_message_at`/`ChatbotRetentionPurgeJob`'s orphaned-session delete; `resource_occupancy.IDX_booking_resource_occupancy_ends_at`/`ResourceOccupancyRetentionPurgeJob`, TD40-S02; `platform.tenants.IDX_platform_tenants_created_at`/Billing self-heal's tenant listing, M26-S08) — these jobs deliberately delete or list across every tenant in one pass (no tenant_id predicate, matching `ExpirePointsJob`'s own precedent), so a tenant_id-leading composite index can't be seeked for that query; the Billing cross-tenant jobs follow the same rule with standalone partial indexes (`billing.subscriptions` on `next_due_date` / `trial_ends_at` / `cancel_at` / `suspended_at` / `purge_requested_at`, `billing.charges` on open status and on provider creation status, `billing.provider_events` on `received_at`, `billing.operator_audit` on `occurred_at` (the KPI count, M26-S36), `billing.signup_registrations` on `google_sub`) because no tenant id arrives with a Cloud Scheduler trigger; per-tenant queries on the same column continue to use their own composite index as normal (Codex review finding, PR #422 — documented here to avoid future confusion, not itself a new pattern):
 
 Representative indexes, under the names the migrations create (the authoritative list is each table's `INDEX` rows above and its migration):
 
@@ -1736,7 +1762,7 @@ CREATE INDEX "IDX_staff_staff_tenant_oauth" ON staff.staff (tenant_id, google_oa
 
 ## Migrations
 
-- Migrations are per-context and live in `apps/backend/src/contexts/<context>/infrastructure/migrations/`; the `shared` schema's (outbox, inbox, relay grants) live in `apps/backend/src/shared/infrastructure/migrations/`
+- Migrations are per-context and live in `apps/backend/src/contexts/<context>/infrastructure/migrations/`; the `shared` schema's (outbox, inbox, relay grants, tenant-purge work) live in `apps/backend/src/shared/infrastructure/migrations/`
 - Run as a **separate CI job** (Stage 4.5) before application deployment — never at app startup (`synchronize: false`)
 - Every migration must follow the **Expand/Contract** pattern for rolling-deploy safety
 - Must provide a `down()` method for emergency rollback

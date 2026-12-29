@@ -1,7 +1,7 @@
 # Dev Notes — PLATFORM: Accounts (operator actions on tenant subscriptions)
 
 ## Overview
-A dashboard section only the MANAGER of Ikaro's own tenant sees ("Somente Ikaro" in the sidebar and the "Mais" sheet). It lists every tenant's billing state and runs the four operator cases of UC-111 and UC-137 (suspend, unsuspend, extend grace, set or clear `exempt`) with the signed-in manager as the audit actor, replacing `scripts/billing-operator.sh` on the relay VM. Journey: `platform/accounts.md`. Story: `M26-S42` (discovery 2026-12-12). The rules are `docs/USE_CASES.md` UC-111 and UC-137; the use cases exist since M25-S15b, the screens go through new owner-session routes, not the key-guarded ones.
+A dashboard section only the MANAGER of Ikaro's own tenant sees ("Somente Ikaro" in the sidebar and the "Mais" sheet). It lists every tenant's billing state and runs the operator cases of UC-111 and UC-137 (suspend, unsuspend, extend grace, set or clear `exempt`) and, since M27-S19, deletes a tenant and retries a failed purge (UC-147, UC-149; see § M27 screens), with the signed-in manager as the audit actor, replacing `scripts/billing-operator.sh` on the relay VM. Journey: `platform/accounts.md`. Story: `M26-S42` (discovery 2026-12-12). The rules are `docs/USE_CASES.md` UC-111 and UC-137; the use cases exist since M25-S15b, the screens go through new owner-session routes, not the key-guarded ones.
 
 Naming: everything in code is English (`CLAUDE.md` §7). The route, the folders and the files below are what the implementer copies; Portuguese is only the visible copy.
 
@@ -38,7 +38,7 @@ GET /v1/billing/operator/accounts?status=&limit=25&offset=0
                         overdueDays, lastCharge, openRecovery }],
               pagination: { limit, offset, total, hasMore } }
 ```
-Backend source: `GET /billing/operator/accounts` (new owner-session route over the same list use case as `GET /internal/billing/tenants`, M25-S15b): offset-paginated, `status` one of `TRIALING | ACTIVE | PAST_DUE | SUSPENDED`, `limit` 1–100 (default 25), newest first. The key-guarded list returns **no name or slug**: the backend list use case adds them with one batched read added to the existing `IBillingPlatformPort` (keyed by the page's tenant ids, never a join); the BFF forwards the page. The field list above is the documented one (the last three are Charge-derived, M26-S14); the prototype draws `suspendedAt`, `pastDueSince`, `graceUntil`, `trialEndsAt` and, under each detail, the last paid charge, the overdue charge with its days or the open recovery charge (`lastCharge`, `overdueDays`, `openRecovery`).
+Backend source: `GET /billing/operator/accounts` (new owner-session route over the same list use case as `GET /internal/billing/tenants`, M25-S15b): offset-paginated, `status` one of `TRIALING | ACTIVE | PAST_DUE | SUSPENDED`, `limit` 1–100 (default 25), newest first. The key-guarded list returns **no name or slug**: the backend list use case adds them with one batched read added to the existing `IBillingPlatformPort` (keyed by the page's tenant ids, never a join); the BFF forwards the page. The field list above is the documented one (the last three are Charge-derived, M26-S14); Since M27 each item also carries `purgeJob`, `canDelete`, `deleteAvailableAt` and `providerCancellationPending` (`BillingOperatorAccountDto`, `packages/types/src/billing.dto.ts`). The prototype draws `suspendedAt`, `pastDueSince`, `graceUntil`, `trialEndsAt` and, under each detail, the last paid charge, the overdue charge with its days or the open recovery charge (`lastCharge`, `overdueDays`, `openRecovery`).
 
 **Actions each row offers** (the rule lives in `model/account-actions.ts`, one function, unit-tested per state):
 
@@ -50,6 +50,8 @@ Backend source: `GET /billing/operator/accounts` (new owner-session route over t
 | `SUSPENDED`, reason `NON_PAYMENT`, `CANCELED` or `PAYMENT_REVERSED` | Isentar only (the row says only payment reactivates) |
 | exempt | Remover isenção |
 | Ikaro's own tenant | none |
+
+Since M27-S19: **Excluir** is added when the backend answers `canDelete` (shown disabled otherwise, `deleteOfferOf`), and a row with a `purgeJob` offers no action, only "Ver andamento" (`model/account-actions.ts`).
 
 The backend is still the authority: every refusal below can happen on a stale list, and the page shows the typed error instead of trusting the row.
 
@@ -103,7 +105,7 @@ Screens `01e`, `09`, `10` (and variants; the `08` deactivate screens were drawn 
 POST /v1/billing/operator/accounts/:tenantId/delete
   Body: { reason: string, confirmSlug: string }     // the server re-checks confirmSlug === the tenant's slug
   Response 202: { purgeJobId, status: 'REQUESTED' }
-  400 validation | 403 BILLING_PURGE_PROTECTED | 409 BILLING_PURGE_NOT_ALLOWED (not suspended for at least 24 hours: active, exempt, a scheduled cancel only or suspended for less, with the date it becomes available; or the flag off) | 409 BILLING_PURGE_IN_PROGRESS | 409 BILLING_CONCURRENT_MODIFICATION
+  400 validation | 403 BILLING_PURGE_PROTECTED | 409 BILLING_PURGE_NOT_ALLOWED (not suspended for at least 24 hours: active, exempt, a scheduled cancel only or suspended for less, with the date it becomes available; there is no rollout flag) | 409 BILLING_PURGE_IN_PROGRESS | 409 BILLING_CONCURRENT_MODIFICATION
 ```
 | Field | Rule | Error message |
 |---|---|---|

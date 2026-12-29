@@ -1,11 +1,11 @@
 # Data Retention & Privacy — Reference
 
-> **When to load:** answering how long personal data is kept (booking photos, public marketing assets, booking-context personal data, and the planned Billing data: provider events, signup registrations, billing account PII, fiscal retention) or changing storage lifecycle and LGPD behavior; it is a stub, so read what it does not yet cover; the storage layout is in `docs/DATABASE_SCHEMA.md`.
+> **When to load:** answering how long personal data is kept (booking photos, public marketing assets, booking-context personal data, and Billing data: provider events, signup registrations, billing account PII, fiscal retention, and the automated tenant erasure) or changing storage lifecycle and LGPD behavior; it is a stub, so read what it does not yet cover; the storage layout is in `docs/DATABASE_SCHEMA.md`.
 > **Tags:** backend, database
 
 **Audience:** Platform operators and tenants. This is the source-of-truth reference for how long customer data is kept — tenants can draw from it to tell their own customers how long photos are kept, since the app has no live product-facing terms/privacy page yet.
 
-**Status:** Stub, created by M17-S45. M17-S51 (LGPD data lifecycle: subject rights + tenant offboarding) extends this with the backup/deletion interplay statement and links to the export/deletion/offboarding runbooks.
+**Status:** Stub, created by M17-S45. M17-S51 (LGPD data lifecycle: subject rights) extends this with the backup/deletion interplay statement and links to the individual export and deletion runbooks. Tenant offboarding is no longer part of M17-S51: M27 built it (§ Automated tenant erasure).
 
 ---
 
@@ -67,7 +67,7 @@ Chatbot, lead-form and loyalty retention are enforced by their own jobs (`Chatbo
 
 The following are explicitly deferred to M17-S51:
 - What happens to this data (and everything else, including the rows listed above) when a customer requests export or deletion
-- What happens to a tenant's data when they leave the platform
+- (Covered since M27, not deferred any more: what happens to a tenant's data when they leave the platform, see § Automated tenant erasure below)
 - How the 7-day database backup window (M17-S13) interacts with a deletion that already happened
 
 ---

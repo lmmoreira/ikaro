@@ -1,6 +1,6 @@
 # Ikaro — Engineering Rules: Testing
 
-> **When to load:** writing or reviewing tests (unit, integration, component, E2E), including (planned Billing) tests that use the provider fake, the injectable clock or the provider contract suite.
+> **When to load:** writing or reviewing tests (unit, integration, component, E2E), including Billing (partly built) tests that use the provider fake, the injectable clock or the provider contract suite.
 > Split from the former single `ENGINEERING_RULES.md` (TD41-S4, 2026-09-23). Summary rules are in `CLAUDE.md §7`.
 > **Tags:** agent-process, testing
 
@@ -76,7 +76,7 @@ Every integration app helper that imports a module with a network-calling adapte
 
 ### An integration spec takes every bean from its context's integration app — it never hand-builds the outbox, relay, inbox or publisher
 
-`create<Context>IntegrationApp()` (billing, booking, customer, loyalty, notification, platform) boots the real modules, so a spec gets the production wiring for free. A spec that constructs `new OutboxPublisher(...)`, `new OutboxRelayService(...)` or `new TypeOrmOutboxRepository(...)` proves its own copy of the wiring, and the copy drifts from the app. An integration test is only worth its cost when it is as close to the running app as it can be.
+`create<Context>IntegrationApp()` (billing, booking, customer, loyalty, notification, platform, staff) boots the real modules, so a spec gets the production wiring for free. A spec that constructs `new OutboxPublisher(...)`, `new OutboxRelayService(...)` or `new TypeOrmOutboxRepository(...)` proves its own copy of the wiring, and the copy drifts from the app. An integration test is only worth its cost when it is as close to the running app as it can be.
 
 **What went wrong (M27-S13 and its follow-up PR):** a new spec world, `test/utils/real-outbox.ts`, hand-built a publisher and a row reader although `OutboxModule` already provided both and the integration apps already had `useRealOutbox`. Several older specs built a "real" relay over an `InMemoryInboxRepository` and a fake transaction manager, so they proved neither the inbox claim nor the transaction. Each spec also carried its own copy of the `SELECT`/`DELETE` on `shared.outbox`. Cleaning that up took a second PR and seven review rounds.
 
@@ -488,7 +488,7 @@ A URL that is composed from configuration (a public host, a bucket) is correct o
 - **Stubbing `EntityManager` in a TypeORM adapter unit spec** is a one-method stub cast once (`{ query: jest.fn() } as unknown as EntityManager`), the repo-wide boundary (about twenty specs). Write a one-line rationale at the cast: CodeRabbit's "No Workarounds" pre-merge check flags a new `as unknown as` that has none, and Codex then rates it Critical. The behavior itself is proven against real Postgres by the adapter's integration spec.
 - **A test double for a read-only port is read-only too.** `FixedClock` implements only `now()`, frozen at the instant it is built; a spec that needs time to move uses the in-memory `IDevClockControl` double, never an `advance`/`set` on the clock double.
 - **A change to the port's behaviour changes the contract suite first.** The same suite runs against the fake (every PR) and the sandboxes (weekly); adding an assertion only on the fake side defeats the proof that the swap is safe.
-- **A concurrency spec for the subscription row lock** uses the pattern in § Concurrency tests — a tenant per scenario, deterministic first, and a test that fails without the lock (`docs/LOCK_CATALOG.md` B-R1). In M25 that test is two concurrent `findByTenantIdForUpdate()` callers serialising; the payment-webhook-versus-status-sweep race (the paid state must win) lands in M26 with the webhook.
+- **A concurrency spec for the subscription row lock** uses the pattern in § Concurrency tests — a tenant per scenario, deterministic first, and a test that fails without the lock (`docs/LOCK_CATALOG.md` B-R1). In M25 that test is two concurrent `findByTenantIdForUpdate()` callers serialising; the payment-versus-status-sweep race (the paid state wins) is covered by `sweep-one-subscription.use-case.integration` (M26-S06).
 
 ## A wrapper that renders its overlay from an effect: the spec waits for it, never reads it synchronously
 

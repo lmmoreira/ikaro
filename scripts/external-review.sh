@@ -277,13 +277,17 @@ cmd_dispatch() {
   esac
   [[ "$round" =~ ^[0-9]+[a-z]?$ ]] || die_usage "dispatch: --round must look like 1, 2 or 4b"
 
-  # A PR review round is the autonomous loop's heartbeat: record that this worktree's PR has an open
-  # round, so the Stop hook (.claude/hooks/pr-round-open.sh) keeps the agent working until the round
-  # is terminal. The marker sits in this worktree's git dir, so it is never committed.
-  if [ "$kind" = pr-review ] && [ "$dry" != 1 ]; then
-    local marker_dir
-    marker_dir="${PR_ROUND_MARKER_DIR:-$(git rev-parse --git-dir 2>/dev/null || true)}"
-    if [ -n "$marker_dir" ] && [ -d "$marker_dir" ]; then printf '%s\n' "$id" > "${marker_dir}/pr-round"; fi
+  # A PR review round is the autonomous loop's heartbeat: record that this *session* has an open
+  # round on this PR, so the Stop hook (.claude/hooks/pr-round-open.sh) keeps that session, and no
+  # other, working until the round is terminal. One file per session and PR in the shared git dir
+  # (never committed), so it does not matter which checkout or worktree the session is in. Without a
+  # session id there is no Stop hook to hold, so nothing is written.
+  local session="${CLAUDE_CODE_SESSION_ID:-}"
+  if [ "$kind" = pr-review ] && [ "$dry" != 1 ] && [[ "$session" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    local common marker_dir
+    common="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+    marker_dir="${PR_ROUND_MARKER_DIR:-${common:+${common}/pr-rounds}}"
+    if [ -n "$marker_dir" ]; then mkdir -p "${marker_dir}/${session}" && : > "${marker_dir}/${session}/${id}" && rm -f "${marker_dir}/${session}/${id}.blocks"; fi
   fi
 
   # Codex first, always. Claude is chosen explicitly by a caller that is running the fallback.

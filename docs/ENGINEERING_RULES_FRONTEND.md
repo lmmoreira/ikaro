@@ -359,7 +359,7 @@ The skeleton (hook, field marking, `ActionPane` with desktop and mobile actions)
 
 ## Form actions and unsaved changes — one label says what happens to the screen and to the edits
 
-Every dashboard and customer-account screen with a primary action names its secondary button, and treats unsaved edits, by one rule (TD75). The label is not a taste call: it tells the user whether they leave, whether they keep their edits, or whether they reset in place. The rows below come from a screen-by-screen audit of 117 screen rows (every `apps/web/app/dashboard/**` route and every customer-account route), and the prototypes the rule was approved on are `journeys/manager/prototypes/form-actions/` and `journeys/customer/prototypes/form-actions/`. A screen that disagrees with a row is a defect of that screen, not an exception to the row. The rows state the target: until the TD75 stories ship, some screens still deviate (a caption line in the pane, a form with no guard), each is fixed by the story that owns it, and a new or changed screen follows the rows now.
+Every dashboard and customer-account screen with a primary action names its secondary button, and treats unsaved edits, by one rule (TD75). The label is not a taste call: it tells the user whether they leave, whether they keep their edits, or whether they reset in place. The rows below come from a screen-by-screen audit of 117 screen rows (every `apps/web/app/dashboard/**` route and every customer-account route), and the prototypes the rule was approved on are `journeys/manager/prototypes/form-actions/` and `journeys/customer/prototypes/form-actions/`. A screen that disagrees with a row is a defect of that screen, not an exception to the row. The TD75 stories have shipped; a screen that deviates from a row is a defect.
 
 ### The labels
 
@@ -398,7 +398,7 @@ Rulings the audit left open, each as decided with the user on 2026-12-05:
 
 ### Where each piece lives
 
-The rule uses the layers of § UI layer model and adds no component. "Salvar…" and "Descartar alterações" are `ui/button` atoms, and their disabled state is a prop of the button. `FormActionPane` and `ActionPane` are the layer-3 molecules that compose them. The dirty flag, the saved baseline and the reset live in a hook in `features/<domain>/hooks/`, never in the component, which only renders what the hook returns. The unsaved-changes guard (`useUnsavedChangesGuard`, Story 2) holds no business policy and no per-page state in the shell: a page passes it its dirty flag and leave target, and how a page registers its dirty state with the shell for the Sidebar, BottomNav and MoreSheet is chosen at Story 5's discovery, so a page never reads the shell and never builds its own interception.
+The rule uses the layers of § UI layer model and adds no component. "Salvar…" and "Descartar alterações" are `ui/button` atoms, and their disabled state is a prop of the button. `FormActionPane` and `ActionPane` are the layer-3 molecules that compose them. The dirty flag, the saved baseline and the reset live in a hook in `features/<domain>/hooks/`, never in the component, which only renders what the hook returns. The unsaved-changes guard (`useUnsavedChangesGuard`) holds no business policy and no per-page state in the shell: a page passes it its dirty flag and leave target, and a page registers its interceptor with the shell's `NavigationGuardProvider` for the Sidebar, BottomNav and MoreSheet (§ One dialog, and the status of shell navigation), so it never builds its own interception.
 
 ### What the action pane holds
 

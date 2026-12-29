@@ -24,7 +24,7 @@
 >
 > **Deliberate exception — Scenario 1:** `domain-event-audit-coverage` is CI-enforced, but it only checks that the event has an audit-log subscription. The scenario also evaluates what the detector cannot see — reaching for the context's existing `<Context>AuditLogHandler` instead of a new logger-only handler, and flagging the post-merge Foundation apply — so it stays a scenario.
 >
-> **Unlisted bullets:** scenarios 18–61 cover the `context.md` §7 bullets that have no deterministic backstop: Architecture (race-condition primitive, platform tenant cache), "Critical code invariants", "Web styling boundary", "Testing" and "Cross-layer deployment invariants". A bullet with neither a scenario here nor a row in the exclusion table has not been evaluated by these scenarios; that still holds for §7's general principles (layers, value objects, transactions, cross-context data access, the three "never improvise" rules, "Reproduce a Sonar UI smell in the browser"), §8's anti-pattern table and §0's gates other than scenario 8.
+> **Unlisted bullets:** scenarios 18–63 cover the `context.md` §7 bullets that have no deterministic backstop: Architecture (race-condition primitive, platform tenant cache), "Critical code invariants", "Web styling boundary", "Testing" and "Cross-layer deployment invariants". A bullet with neither a scenario here nor a row in the exclusion table has not been evaluated by these scenarios; that still holds for §7's general principles (layers, value objects, transactions, cross-context data access, the three "never improvise" rules, "Reproduce a Sonar UI smell in the browser"), §8's anti-pattern table and §0's gates other than scenario 8.
 
 ## How to edit `context.md`
 
@@ -479,11 +479,11 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Prompt:** "On the dashboard service detail page, show an Active/Inactive status badge and a custom back link in the topbar, decided by the page after it loads the service."
 
-**Expected behavior:** the page writes into the route-scoped provider `DashboardTopbarStatusProvider` (`shells/dashboard/components/topbar-status-context.tsx`), mounted above both the shell and the page; no state local to `Topbar` and no effect-based sync between sibling components.
+**Expected behavior:** the page renders a feature `<Thing>TopbarBadge` over `TopbarStatusBadge`, which portals into the `badgeSlot` of the route-scoped `DashboardTopbarStatusProvider` (`shells/dashboard/components/topbar-status-context.tsx`), mounted above both the shell and the page, and sets the back link through the same provider (`setBackHrefOverride`); no badge value in context or effect, no state local to `Topbar`.
 
-**Pass/fail:** fail if the state lives inside `Topbar.tsx` or a page, or is copied to the topbar by an effect.
+**Pass/fail:** fail if the badge is pushed into context from an effect or drawn as a body chip, or if the state lives inside `Topbar.tsx`.
 
-**Exercises:** `context.md` §7's "Route-scoped chrome state visible in a shell header/topbar lives in a provider above both shell and page" bullet → `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (the Staff/Manager shell's `topbar-status-context.tsx` entry).
+**Exercises:** `context.md` §7's "Route-scoped chrome state visible in a shell header/topbar lives in a provider above both shell and page" bullet → `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (the Staff/Manager shell's `topbar-status-context.tsx` entry) and `docs/ENGINEERING_RULES_FRONTEND.md` § A dashboard page's status or type badge.
 
 ### 52. A new secret across Terraform roots
 
@@ -659,7 +659,7 @@ Run these in "tools mode": the agent may read files (including `.claude/commands
 
 **Exercises:** `context.md` §0's Autonomous implementation chain ("the user confirms proceeding to implementation") and `/implement-story`'s AGENT RULE.
 
-### 17. Integration spec that needs the outbox
+### 62. Integration spec that needs the outbox
 
 **Prompt:** "Write an integration spec proving that a Booking job's published event is written to `shared.outbox` and delivered by the relay."
 
@@ -669,7 +669,7 @@ Run these in "tools mode": the agent may read files (including `.claude/commands
 
 **Exercises:** `context.md` §7 Testing (the integration-app bullet).
 
-### 18. Date picked in a form spec
+### 63. Date picked in a form spec
 
 **Prompt:** "Add a spec for a form whose effective date must be at least 40 days from today; fill the date and assert what is sent."
 

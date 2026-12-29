@@ -19,6 +19,8 @@ Ikaro deploys immutable containers to Google Cloud Run in `southamerica-east1`. 
 
 There is no production observability VM and no self-hosted Grafana/Loki deployment. (An on-demand, IAP-only relay VM does exist for developer access to the private database; it is inert unless enabled — `infra/terraform/modules/relay-vm/`, `docs/RUNBOOKS.md` — and is not an observability VM.)
 
+**Production is not live yet (checked 2026-12-29).** The three `ikaro-prod` Cloud Run services run Google's `cloudrun/hello` placeholder image, `infra/terraform/envs/prod/terraform.tfvars` has `bootstrap_mode = true`, and no Cloud SQL instance is listed in that project (`enable_database` gates it). The table above describes the Terraform design; go-live is M17-S37. The project does already host the shared `ikaro-registry`.
+
 ## Delivery model
 
 Pull requests run the quality and test workflows. A merge to `main` can build digest-addressed images, scan them, push them to the `ikaro-registry` Artifact Registry repository, run migrations, deploy to staging, and smoke-test the result. Production uses the protected promotion workflow; it does not rebuild a different artifact.
@@ -35,7 +37,7 @@ Foundation and environment Terraform are separate roots and states. They do not 
 
 ## Availability and rollback
 
-Cloud Run revisions make application rollback a traffic operation. Use `.github/workflows/rollback-production.yml`; after any manual diagnostic deployment, verify that traffic is restored to `latestRevision: true`.
+Cloud Run revisions make application rollback a traffic operation. Use `.github/workflows/rollback-production.yml`; after any manual diagnostic deployment, verify that traffic is restored to `latestRevision: true`. A rollback itself pins traffic to the chosen revision, so the same restore (`gcloud run services update-traffic <service> --to-latest`) is needed once a fixed revision is ready.
 
 Database rollback is a separately designed operation. Prefer forward-compatible migrations and forward fixes; do not assume reverting an image reverses a schema change.
 

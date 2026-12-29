@@ -75,7 +75,7 @@ locals {
       title         = "reconcile (hourly)"
     }
     # The daily purge sweep (M27-S23). The run line is logged even when the run failed, so a missing
-    # line means the handler never ran. Paused in both environments until its activation stories.
+    # line means the handler never ran. Runs in staging; paused in production until M26-S39.
     purge = {
       scheduler_job = "ikaro-cron-billing-tenant-purge"
       message       = "billing_tenant_purge_run"

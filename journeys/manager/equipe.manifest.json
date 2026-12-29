@@ -1,0 +1,213 @@
+{
+  "id": "manager/equipe",
+  "actor": "manager",
+  "context": "dashboard",
+  "lifecycle": "built",
+  "title": "MANAGER — Equipe (Team Management)",
+  "ucs": [
+    "UC-028",
+    "UC-029",
+    "UC-030",
+    "UC-031"
+  ],
+  "stories": [
+    "M13-S43",
+    "M13-S44"
+  ],
+  "prototypeDir": "journeys/manager/prototypes/equipe",
+  "entry": {
+    "screen": "01-team-list.html",
+    "route": "/dashboard/team"
+  },
+  "hub": {
+    "documentTitle": "Equipe — Navigation Hub",
+    "heading": "MANAGER — Equipe",
+    "subtitle": "UC-028 (convidar) · UC-029 (desativar) · UC-030 (editar perfil) · UC-031 (reativar) — ✅ Done, M13-S43/S44",
+    "groups": [
+      {
+        "title": "Screens",
+        "screens": [
+          "01-team-list.html",
+          "02-invite-form.html",
+          "03-deactivate-confirm.html",
+          "04-staff-detail-edit.html"
+        ]
+      },
+      {
+        "title": "Estados alternativos (unhappy paths)",
+        "screens": [
+          "02b-invite-error.html",
+          "03b-deactivate-self-error.html",
+          "03c-deactivate-lastmanager-error.html"
+        ]
+      }
+    ],
+    "checklist": [
+      "Lista mostra Ativo / Convite pendente / Inativo com badges distintos e corretos",
+      "Sua própria linha (Ana Pereira) não tem botão \"Desativar\"",
+      "Botão \"+ Convidar membro\" → formulário de convite",
+      "Convidar com e-mail já ativo → erro inline no campo e-mail",
+      "Convidar válido → volta para lista com banner inline de confirmação",
+      "Linha \"Convite pendente\" tem ação \"Reenviar convite\" em vez de \"Desativar\"",
+      "Botão \"Desativar\" em outro membro → página de confirmação",
+      "Confirmar desativação → lista com membro marcado como Inativo",
+      "Cancelar desativação → volta para a lista",
+      "Tentativa de autodesativação → erro 403 visível",
+      "Tentativa de desativar o último gerente ativo → erro 409 visível",
+      "Membro Inativo tem uma ação \"Ativar\" de um clique na própria linha (UC-031, adicionado 2026-07-31) — não abre uma tela separada",
+      "Clicar em um membro abre a tela de editar perfil (UC-030, adicionado 2026-07-31) — nome, e-mail (somente leitura), role"
+    ],
+    "openQuestions": {
+      "title": "Open questions — todas resolvidas (✅ shipped)",
+      "items": [
+        "Route location: `/dashboard/team/` — resolvido, sem prefixo de slug (dashboard é escopado por JWT/sessão)",
+        "Lista mostra Ativos / Convites pendentes / Inativos — resolvido, todos visíveis por padrão em seções separadas",
+        "Reenviar convite: ação de um clique, sem reabrir o formulário — resolvido (`M13-S43`)"
+      ]
+    },
+    "links": [
+      {
+        "label": "dev-notes.md",
+        "href": "dev-notes.md"
+      },
+      {
+        "label": "manager/equipe.md",
+        "href": "../../equipe.md"
+      }
+    ]
+  },
+  "screens": [
+    {
+      "file": "01-team-list.html",
+      "number": "01",
+      "label": "Lista da equipe",
+      "summary": "Team list (Ativos / Convites pendentes / Inativos)",
+      "components": [
+        {
+          "name": "TeamListPage",
+          "path": "apps/web/features/staff/components/team/TeamListPage.tsx"
+        }
+      ],
+      "status": "EXISTS"
+    },
+    {
+      "file": "02-invite-form.html",
+      "number": "02",
+      "label": "Convidar membro",
+      "summary": "Invite member form",
+      "uc": "UC-028",
+      "components": [
+        {
+          "name": "InviteForm",
+          "path": "apps/web/features/staff/components/team/InviteForm.tsx"
+        }
+      ],
+      "status": "EXISTS"
+    },
+    {
+      "file": "02b-invite-error.html",
+      "number": "02b",
+      "label": "Erro — e-mail já cadastrado",
+      "summary": "Duplicate active email error",
+      "uc": "UC-028 A1",
+      "state": "ServerError",
+      "components": [
+        {
+          "name": "InviteForm",
+          "path": "apps/web/features/staff/components/team/InviteForm.tsx"
+        }
+      ],
+      "status": "EXISTS"
+    },
+    {
+      "file": "03-deactivate-confirm.html",
+      "number": "03",
+      "label": "Confirmação de desativação",
+      "summary": "Deactivation confirmation",
+      "uc": "UC-029",
+      "components": [
+        {
+          "name": "DeactivateConfirmPage",
+          "path": "apps/web/features/staff/components/team/DeactivateConfirmPage.tsx"
+        }
+      ],
+      "status": "EXISTS"
+    },
+    {
+      "file": "03b-deactivate-self-error.html",
+      "number": "03b",
+      "label": "Erro — autodesativação bloqueada",
+      "summary": "Self-deactivation blocked",
+      "uc": "UC-029 A1",
+      "state": "ServerError",
+      "components": [
+        {
+          "name": "DeactivateConfirmPage",
+          "path": "apps/web/features/staff/components/team/DeactivateConfirmPage.tsx"
+        }
+      ],
+      "status": "EXISTS"
+    },
+    {
+      "file": "03c-deactivate-lastmanager-error.html",
+      "number": "03c",
+      "label": "Erro — último gerente ativo",
+      "summary": "Last active manager blocked",
+      "uc": "UC-029 A2",
+      "state": "ServerError",
+      "components": [
+        {
+          "name": "DeactivateConfirmPage",
+          "path": "apps/web/features/staff/components/team/DeactivateConfirmPage.tsx"
+        }
+      ],
+      "status": "EXISTS"
+    },
+    {
+      "file": "04-staff-detail-edit.html",
+      "number": "04",
+      "label": "Editar perfil do membro (adicionado 2026-07-31)",
+      "summary": "Staff detail / edit profile page",
+      "uc": "UC-030",
+      "components": [
+        {
+          "name": "StaffDetailPage",
+          "path": "apps/web/features/staff/components/team/StaffDetailPage.tsx"
+        }
+      ],
+      "status": "EXISTS"
+    }
+  ],
+  "pages": [
+    {
+      "route": "`/dashboard/team`",
+      "component": "`TeamListPage`",
+      "story": "M13-S43",
+      "status": "✅ Done"
+    },
+    {
+      "route": "`/dashboard/team/invite`",
+      "component": "`InviteForm`",
+      "story": "M13-S43",
+      "status": "✅ Done"
+    },
+    {
+      "route": "Deactivate confirmation",
+      "component": "`DeactivateConfirmPage`",
+      "story": "M13-S43",
+      "status": "✅ Done"
+    },
+    {
+      "route": "`/dashboard/team/[id]` (UC-030, not originally in this journey)",
+      "component": "`StaffDetailPage`",
+      "story": "M13-S43",
+      "status": "✅ Done"
+    },
+    {
+      "route": "Reactivate — one-click \"Ativar\" (UC-031, not originally in this journey)",
+      "component": "inline on `TeamListPage` row",
+      "story": "M13-S44",
+      "status": "✅ Done"
+    }
+  ]
+}
