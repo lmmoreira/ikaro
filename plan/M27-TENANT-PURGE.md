@@ -2178,7 +2178,7 @@ This story owns the **spanning scenarios** and nothing else. **Golden path A (op
 
 **Agent:** `devops`
 **Complexity:** M
-**Docs to load:** `infra/terraform/README.md` § New-resource PR-sequencing playbook (row "A new plain env var" — the value change, not a new var), § IAM binding review discipline; `docs/RUNBOOKS.md` § Billing "Purge"; `docs/RELEASE_LIFECYCLE_OPERATIONS.md`; `docs/discovery/tenant-purge/tenant-purge.md` decisions 14, 15, 26 and the owner's 2026-12-13 prod-deferral note; `docs/DATA_RETENTION_AND_PRIVACY.md` § Planned: automated tenant erasure (Billing, M27, slice G)
+**Docs to load:** `infra/terraform/README.md` § New-resource PR-sequencing playbook (row "A new plain env var" — the value change, not a new var), § IAM binding review discipline; `docs/RUNBOOKS.md` § Billing "Purge"; `docs/RELEASE_LIFECYCLE_OPERATIONS.md`; `docs/discovery/tenant-purge/tenant-purge.md` decisions 14, 15, 26 and the owner's 2026-12-13 prod-deferral note; `docs/DATA_RETENTION_AND_PRIVACY.md` § Automated tenant erasure (Billing, M27, slice G)
 **Dependencies:** M27-S23, M27-S24
 **Pattern:** Plain composition — verify the manual admissions live in staging (the daily scheduler job already runs, M27-S23); no code.
 

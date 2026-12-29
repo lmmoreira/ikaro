@@ -1,6 +1,6 @@
 # Ikaro — Project Plan
 
-- **Milestones:** M00 – M13, M17 – M26 and M115. M14 – M16 (observability, GCP infrastructure, deploy pipelines) were superseded by M17 and removed; they stay recoverable from git history.
+- **Milestones:** M00 – M13, M17 – M27 and M115. M14 – M16 (observability, GCP infrastructure, deploy pipelines) were superseded by M17 and removed; they stay recoverable from git history.
 - **Stories:** counted in each milestone file
 - **Two phases:** Local Development (no cloud cost) → Cloud Deployment
 - **Development model:** All stories are designed to be executed by AI agents under human review.
@@ -9,7 +9,7 @@
 
 ## Phase Overview
 
-### Phase 1 — Local Development (M00 – M13, M18 – M26, M115)
+### Phase 1 — Local Development (M00 – M13, M18 – M27, M115)
 All work runs on the developer's machine via Docker Compose. Zero GCP cost.  
 The local environment replicates production exactly:  
 PostgreSQL 17 · GCP Pub/Sub Emulator · GCS Emulator · MailHog (email preview).
@@ -48,6 +48,7 @@ GCP infrastructure is provisioned, CI/CD deploy pipelines are activated, and the
 | [M24](M24-MULTIVERTICAL-CLASSES-SESSIONS.md) | Multi-Vertical Scheduling: Classes & Sessions | Local | 22 | M21, M22, M23 |
 | [M25](M25-TENANT-BILLING-FOUNDATION.md) | Tenant Billing: Foundation & Dark Enforcement | Local | 38 (36 shipped; S21b merged into S21a, S23 dropped) | — (does not depend on M24) |
 | [M26](M26-TENANT-BILLING-COLLECTION-LAUNCH.md) | Tenant Billing: BR Collection, Self-Signup & Launch | Local | 41 (S01–S39; S18 and S19 each split a/b) | M25 |
+| [M27](M27-TENANT-PURGE.md) | Tenant Purge and Discard | Local | 32 (29 shipped; S03c, S13b and S16 dropped) | M26 |
 | [M115](M115-PRODUCTION-READINESS.md) | Production Readiness | Local | 4 | M10, M03, M00 |
 
 ---
@@ -73,6 +74,7 @@ M00 (Foundation)
            └─► M22 ─► M23 ─► M24
  └─► M25 (Tenant Billing: Foundation) ◄─ does not depend on M24
            └─► M26 (BR Collection, Self-Signup & Launch)
+                     └─► M27 (Tenant Purge and Discard)
 ```
 
 ---

@@ -276,7 +276,7 @@ The lists above describe the original MVP. These have since shipped; the canonic
 
 ## Out of Scope (original MVP — see `plan/` for what has since shipped or is planned)
 
-- ❌ Payment processing between a tenant and its customers (the business handles cash/card at the location). Ikaro charging its own tenants is a separate capability: UC-110..145; M25 (the foundation) has shipped and M26 (collection, self-signup, launch) is in progress.
+- ❌ Payment processing between a tenant and its customers (the business handles cash/card at the location). Ikaro charging its own tenants is a separate capability: UC-110..145; M25 (the foundation) has shipped M26 (collection, self-signup, launch) is in progress, and M27 (tenant purge and discard) has shipped.
 - ❌ SMS notifications (email only for now)
 - ❌ Multi-location support (single location MVP)
 - ❌ Loyalty promotions (tracking only, business logic later)
