@@ -566,10 +566,10 @@ module "migrate_job" {
   }
 }
 
-# Cloud Scheduler cron jobs (M17-S21) — publish ticks to the 4 cron topics
+# Cloud Scheduler cron jobs (M17-S21) — publish ticks to the cron topics
 # S19 provisions. No custom Scheduler SA: pubsub_target jobs have no
 # service-account field, so the built-in Cloud Scheduler service agent
-# publishes directly (module grants it pubsub.publisher on each topic).
+# publishes directly (Foundation grants it pubsub.publisher on each topic).
 module "scheduler" {
   source = "../../modules/scheduler"
 

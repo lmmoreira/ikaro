@@ -251,7 +251,7 @@ describe('TenantPurgeWorkService', () => {
     expect((outbox.published[0] as TenantPurgeRootRequested).data).toEqual({ purgeJobId: jobId });
   });
 
-  it('a delivery with a live lease is BUSY: acknowledged without work, the lease stays', async () => {
+  it('a delivery with a live lease is BUSY: no work, the lease stays', async () => {
     const { service, repo, outbox } = build();
     const live = new TenantPurgeWorkRecordBuilder()
       .withTenantId(tenantId)

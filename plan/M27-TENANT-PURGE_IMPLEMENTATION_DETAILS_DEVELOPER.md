@@ -638,7 +638,7 @@ Each is a different one of the three primitives in the engineering rules: a cons
 
 **B-R1 decides the race with a payment or reactivation.** Whoever gets the lock first wins. A reactivation that wins clears the clock, and the purge's re-check refuses. A purge that wins sets `purge_requested_at`, and reactivation sees it and refuses, permanently. A payment that still lands is recorded, the purge continues, and `billing_payment_during_purge` is logged after commit so a human returns the money. Ikaro has no refund feature.
 
-**One edge to know, from reading the code (not tested here).** `BUSY` returns normally, so the handler acknowledges that delivery. If a holder is killed mid-work, Pub/Sub can redeliver (60 s ack deadline, backoff from 10 s) before the 120 s lease expires; that redelivery is answered `BUSY` and consumed. The job then stays in progress until it shows as stalled and an operator retries. The comment on `claim()` names the operator retry as the way out, while the class comment's "a crash resumes at the last committed batch" is true only once something delivers again after the lease expires.
+**A busy delivery is nacked, on purpose.** The use case returns `BUSY`, and the shared handler (`TenantPurgeParticipantHandler`) throws instead of acknowledging. If it acknowledged and the lease holder had been killed, no message would be left and the job would wait for an operator. If redelivery runs out of attempts first, the message dead-letters, the DLQ alert fires and the operator retry resumes the job.
 
 ---
 
