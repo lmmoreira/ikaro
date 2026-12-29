@@ -180,19 +180,22 @@ Wait for all invocations to complete before continuing. The audit reports findin
 
 **Run integration and component specs only through `pnpm local:int`** (`scripts/local-int.sh`, TD82). It takes the lock that push hooks and other sessions also take, so it waits its turn and prints who holds it; a direct `jest` run of these specs is refused. Never kill the holder, and never run a full suite to be safe: CI runs both full suites on every app change.
 
-**Choose the backend scope from the diff, not by habit.** `jest --findRelatedTests` selects the integration specs that import a changed file, directly or through other files. Count first, run nothing:
+**Choose the scope from the diff, not by habit**, for each app the diff touches (`backend`: integration specs, `bff`: component specs). `jest --findRelatedTests` selects the specs that import a changed file, directly or through other files, and a changed spec selects itself. The input is **every changed file under that app's `src/`, specs included**, relative to the app. Count first, run nothing:
 
 ```bash
 cd apps/backend
-pnpm exec jest --selectProjects integration integration-gcs --listTests --findRelatedTests <every changed non-spec file under apps/backend/src, relative to apps/backend> | grep -c '\.spec\.ts'
+pnpm exec jest --selectProjects integration integration-gcs --listTests --findRelatedTests <files> | grep -c '\.spec\.ts'
 pnpm exec jest --selectProjects integration integration-gcs --listTests | grep -c '\.spec\.ts'   # not `wc -l`: it also counts jest's banner lines
+cd ../bff
+pnpm exec jest --listTests --findRelatedTests <files> | grep -c 'component\.spec\.ts'
+pnpm exec jest --listTests | grep -c 'component\.spec\.ts'
 ```
 
-- `local:int` is a script of the workspace root: from `apps/backend` call it as `pnpm -w local:int`. Its spec paths stay relative to the app.
-- **Under about 60% of the suite:** run the related specs, `pnpm -w local:int backend --findRelatedTests <files>` (it runs both Jest projects, each with its own Node options).
-- **About 60% or more** (a widely imported file: `src/shared/`, the test harness, a `*.module.ts` many test apps boot): run the specs the story's test plan names, `pnpm -w local:int backend <path> [<path>…]`, and leave the rest to CI.
-- **BFF:** `pnpm -w local:int bff --findRelatedTests <changed files under apps/bff, relative to it>`. Jest does not trace a change in `packages/*` to the BFF specs: for one, name the component specs of the features that import what changed, `pnpm -w local:int bff src/features/<name>`.
-- State in the PR body what ran and both counts (`related N of M, ran related | ran the test plan's specs`).
+- `local:int` is a script of the workspace root: from an app folder call it as `pnpm -w local:int`. Its spec paths stay relative to the app.
+- **Under about 60% of that app's suite:** run the related specs, `pnpm -w local:int <backend|bff> --findRelatedTests <files>` (backend: it runs both Jest projects, each with its own Node options).
+- **About 60% or more** (a widely imported file: `src/shared/`, a test harness or helper, a `*.module.ts` many test apps boot): run the specs the story's test plan names **and every changed integration or component spec**, `pnpm -w local:int <backend|bff> <path> [<path>…]`, and leave the rest to CI.
+- **A change in `packages/*`** is not traced to either app's specs by Jest: also name the specs of the features that import what changed.
+- State in the PR body, per app, what ran and both counts (`related N of M, ran related | ran the test plan's specs`).
 
 Run each as its own command with `run_in_background: true` and wait for its completion notice: a foreground run that reaches the tool timeout is killed and takes its test containers with it, and the failures printed at the end (`terminating connection due to administrator command`, `the database system is shutting down`) are that teardown, not a test failure. Read the `Test Suites:` and `Tests:` lines of each log and `grep '^FAIL'` it. A SIGTERM from `earlyoom` is never a code failure and never a reason for `--no-verify`.
 
