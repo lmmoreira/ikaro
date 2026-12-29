@@ -3473,6 +3473,7 @@ The go / no-go for charging real customers. The story is complete when each item
 - Integration: none
 - Tenant isolation: none
 - E2E: [ ] S35's suite green against the release candidate
+- [ ] **Operator CLI `delete` (moved from M27-S25):** `scripts/billing-operator.sh delete` is run once from the staging relay VM on a disposable tenant and its purge job reaches `COMPLETED`; the dashboard "Excluir" drill does not prove the CLI arguments, the relay authentication or the internal route
 - [ ] Checkov clean (the one `envs/prod/main.tf` edit)
 - [ ] Every item (1)–(8) recorded as observed in the PR description, including the fiscal retention years written into `docs/DATA_RETENTION_AND_PRIVACY.md` and the real webhook of the production smoke charge
 - [ ] **Live adapter present (TD51 Story 9):** the production backend revision serves `BRL_ASAAS_LIVE` (the registry's `tryResolve('BRL_ASAAS_LIVE')` is non-null, observed through the production smoke charge being created at Asaas, never inferred from the secret existing). A job skips a key with no adapter at `warn` and never fails, so a missing `ASAAS_API_KEY` after launch would otherwise stay silent; optionally, an S36 alert on `billing_provider_not_supported: skipped` in production only.
