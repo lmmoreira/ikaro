@@ -451,6 +451,7 @@ Offer the United States in the signup country selector with the optional EIN fie
 - `apps/web/features/billing/components/BillingPage.tsx`, `BillingChargesTab.tsx`, `BillingAddressFields.tsx`, `BillingPlanTab.tsx`, `BillingTabs.tsx`, `BillingTabLabel.tsx`, `BillingSummaryCards.tsx`, `BillingSummaryNotices.tsx`, `apps/web/features/billing/model/billing-tabs.ts` and `billing-tab-action.ts` (+ specs) (modify)
 - `apps/web/app/[slug]/ikaro-trial/page.tsx` (the server price prefetch with `SIGNUP_COUNTRY_CODE`), `apps/web/features/billing/components/public/IkaroTrialDetails.tsx`, `TrialSignupForm.tsx`, `TrialGoogleStep.tsx` and `apps/web/features/billing/api/public-prices.server.ts` (+ specs) (modify)
 - `apps/web/features/billing/model/identity-form.ts` and `apps/web/features/billing/components/BillingIdentityTab.tsx` (+ specs), `apps/web/features/billing/model/banner-state.ts` (modify: the US required email and the wording)
+- `packages/i18n/locales/{pt-BR,en}/errors.json` (modify: the `BILLING_ADDRESS_REQUIRED` wording; the code and its exhaustiveness entry stay)
 - `packages/i18n/locales/{pt-BR,en}/web.json` (modify)
 - `apps/web/e2e/**` signup and billing specs and helpers, using S08's seed recipe for a US tenant (S10 adds none) (modify)
 - `journeys/**` prototype and `dev-notes.md` only where the check finds drift (modify)
@@ -462,6 +463,7 @@ Offer the United States in the signup country selector with the optional EIN fie
 **Acceptance criteria — technical:**
 - Unit: [ ] the signup form per country with the EIN optional, the mask following the country, and the country-change and price-failure paths; [ ] the signup's retry, release and trial-eligibility paths (UC-127) for a US visitor; [ ] a US charge renders no tax label and no tax line and its total equals its subtotal; [ ] the US labels and totals render; [ ] no hardcoded copy.
 - Unit: [ ] the US identity form requires the billing email and blocks the save without it, the BR form does not; [ ] the banner names "billing details" for an email-only gap (both locales).
+- Unit: [ ] the `BILLING_ADDRESS_REQUIRED` message reads as billing details, not billing address, in both locale files: the backend raises that error for a US account that has an address and no billing email (`hasBillableIdentity()`, M28-S02), so a manager who has typed an address would otherwise be told to add one.
 - Unit: [ ] a US account shows four tabs and no automatic-collection summary row; [ ] no "plus taxes", Pix or boleto copy for the US; [ ] the EIN trial-unavailable banner; [ ] opening the hosted link starts the awaiting-confirmation poll.
 - E2E: [ ] a US signup path; [ ] a US billing page path (four tabs, a USD invoice with no tax line), using S08's seed recipe.
 - Tenant isolation: [ ] the signup and the charge reads are covered by S09's and the existing charge read's backend and BFF isolation tests; the web adds no data access of its own.
