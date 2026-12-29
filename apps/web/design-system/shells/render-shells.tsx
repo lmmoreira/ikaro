@@ -5,10 +5,12 @@ import { CustomerShell } from '@/features/customer/components/CustomerShell';
 import { normaliseIds, serialise } from '@/design-system/catalog/html/serialise';
 import { MAIN_CONTENT_ID } from '@/shared/components/SkipLink';
 import { DashboardShell } from '@/shells/dashboard/components/DashboardShell';
+import { DashboardTopbarStatusProvider } from '@/shells/dashboard/components/topbar-status-context';
 import { FIXTURE_TENANT_NAME, FIXTURE_TENANT_SLUG, Providers, makeQueryClient } from './harness';
 import { HotsiteFrame, HotsiteRoot } from './hotsite-frame';
 import { setPathname } from './navigation-mock';
-import { type ShellVariant, allVariants } from './variants';
+import { PageTopbarStateSetter } from './page-topbar-state';
+import { type ShellVariant, allVariants, pageTopbarStateOf } from './variants';
 
 // Renders each shell variant with the real component from typed fixtures and serialises it. A shell
 // that wraps page content is rendered around a marker element and split there, so the file holds the
@@ -61,20 +63,24 @@ function dashboardHtml(variant: ShellVariant): string {
   const { role, route, sheet } = variant.attrs;
   setPathname(route);
   stubFetch(null);
+  const pageState = pageTopbarStateOf(variant);
   const { container } = render(
     <Providers client={makeQueryClient()}>
-      <DashboardShell
-        tenantName={FIXTURE_TENANT_NAME}
-        tenantSlug={FIXTURE_TENANT_SLUG}
-        userName={USER_NAME}
-        role={role === 'staff' ? 'STAFF' : 'MANAGER'}
-        leadFormEnabled
-        lockedFeatures={[]}
-        operational
-        isPlatformOwner={role === 'owner'}
-      >
-        <div data-ds-slot="" />
-      </DashboardShell>
+      <DashboardTopbarStatusProvider>
+        <DashboardShell
+          tenantName={FIXTURE_TENANT_NAME}
+          tenantSlug={FIXTURE_TENANT_SLUG}
+          userName={USER_NAME}
+          role={role === 'staff' ? 'STAFF' : 'MANAGER'}
+          leadFormEnabled
+          lockedFeatures={[]}
+          operational
+          isPlatformOwner={role === 'owner'}
+        >
+          {pageState === null ? null : <PageTopbarStateSetter state={pageState} />}
+          <div data-ds-slot="" />
+        </DashboardShell>
+      </DashboardTopbarStatusProvider>
     </Providers>,
   );
   // The open sheet is a dialog: Radix portals it (and its overlay) to <body>, outside the container,

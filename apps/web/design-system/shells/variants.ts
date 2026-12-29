@@ -37,14 +37,30 @@ export const SHEET_ROUTE = '/dashboard/bookings';
 // the bottom bar is not drawn (`BottomNav`'s route matchers). One fixed fixture route per family the
 // bar hides on, so a prototype includes the chrome of that kind of page; `ds:include` matches the
 // attributes exactly, so these routes are the only drill-down pages a prototype can name. A page
-// that supplies its own back target (a team member or a loyalty customer, written into the topbar by
-// the page) has none from the bare shell: `bareBackLink` records which.
+// that supplies its own back target and title (a team member or a loyalty customer, written into the
+// topbar by the page) is drawn with that state: `PAGE_TOPBAR_STATE`.
 export interface DrillDownFamily {
   readonly family: string;
   readonly role: DashboardRoleKey;
   readonly route: string;
-  readonly bareBackLink: boolean;
 }
+
+// What those pages write into the topbar, with a representative name: the back target, the key of its
+// label in the `dashboard` messages and the page title.
+export interface PageTopbarState {
+  readonly backHref: string;
+  readonly backLabelKey: 'nav.team' | 'nav.loyalty';
+  readonly title: string;
+}
+
+export const PAGE_TOPBAR_STATE: Readonly<Record<string, PageTopbarState>> = {
+  'team-detail': { backHref: '/dashboard/team', backLabelKey: 'nav.team', title: 'Marina Souza' },
+  'loyalty-detail': {
+    backHref: '/dashboard/loyalty',
+    backLabelKey: 'nav.loyalty',
+    title: 'Ana Souza',
+  },
+};
 
 // One row per family: its name, the role that opens it and its route.
 const DRILL_DOWN_ROWS: ReadonlyArray<readonly [string, DashboardRoleKey, string]> = [
@@ -70,12 +86,16 @@ const DRILL_DOWN_ROWS: ReadonlyArray<readonly [string, DashboardRoleKey, string]
   ['platform-account-action', 'owner', '/dashboard/platform/accounts/account-1/suspend'],
 ];
 
-// The families whose page writes its own back target into the topbar: the bare shell has none.
-const OWN_BACK_TARGET: ReadonlySet<string> = new Set(['loyalty-detail', 'team-detail']);
-
 export const DRILL_DOWN_FAMILIES: readonly DrillDownFamily[] = DRILL_DOWN_ROWS.map(
-  ([family, role, route]) => ({ family, role, route, bareBackLink: !OWN_BACK_TARGET.has(family) }),
+  ([family, role, route]) => ({ family, role, route }),
 );
+
+export function pageTopbarStateOf(variant: Pick<ShellVariant, 'attrs'>): PageTopbarState | null {
+  const match = DRILL_DOWN_FAMILIES.find(
+    ({ role, route }) => variant.attrs.role === role && variant.attrs.route === route,
+  );
+  return match === undefined ? null : (PAGE_TOPBAR_STATE[match.family] ?? null);
+}
 
 export function isDrillDown(variant: Pick<ShellVariant, 'attrs'>): boolean {
   return DRILL_DOWN_FAMILIES.some(

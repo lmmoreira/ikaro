@@ -188,7 +188,7 @@ describe('drill-down variants', () => {
   });
 
   it.each(DRILL_DOWN_FAMILIES.map((f) => [`${f.role} ${f.family}`, f] as const))(
-    '%s draws no bottom bar, a title and its back link only when the bare shell resolves one',
+    '%s draws no bottom bar, a title and its back link',
     (_name, family) => {
       const variant = find('dashboard', { role: family.role, route: family.route });
       const content = files.get(variant.file) ?? '';
@@ -196,9 +196,7 @@ describe('drill-down variants', () => {
       const doc = document(variant);
       expect(doc.querySelector('nav.fixed'), 'bottom nav').toBeNull();
       expect(doc.querySelector('header h1')?.textContent?.trim()).toBeTruthy();
-      expect(doc.querySelector('[data-testid="topbar-back-button"]') !== null).toBe(
-        family.bareBackLink,
-      );
+      expect(doc.querySelector('[data-testid="topbar-back-button"]')).not.toBeNull();
       // The sidebar stays: only the bottom bar is a top-level-page affordance.
       expect(doc.querySelector('aside nav')).not.toBeNull();
     },
