@@ -3473,6 +3473,8 @@ The go / no-go for charging real customers. The story is complete when each item
 - Integration: none
 - Tenant isolation: none
 - E2E: [ ] S35's suite green against the release candidate
+- [ ] **Purge sweep unaided (moved from M27-S25b):** a scheduled 04:00 run (not `gcloud scheduler jobs run`) selects an eligible disposable staging tenant by itself
+- [ ] **Seven real days of notice (moved from M27-S25b):** a warned disposable staging tenant is still present before seven elapsed days and erased after them, with no date edited in SQL after the warning
 - [ ] **Operator CLI `delete` (moved from M27-S25):** `scripts/billing-operator.sh delete` is run once from the staging relay VM on a disposable tenant and its purge job reaches `COMPLETED`; the dashboard "Excluir" drill does not prove the CLI arguments, the relay authentication or the internal route
 - [ ] Checkov clean (the one `envs/prod/main.tf` edit)
 - [ ] Every item (1)–(8) recorded as observed in the PR description, including the fiscal retention years written into `docs/DATA_RETENTION_AND_PRIVACY.md` and the real webhook of the production smoke charge

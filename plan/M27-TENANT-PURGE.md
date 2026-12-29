@@ -2174,7 +2174,7 @@ This story owns the **spanning scenarios** and nothing else. **Golden path A (op
   - B deleted: job `01a2c2c9-e453-7ad3-bfde-471468d88595`, completed 17:12:25Z, one public and one private object; its prefixes empty.
   - Alerts (Monitoring API incident list): no purge or DLQ alert opened on 2026-12-29. `backend p99 latency > 2s` opened 17:10:36Z (six `/pubsub/push` requests of 2.3 to 6.2 s at 17:06:07Z, all `204`; cause not investigated). `collector export failures above baseline` fired about 17:17Z: eight `Exporting failed` (`context deadline exceeded`, spans dropped) on the BFF and backend sidecars from 17:11:50Z to 17:12:29Z; cause not investigated. The DLQ alert did open once inside the two-day window, 2026-12-28 18:31Z to 19:02Z: subscription `ikaro-cron-billing-reconcile-billing-reconcile-dlq-inspect` (the reconcile job, `billing_reconcile_failed` in the logs), not a purge topic, and before any purge job existed. Cause: the Asaas sandbox answered `UNAVAILABLE` from 18:10Z (billing then froze suspensions, `HEALTH_READS_FAILED`, as designed). No purge alert opened on either day. **Accepted by the owner (2026-12-29):** an exception to the "no DLQ alert" criterion.
   - Unchanged: the production purge job is `PAUSED`; no Terraform diff in this story. Drift check of 2026-12-29 17:30Z (`infra-deploy.yml` run 52575267074, `main` at `11a04d535`): staging `No changes`. Checkov passed on the last Terraform PR (#1007, run 52551696752); CI has no Tfsec job; a one-off local run (`aquasec/tfsec`, read-only, commit `e9818d1ca`) passed 33 checks and reported 13 findings (1 critical: the relay VM SSH rule, which allows only the IAP range; 3 high: Cloud SQL TLS, which is `ENCRYPTED_ONLY` without client certificates; 3 medium: temp-file logging; 6 low: no customer-managed bucket keys). This story changes no Terraform. **Accepted by the owner (2026-12-29):** the "Tfsec clean" criterion is not met and is waived for this story.
-  - **For S25b:** the new `creno-bolos` was discarded by its manager at 17:14:03Z (`200`, `SELF_DISCARD`). It should be erased by the daily run of 2026-12-31 04:00 UTC: that is S25b's discard drill, still unproven.
+  - **For S25b:** the new `creno-bolos` was discarded by its manager at 17:14:03Z (`200`, `SELF_DISCARD`). It was erased the same day by a hand-started run (M27-S25b's evidence).
 
 **Agent:** `devops`
 **Complexity:** M
@@ -2224,7 +2224,7 @@ Staging only. Split the rollout into S25 and S25b. Manual admissions (the discar
 
 ---
 
-### M27-S25b — Review the first automatic selection runs in staging
+### M27-S25b — Review the first automatic selection runs in staging ✅ Done
 
 **Agent:** devops
 **Complexity:** S
@@ -2242,3 +2242,17 @@ Staging only. Split the rollout into S25 and S25b. Manual admissions (the discar
 **Live-verification check:** after apply observe an actual run on a disposable tenant, the seven-day warning and the seven-day wait of an overdue tenant. Verify production unchanged. If unsafe, add the job key to a paused list through the deployment pipeline.
 **Acceptance criteria — product:** automatic deletion requires the seven-day warning period and excludes protected tenants.
 **Acceptance criteria — technical:** Terraform tests, Checkov, Tfsec and staging-only plan. Record scheduler state, alert status and run evidence before marking done.
+
+**Resolved during story-discovery (2026-12-29):**
+- **Pattern:** none: evidence review; no new component. Docs only, committed to `main` without a PR (owner).
+- **Decisions (owner, 2026-12-29):** 1. Jobs started by hand (`gcloud scheduler jobs run`) on dates edited in SQL are accepted as the live observation. Not proven, and moved to M26-S39: the daily schedule selecting a tenant by itself, and seven real days between a warning and its erasure. 2. Tfsec is not clean (13 findings, no Terraform change): waived for this story.
+- **Independent review:** Codex, 1 round, `BLOCKED_NEEDS_DECISION` (0 Critical, 4 Important). The reviewer recommended keeping both live observations; the owner decided to close and move them.
+- **Not verified:** the paid-tenant path (180 days, warning at 173) and the items above.
+
+**Evidence (staging, 2026-12-29 UTC; the owner ran the SQL and dashboard actions, the agent started the job and read the logs):**
+- Discarded trial `01a2c2c9-0a6f-7e72-8108-909512374849` (`suspended_at` moved back 25 h): 18:02:51 `selected=1` `PURGE_REQUESTED` `SELF_SERVICE_DISCARD`; job `01a2c2f8-21a2-7096-9fde-a9d3ae707cd3` completed 18:02:55.
+- `cfcross` `019fa8c6-b388-7d24-913c-ec2fac68ed55` (exemption removed and suspended from the dashboard by the owner, never paid): `suspended_at` -84 days, 18:07:42 `WARNED` (`billing_purge_warning_marked`), e-mail received by the owner with erasure date 05/01/2027; `suspended_at` -91 days with that warning, 18:08:48 `UNCHANGED`, nothing erased; warning -8 days, 18:10:20 `SUSPENSION_AGE`, job `01a2c2fe-fe55-7dfe-ae34-bb7416ae6105` completed 18:10:25. Its three bucket prefixes listed empty afterwards (no baseline: not a storage-deletion proof; M27-S25 has that).
+- Scheduled 04:00 runs of 2026-12-27, 28 and 29: `selected=0`.
+- Read-only inventory after the runs (owner): `anepilates`, `beloauto`, `elviodentista`, `gocowork`, `ikaro`, `pstudio`, `smassagem` `ACTIVE` and exempt. The only `SUSPENDED` rows are the kept subscriptions of the four erased tenants, each with `purge_requested_at`; no live tenant is overdue or awaiting a warning.
+- Alerts, 18:00 to 18:15 UTC (Monitoring incident list): no purge or DLQ incident; only `backend p99 latency > 2s`. The staging scheduler job is `ENABLED`, production's `PAUSED`.
+- Terraform: the 12 `terraform test` jobs of run 52563284786 passed; drift check run 52575267074 (`main` at `11a04d535`) `No changes` for staging and prod; Checkov passed on the last Terraform PR (#1007).
