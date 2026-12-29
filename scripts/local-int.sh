@@ -16,10 +16,12 @@ usage() {
   exit 2
 }
 
-# Runs each backend project that has a matching spec. The specs are listed first, so a Jest failure is
+# Runs each backend project that has a matching spec. Both runs write to the same places, so a report file
+# asked for with --outputFile is refused when both would run. The specs are listed first, so a Jest failure is
 # never read as "no match". Returns the first non-zero status.
 run_backend() {
-  local entry script project listed status=0 code matched=false
+  local entry script project listed status=0 code report=false
+  local -a matched=()
   cd "$root/apps/backend" || return 1
   # Jest's listing obeys --json and --outputFile, so the listing runs without them.
   local arg skip=false
@@ -30,13 +32,16 @@ run_backend() {
       continue
     fi
     case "$arg" in
-      --outputFile | --output-file) skip=true ;;
-      --outputFile=* | --output-file=* | --json | --json=*) ;;
+      --outputFile | --output-file)
+        skip=true
+        report=true
+        ;;
+      --outputFile=* | --output-file=*) report=true ;;
+      --json | --json=*) ;;
       *) select+=("$arg") ;;
     esac
   done
   for entry in main:integration gcs:integration-gcs; do
-    script="test:integration:${entry%%:*}"
     project=${entry#*:}
     if ! listed=$(pnpm exec jest --selectProjects "$project" --listTests "${select[@]}"); then
       echo "local:int: jest could not list the specs of $project" >&2
@@ -44,12 +49,19 @@ run_backend() {
       continue
     fi
     grep -q '\.spec\.ts$' <<<"$listed" || continue
-    matched=true
+    matched+=("test:integration:${entry%%:*}")
+  done
+  if [ "$report" = true ] && [ "${#matched[@]}" -gt 1 ]; then
+    echo "local:int: both backend projects match, so the second would overwrite the --outputFile report of the first; nothing was run" >&2
+    echo "  run the specs of one project at a time (the gcs ones have 'gcs' in their file name), or drop --outputFile" >&2
+    return 2
+  fi
+  for script in "${matched[@]}"; do
     pnpm run "$script" "$@"
     code=$?
     [ "$status" -ne 0 ] || status=$code
   done
-  if [ "$matched" = false ] && [ "$status" -eq 0 ]; then
+  if [ "${#matched[@]}" -eq 0 ] && [ "$status" -eq 0 ]; then
     echo "local:int: no integration spec matches: $*" >&2
     return 1
   fi

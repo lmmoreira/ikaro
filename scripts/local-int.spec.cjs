@@ -94,8 +94,8 @@ test('--findRelatedTests and its files reach the listing and both runs, past a `
   const result = localInt(['backend', '--', '--findRelatedTests', 'src/a.ts'], BOTH);
   assert.deepEqual(result.calls, [
     'backend: exec jest --selectProjects integration --listTests --findRelatedTests src/a.ts',
-    'backend: run test:integration:main --findRelatedTests src/a.ts',
     'backend: exec jest --selectProjects integration-gcs --listTests --findRelatedTests src/a.ts',
+    'backend: run test:integration:main --findRelatedTests src/a.ts',
     'backend: run test:integration:gcs --findRelatedTests src/a.ts',
   ]);
 });
@@ -111,6 +111,15 @@ test('options that change or redirect the listing go to the run only', () => {
     assert.deepEqual(result.runs, [
       `backend: run test:integration:main src/a ${options.join(' ')}`,
     ]);
+  }
+});
+
+test('a report file is refused when both backend projects would write it', () => {
+  for (const option of [['--outputFile=r.json'], ['--outputFile', 'r.json']]) {
+    const result = localInt(['backend', 'src/a', ...option], BOTH);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /overwrite the --outputFile report/);
+    assert.deepEqual(result.runs, []);
   }
 });
 
