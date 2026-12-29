@@ -33,7 +33,7 @@ git diff origin/main...HEAD --name-only | grep "^apps/web/"
 ```
 
 2. Pass this file list to the Explore agent as its explicit scope — the agent greps and reads **only those files**, not the full directory tree.
-3. **BE-4 is retired** — full-codebase missing-builder coverage (entities, events, commands, primary-key `uuidv7()` defaults, and the test-data-harness registration map) is now enforced mechanically by `pnpm architecture-check`'s `test-builder-coverage`, `entity-builder-pk-uuidv7-default`, and `test-harness-registration` detectors (TD37-S07) — no LLM audit step needed for it, in `--pr` mode or otherwise. `scripts/pre-pr.sh`'s own diff-scoped BE-4 check (Step 1, check 28) is unrelated and still runs — it's a fast, already-mechanical, PR-diff-only check, not the audit-prompt version being retired here.
+3. **BE-4 is retired** — full-codebase missing-builder coverage (entities, events, commands, primary-key `uuidv7()` defaults, and the test-data-harness registration map) is now enforced mechanically by `pnpm architecture-check`'s `test-builder-coverage`, `entity-builder-pk-uuidv7-default`, and `test-harness-registration` detectors (TD37-S07) — no LLM audit step needed for it, in `--pr` mode or otherwise. `scripts/pre-pr.sh`'s own diff-scoped BE-4 check (run by `/pre-pr` Step 1) is unrelated and still runs — it's a fast, already-mechanical, PR-diff-only check, not the audit-prompt version being retired here.
 4. **BE-1 is also retired** — full-codebase, aggregate-props-typed-as-primitive-when-a-VO-exists coverage is now enforced mechanically by `pnpm architecture-check`'s `aggregate-primitive-vo` detector, against the closed, reviewed registry in `packages/architecture-check/architecture-policy.json`'s `aggregateValueObjectRegistry` (TD37-S09) — no LLM audit step needed for it, in `--pr` mode or otherwise.
 5. **The advisory design and performance checks (BE-8 to BE-10, WEB-12) also run in `--pr` mode,** scoped to the changed files, and are reported apart from the blocking findings.
 6. **WEB-8, WEB-9 and BFF-4 are CI-enforced too** (ESLint `raw-fetch-web`, the `ikaro-types-drift` detector and dependency-cruiser): do not hand them to the agents. WEB-3 is enforced for the direct-return forms only, so the agents check just its nested residual. All other checks (BE-2, BE-3, BE-5, BE-6, BE-7, BFF-1–3, BFF-5, WEB-1, WEB-2, WEB-3 residual, WEB-4–7, WEB-10, WEB-11) run normally but scoped to the changed file list.
@@ -172,7 +172,7 @@ For each `*.spec.tsx` file under `apps/web/features/*/components/`, `apps/web/sh
 ```
 // @vitest-environment jsdom
 ```
-Flag files where this annotation is missing or not on line 1. (`apps/web/lib/**` spec files run in the default `node` environment — exempt from this check.)
+Flag files where this annotation is missing or not on line 1. (`apps/web/shared/lib/**` spec files run in the default `node` environment — exempt from this check.)
 
 ### WEB-5. Page/layout unit tests (should be E2E only)
 

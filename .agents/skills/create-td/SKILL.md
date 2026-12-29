@@ -155,6 +155,6 @@ Apply the doc/config gate: summarise, put the questions above in the same messag
 ```
 TD<N>-<NAME> is drafted — <1 story | N stories across the sequence above>.
 
-Next: run `/story-discovery TD<N>` (single-scope) or `/story-discovery TD<N>` for Story 0
+Next: run `/story-discovery TD<N>` (single-scope) or `/story-discovery TD<N>-S00` for Story 0
 first (multi-story), same as any other TD.
 ```
