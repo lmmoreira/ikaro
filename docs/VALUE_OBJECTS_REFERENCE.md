@@ -36,7 +36,7 @@
 |---|---|---|---|
 | Billing amount | `MinorAmount` | `contexts/billing/domain/value-objects/minor-amount.vo.ts` | non-negative safe integer in minor units (centavos/cents) + an ISO 4217 code checked against the runtime's currency list; sits beside the Decimal-based shared `Money` (which stays untouched) because Billing stores `amount_minor` as a bigint and never sees a float; `create()` / `reconstitute()`; getters: `.amountMinor`, `.currency`; throws `MinorAmountValidationError` (a `BillingDomainError`, not a shared VO error) |
 | Tenant settings | `TenantSettings` | `contexts/platform/domain/value-objects/tenant-settings.vo.ts` | wraps the typed `tenants.settings` sections (`loyalty`, `booking`, `businessHours`, `localization`, `businessInfo`, `chatbot`, `leadForm`; shapes in `shared/value-objects/tenant-settings-data.ts`); `default(timezone?, countryCode?)`, `create()` runs one validator per section and normalises country/emails, `reconstitute()` skips validation and fills defaults for keys added later; per-key rules: `docs/TENANTS_SETTINGS_SCHEMA.md` |
-| Service leg | `ServiceLeg` | `contexts/booking/domain/service-leg.ts` | one step of a multi-leg service: `legIndex` ≥ 0, non-blank `name`, `durationMinutes` > 0, ≥ 1 `ResourceRequirement`, `transitionGapAfterMinutes` ≥ 0 (default 0); typed error `ServiceLegInvalidError`; `toJSON()` / `reconstitute()` |
+| Service leg | `ServiceLeg` | `contexts/booking/domain/service-leg.ts` | one step of a multi-leg service: a stable `id` (TD72), `legIndex` ≥ 0, non-blank `name`, `durationMinutes` > 0, ≥ 1 `ResourceRequirement`, `transitionGapAfterMinutes` ≥ 0 (default 0); typed error `ServiceLegInvalidError`; `toJSON()` / `reconstitute()` |
 | Resource requirement | `ResourceRequirement` | `contexts/booking/domain/resource-requirement.ts` | `id`, optional `label` (required when a type repeats), `type`, `selectionMode` (`NONE` / `CUSTOMER_CHOICE` / `AUTO_ANY` / `AUTO_FUNGIBLE_POOL`), optional `resourcePoolIds`, `requiredQuantity` > 0 (default 1); typed error `ResourceRequirementInvalidError` |
 | Class resource slot | `ClassResourceSlot` | `contexts/booking/domain/class-resource-slot.ts` | `type` + non-empty `eligibleResourceIds` (an empty pool cannot round-trip through persistence, so `ClassResourceSlotEmptyPoolError`); stored on a CLASS-model service but, per the class comment, inert until `ClassScheduleTemplate` ships (M24); `reconstitute()` delegates to `create()` |
 
@@ -61,7 +61,6 @@ export interface CustomerProps {
   email: Email;
   phone: PhoneNumber | null;
   defaultAddress: Address | null;
-  slug: Slug;
 }
 
 get email(): Email { return this.props.email; }
@@ -90,7 +89,6 @@ toDomain(entity: CustomerEntity): Customer {
   return Customer.reconstitute({
     email: Email.create(entity.email),
     phone: entity.phone ? PhoneNumber.create(entity.phone) : null,
-    slug: Slug.create(entity.slug),
     // JSONB column — skip re-validation with reconstitute()
     defaultAddress: entity.defaultAddress
       ? Address.reconstitute(entity.defaultAddress as unknown as AddressProps)
@@ -105,8 +103,7 @@ toDomain(entity: CustomerEntity): Customer {
 toEntity(customer: Customer): CustomerEntity {
   const entity = new CustomerEntity();
   entity.email = customer.email.address;          // Email VO
-  entity.phone = customer.phone?.value ?? null;   // PhoneNumber / Slug / HexColor / etc.
-  entity.slug = customer.slug.value;
+  entity.phone = customer.phone?.value ?? null;   // PhoneNumber; Slug / HexColor follow the same shape
   // JSONB column — extract plain object
   entity.defaultAddress =
     (customer.defaultAddress?.toJSON() as unknown as Record<string, unknown>) ?? null;

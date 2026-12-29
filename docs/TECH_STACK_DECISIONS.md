@@ -4,7 +4,7 @@
 > **Tags:** agent-process
 
 **Date:** 2026-05-12 (originally written; later edits are dated where they occur)  
-**Status:** Decision record. The stack below is implemented, except §10 Payment Providers, which is planned (Billing milestone; the port, the fake and the contract suite are built, M25-S14); the checklist and next-steps sections near the end are the original pre-development plan, kept as history.  
+**Status:** Decision record. The stack below is implemented, except the Stripe half of §10 Payment Providers, which is M28 (the port, the fake and the contract suite are built, M25-S14, and the Asaas adapter, M26-S37); the checklist and next-steps sections near the end are the original pre-development plan, kept as history.  
 **Audience:** Development team, stakeholders, AI agents  
 **Related Documents:** See cross-references throughout
 
@@ -212,7 +212,8 @@ apps/backend/src/
 │   │
 │   ├── customer/                   # Customer Bounded Context
 │   ├── staff/                      # Staff Bounded Context
-│   └── platform/                   # Platform Bounded Context
+│   ├── platform/                   # Platform Bounded Context
+│   └── billing/                    # Billing Bounded Context
 │
 ├── shared/                         # Cross-cutting: Logger, OTel, IEventBus, RequestContext
 └── app.module.ts
@@ -812,7 +813,7 @@ Year 1:   db-n1-highmem-16 (104 GB)   $300/month → 10M bookings
 Each upgrade: Zero downtime, zero code changes
 ```
 
-*(The ladder prices are the original illustrative estimates. Figures differ between this ladder and § COST SUMMARY — $10 vs $15 for db-f1-micro, $30 vs $100 for db-n1-standard-1; § COST SUMMARY is the canonical figure. Both environments run db-f1-micro today: `db_tier` in `infra/terraform/envs/*/variables.tf`.)*
+*(The ladder prices are the original illustrative estimates. Figures differ between this ladder and § COST SUMMARY — $10 vs $15 for db-f1-micro, $30 vs $100 for db-n1-standard-1; § COST SUMMARY is the canonical figure. Both environments run db-f1-micro today: `db_tier` in `infra/terraform/envs/*/terraform.tfvars`.)*
 
 #### Read Replicas for Scaling Reads
 
@@ -1238,7 +1239,7 @@ High-deliverability free tier (3k–10k emails/month) suitable at MVP scale; sta
 
 ## 10. PAYMENT PROVIDERS: Asaas (BRL) + Stripe (USD) behind one port *(Asaas built; Stripe is M28, `plan/M28-STRIPE-US.md`)*
 
-**Added 2026-10-29** (promoted from the tenant-billing discovery; at that date nothing under `contexts/billing` existed. Today the `BillingProviderPort`, the fake adapter and the contract suite (M25-S14), the aggregates and the operator routes are built; the Asaas webhook event normalizer and the Asaas secrets exist, the live Asaas adapter is M26, and the Stripe adapter is M28; a Stripe test-mode account exists since M28-S01 and `docs/STRIPE_PROVIDER.md` records what it observed).
+**Added 2026-10-29** (promoted from the tenant-billing discovery; at that date nothing under `contexts/billing` existed. Today the `BillingProviderPort`, the fake adapter and the contract suite (M25-S14), the aggregates and the operator routes are built; the Asaas webhook event normalizer and the Asaas secrets exist, the live Asaas adapter `AsaasBillingProvider` is built (M26-S37), and the Stripe adapter is M28 (M28-S05; its event normalizer, secrets and API-key guard are already built, M28-S02 and S03); a Stripe test-mode account exists since M28-S01 and `docs/STRIPE_PROVIDER.md` records what it observed).
 
 ### Decision
 Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) and **Stripe for USD** (the same milestone sequence, released only after its real account and sandbox flow is verified), both behind one `BillingProviderPort` defined in Ikaro's terms — never a provider type beyond the adapter. **The provider owns the money** (charging, retries, hosted payment pages, receipts, refunds, chargebacks): Ikaro never stores card data and never renders a card form; it keeps only the status it needs, mirrored from the provider by webhook plus a reconcile job.
@@ -1254,6 +1255,7 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 - **M28 decisions, Stripe (promoted 2026-12-28 from `docs/discovery/stripe-us/stripe-us.md`, the permanent rationale):** M28 is preparation, not a US launch. A US tenant pays a **hosted Stripe Invoice** (`collection_method = send_invoice`) each cycle, like the BR Asaas flow; saved-card automatic charging belongs to M29. The adapter creates **taxless USD invoices** (`automatic_tax` off, card only): M28-S01 observed that Stripe Tax is not supported for Ikaro's Brazilian account (`stripe_tax_inactive`, `docs/STRIPE_PROVIDER.md` § 1), so every US charge carries zero tax and US tax is a later decision (a US entity such as Atlas, or another tax source, plus the accountant's call). Everything ships to **staging in Stripe test mode** (`USD_STRIPE_TEST`), US signup included; production is a separate later story synchronised with M26-S39. The first story is a **probe**: it opened a Stripe test-mode account, observes, and wrote `docs/STRIPE_PROVIDER.md` (the same shape as `docs/ASAAS_PROVIDER.md`, M28-S01) before the contract suite or the adapter.
 - **Test environments never touch a live provider:** a `FakeBillingProvider` and one contract suite run on every PR, the provider sandboxes run weekly and in staging, and a live merchant profile key is refused outside production when it is looked up — `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock.
 - **Ikaro absorbs provider fees** in the list price.
+- **A tenant purge never deletes anything at the provider (M27-S11, UC-132):** open charges are cancelled (locally first, then at the provider, with bounded retries that never block the erasure); the provider customer, the paid payments and the NFS-e are kept for fiscal retention, and the port has no delete-customer operation. What each provider does with that cancel: `docs/ASAAS_PROVIDER.md` § 6, `docs/STRIPE_PROVIDER.md` § 7.
 - Secrets (`ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, sandbox and live separately) live in Secret Manager — § 7 above. The four secrets (`asaas-api-key`, `asaas-webhook-token`, `stripe-secret-key`, `stripe-webhook-secret`) are provisioned in `base_secret_ids` (`infra/terraform/modules/secrets/main.tf`) and wired into both Cloud Run services (M28-S03). Production holds no value until M17-S37; a key of the other mode than `APP_ENV` stops the backend from starting.
 - The verified Asaas facts (documentation plus the M25-S01 sandbox run) and its launch gates: `docs/ASAAS_PROVIDER.md`; the verified Stripe facts, the test-mode observations and its launch gates: `docs/STRIPE_PROVIDER.md`; the account-opening checklist and the owner and accountant gates stay in `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md`; the decision's context: `docs/discovery/tenant-billing/tenant-billing.md` § 3.
 
@@ -1269,8 +1271,8 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 | Cloud SQL db-f1-micro | $15 | 0.6 GB RAM, 100 GB storage |
 | Pub/Sub | $5 | 10K events/day |
 | Cloud Storage (media only) | $1 | Tenant photo uploads |
-| Cloud Scheduler | $1 | 14 cron jobs ($0.10/job/month) |
-| Secret Manager | $1 | ~18 secrets |
+| Cloud Scheduler | $1 | 15 cron jobs per environment ($0.10/job/month list price, about $1.50 before any free tier; rounded here). The list is `locals.jobs` in `infra/terraform/modules/scheduler/main.tf`; the 15th is the daily tenant purge (M27) |
+| Secret Manager | $1 | 19 secrets (20 in production) |
 | **TOTAL** | **~$43/month** | Lean, production-ready |
 
 ### Growth Phase (Month 12)
@@ -1281,8 +1283,8 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 | Cloud SQL db-n1-standard-1 | $100 | 3.75 GB RAM, 500 GB storage |
 | Pub/Sub | $40 | 100K events/day |
 | Cloud Storage (media) | $10 | Growing photo library |
-| Cloud Scheduler | $1 | 14 cron jobs |
-| Secret Manager | $1 | ~18 secrets |
+| Cloud Scheduler | $1 | 15 cron jobs |
+| Secret Manager | $1 | 19 secrets (20 in production) |
 | **TOTAL** | **~$272/month** | Proven traffic |
 
 ### Scale Phase (Month 24)
@@ -1293,8 +1295,8 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 | Cloud SQL db-n1-standard-4 | $300 | 15 GB RAM, read replicas |
 | Pub/Sub | $100 | 500K events/day |
 | Cloud Storage (media) | $30 | Large photo library |
-| Cloud Scheduler | $1 | 14 cron jobs |
-| Secret Manager | $1 | ~18 secrets |
+| Cloud Scheduler | $1 | 15 cron jobs |
+| Secret Manager | $1 | 19 secrets (20 in production) |
 | **TOTAL** | **~$732/month** | Approaching scale |
 
 ### vs. Wrong Approach

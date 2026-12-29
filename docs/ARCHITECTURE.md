@@ -53,7 +53,7 @@ graph TD
     BC6 -->|publishes events| EB
     BC7 -->|publishes events| EB
     EB -->|BookingCompleted| BC3
-    EB -->|all events| BC4
+    EB -->|its subscribed events| BC4
     BC3 -->|ServicePointsEarned, PointsExpiringSoon| EB
     BC4 -->|sends| Email
     BC1 & BC2 & BC3 & BC4 & BC5 & BC6 & BC7 -->|queries| DB
@@ -102,8 +102,8 @@ Each Bounded Context (e.g., Booking) follows the same internal structure to ensu
 - **Driving Adapters (Input):**
   - REST Controllers (NestJS).
   - Internal Event Listeners.
-  - **Scheduled Tasks (Cron Jobs):** Cloud Scheduler publishes to `cron-*` Pub/Sub topics (full list and consumers: `infra/terraform/pubsub-catalog.json`). Consumers include booking and admin-schedule reminders, loyalty expiry and its warning, the availability-alert sweep and expiry, recurring-schedule approval expiry, the outbox relay, the chatbot, lead-form and resource-occupancy retention purges, the chatbot provider-balance poll, and the Billing jobs (charge issuing, status sweep, provider reconcile, reminders, self-heal, provider-events purge).
-  - CLI Commands.
+  - **Scheduled Tasks (Cron Jobs):** Cloud Scheduler publishes to `cron-*` Pub/Sub topics (full list and consumers: `infra/terraform/pubsub-catalog.json`). Consumers include booking and admin-schedule reminders, loyalty expiry and its warning, the availability-alert sweep and expiry, recurring-schedule approval expiry, the outbox relay, the chatbot, lead-form and resource-occupancy retention purges, the chatbot provider-balance poll, and the Billing jobs (charge issuing, status sweep, provider reconcile, reminders, self-heal, provider-events purge, and the daily tenant-purge sweep, M27).
+  - CLI Commands (operator scripts under `scripts/`, e.g. `provision-tenant.sh`, `billing-operator.sh`).
 - **Driven Adapters (Output):**
   - `TypeOrmBookingRepository` (TypeORM).
   - `BrevoEmailAdapter` (production) and `MailhogEmailAdapter` (local), behind the `IEmailSender` port.
@@ -138,7 +138,8 @@ src/contexts/booking/
 │   ├── http/              # <context>-error.mapper.ts
 │   ├── migrations/
 │   └── cross-context/     # sanctioned cross-context Port+Adapter (docs/BOUNDED_CONTEXTS.md § Rule 1); by convention `<this-context>-<other>.adapter.ts`, this context first (`booking-customer.adapter.ts`, `billing-tenant-access.adapter.ts`)
-└── booking.module.ts      # NestJS Module definition — at the context root, not inside infrastructure/
+├── booking.module.ts      # NestJS Module definition — at the context root, not inside infrastructure/
+└── booking-purge.module.ts # M27: each purge participant wires its eraser in its own <ctx>-purge.module.ts (imported by AppModule, not by the context module)
 ```
 
 ---

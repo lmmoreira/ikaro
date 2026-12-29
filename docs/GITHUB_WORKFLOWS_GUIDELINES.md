@@ -59,10 +59,14 @@ Every PR must include:
 
 ### **The "Zero Failure" Rule**
 A PR cannot be merged if any check in the CI pipeline fails. This includes:
-- **SonarCloud:** No new "Code Smells" or "Security Hotspots".
+- **SonarCloud:** No new issues (the `sonar` job fails on any open or confirmed one) and a green quality gate.
 - **Test Coverage:** Must stay above 80% for the changed modules.
 
 Snyk (dependency SCA) is **not** part of this per-PR gate — see §5 below.
+
+### **What GitHub itself enforces on `main`** (read from the API 2026-12-29)
+- **Ruleset "Iki needs approval":** a pull request with one approving review (stale approvals dismissed on push), no force-push, no deletion. The repository-role bypass is `always`, so an admin can merge without the approval or push directly (how doc-only commits reach `main`). Do not treat the ruleset as proof that nothing unreviewed is on `main`.
+- **Required status checks** (branch protection): `ESLint`, `Prettier`, `TypeScript`, `Architecture validation`, `Dependency graph validation`, `Terraform env-var contract`, `actionlint`, `zizmor`, `Backend Unit Tests`, `Backend Integration Tests`, `Gitleaks Secret Scan`, `Trivy Image Scan (backend)`, `(bff)`, `(web)`, `Checkov IaC Scan`, `SonarCloud Analysis`, `Infra PR Checks Passed`. `Web Unit Tests`, `BFF Unit Tests`, `BFF Component Tests`, `Playwright E2E`, `All Checks Passed`, `Test Suite Passed`, `Pub/Sub topic/subscription catalog` and the two infra PR-shape gates are **not** in that list. They still must be green before a merge; do not read a mergeable PR as proof that they passed. Re-read the live list with `gh api repos/lmmoreira/ikaro/branches/main/protection/required_status_checks --jq '.checks[].context'`.
 
 ---
 
@@ -92,7 +96,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 - `no-infra-app-mix` — a PR touching Terraform and application code fails unless it carries the `infra-app-mix-ok` label. The label must already be on the PR **when CI first starts**: the check does not re-run on the `labeled` event. Details: `infra/terraform/README.md`.
 - `no-foundation-plus-other-infra-mix` — a PR may not change `foundation` together with any other Terraform root (hard fail, no label escape; the TD39 apply-order deadlock guard).
 
-**`architecture-check`** runs the detector suite's own tests (`pnpm --filter @ikaro/architecture-check test`) before the detectors themselves, and the same job also runs the integration-tooling checks (`pnpm integration-tooling:test`, `pnpm integration-projects:check`) and `pnpm pr-round-status:test`; the detectors are listed below (run `pnpm architecture-check` locally; rule ids are what the failure message prints; their policy lives in `packages/architecture-check/architecture-policy.json`).
+**`architecture-check`** runs the detector suite's own tests (`pnpm --filter @ikaro/architecture-check test`) before the detectors themselves, and the same job also runs the integration-tooling checks (`pnpm integration-tooling:test`, `pnpm integration-projects:check`) and `pnpm pr-round-status:test`, `pnpm external-review:test`, `pnpm jest-cache-directory:test` and `pnpm pre-push-lock:test`; the detectors are listed below (run `pnpm architecture-check` locally; rule ids are what the failure message prints; their policy lives in `packages/architecture-check/architecture-policy.json`).
 
 | Rule id | What it enforces |
 |---|---|
@@ -100,6 +104,8 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 | `doc-link-integrity` | every cited `docs/`, `plan/`, `td/`, `journeys/`, `infra/` or `design-system/` path exists, and a `` `path.md` § heading `` citation matches a heading, bold lead-in or table row in its target. Scans canonical docs, `.claude/commands/`, `.copilot/`, `docs/…` citations in non-spec code comments and non-frozen `plan/`/`td/` files; skips `docs/discovery/`, `archive/`, `> Frozen: <date>` files, fenced code blocks and lines marked `<!-- doc-link:example -->`; exceptions live under `docLinkIntegrity` in `architecture-policy.json` |
 | `doc-orientation` | every top-level `docs/*.md` opens, within its first 15 lines, with a `> **When to load:**` line (at least 20 characters) and a `> **Tags:**` line whose tags are all in the vocabulary (`docOrientation.tags` in `architecture-policy.json`, each tag with a description and code globs); every vocabulary tag is used by some doc and every tag with globs matches a tracked file. A doc is deep-checked by `/docs-audit` when one of its tags has globs, light-checked otherwise. The shared `doc-tags` module also backs the `docs-for` helper: `pnpm --filter @ikaro/architecture-check docs-for --tag <name…>` lists a tag's docs, `--file <path…>` or `--range <a>..<b>` lists the docs for changed files and the files no tag covers, `--json` for scripts |
 | `doc-detector-citations`, `doc-size-annotations` | a detector id named in a doc (`` `id` detector ``) is a rule the run really prints; a `N KB` figure beside a `docs/…md` path in `.copilot/context.md` is within about 8% (at least 2 KB) of the file's size. The citation check reads `docs/` (not `docs/discovery/`), `.claude/commands/` and `.copilot/context.md`, skips fenced blocks, and sees only an id written next to the word "detector"; the size check reads `.copilot/context.md` only |
+| `english-names` | paths and route segments, i18n key names, test ids and declared names are English (closed word list; exceptions by exact path and name in `architecture-policy.json`) |
+| `jest-cache-directory` | every `jest.config.*` sets `cacheDirectory` through `scripts/jest-cache-directory.cjs`, so the cache stays off the RAM-backed `/tmp` |
 | `transactional-io`, `transactional-save` | no cross-service network I/O inside `txManager.run()`; every repository `save()` is textually inside the callback |
 | `unsafe-use-existing`, `reverse-di-alias`, `global-module-export-pairing` | DI: no `useExisting` alias of a class that is also its own provider; a `@Global()` module exports every token it provides |
 | `error-mapper-coverage`, `error-prototype-chain`, `vo-create-no-bare-error`, `shared-vo-error-mapper-coverage` | every domain error maps to a typed HTTP error; VOs throw typed errors, not `Error` |
@@ -173,7 +179,7 @@ All `docker build` calls in CI use Docker Buildx with GitHub Actions cache to av
 
 ```yaml
 - name: Expose GitHub Actions runtime for GHA cache backend
-  uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+  uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
 
 - name: Set up Docker Buildx
   run: docker buildx create --use --driver docker-container
@@ -217,6 +223,8 @@ The quality gate is enforced by `sonar.qualitygate.wait=true` in `sonar-project.
 |------|------|---------|-----------------|-------------|---------|
 | PR gate | `trivy-scan` job in `pr-tests.yml` | Every PR | `true` | `1` | Block merge on fixable CVEs only |
 | Weekly report | `trivy-unfixed` job in `weekly-jobs.yml` | Monday 08:00 UTC | `false` | `0` | Surface unfixed CVEs in GitHub Security tab (SARIF) |
+
+**Temporary `.trivyignore` (TD77):** the repo root holds one expiring entry (CVE-2026-124747, BusyBox in the base image, `exp:2027-01-18`), passed as `trivyignores` to the Trivy step in `pr-tests.yml` and in `deploy-staging.yml`. TD77 removes the file and both inputs together with the digest bump; adding an entry is an owner decision (`docs/CI_TRAPS.md` § A `Trivy Image Scan` that fails on every PR at once is usually a newly published CVE in a transitive package).
 
 Never remove `ignore-unfixed: true` from the PR scan — authors cannot patch CVEs with no upstream fix, so any unfixed CVE would permanently block all PRs.
 

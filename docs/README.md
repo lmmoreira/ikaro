@@ -12,6 +12,8 @@
 - A new doc also needs its row in `CLAUDE.md` §10 (or a tag `docs-for` resolves), otherwise nothing loads it.
 - Work in progress lives in `docs/discovery/<name>/` until it is promoted into a milestone; plans in `plan/`, tech-debt in `td/`, journeys and prototypes in `journeys/`. Superseded material goes to the top-level `archive/` and is never loaded.
 
+`docs/design-system/` holds design-system inventory and spike records (`inventory.md`, `inventory.json`, `spike-decision-record.md`). The `doc-orientation` rules above apply to top-level `docs/*.md` only, so these and `docs/discovery/` are not in the lists below.
+
 ## Reading order
 
 The first 27 docs, in their original reading order:

@@ -82,7 +82,7 @@ flowchart TD
 
 ## Open questions / gaps
 
-- [ ] **UC text.** UC-111 and UC-137 name only "Operator" and `scripts/billing-operator.sh` as the way in. M26-S42 adds the "owner's manager from the dashboard" alternative to `docs/USE_CASES.md` (`docs/USE_CASES.md` is not edited by this journey).
+- [x] **UC text.** `docs/USE_CASES.md` UC-111 and UC-137 both carry the "owner's dashboard" alternative entry (M26-S42).
 - [ ] **No free-text search.** The read is offset-paginated and filterable by `status` only. The prototype draws a status filter and paging, not a search box; searching by name is a separate decision.
 - [ ] **The owner's own tenant.** Its row is never given a suspend or exempt action (clearing `exempt` on it is refused by the backend, `BILLING_EXEMPT_PROTECTED`; the screen hides every action on it).
 - [x] **M27 screens (UC-147 to UC-149) are built (M27-S19).** Drawn on the shipped shell and the built list row (flex `li`, chips in the card header, pagination, topbar badge on the one-account pages); retry lives on the purge page only; the purge page is `…/purge?job=<purgeJobId>`. The three list-state variants of the discovery were not duplicated (`01b`, `01c`, `01d`).

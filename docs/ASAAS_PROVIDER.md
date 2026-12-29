@@ -1,6 +1,6 @@
 # Asaas Provider — Verified Facts, Sandbox Observations and Launch Gates
 
-> **When to load:** building or changing `AsaasBillingProvider`, the Asaas webhook route or normalizer, the provider-health job, the hosted recurring-card checkout (slice F2) or Pix Automático; deciding whether an Asaas behaviour is verified; the decision and the port contract are in `docs/TECH_STACK_DECISIONS.md` § 10 and `docs/API_CONTRACTS.md` § Billing; the Stripe equivalent is `docs/STRIPE_PROVIDER.md`.
+> **When to load:** building or changing `AsaasBillingProvider`, the Asaas webhook route or normalizer, the provider-health job, the hosted recurring-card checkout (slice F2) or Pix Automático; deciding whether an Asaas behaviour is verified, or what a tenant purge does at Asaas; the decision and the port contract are in `docs/TECH_STACK_DECISIONS.md` § 10 and `docs/API_CONTRACTS.md` § Billing; the Stripe equivalent is `docs/STRIPE_PROVIDER.md`.
 > **Tags:** backend, testing
 >
 > **Built (M26-S37):** the event normalizer (`asaas-event-normalizer.ts`), the provider registry, the config guard, the fake provider, the real adapter `AsaasBillingProvider` (`asaas-billing.provider.ts`, with `asaas-http.client.ts` and `asaas-payload.mapper.ts`) and the sandbox contract run (`asaas-billing.provider.contract.spec.ts`, played weekly by `.github/workflows/weekly-billing-contract.yml` with the repository secret `ASAAS_API_KEY_SANDBOX`). The adapter does what this document describes: explicit zero interest and fine, the charge id as `Idempotency-Key`, a 409 settled by the lookup on the reference, the customer found by its reference (oldest first) or updated by the id the billing account stores, `findChargeByReference`, and a cancel decided by a re-read. Not built: automatic billing (M29) and the Stripe adapter (M28).
@@ -178,3 +178,16 @@ Owner and accountant items (legal texts, real prices, US tax) are not Asaas fact
 - **Webhooks to a developer machine.** The sandbox needs a public HTTPS URL. A local listener behind `cloudflared tunnel --url http://localhost:<port>` (no account) works; register it with `POST /v3/webhooks` (a 32–255 character `authToken`, `sendType`, `events`), have the listener compare `asaas-access-token` timing-safe, log every delivery, and answer 200 or 500 from a switch to test failures. Delete the webhook and stop the tunnel when done; the staging BFF is internal-only, so Asaas cannot reach it.
 - **Noise to expect.** Opening an invoice page, even from a script, sends `PAYMENT_CHECKOUT_VIEWED`. A failed delivery is retried with the same event id.
 - **Secrets.** Sandbox and live keys are separate Secret Manager entries per environment (`docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (partly built)); a live key never exists outside production.
+
+---
+
+## 6. Tenant purge (M27): what Ikaro asks of Asaas
+
+The `PROVIDER` step of a tenant purge (UC-132 A3; `purge-provider-tenant-data.use-case.ts`, `purge-provider-charge-settler.service.ts`) uses only calls this document already describes. It adds no Asaas endpoint.
+
+- **Only open charges are touched.** Each is cancelled locally first, so nobody can pay it while the step retries, then with `cancelCharge` (`DELETE /v3/payments/{id}`). A charge whose creation answer was never stored is first looked up by reference (A23).
+- **Nothing is deleted at Asaas.** The customer, the paid payments and the NFS-e stay (fiscal retention); the port has no delete-customer operation. The billing account keeps its provider ids when its personal data is anonymised.
+- **A charge paid or in clearing is not cancelled or refunded** (§ 4, G18): Asaas refuses with `invalid_action`, the adapter raises `ChargeAlreadyPaidError` after a re-read, and the payment is recorded once the re-read verifies it.
+- **It never holds the erasure.** At most `PURGE_PROVIDER_MAX_ATTEMPTS` (5) complete passes with waits of 2, 4, 8 and 16 s; three consecutive outages end a pass early. Whatever is left is a warning (`OPEN_CHARGES_NOT_CANCELLED`, log `billing_purge_provider_incomplete`), handled by hand: `docs/RUNBOOKS.md` § Billing.
+- **No adapter for the merchant profile** (for example no `ASAAS_API_KEY`): the charges are cancelled locally only, without retries, and are reported as unresolved if Asaas still holds them.
+

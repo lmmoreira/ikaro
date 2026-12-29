@@ -44,7 +44,7 @@ A bounded context is an autonomous domain with clear boundaries and its own mode
 - Store customer information (authenticated users) for a specific tenant
 - Manage customer authentication
 - Link Google OAuth to customer account
-- Store customer preferences
+- Store customer preferences (today only the default address; the aggregate's methods are `create` and `updateProfile`)
 
 **Key Aggregates:**
 - Customer (root) - scoped to tenant
@@ -103,7 +103,7 @@ A bounded context is an autonomous domain with clear boundaries and its own mode
 - Staff (root) - scoped to tenant
 
 **Published Events:**
-- `StaffInvited` — consumed by Notification Context (invitation email). Published on staff invite (UC-028) and during tenant provisioning (M04-S06 handles `TenantProvisioned` → creates first MANAGER → publishes `StaffInvited`).
+- `StaffInvited` — consumed by Notification Context (invitation email). Published on staff invite (UC-028), re-invite, a re-sent first-manager invitation (UC-127 A10) and during tenant provisioning (M04-S06 handles `TenantProvisioned` → creates first MANAGER → publishes `StaffInvited`).
 - `StaffActivated` — consumed by the shared `audit-log` consumer only (UC-031).
 - `StaffDeactivated` — consumed by Booking (cascade-deactivates the wrapping `STAFF`-type `Resource`, UC-048) and the shared `audit-log` consumer; active sessions still expire via JWT TTL.
 
@@ -191,7 +191,7 @@ Booking {
 - `totalPrice` and `totalDurationMins` are **derived** — never set directly. The aggregate recalculates them when lines change. The DB stores them denormalised for fast list queries; an integrity check enforces equality with the sum.
 - `totalActualPrice` is `null` until `status = COMPLETED`. At completion, the aggregate sets `actualPriceCharged` on each line (defaulting to `priceAtBooking` if not overridden) and caches `totalActualPrice = SUM(lines.actualPriceCharged) − discountByPoints.amountDeducted` — the **net** charged total (equal to the gross line sum when no points discount is applied). The lines keep their gross `actualPriceCharged`; the discount is not spread across them. A discount larger than the gross line sum is refused (`BookingDiscountExceedsTotalError`). Immutable after that.
 - **Pickup address invariant:** if `lines.any(l => l.requiresPickupAddressAtBooking)` then `pickupAddress` MUST be non-null. Enforced at `requestBooking()` — a booking with a pickup-type service and no address is rejected.
-- The line collection is mutable **only before** the booking is approved. Once `status = APPROVED`, lines are immutable — admins may not silently add or remove services from a confirmed booking. (Future UC for "amend approved booking" can lift this.)
+- The line collection is mutable **only before** the booking is approved. Once `status = APPROVED`, lines are immutable — admins may not silently add or remove services from a confirmed booking (no line is added or removed; a variable-duration reschedule re-quotes a line's duration and price, UC-069). (Future UC for "amend approved booking" can lift this.)
 - The same `serviceId` may appear in multiple lines (e.g. two cars, both Basic Wash → two `BookingLine` rows with the same `serviceId`).
 
 #### **Entity: BookingLine** (child entity inside the Booking aggregate)
@@ -205,7 +205,7 @@ BookingLine {
   tenantId:                        TenantId       -- denormalised for FK / tenant isolation
   serviceId:                       ServiceId      -- which service was selected
 
-  -- Snapshots, frozen at booking-request time. NEVER updated.
+  -- Snapshots, frozen at booking-request time (only exception: a variable-duration reschedule re-quotes durationMinsAtBooking / priceAtBooking, UC-069).
   serviceNameAtBooking:            String         -- snapshot of Service.name
   priceAtBooking:                  Money          -- quoted price
   durationMinsAtBooking:           int
@@ -221,7 +221,7 @@ BookingLine {
 ```
 
 **Invariants:**
-- All snapshot fields are immutable from the moment the line is persisted.
+- All snapshot fields are immutable from the moment the line is persisted, except `durationMinsAtBooking` / `priceAtBooking`, re-quoted by a variable-duration reschedule (UC-069).
 - `actualPriceCharged` is `null` until the booking reaches `COMPLETED`. Once set, it is immutable.
 - `actualPriceCharged >= 0` (zero is valid — waived service; negative is not).
 - A line cannot exist without a parent `Booking`.
@@ -252,6 +252,8 @@ BookingLine {
 - Every status-changing method above (and `markNoShow` / `correctNoShow`) takes the acting `BookingActor` (`{ type: STAFF | MANAGER | CUSTOMER | GUEST | SYSTEM, id }`) and records the transition — see *`Booking` — modified (M23 Cluster 3)* below. `BookingCancelled.isBusiness` is derived from the actor (`type !== CUSTOMER`), not passed in.
 - `isEligibleForCancellation(cancellationWindowHours)` → `now < scheduledAt − window`; `cancellableUntil(hours)` returns that deadline. The window is resolved by the caller (`resolveEffectiveCancellationWindowHours`: the largest of each line's `Service.cancellationWindowHoursOverride ?? tenant default`). `isEligibleForReschedule(hours)` and `rescheduleEligibleUntil(hours)` are the customer-reschedule twins (UC-069), with the window resolved by the caller (`Service.rescheduleWindowHoursOverride ?? tenant default`).
 - `reschedule(actorId, newScheduledAt, correlationId, isBusiness, adminNotes?, durationChange?)` → `APPROVED` only; publishes `BookingRescheduled`.
+- `recordResourceReassigned(actorId, correlationId, newResourceName, requirementLabel?)` → no state change, publishes `BookingResourceReassigned`.
+- Reason minimums enforced by the aggregate: `reject` reason ≥ 10 characters; `requestMoreInfo` message ≥ 20 characters.
 - Photos have no mutator methods: `beforeServicePhotoUrls` are set when the booking is requested and the after photos are passed to `complete()`.
 
 ---
@@ -267,7 +269,7 @@ Represents a car wash service type (e.g., Basic Wash, Premium Wash).
 - `ServiceName` (string)
 - `Money` (price)
 - `Duration` (minutes)
-- `ServiceStatus` (ACTIVE, INACTIVE)
+- Active flag: `isActive` boolean (not a `ServiceStatus` value object; `ServiceName`, `Duration` and `LoyaltyPoints` above are concepts held as plain string / integer fields, not classes)
 - `LoyaltyPoints` (points earned per completion, configurable)
 
 **Properties:**
@@ -335,8 +337,8 @@ Service {
   pricingPolicy:               'FIXED' | 'PER_TIME_INCREMENT'  -- default FIXED; PER_TIME_INCREMENT requires CUSTOMER_SELECTED
   pricingIncrementMinutes:     int | null                      -- set iff PER_TIME_INCREMENT — billing granularity, a genuinely
                                                                 -- separate number from durationIncrementMinutes
-  pricePerIncrementAmount:     Money | null                    -- set iff PER_TIME_INCREMENT
-  minimumChargeAmount:         Money | null                    -- optional floor applied after the per-increment calculation
+  pricePerIncrementAmount:     number | null                    -- set iff PER_TIME_INCREMENT
+  minimumChargeAmount:         number | null                    -- optional floor applied after the per-increment calculation
 
   -- SESSION only — schema exists from Cluster 2 (populated by UC-056's SESSION branch), consumed by
   -- ClassScheduleTemplate once Cluster 4 ships (CAND-11). Never set alongside resourceRequirements/legs.
@@ -419,6 +421,8 @@ ClassResourceSlot {
 **Service key methods (M22/M23):** `update(...)`, `setResourceRequirements(requirements, activeResourceIdsByType)`, `setLegs(legs, activeResourceIdsByType)` (returns the new span), `setBufferAfterMinutes(minutes)`, `setBookingPolicy(policy)`, `changeBookingModel(...)`, `activate()` / `deactivate()`.
 
 **New invariants (M22 Cluster 2, enforced by the aggregate):**
+
+- `legs`, when set, has at least 2 entries with unique `legIndex`.
 - `bookingModel` is immutable once the service has any booking history (UC-056 A1).
 - `resourceRequirements`/`legs`/`classResourceSlots` are mutually exclusive: a flat APPOINTMENT service sets `resourceRequirements` (`legs = null`); a legged APPOINTMENT service sets `legs` (`resourceRequirements = []`, `bufferAfterMinutes = null`); a SESSION service sets `classResourceSlots` (`resourceRequirements = []`, `legs = null`).
 - A bundle (`resourceRequirements.length > 1`) requires every listed resource type to have at least one active `Resource` — UC-051's own precondition (generalizing UC-050 A1's single-type error mechanism to the bundle case), structurally the same check `Resource.create()` doesn't need to make but `Service`'s resource-requirement config does.
@@ -673,6 +677,7 @@ interface IBookingAvailabilityPort {
   // to real UTC instant boundaries against the UTC-stored starts_at/ends_at columns, rather than
   // re-interpreting the date strings as if they were already UTC days.
   findOccupancyByTenantAndResource(tenantId: string, resourceIds: string[], from: string, to: string, timezone: string): Promise<ResourceOccupiedSlot[]>;
+  findDayGridOccupancy(tenantId: string, resourceIds: string[], date: string, timezone: string): Promise<DayGridOccupancyBlock[]>;  // UC-057, includes REQUESTED rows
 }
 
 interface ResourceOccupiedSlot {
@@ -691,7 +696,7 @@ interface ResourceOccupiedSlot {
 1. For a bundle (`resourceRequirements.length > 1`), a slot is available only if **every** required resource is simultaneously free (intersection).
 2. For `AUTO_FUNGIBLE_POOL`, a slot is available if **any** pool member is free (union, not intersection).
 3. A `resourceId` not belonging to the querying tenant is excluded by the mandatory `tenantId` scoping — structural guard, not a runtime branch.
-4. **Extended in Cluster 3** (once `RecurringBookingSchedule` exists) and **Cluster 4** (once `ClassScheduleTemplate` exists): "free" also excludes any active recurring pattern that would produce an occurrence at the candidate time, evaluated directly against the pattern's own recurrence rule rather than waiting for a materialized row — see UC-058's own entry in `docs/USE_CASES.md` for the forward reference. Not reachable in Cluster 2 alone, since neither aggregate exists yet.
+4. **Extended in Cluster 3** (once `RecurringBookingSchedule` exists) and **Cluster 4** (once `ClassScheduleTemplate` exists): "free" also excludes any active recurring pattern that would produce an occurrence at the candidate time, evaluated directly against the pattern's own recurrence rule rather than waiting for a materialized row — see UC-058's own entry in `docs/USE_CASES.md` for the forward reference. A `RecurringBookingSchedule` (built, M23) needs no separate rule: every occurrence is a booking holding `resource_occupancy`. `ClassScheduleTemplate` does not exist yet (M24).
 
 **UC-059 (`System Applies Resource Turnover and Leg Transition Gaps`):** effective gap before the next booking on a resource, for a flat (non-legged) service: `max(service.bufferAfterMinutes, resource.turnoverMinutes)`, with its origin (M18-S10, `resolveGap` via `AvailabilityService.resolveFlatGap`): `SERVICE_BUFFER` when `buffer >= turnover` (a tie goes to the service) and `buffer > 0`, `RESOURCE_TURNOVER` when `turnover > buffer`, none when both are 0 — persisted on `resource_occupancy` at write time (create, reschedule, recurring materialization), never recomputed from current config. Only the last line of a booking carries the service buffer. A resource reassignment recomputes the gap from the target resource. For a legged service: each leg's resource turnover comes from that resource's own `turnoverMinutes`; `transitionGapAfterMinutes` is independent and additive to the appointment's total span.
 
@@ -794,7 +799,7 @@ AvailabilityAlert {
 
 **Key Methods:**
 - `AvailabilityAlert.create(options: CreateAvailabilityAlertOptions)` (UC-072)
-- `update(changes)` / `cancel(correlationId, now?)` (UC-076/UC-053) — `changes` is an `UpdateAvailabilityAlertChanges`: the criteria plus `preferredResourceId`, `durationMinutes`, `participantCount` and `expiresAt`
+- `update(changes)` / `cancel(correlationId, now?)` (UC-072 A2, UC-076) — `changes` is an `UpdateAvailabilityAlertChanges`: the criteria plus `preferredResourceId`, `durationMinutes`, `participantCount` and `expiresAt`
 - `expire(correlationId)` — `ACTIVE → EXPIRED`, called by the alert-expiry job (M23-S06)
 - `markPersisted(version)` — the repository's hook after a successful save, advancing the optimistic-concurrency `version`
 - `recordNotificationAttempt(matchingWindow, channel, correlationId, now?)` (M23-S07) — for an `ACTIVE`, unexpired alert: queues one `PENDING` attempt for the `[startsAt, endsAt)` slot, moves the alert `ACTIVE → NOTIFIED` and raises `AvailabilityAlertMatched`; returns `false` and does nothing for an alert that is notified, cancelled, expired or past its `expiresAt`, so it never notifies twice. The repository persists the queued attempt (`takePendingAttempt()`) with the status change, deduplicated on `(alertId, matchingWindow, channel)`.
@@ -810,9 +815,9 @@ AvailabilityAlert {
 FutureCommitmentException {
   id:                    FutureCommitmentExceptionId
   tenantId:              TenantId
-  sourceType:            String                  -- e.g. RESOURCE_DEACTIVATION, HOURS_CHANGE, TEMPLATE_EXCEPTION
+  sourceType:            String                  -- 'RESOURCE_DEACTIVATION' today; HOURS_CHANGE, TEMPLATE_EXCEPTION are future values
   sourceId:              UUID
-  affectedType:          String                  -- e.g. BOOKING, CLASS_SESSION
+  affectedType:          String                  -- 'BOOKING' today; CLASS_SESSION arrives with M24
   affectedId:            UUID
   status:                'OPEN' | 'RESOLVED' | 'DISMISSED'
   ownerStaffId:          StaffId | null
@@ -1070,12 +1075,12 @@ ClassScheduleTemplateException {
 
 ---
 
-**`Booking` — modified (M23 Cluster 3):**
+**`Booking` — modified (M23 Cluster 3, built; not part of the M24 planned block above):**
 - `+ recurringScheduleId: RecurringBookingScheduleId | null` — set when generated by an active `RecurringBookingSchedule`; unique `(tenantId, recurringScheduleId, scheduledAt)`.
 - `+ createdByStaffId: StaffId | null` — set when staff created the booking on a customer's behalf (UC-108, M23-S39).
 - `+ participantCount: int | null`, `+ intake: BookingIntakeSnapshot | null` (`intakeSchemaVersion`, `intakeAnswers`, `consentAcceptedAt`, `consentVersion` — an immutable snapshot of what was submitted against the booked schema version) and `+ attendees: BookingAttendee[]` (UC-067/068, M23-S02). `BookingAttendee` is a child entity of the Booking aggregate: `{ id, bookingId, tenantId, name, customerId (always null), isMinor }`, created only when the booked schema has `requiresNamedAttendees`.
 - `+ cancelledAt`, `cancelledBy`, `cancellationReason`, `rejectedAt`, `rejectedBy`, `rejectionReason` — the aggregate is authoritative for who ended a booking and why, for every booking (the audit table has no backfill).
-- `+` terminal status `NO_SHOW` added to the state machine: `APPROVED → COMPLETED | CANCELLED | NO_SHOW` (UC-074). A manager may correct a mistaken no-show with an append-only audit transition; loyalty is awarded only if the corrected resulting state is `COMPLETED`. **This changes CLAUDE.md §5's booking state machine — see that file's own update alongside this promotion.**
+- `+` terminal status `NO_SHOW` added to the state machine: `APPROVED → COMPLETED | CANCELLED | NO_SHOW` (UC-074). A manager may correct a mistaken no-show with an append-only audit transition; loyalty is awarded only if the corrected resulting state is `COMPLETED`. The state machine in `.copilot/context.md` §5 includes it.
 - Every status change of an existing booking (M23-S26) records a pending transition — `from`, `to`, a `BookingActor` (`STAFF | MANAGER | CUSTOMER | GUEST | SYSTEM` plus id), reason where one exists, `correlationId` — beside its domain events; `TypeOrmBookingRepository.save()` persists them into `booking.booking_status_transitions` in the same transaction as the booking. Creation, including a recurring occurrence materialized directly as `APPROVED`, records none. A booking's status changes only through the aggregate's private `transitionTo`, which records the transition and assigns the status in one step, and every status-changing method takes the acting `BookingActor` to pass to it. A `Booking` read never loads the history.
 - Reschedule (UC-069) now supports bundles/legs atomically, recalculates the quote, and records an append-only `BookingQuoteRevision` (new child-adjacent table, `docs/DATABASE_SCHEMA.md`) linking to the prior arrangement — extends the existing `BookingRescheduled` event's scope rather than introducing a new one.
 
@@ -1099,7 +1104,7 @@ Represents an authenticated user with a profile.
 Customer {
   customerId:     CustomerId
   tenantId:       TenantId
-  googleOAuthId:  String (unique from Google)
+  googleOAuthId:  String (Google `sub`; unique per tenant only)
   email:          Email
   phone:          Phone | null   -- nullable: collected later (UC-021 A3); the `phone` column in DATABASE_SCHEMA is NULLABLE
   name:           String
@@ -1227,9 +1232,9 @@ running a `{{key}}` regex directly over `subject`/`body` at send time and substi
 supplied `variables` map (unmatched keys resolve to an empty string).
 
 **Methods:**
-- `static create(props)` — validates `subject`/`body` are non-empty
+- `static create(props)` — validates `subject`/`body` are non-empty and the locale
 - `update(subject, body)` — replaces subject/body, re-validates non-empty
-- `render(variables)` — returns `{ subject, body }` with `{{key}}` placeholders interpolated
+- `render(variables)` — returns `{ subject, body }` with `{{key}}` placeholders interpolated (subject values are HTML-unescaped)
 
 #### **Aggregate: NotificationLog** (Root Entity)
 Audit trail of every notification send attempt **per tenant**. Not used for idempotency — that is handled by the shared `shared.inbox` table (TD24-S04).
@@ -1289,6 +1294,9 @@ Staff {
   updatedAt: DateTime
 }
 
+Key methods: invite, inviteFromProvisioning (name null, MANAGER), linkGoogleAccount, reinvite, resendInvitation,
+  updateProfile, deactivate, activate
+
 Constraint: UNIQUE(tenantId, googleOAuthId) — partial index, WHERE google_oauth_id IS NOT NULL
   (composite with tenantId, changed from a global constraint in M13-S13)
   This means: the same Google account CAN be staff at multiple tenants
@@ -1307,7 +1315,7 @@ Domain events represent significant business occurrences that other contexts may
 
 ### **Booking Context Events**
 
-Every event below also has an `audit-log` consumer (one thin `<Context>AuditLogHandler` per context, M23-S36) — omitted from the Consumers column for brevity. Payloads and the authoritative consumer list per event: `docs/DOMAIN_EVENTS.md` and `infra/terraform/pubsub-catalog.json`. The booking cron *commands* — `BookingReminderDue`, `BookingReminderDueToday`, `AdminDailyScheduleReminder` and `RecurringScheduleRenewalDue` (`booking/domain/commands/*.command.ts`) — are published through the outbox but are not audited domain events, so they are not rows below; see `docs/DOMAIN_EVENTS.md`.
+Every event below also has an `audit-log` consumer (one thin `<Context>AuditLogHandler` per context, M23-S36) — omitted from the Consumers column for brevity. Payloads and the authoritative consumer list per event: `docs/DOMAIN_EVENTS.md` and `infra/terraform/pubsub-catalog.json`. The booking cron *commands* — `BookingReminderDue`, `BookingReminderDueToday`, `AdminDailyScheduleReminder` and `RecurringScheduleRenewalDue` (`booking/domain/commands/*.command.ts`) — (and `TenantUnavailableNoticeDue`, raised on suspension, not by cron) are published through the outbox but are not audited domain events, so they are not rows below; see `docs/DOMAIN_EVENTS.md`.
 
 | Event | Trigger | Consumers |
 |-------|---------|-----------|
@@ -1334,13 +1342,13 @@ Every event below also has an `audit-log` consumer (one thin `<Context>AuditLogH
 | Event | Trigger | Consumers |
 |-------|---------|-----------|
 | `ServicePointsEarned` | `BookingCompleted` consumed → one `LoyaltyEntry` inserted per `BookingLine`, **one event per booking** (`eventVersion = 2`, lists every line) | Notification Context |
-| `PointsExpiringSoon` *(a Command published through the outbox, not a `DomainEvent`)* | Weekly cron (Mondays 06:00 UTC) finds entries whose `expires_at` falls within the next 7 days (the job's `DEFAULT_EXPIRY_WARNING_DAYS`; `loyalty.expiryWarningDays` and `loyalty.enableNotifications` are stored and validated, see `docs/TENANTS_SETTINGS_SCHEMA`, but the job does not read them today) — forward-looking warning | Notification Context |
+| `PointsExpiringSoon` *(a Command published through the outbox, not a `DomainEvent`)* | Weekly cron (Mondays 06:00 UTC) finds entries whose `expires_at` falls within the next 7 days (the job's `DEFAULT_EXPIRY_WARNING_DAYS`; `loyalty.expiryWarningDays` and `loyalty.enableNotifications` are stored and validated, see `docs/TENANTS_SETTINGS_SCHEMA.md`, but the job does not read them today) — forward-looking warning | Notification Context |
 
 ### **Staff Context Events**
 
 | Event | Trigger | Consumers |
 |-------|---------|-----------|
-| `StaffInvited` | New staff member invited (UC-028) or first MANAGER created during tenant provisioning (M04-S06) | Notification Context (invitation email) |
+| `StaffInvited` | New staff member invited (UC-028), re-invited, first-manager invitation re-sent (UC-127 A10), or first MANAGER created during tenant provisioning (M04-S06) | Notification Context (invitation email) |
 | `StaffActivated` | MANAGER reactivates a deactivated staff member (UC-031) | `audit-log` only |
 | `StaffDeactivated` | MANAGER deactivates a staff member (UC-029) | **Booking Context** (UC-048, cascades to the wrapping `STAFF`-type `Resource` — added M21 Cluster 1; first real consumer of this event) |
 
@@ -1352,7 +1360,7 @@ Every event below also has an `audit-log` consumer (one thin `<Context>AuditLogH
 | `LeadFormSubmissionReceived` | A visitor submits a hotsite lead form (M20) | `audit-log` only |
 
 ### **Billing Context Events**
-> **PARTLY BUILT** (Billing milestone): the `billing` schema exists (`docs/DATABASE_SCHEMA.md` § Schema: `billing`, M25-S03); the `Subscription` and `BillingAccount` aggregates and their repositories are built (M25-S08), and the `Charge` aggregate with `ChargeLine`, the `ProviderEvent` inbox record, `RecoveryChargeFactory` and their repositories are built (M26-S02); the provider webhook is built (M26-S04): `ProcessProviderWebhookUseCase` delegates to `ProviderWebhookProcessor` (a service, shared with the dev `simulate` route, M26-S13), which with the shared `ApplyChargeFactService` writes a provider-verified paid / refunded / charged-back fact, through the payment-driven `Subscription` transitions `markPeriodPaid`, `reactivateOnPayment` and `reversePayment`, and `Charge` is an `AggregateRoot` whose `markPaid` raises `ChargePaid`. **Built events (M25): `SubscriptionSuspended` and `SubscriptionReactivated`**, raised by `Subscription` (`suspendByOperator` and `unsuspendOperator`; the payment-driven `PAYMENT_REVERSED` suspension and the payment reactivation are built, M26-S04, the sweep's `NON_PAYMENT` and `CANCELED` suspensions are built, M26-S06: `suspendForNonPayment` and `suspendCanceled`, beside `markPastDue` and `activateAfterTrial`) and drained through the repository's outbox. `ChargePaid` is built too (M26-S04: raised by `Charge.markPaid`, drained into the outbox by the charge repository's `save()`, and `SubscriptionSuspended` with reason `PAYMENT_REVERSED` is raised by `reversePayment`). `SubscriptionPastDue` is built too (M26-S06: raised by `Subscription.markPastDue`, the status sweep's overdue rule), and so is `ChargeIssued` (M26-S05: raised by `Charge.markCreationReady` once the provider made the charge payable). The manager's billing identity edit is built too (M26-S16: `GetBillingIdentityUseCase`, `UpdateBillingIdentityUseCase` and `BillingAccount.updateIdentity`, saved under the account row lock B-I1). `BillingReminderDue` is built too, as a Command rather than an event (M26-S09: `BillingReminderDue` in `domain/commands`, published by `PublishSubscriptionRemindersUseCase`). Every other event below (`SubscriptionCancelled`, `PlanChanged`, `SubscriptionPriceChangeAnnounced`) is planned or only partly built (M26 and later): the event classes for the first three exist, but no aggregate or use case raises them yet (`PlanChanged` is raised by the plan-save use case, M26-S19b). The four purge events (`TenantPurgeWarning`, `TenantPurgeRequested`, `TenantPurgeContextCompleted`, `TenantPurgeRootRequested`) have their classes and audit-log lines (M27-S02). **Built emitters:** the coordinator emits `TenantPurgeRequested` (requested by the daily sweep and the operator delete) and `TenantPurgeRootRequested`; `Subscription.markPurgeWarned` raises `TenantPurgeWarning`; each participant emits `TenantPurgeContextCompleted`.
+> **Built** (Billing milestones M25–M27; not launched in production): the `billing` schema exists (`docs/DATABASE_SCHEMA.md` § Schema: `billing`, M25-S03); the `Subscription` and `BillingAccount` aggregates and their repositories are built (M25-S08), and the `Charge` aggregate with `ChargeLine`, the `ProviderEvent` inbox record, `RecoveryChargeFactory` and their repositories are built (M26-S02); the provider webhook is built (M26-S04): `ProcessProviderWebhookUseCase` delegates to `ProviderWebhookProcessor` (a service, shared with the dev `simulate` route, M26-S13), which with the shared `ApplyChargeFactService` writes a provider-verified paid / refunded / charged-back fact, through the payment-driven `Subscription` transitions `markPeriodPaid`, `reactivateOnPayment` and `reversePayment`, and `Charge` is an `AggregateRoot` whose `markPaid` raises `ChargePaid`. **Built events (M25): `SubscriptionSuspended` and `SubscriptionReactivated`**, raised by `Subscription` (`suspendByOperator` and `unsuspendOperator`; the payment-driven `PAYMENT_REVERSED` suspension and the payment reactivation are built, M26-S04, the sweep's `NON_PAYMENT` and `CANCELED` suspensions are built, M26-S06: `suspendForNonPayment` and `suspendCanceled`, beside `markPastDue` and `activateAfterTrial`) and drained through the repository's outbox. `ChargePaid` is built too (M26-S04: raised by `Charge.markPaid`, drained into the outbox by the charge repository's `save()`, and `SubscriptionSuspended` with reason `PAYMENT_REVERSED` is raised by `reversePayment`). `SubscriptionPastDue` is built too (M26-S06: raised by `Subscription.markPastDue`, the status sweep's overdue rule), and so is `ChargeIssued` (M26-S05: raised by `Charge.markCreationReady` once the provider made the charge payable). The manager's billing identity edit is built too (M26-S16: `GetBillingIdentityUseCase`, `UpdateBillingIdentityUseCase` and `BillingAccount.updateIdentity`, saved under the account row lock B-I1). `BillingReminderDue` is built too, as a Command rather than an event (M26-S09: `BillingReminderDue` in `domain/commands`, published by `PublishSubscriptionRemindersUseCase`). `SubscriptionCancelled`, `PlanChanged` and `SubscriptionPriceChangeAnnounced` are built and raised by `Subscription` (`PlanChanged` through `recordPlanChanged`, from the plan-save use case). The four purge events (`TenantPurgeWarning`, `TenantPurgeRequested`, `TenantPurgeContextCompleted`, `TenantPurgeRootRequested`) have their classes and audit-log lines (M27-S02). **Built emitters:** the coordinator emits `TenantPurgeRequested` (requested by the daily sweep and the operator delete) and `TenantPurgeRootRequested`; `Subscription.markPurgeWarned` raises `TenantPurgeWarning`; each participant emits `TenantPurgeContextCompleted`.
 
 
 Payloads and consumers: `docs/DOMAIN_EVENTS.md` § Billing Context Events. Every event also has an `audit-log` consumer (`BillingAuditLogHandler`).
@@ -1361,11 +1369,11 @@ Payloads and consumers: `docs/DOMAIN_EVENTS.md` § Billing Context Events. Every
 |-------|---------|-----------|
 | `ChargeIssued` | A charge exists at the provider with a payment link (issue job, recovery, re-issue) | Notification Context (invoice email) |
 | `ChargePaid` | The provider's first paid signal for a charge | Notification Context (receipt) |
-| `SubscriptionPastDue` / `SubscriptionSuspended` / `SubscriptionReactivated` | Status ladder transitions (UC-115, UC-134); an immediate cancel raises `SubscriptionSuspended` (reason `CANCELED`) beside `SubscriptionCancelled`. Payloads: `Suspended` carries `reason`, `suspendedAt`, `purgeAt`; `Reactivated` carries `reactivatedAt` and `suspendedAt` (`docs/DOMAIN_EVENTS.md`) | Notification Context; for `Suspended` only, also the reason-neutral customer notice (reasons `OPERATOR` / `NON_PAYMENT` / `PAYMENT_REVERSED`, built in M25-S28): Booking raises one `TenantUnavailableNoticeDue` command per affected customer and Notification sends one email each; hotsite revalidation (Platform; built in M25-S25). The access cache is not a consumer: the state-changing use case invalidates it after commit |
+| `SubscriptionPastDue` / `SubscriptionSuspended` / `SubscriptionReactivated` | Status ladder transitions (UC-115, UC-134); an immediate cancel raises `SubscriptionSuspended` (reason `CANCELED`) beside `SubscriptionCancelled`. Payloads: `Suspended` carries `reason`, `suspendedAt`, `purgeAt`; `Reactivated` carries `reactivatedAt` and `suspendedAt` (`docs/DOMAIN_EVENTS.md`) | Notification Context; for `Suspended` only, also the reason-neutral customer notice (reasons `OPERATOR` / `NON_PAYMENT` / `PAYMENT_REVERSED`, built in M25-S28): Booking raises one `TenantUnavailableNoticeDue` command per affected customer and Notification sends one email each; hotsite revalidation (Platform; built in M25-S25; for `Reactivated` too). The access cache is not a consumer: the state-changing use case invalidates it after commit |
 | `SubscriptionCancelled` / `PlanChanged` | The manager cancels or changes the plan (UC-133, UC-136) | Notification Context (billing email); for `PlanChanged` also hotsite revalidation (Platform, `PlanChangedHotsiteRevalidationHandler`: a saved BOOKING cap changes the booking window the manifest carries) |
 | `BillingReminderDue` *(a Command in `domain/commands/`, like `BookingReminderDue`; not an audited domain event)* | Daily dunning cadence (UC-139) | Notification Context |
 | `SubscriptionPriceChangeAnnounced` | The operator schedules a list-price change (UC-112), one per affected tenant | Notification Context |
-| `TenantPurgeWarning` / `TenantPurgeRequested` / `TenantPurgeContextCompleted` / `TenantPurgeRootRequested` *(M27)* | Clean-up of a long-suspended, discarded or operator-deleted tenant (UC-132, UC-141, UC-147) | Notification Context (warning); every context except Platform as a purge participant on `Requested`; Platform on `RootRequested` (its own data, then the root and the slug); Billing's purge coordinator |
+| `TenantPurgeWarning` / `TenantPurgeRequested` / `TenantPurgeContextCompleted` / `TenantPurgeRootRequested` *(M27)* | Clean-up of a long-suspended, discarded or operator-deleted tenant (UC-132, UC-141, UC-147) | Notification Context (warning); the eight non-root participants on `Requested` (Booking, Customer, Staff, Loyalty, Notification, Billing, STORAGE in Platform, PROVIDER in Billing); Platform's root step on `RootRequested` (its own data, then the root and the slug); Billing's purge coordinator |
 
 ### **Notification Context Events**
 
@@ -1384,7 +1392,7 @@ Address {
   street:       String          -- logradouro (e.g. "Rua das Flores")
   number:       String          -- número (e.g. "123")
   complement:   String | null   -- complemento (e.g. "Apto 4B", "Bloco C") — optional
-  neighborhood: String          -- bairro (e.g. "Centro")
+  neighborhood: String | null   -- bairro (e.g. "Centro"); required only where the country spec says so
   city:         String          -- cidade (e.g. "Belo Horizonte")
   state:        String          -- state/UF (e.g. "MG" for Brazil)
   zipCode:      String          -- postal code (e.g. CEP "30130010" for Brazil, 8 digits no hyphen)
@@ -1394,7 +1402,7 @@ Address {
 - Validation is driven by the country's `AddressSpec` (`address.ts`): required fields, an optional postal-code regex, an optional state pattern and an optional required neighborhood. For Brazil: `zipCode` matches `/^\d{8}$/` and `state` is a valid UF.
 
 ### **Email**
-- Validates RFC 5322 format
+- Basic shape check (`local@domain.tld`); lower-cased and trimmed
 - Immutable
 - Comparable by value
 
@@ -1408,7 +1416,7 @@ Lives in `src/shared/value-objects/money.ts`.
 - Amount (Decimal — never float)
 - Currency (any ISO-4217 3-letter code, upper-cased; `'BRL'` is the default — localization is no longer Brazil-only, see `docs/TENANTS_SETTINGS_SCHEMA.md`)
 - Display format: locale-driven (e.g. `R$ 1.234,56` for BRL in pt-BR)
-- Supports operations: add, subtract, multiply
+- Supports operations: add, subtract (same currency), isGreaterThan, isZero, format
 - Immutable
 
 ### **TimeSlot**
@@ -1530,7 +1538,7 @@ Staff  → Notification: StaffInvited → invitation email
 - `LeadFormSubmission` (root) — one per visitor submission to a tenant's lead form (UC-039/UC-040)
 
 **Notes:**
-- There is no super-admin UI in MVP. A new tenant is provisioned by a developer via a CLI command or a seed script.
+- There is no super-admin UI in MVP. A tenant is provisioned by an operator script or by self-signup (UC-127).
 - All Platform use cases (except super-admin provisioning) are performed by a staff member with `MANAGER` role within their own tenant scope.
 
 **Published Events:**
@@ -1553,7 +1561,8 @@ Tenant {
 
 **Key methods:**
 - `updateName(name)` → normalizes and replaces the display name (rejects an empty name).
-- `updateSettings(settings)` → validates and replaces the settings blob; refuses a changed `businessHours.timezone` (`TenantTimezoneImmutableError`, `PLATFORM_TENANT_TIMEZONE_IMMUTABLE`: the timezone is set at provisioning and only an operator corrects it, TD61); publishes no event (settings are read fresh per request).
+- `static create(...)` → publishes `TenantProvisioned`.
+- `updateSettings(settings)` → replaces the settings blob (already validated by `TenantSettings.create`); refuses a changed `businessHours.timezone` (`TenantTimezoneImmutableError`, `PLATFORM_TENANT_TIMEZONE_IMMUTABLE`: the timezone is set at provisioning and only an operator corrects it, TD61); publishes no event (settings are read fresh per request).
 A tenant has no active/inactive flag (removed in M27-S03e with `platform.tenants.is_active`): the one state that ends its access is a Billing suspension (UC-111, UC-115, UC-133), and a purge (UC-147) ends the tenant itself.
 
 ---
@@ -1588,8 +1597,8 @@ HotsiteConfig {
 - the closed *shape* of each module's `data` and of `presentation` is the request schema's (`@ikaro/validation`; the strict `NAVIGATION`, `CONTENT_BLOCK`, `presentation` and detail-page shapes are defined once in `@ikaro/types` `hotsite-schemas.ts`), not the aggregate's.
 
 **Key methods:**
-- `updateContent(branding, layout, seo)` → replaces branding, layout, and seo; stays in draft until published.
-- `publish()` → sets `isPublished = true`; hotsite becomes publicly visible.
+- `updateContent(branding, layout, seo, ctx)` → replaces branding, layout, and seo; stays in draft until published.
+- `publish()` → requires at least one enabled module; sets `isPublished = true`; hotsite becomes publicly visible.
 - `unpublish()` → reverts to draft.
 
 ---
@@ -1616,6 +1625,7 @@ ChatbotSession {
 - `recordMessage()` — increments `messageCount`, updates `lastMessageAt`.
 - `markCapped()` — transitions to `CAPPED` (a per-conversation limit was reached — `maxMessagesPerConversation`/`maxMessageLengthChars`).
 - `close()` — transitions to `CLOSED`.
+- `recordMessages(count)` / `releaseMessages(count)` — adjust the session's message count.
 
 ---
 
@@ -1698,6 +1708,7 @@ LeadFormQuestion {
 
 **Key methods:**
 - `static create(tenantId)` → default `audienceMode: 'GUEST_AND_CUSTOMER'`, empty `questions`.
+- `updateQuestions` also rejects duplicate question ids.
 - `updateQuestions(questions)` → validates the whole array (≤20 entries, each non-empty label, choice-type questions have 2-10 options) and replaces it atomically. Publishes no event (config change, matches how other module config edits behave).
 - `updateAudienceMode(mode)` → replaces `audienceMode`.
 
@@ -1747,7 +1758,7 @@ LeadFormAnswer {
 ---
 
 ### **Context 7: Billing Context**
-> **PARTLY BUILT** (Billing milestone): the `billing` schema exists (`docs/DATABASE_SCHEMA.md` § Schema: `billing`, M25-S03); the `Subscription` and `BillingAccount` aggregates and their repositories are built (M25-S08: `contexts/billing/domain/subscription.aggregate.ts`, `billing-account.aggregate.ts`, `plan-selection.ts`, with the rule files `trial-eligibility.ts`, `subscription-trial-window.ts` and `merchant-profile-key.ts` beside them; the state-changing methods M25 needs, with the payment-driven transitions added by M26). `Subscription` raises `SubscriptionSuspended` / `SubscriptionReactivated`, and the M25 use cases exist: the trial subscription on `TenantProvisioned`, the access read (`TenantAccessPort`), the operator suspend / unsuspend / grace / exempt / list, the signup registration reservation, release and eligibility read, the price-list reads and the non-production clock. M26 has built the `Charge` aggregate (with `ChargeLine`, the `ProviderEvent` inbox record and `RecoveryChargeFactory`), the payment-provider port, its registry, the config guard and the fake provider, the Asaas event normalizer and the provider webhook, the six cron triggers (`infrastructure/events/*-trigger.handler.ts`, one job or use case each under `application/`) and the manager's read and payment use cases (`GetBillingSummaryUseCase`, `ListBillingChargesUseCase`, `PreviewPlanSelectionUseCase`, `GetOrRegenerateChargePaymentLinkUseCase`, `RecordPaymentReturnUseCase`, and the billing identity read and save with `BillingAccount.updateIdentity`, M26-S16). Built with M26-S37: the real Asaas adapter (`AsaasBillingProvider`; the registry serves it for the sandbox and live Asaas keys while `ASAAS_API_KEY` is set, and the fake still serves `BRL_FAKE`). Still unbuilt: the plan save and confirm use cases (M26-S19b), cancel and reactivate, the signup-confirmation resend, and the tenant purge (slice G); their rules are design only until their stories land.
+> **PARTLY BUILT** (Billing milestone): the `billing` schema exists (`docs/DATABASE_SCHEMA.md` § Schema: `billing`, M25-S03); the `Subscription` and `BillingAccount` aggregates and their repositories are built (M25-S08: `contexts/billing/domain/subscription.aggregate.ts`, `billing-account.aggregate.ts`, `plan-selection.ts`, with the rule files `trial-eligibility.ts`, `subscription-trial-window.ts` and `merchant-profile-key.ts` beside them; the state-changing methods M25 needs, with the payment-driven transitions added by M26). `Subscription` raises `SubscriptionSuspended` / `SubscriptionReactivated`, and the M25 use cases exist: the trial subscription on `TenantProvisioned`, the access read (`TenantAccessPort`), the operator suspend / unsuspend / grace / exempt / list, the signup registration reservation, release and eligibility read, the price-list reads and the non-production clock. M26 has built the `Charge` aggregate (with `ChargeLine`, the `ProviderEvent` inbox record and `RecoveryChargeFactory`), the payment-provider port, its registry, the config guard and the fake provider, the Asaas event normalizer and the provider webhook, the six cron triggers (`infrastructure/events/*-trigger.handler.ts`, one job or use case each under `application/`) and the manager's read and payment use cases (`GetBillingSummaryUseCase`, `ListBillingChargesUseCase`, `PreviewPlanSelectionUseCase`, `GetOrRegenerateChargePaymentLinkUseCase`, `RecordPaymentReturnUseCase`, and the billing identity read and save with `BillingAccount.updateIdentity`, M26-S16). Built with M26-S37: the real Asaas adapter (`AsaasBillingProvider`; the registry serves it for the sandbox and live Asaas keys while `ASAAS_API_KEY` is set, and the fake still serves `BRL_FAKE`). Plan save and confirm (M26-S19b), cancel and reactivate (M26-S20), the signup-confirmation resend and the tenant purge (slice G, M27) are built. Still unbuilt: the Stripe adapter (M28) and slices E, F and H.
 
 **Slice-to-milestone mapping:** the deferred slices are the follow-up milestones M27 = slice G (tenant purge), M28 = the Stripe/US adapter, taxless (`plan/M28-STRIPE-US.md`; slice E's tax columns and `charge_tax_lines` are deferred beyond M28 because Stripe Tax is unavailable to Ikaro's Brazilian account, `docs/STRIPE_PROVIDER.md` § 1), M29 = slice F (automatic collection, incl. F2 recurring card) and M30 = slice H (annual billing); M25 and M26 deliver the first (BR-only) release.
 
@@ -1768,7 +1779,7 @@ LeadFormAnswer {
 - `Charge` (root) — one bill for one period, with `ChargeLine` snapshot children
 - `FeaturePrice` (root, platform-wide, no `tenant_id`) — catalog identity with dated `FeaturePriceVersion` amounts
 
-Supporting persistence records (thin, not rich aggregates — same treatment as `NotificationLog`): `provider_events` (webhook idempotency inbox), `signup_registrations` (the provisioning registration), `tenant_purge_jobs` / `tenant_purge_steps` (the erasure coordinator), `provider_health` (platform-wide), `operator_audit`.
+Supporting persistence records (thin, not rich aggregates — same treatment as `NotificationLog`): `provider_events` (webhook idempotency inbox), `signup_registrations` (the provisioning registration), `provider_health` (platform-wide), `operator_audit`.
 
 **Published Events:** see `### Billing Context Events` above. **Consumed Events:** `TenantProvisioned`, `TenantPurgeRequested` (BILLING and PROVIDER), `TenantPurgeContextCompleted`. A permanent participant error marks the job `FAILED` through a port Billing implements (M27-S15); a stalled job is detected when read and retried by hand.
 
@@ -1795,7 +1806,8 @@ Subscription {
   cancelAt:          DateTime | null   -- end of the last paid period when the manager cancelled
   planConfirmedAt:   DateTime | null   -- the manager confirmed the first paid selection
   suspendedAt:       DateTime | null   -- starts the clean-up clock
-  purgeAt:           DateTime | null   -- computed, not stored independently: suspendedAt + 90 days (hasEverPaid = false) or + 180 days (true), or suspendedAt + 24 h when the reason is `SELF_DISCARD` (UC-141, M27-S16b, built); nominal date carried by SubscriptionSuspended. M27 summary applies the UC-132 seven-day floor after the warning mark
+  nominalPurgeAt:    DateTime | null   -- computed, not stored: suspendedAt + 90 days (hasEverPaid = false) or + 180 days (true), or suspendedAt + 24 h when the reason is `SELF_DISCARD` (UC-141, M27-S16b); carried by SubscriptionSuspended
+  purgeAt:           DateTime | null   -- computed, not stored: nominalPurgeAt until the warning is marked, then the later of it and the mark + 7 days (UC-132); a discard keeps the nominal date
   suspendsAt:        DateTime | null   -- computed (M26-S14): PAST_DUE only, the end of the grace period (graceUntil, else pastDueSince + 14 days)
   planConfirmationRequired: Boolean    -- computed (M26-S14): not exempt, TRIALING and planConfirmedAt is null
   planConfirmationFallbackDate: Date | null -- computed (M26-S14): the trial's first due date minus PLAN_CONFIRM_FALLBACK_DAYS (3) while a confirmation is required; anchored to the trial end, not to nextDueDate, which moves once the first invoice is issued
@@ -1807,6 +1819,9 @@ Subscription {
   alignToPaidCharge(windowStart, windowEnd, lines): Boolean -- (M26-S19a) a cancelled charge was paid anyway (UC-114 step 4): the paid window keeps the charge's plan, the plan going forward applies from windowEnd; does nothing when the plan already holds the lines at windowStart, or for an exempt or suspended subscription
   confirmPlan(now): void -- (M26-S19a) sets planConfirmedAt on a TRIALING subscription, once (UC-136 A13)
   requestPurge(now): void -- (M27-S01) sets purgeRequestedAt, once: a second call keeps the first instant. State only: it checks no status (an exempt, TRIALING or SUSPENDED subscription all take it), raises no event and changes no other field; the coordinator (UC-132) decides eligibility and inserts the job in the same transaction under B-R1
+  assertPurgeAdmissible(reason, now, isPlatformOwner): void -- throws unless a purge may be requested for that reason
+  isPurgeWarningDue(now) / markPurgeWarned(now, correlationId, recipientEmail): the seven-day clean-up warning; markPurgeWarned raises TenantPurgeWarning (M27-S22)
+  discard(now, correlationId): boolean -- suspends with SELF_DISCARD (UC-141); canDiscard is the same predicate and is false once discarded
   recordPlanChanged(record): void -- (M26-S19b) the only way to raise PlanChanged (`addDomainEvent` is protected, so the use case cannot): takes the delta `applySelectionFrom` returned, `effectiveFrom` (null for a selection saved while suspended for payment), the priced total, the billing-email recipient and the correlation id; the event drains with the subscription's own `save()` in the same transaction (UC-136)
   purgeWarning7SentAt: DateTime | null   -- the instant the seven-day clean-up warning was handed to Notification (column purge_warning_7_sent_at); one warning per suspension; cleared on reactivation; purging needs it set and at least seven days old (M27-S22; the 30-day column is dropped there)
   purgeRequestedAt:  DateTime | null   -- (M27, column purge_requested_at) set once, under B-R1, in the same transaction that inserts the TenantPurgeJob; never cleared. While set the tenant is denied by the access decision (an exempt one too), the subscription is excluded from ordinary Billing work, included in both denial lists and has no bookable window, and reactivation, unsuspend and payment-link are refused (`BILLING_PURGE_IN_PROGRESS`). It survives the purge: Billing keeps the subscription for tax reasons
@@ -1837,7 +1852,7 @@ Items hold only the *selected plan*. There are **no trial rows** (trial access c
 | `TRIALING` | Everything, every feature, chatbot `BASIC`; 14 days ending at the tenant-local midnight closing day 14; no card. The Plano tab records the first paid selection but never reduces trial entitlements. **The first paid selection must be confirmed by the manager**; unconfirmed `PLAN_CONFIRM_FALLBACK_DAYS` (3) before the end, the default selection (all trial features) is invoiced with a plain-language email |
 | `ACTIVE` | The items active now |
 | `PAST_DUE` | **Full access** with a banner for managers; provider retries and Ikaro's dunning reminders; `graceUntil` can extend the 14 days |
-| `SUSPENDED` | Nothing entitled. Reasons: `NON_PAYMENT`, `CANCELED`, `PAYMENT_REVERSED` (a full refund / completed chargeback reversal that leaves the current period unpaid), `OPERATOR` (abuse/takedown; payment does not lift it, only the audited `unsuspend`). **No new charges are issued while suspended.** A manager can still log in, but only to the billing page; staff see a suspended notice; customers see an "Empresa inativa" badge with history readable and cancellation of a future booking allowed; the hotsite is effectively unpublished |
+| `SUSPENDED` | Nothing entitled. Reasons: `NON_PAYMENT`, `CANCELED`, `PAYMENT_REVERSED` (a full refund / completed chargeback reversal that leaves the current period unpaid), `OPERATOR` (abuse/takedown; payment does not lift it, only the audited `unsuspend`), `SELF_DISCARD` (the manager discarded a never-paid tenant, UC-141). **No new charges are issued while suspended.** A manager can still log in, but only to the billing page; staff see a suspended notice; customers see an "Empresa inativa" badge with history readable and cancellation of a future booking allowed; the hotsite is effectively unpublished |
 
 **State transitions:**
 
@@ -1867,10 +1882,10 @@ Items hold only the *selected plan*. There are **no trial rows** (trial access c
 **Invariants:**
 - Items of one feature never overlap in time (DB GIST exclusion); feature dependencies are enforced in the aggregate: adding a feature whose dependency is not active, or removing one another active feature depends on, is rejected; the proposed final selection is validated as one dependency graph; a plan always keeps at least one feature.
 - Removing `BOOKING` is rejected while any `PENDING`/`INFO_REQUESTED`/`APPROVED` booking or recurring schedule (`PENDING_APPROVAL` or `ACTIVE`) extends on or after the removal's effective date (`BILLING_FEATURE_IN_USE`); once a removal is saved, the bookable window is capped at that date (a `bookableUntil` input honoured by every window consumer). The guard's answer is `{ effectiveFrom, bookings, recurringSchedules, blockers }`, with at most 10 blockers of `{ category: 'BOOKING' | 'RECURRING_SCHEDULE', id, date }` (ids and dates only, bookings first, then by date, then id); it is also the `params` of `BILLING_FEATURE_IN_USE`, which the plan save (M26-S19b) throws.
-- All plan changes (additions, removals, tier changes) become effective at the **next paid service-period start**; they never change current-period entitlements and need no proration. `PAST_DUE` and operator-suspended (`OPERATOR`) plans are read-only. **The one exception to "next paid service-period start"** is a subscription `SUSPENDED` for `NON_PAYMENT`, `PAYMENT_REVERSED` or `CANCELED`: nothing is entitled while suspended, so a selection saved then replaces the plan outright and is what the reactivation grants from the payment moment (UC-136 A14). (The one proration, slice H: an annual subscriber adding a feature mid-year pays a co-terminus `ADDON` charge.)
+- All plan changes (additions, removals, tier changes) become effective at the **next paid service-period start**; they never change current-period entitlements and need no proration. `PAST_DUE` and operator-suspended (`OPERATOR`) plans are read-only. **The one exception to "next paid service-period start"** is a subscription `SUSPENDED` for `NON_PAYMENT`, `PAYMENT_REVERSED`, `CANCELED` or `SELF_DISCARD`: nothing is entitled while suspended, so a selection saved then replaces the plan outright and is what the reactivation grants from the payment moment (UC-136 A14). (The one proration, slice H: an annual subscriber adding a feature mid-year pays a co-terminus `ADDON` charge.)
 - `exempt` is reversible, except for the tenant whose slug is `PLATFORM_OWNER_TENANT_SLUG`; an exempt subscription is never charged, suspended (including by the operator: `suspend` is rejected: the aggregate throws `ExemptProtectedError`, which `billing-error.mapper.ts` maps to `403` `BILLING_EXEMPT_PROTECTED`), automatically purged or emailed about billing. UC-147 permits explicit operator deletion of an exempt tenant other than the owner. Setting it removes the default paid items that have not started yet, end-dates (`endsAt = now`) the ones already running, and inserts open-ended items from `now` (touching windows are allowed; the aggregate checks that no two windows of one feature overlap, and the database exclusion constraint is the backstop). The aggregate receives an `isPlatformOwner` flag on `clearExempt`, resolved by the caller from `PLATFORM_OWNER_TENANT_SLUG`; it never reads config. Clearing it starts a fresh 14-day first-selection window (`TRIALING`) and replaces the open-ended items with default paid items.
 - `has_ever_paid` selects the nominal clean-up delay: **90 days** suspended if the subscription never paid, **180 days** if it paid at least once, regardless of the suspension reason except `SELF_DISCARD` (a discard, UC-141: 24 hours, no warning), with one warning seven days before (`purge_warning_7_sent_at`, cleared on reactivation). M27 requires at least seven full days between that mark and the purge.
-- Cancel: an `ACTIVE` subscription cancels at the end of its last paid period (`cancelAt`), or immediately when that period has already ended; `PAST_DUE` cancels immediately (`SUSPENDED/CANCELED`); `TRIALING` cancels at the end of its first paid period when the first invoice is already paid (`cancelAt` = end of the last paid period: the later of `current_period_end` and the latest `period_end` of a `PAID` `PERIOD` charge, because a paid `RECOVERY` month lives only on `current_period_end`; built M26-S20 as `Subscription.scheduleCancel` / `cancelNow`), else immediately. Nothing is refunded. A payment beyond `cancelAt` (the invoice the cancel closed, paid anyway) moves `cancelAt` to the end of what was paid (`markPeriodPaid`). Undoing a scheduled cancel (`clearCancel`) moves `next_due_date` back to `cancelledPeriodStart` so the issue step invoices the period again, never forward, and only when no live (non-cancelled) `PERIOD` charge already holds that period (`docs/BUSINESS_LOGIC_REFERENCE.md` § Billing — Cancel and reactivate); `reactivationPath(now)` is `CLEAR_CANCEL` for a scheduled cancel whose `cancelAt` is still ahead and `RECOVERY` for a payment suspension, and refuses an `OPERATOR` suspension and a scheduled cancel whose `cancelAt` has passed (`CANCELLATION_DUE`, until the sweep suspends it).
+- Cancel: an `ACTIVE` subscription cancels at the end of its last paid period (`cancelAt`), or immediately when that period has already ended; `PAST_DUE` cancels immediately (`SUSPENDED/CANCELED`); `TRIALING` cancels at the end of its first paid period when the first invoice is already paid (`cancelAt` = end of the last paid period: the later of `current_period_end` and the latest `period_end` of a `PAID` `PERIOD` charge, because a paid `RECOVERY` month lives only on `current_period_end`; built M26-S20 as `Subscription.scheduleCancel` / `cancelNow`), else immediately. Nothing is refunded. A payment beyond `cancelAt` (the invoice the cancel closed, paid anyway) moves `cancelAt` to the end of what was paid (`markPeriodPaid`). Undoing a scheduled cancel (`clearCancel`) moves `next_due_date` back to `cancelledPeriodStart` so the issue step invoices the period again, never forward, and only when no live (non-cancelled) `PERIOD` charge already holds that period (`docs/BUSINESS_LOGIC_REFERENCE.md` § Billing — Cancel and reactivate); `reactivationPath(now)` is `CLEAR_CANCEL` for a scheduled cancel whose `cancelAt` is still ahead and `RECOVERY` for any suspension except `OPERATOR` (`NON_PAYMENT`, `PAYMENT_REVERSED`, `CANCELED`, `SELF_DISCARD`), and refuses an `OPERATOR` suspension and a scheduled cancel whose `cancelAt` has passed (`CANCELLATION_DUE`, until the sweep suspends it).
 - **Reactivation never edits or re-dates the old open charge:** when the sweep suspends for `NON_PAYMENT` (or the webhook for `PAYMENT_REVERSED`) it cancels the stale open charge (locally and at the provider) and issues one **recovery charge** (one month, amount fixed at issue from the versions in force on the issue date, lines = the selected plan: the current items, or the selection the manager saved while suspended, UC-136 A14, which cancels and re-issues an open recovery charge at the new amount). If the provider refuses to cancel because that charge was just paid, the stale charge is the payment and the recovery charge is cancelled. When the recovery charge is paid the subscription becomes `ACTIVE`, `currentPeriodStart` = the payment moment, `anchorDay` = the payment's tenant-local day clamped to 28; the recovery charge keeps its own period NULL.
 
 **Boundary note:** paying a `Charge` may move the `Subscription` back to `ACTIVE` — two aggregates in one use case, in one transaction, with a row lock on the subscription (`findByTenantIdForUpdate`, `docs/LOCK_CATALOG.md`). Status is recomputable (the reconcile job re-derives it), so the invariant does not depend on the transaction alone.
@@ -1969,6 +1984,10 @@ The one synchronous contract the rest of the system uses to ask "is this tenant 
 
 ---
 
+#### **Aggregate: TenantPurgeJob** (Root Entity)
+
+The durable record of one tenant erasure (`contexts/billing/domain/tenant-purge-job.aggregate.ts`): `id`, `tenantId`, `reason` (`SUSPENSION_AGE` / `SELF_SERVICE_DISCARD` / `OPERATOR_REQUEST`), `status` (`REQUESTED → IN_PROGRESS → COMPLETED`, and `REQUESTED | IN_PROGRESS → FAILED → IN_PROGRESS`), `requestedAt`, `completedAt`, `lastError`, `updatedAt`, `steps` (`TenantPurgeStep { participant, completedAt, counts, metadata }`). Methods: `create`, `recordStep`, `markFailed`, `retry`, `isStalled`. It raises no events (the coordinator publishes them through the outbox); concurrency is the row lock B-J1, never an optimistic version. Rules: the `TenantPurgeJob` entry below.
+
 #### **Persistence records and operator touchpoints**
 - **`ProviderEvent`** `(provider, event_id)` — the webhook idempotency inbox; tenant resolved before insert from the provider customer id or, when that customer is not stored yet, from the payment's `externalReference` (our charge id); a payment whose tenant resolves neither way is acknowledged and logged, not stored.
 - **`SignupRegistration`** — the provisioning registration created *before* the tenant exists; holds the billing intent of the tenant to be (the operator-only `exempt` flag, the tax identity, and for self-signup the Google `sub` and the accepted terms) so none of it travels in `TenantProvisioned`; both provisioning paths, operator (`source = OPERATOR`) and self-signup, reserve one. Statuses `RESERVED` → `COMPLETED`; a `RESERVED` reservation older than one hour is deleted by the self-heal job's release step (`ReleaseStaleSignupRegistrationsUseCase`, M26-S08), the backstop for the immediate release: the BFF and `scripts/provision-tenant.sh` delete the row at once (`ReleaseSignupRegistrationUseCase`, `POST /internal/billing/registrations/{id}/release`) after a definitive HTTP 4xx refusal of provisioning, never after a timeout, a network error or a 5xx, because the tenant may have committed and `COMPLETED` is set later by the `TenantProvisioned` handler. For a self-signup, Billing's reservation checks the country (`SIGNUP_SUPPORTED_COUNTRIES`), the Terms version (`CURRENT_TERMS_VERSION`) and the tax id before it takes lock B-A1. Trial rule: a Google account's **first** self-signup tenant gets a free trial; a further one only while every earlier self-signup tenant of that `sub` has `has_ever_paid = true`. An in-flight `RESERVED` row counts as an unpaid earlier tenant (it is what makes exactly one of two concurrent signups win). Billing's reservation answers an ineligible `SELF_SIGNUP` with `trialAvailable: false` and inserts no row; the signup flow surfaces that as `SIGNUP_TRIAL_NOT_AVAILABLE`.
@@ -1978,6 +1997,6 @@ The one synchronous contract the rest of the system uses to ask "is this tenant 
 
 ---
 
-## Anti-Corruption Layer (Future)
+## Anti-Corruption Layer
 
-When integrating external services (e.g., SMS service), create an anti-corruption layer to translate external models to our domain models. The payment providers are the application of the same pattern: the port, the provider registry and the non-production `FakeBillingProvider` are built (M25-S14), and the Asaas and Stripe adapters are planned (M26, M28). Billing's `BillingProviderPort` is defined in Ikaro's terms (start payment, give a payment link, cancel, enable auto-billing; normalized inbound events) and each adapter (`AsaasBillingProvider`, `StripeBillingProvider`, the non-production `FakeBillingProvider`) translates one provider's model into it, so no provider type leaks beyond the adapter (`docs/DOMAIN_MODEL.md` § Context 7: Billing Context). Nothing else is needed for MVP.
+When integrating external services (e.g., SMS service), create an anti-corruption layer to translate external models to our domain models. The payment providers are the application of the same pattern: the port, the provider registry and the non-production `FakeBillingProvider` are built (M25-S14), the Asaas adapter is built (M26-S37) and the Stripe adapter is planned (M28; its event normalizer and fake webhook emitter already exist). Billing's `BillingProviderPort` is defined in Ikaro's terms (start payment, give a payment link, cancel, enable auto-billing; normalized inbound events) and each adapter (`AsaasBillingProvider`, `StripeBillingProvider`, the non-production `FakeBillingProvider`) translates one provider's model into it, so no provider type leaks beyond the adapter (`docs/DOMAIN_MODEL.md` § Context 7: Billing Context). Nothing else is needed for MVP.
