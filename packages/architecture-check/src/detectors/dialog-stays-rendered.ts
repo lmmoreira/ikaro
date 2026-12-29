@@ -27,8 +27,8 @@ const FIX =
  *    `open` is a bare `open`, `true` or built from an identifier the condition reads
  *    (`{target && <RemoveDialog open />}`). A condition on other state, such as a capability gate, is
  *    a different shape and not flagged;
- * 2. a dialog element's `key` is built from the value that opens it, or is `open` itself (a new,
- *    closed instance replaces the leaving one);
+ * 2. a dialog element's `key` reads every value its `open` reads, or is `open` itself (the key changes
+ *    when the dialog closes, so a new, closed instance replaces the leaving one);
  * 3. a component that renders a dialog returns `null` when `!open`.
  *
  * What it cannot see, and a spec with the real dialog and a held exit covers instead
@@ -208,10 +208,10 @@ function keyProblem(element: JsxOpeningLikeElement): string | undefined {
   if (!key || !Node.isJsxAttribute(key)) return undefined;
   const keyPaths = accessPaths(key.getInitializer());
   const open = openValue(element);
-  // The key changes with the value that closes the dialog when both are built from the same values.
-  const sameValues =
-    !open.alwaysOn && dependsOnlyOn(keyPaths, open.paths) && dependsOnlyOn(open.paths, keyPaths);
-  return sameValues || mentionsOpen(keyPaths)
+  // When the key reads every value `open` reads, it changes whenever `open` does, so closing swaps in
+  // a new instance. Extra inputs in the key (`${item.id}-${sheetOpen}`) do not change that.
+  const keyReadsOpen = !open.alwaysOn && dependsOnlyOn(open.paths, keyPaths);
+  return keyReadsOpen || mentionsOpen(keyPaths)
     ? `The \`key\` of <${element.getTagNameNode().getText()}> is built from the value that opens it, so closing swaps in a new instance and cuts the exit; key it with the count of openings (\`useOpenGeneration\`) instead.`
     : undefined;
 }

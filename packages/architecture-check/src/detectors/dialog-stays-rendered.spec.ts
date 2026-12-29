@@ -65,6 +65,25 @@ describe('checkDialogStaysRendered', () => {
     expect(result.findings).toHaveLength(2);
   });
 
+  it('flags a key that reads open together with stable data', () => {
+    const result = scan(`
+      export function Demo({ item, sheetOpen }: { item: { id: string }; sheetOpen: boolean }) {
+        return <ReasonSheet key={\`\${item.id}-\${sheetOpen}\`} open={sheetOpen} />;
+      }
+    `);
+    expect(result.findings).toHaveLength(1);
+  });
+
+  it('does not flag a gate whose open also reads an input the gate does not (closing may leave the gate true)', () => {
+    const result = scan(`
+      export function Demo({ target, enabled }: Props) {
+        return <>{target && <RemoveDialog open={!!target && enabled} />}</>;
+      }
+    `);
+    expectScannedTargets(result, 1);
+    expect(result.findings).toEqual([]);
+  });
+
   it('does not flag a key built from other state than open', () => {
     const result = scan(`
       export function Demo({ sheet }: { sheet: { kind: string; nonce: number } | null }) {
