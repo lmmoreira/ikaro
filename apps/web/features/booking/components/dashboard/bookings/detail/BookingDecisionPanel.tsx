@@ -97,7 +97,16 @@ export function BookingDecisionPanel({
   }
 
   // Nothing matches (resolved elsewhere a moment ago): there is nothing left to decide here.
-  if (!decision.isLoading && !decision.isError && entries.length === 0) return sheets;
+  // The sheets keep the second slot of a fragment here as in the normal return below: drawn on their
+  // own they would be a different tree and be unmounted instead of leaving.
+  if (!decision.isLoading && !decision.isError && entries.length === 0) {
+    return (
+      <>
+        {null}
+        {sheets}
+      </>
+    );
+  }
 
   const severalEntries = entries.length > 1;
   const reschedule = () =>

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { finishDialogExit, holdDialogExit } from '@/shared/lib/dialog/dialog-exit.fixture';
 import { renderWithIntl } from '@/test-utils';
@@ -73,3 +74,61 @@ describe('the removal dialogs leaving', () => {
     }
   });
 });
+
+describe('the removal dialogs, once a removal failed', () => {
+  const closure2 = { ...closure, id: 'closure-2', notes: 'Another closure' };
+  const opening2 = { ...opening, id: 'opening-2', notes: 'Another opening' };
+
+  it.each([
+    [
+      'RemoveClosureDialog',
+      'Remover bloqueio',
+      (props: Props, target: typeof closure | null, open: boolean) => (
+        <RemoveClosureDialog open={open} target={target} {...props} />
+      ),
+      closure,
+      closure2,
+    ],
+    [
+      'RemoveOpeningDialog',
+      'Remover abertura',
+      (props: Props, target: typeof opening | null, open: boolean) => (
+        <RemoveOpeningDialog open={open} target={target} {...props} />
+      ),
+      opening,
+      opening2,
+    ],
+  ] as const)(
+    '%s shows no failure from an earlier removal when it opens for another target',
+    async (_name, submitName, draw, first, second) => {
+      const release = holdDialogExit();
+      try {
+        const user = userEvent.setup();
+        const props = {
+          onClose: vi.fn(),
+          onSubmit: vi.fn().mockRejectedValue(new Error('boom')),
+          resourceNameById: new Map<string, string>(),
+        };
+        const { rerender } = renderWithIntl(draw(props, first as never, true));
+        await user.click(screen.getByRole('button', { name: new RegExp(submitName) }));
+        await waitFor(() => expect(screen.getByTestId('action-sheet-error')).toBeInTheDocument());
+
+        rerender(draw(props, null, false));
+        finishDialogExit(screen.getByRole('dialog'));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        rerender(draw(props, second as never, true));
+
+        expect(screen.getByRole('dialog')).toHaveTextContent(String(second.notes));
+        expect(screen.queryByTestId('action-sheet-error')).toBeNull();
+      } finally {
+        release();
+      }
+    },
+  );
+});
+
+type Props = {
+  readonly onClose: () => void;
+  readonly onSubmit: (id: string) => Promise<void>;
+  readonly resourceNameById: ReadonlyMap<string, string>;
+};
