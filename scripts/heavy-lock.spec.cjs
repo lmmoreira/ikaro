@@ -91,6 +91,10 @@ function launch(command, args, { cwd, env, detached = false, input } = {}) {
   let stderr = '';
   child.stdout.on('data', (chunk) => (stdout += chunk));
   child.stderr.on('data', (chunk) => (stderr += chunk));
+  // A script that refuses at once may exit before its stdin is closed.
+  child.stdin.on('error', (error) => {
+    if (error.code !== 'EPIPE') throw error;
+  });
   child.stdin.end(input || '');
   const done = new Promise((resolve) => {
     child.on('close', (code, signal) => resolve({ code, signal, stdout, stderr }));
@@ -531,6 +535,28 @@ for (const [what, command] of [
     assert.ok(await slotIsFree(repo));
   });
 }
+
+test('a cancelled run leaves no time-limit timer behind', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const limit = '4747';
+  const timers = () =>
+    fs.readdirSync('/proc').filter((pid) => {
+      try {
+        return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8') === `sleep\0${limit}\0`;
+      } catch {
+        return false;
+      }
+    });
+  const run = lock([BASH, '-c', 'echo $$ > "$1/job"; exec sleep 60', '_', dir], {
+    cwd: repo,
+    env: withEnv({ IKARO_LOCK_TIMEOUT: limit }),
+  });
+  await waitFor(() => fs.existsSync(path.join(dir, 'job')) && timers().length === 1, 'the run');
+  run.child.kill('SIGTERM');
+  assert.equal((await run.done).code, 143);
+  await waitFor(() => timers().length === 0, 'the timer to be gone');
+});
 
 test('--status shows every slot, held or free', async () => {
   const { repo } = makeRepo();

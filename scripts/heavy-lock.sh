@@ -188,12 +188,21 @@ printf 'pid=%s\nstart=%s\nlabel=%s\nworktree=%s\nsince=%s\n' \
   "$(date '+%Y-%m-%d %H:%M:%S')" >"$slot_file" || fail "cannot write the lock $slot_file; nothing was run"
 
 job=""
+timer=""
 group_alive() {
   kill -0 -- "-$job" 2>/dev/null
 }
 
+# Reaped here, so bash does not report the killed timer on the caller's stderr.
+stop_timer() {
+  [ -n "$timer" ] || return 0
+  kill -KILL -- "-$timer" 2>/dev/null
+  wait "$timer" 2>/dev/null
+}
+
 end_group() {
   trap '' INT TERM HUP
+  stop_timer
   [ -n "$job" ] || return 0
   kill -TERM -- "-$job" 2>/dev/null
   kill -CONT -- "-$job" 2>/dev/null
@@ -228,7 +237,7 @@ if [ "$finished" = "$timer" ]; then
   end_group
   exit 124
 fi
-kill -KILL -- "-$timer" 2>/dev/null
+stop_timer
 if group_alive; then
   echo "heavy-lock: '$label' left processes behind, ending them" >&2
   end_group

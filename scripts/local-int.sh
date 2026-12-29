@@ -21,16 +21,29 @@ usage() {
 run_backend() {
   local entry script project listed status=0 code matched=false
   cd "$root/apps/backend" || return 1
+  # Jest's listing obeys --json and --outputFile, so the listing runs without them.
+  local arg skip=false
+  local -a select=()
+  for arg in "$@"; do
+    if [ "$skip" = true ]; then
+      skip=false
+      continue
+    fi
+    case "$arg" in
+      --outputFile | --output-file) skip=true ;;
+      --outputFile=* | --output-file=* | --json | --json=*) ;;
+      *) select+=("$arg") ;;
+    esac
+  done
   for entry in main:integration gcs:integration-gcs; do
     script="test:integration:${entry%%:*}"
     project=${entry#*:}
-    if ! listed=$(pnpm exec jest --selectProjects "$project" --listTests "$@"); then
+    if ! listed=$(pnpm exec jest --selectProjects "$project" --listTests "${select[@]}"); then
       echo "local:int: jest could not list the specs of $project" >&2
       [ "$status" -ne 0 ] || status=1
       continue
     fi
-    # Not anchored at the end: with `--json` among the arguments the list is a JSON array.
-    grep -q '\.spec\.ts' <<<"$listed" || continue
+    grep -q '\.spec\.ts$' <<<"$listed" || continue
     matched=true
     pnpm run "$script" "$@"
     code=$?

@@ -24,7 +24,7 @@ if [ "$1 $2 $5" = "exec jest --listTests" ]; then
   [ -z "\${!fail:-}" ] || exit 1
   if [ -n "\${!list:-}" ]; then
     case " $* " in
-      *" --json "*) echo '["/x/a.integration.spec.ts"]' ;;
+      *" --json"* | *" --output"*) ;;
       *) echo "/x/a.integration.spec.ts" ;;
     esac
   fi
@@ -100,10 +100,18 @@ test('--findRelatedTests and its files reach the listing and both runs, past a `
   ]);
 });
 
-test('a reporting option that changes the listing format does not read as no match', () => {
-  const result = localInt(['backend', 'src/a', '--json'], { LIST_integration: '1' });
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.runs, ['backend: run test:integration:main src/a --json']);
+test('options that change or redirect the listing go to the run only', () => {
+  for (const options of [
+    ['--json'],
+    ['--outputFile=r.json', '--json'],
+    ['--outputFile', 'r.json'],
+  ]) {
+    const result = localInt(['backend', 'src/a', ...options], { LIST_integration: '1' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.runs, [
+      `backend: run test:integration:main src/a ${options.join(' ')}`,
+    ]);
+  }
 });
 
 test('no match in either backend project fails', () => {
