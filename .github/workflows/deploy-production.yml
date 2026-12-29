@@ -488,6 +488,17 @@ jobs:
             --region "$GCP_REGION" \
             --project "$GCP_PROJECT_PROD"
 
+      # A rollback (rollback-production.yml) pins traffic to one revision, and `gcloud run deploy`
+      # does not undo that: without this a promotion would succeed while serving the old revision.
+      - name: Send traffic to the latest revisions
+        run: |
+          for SVC in ikaro-backend ikaro-bff ikaro-web; do
+            gcloud run services update-traffic "$SVC" \
+              --to-latest \
+              --region="$GCP_REGION" \
+              --project="$GCP_PROJECT_PROD"
+          done
+
       # Bounded revision retention — mirrors deploy-staging.yml's identical
       # step (M17-S25 review finding, 2026-07-22): idle revisions cost
       # nothing (min_instance_count=0) but Cloud Run caps revisions per

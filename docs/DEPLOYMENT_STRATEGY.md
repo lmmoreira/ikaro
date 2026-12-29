@@ -37,7 +37,7 @@ Foundation and environment Terraform are separate roots and states. They do not 
 
 ## Availability and rollback
 
-Cloud Run revisions make application rollback a traffic operation. Use `.github/workflows/rollback-production.yml`; after any manual diagnostic deployment, verify that traffic is restored to `latestRevision: true`. A rollback itself pins traffic to the chosen revision, so the same restore (`gcloud run services update-traffic <service> --to-latest`) is needed once a fixed revision is ready.
+Cloud Run revisions make application rollback a traffic operation. Use `.github/workflows/rollback-production.yml`; after any manual diagnostic deployment, verify that traffic is restored to `latestRevision: true`. A rollback itself pins traffic to the chosen revision, until the next `deploy-production.yml` run unpins it (or `gcloud run services update-traffic <service> --to-latest` by hand).
 
 Database rollback is a separately designed operation. Prefer forward-compatible migrations and forward fixes; do not assume reverting an image reverses a schema change.
 

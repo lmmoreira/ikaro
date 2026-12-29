@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingPlanSaveResponse } from '@ikaro/types';
+import type { BillingPlanSaveResult } from '../dtos/billing-results.dto';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import {
@@ -57,7 +57,7 @@ export interface SavePlanUseCaseInput {
   correlationId: string;
 }
 
-export type SavePlanUseCaseResult = BillingPlanSaveResponse;
+export type SavePlanUseCaseResult = BillingPlanSaveResult;
 
 /** What validation decided under the lock: where the plan takes effect and what it costs there. */
 interface PlanDecision {

@@ -13,6 +13,10 @@ import { TenantPurgeParticipantError } from './tenant-purge-work.errors';
 
 export type TenantPurgePhaseEvent = TenantPurgeRequested | TenantPurgeRootRequested;
 
+function isLeaseBusy(outcome: unknown): boolean {
+  return (outcome as { status?: unknown } | undefined)?.status === 'BUSY';
+}
+
 /**
  * The shared half of every participant's event handler (M27-S04): the constructor, the logger and
  * the one-use-case-and-rethrow `handle()`. A concrete handler declares `participant`, `toInput`
@@ -29,7 +33,8 @@ export type TenantPurgePhaseEvent = TenantPurgeRequested | TenantPurgeRootReques
  * acknowledges, the one purge-specific exception to "handle() rethrows". Every other error is
  * **transient**: it leaves prefixed `[PARTICIPANT]` (discovery decision 16) with the original as
  * `cause`, so Pub/Sub nacks and redelivers. If the recorder itself fails, the original error is
- * rethrown the same way, so nothing is lost. The full exception goes to the log only.
+ * rethrown the same way, so nothing is lost. The full exception goes to the log only. A `BUSY`
+ * result (a live lease) is nacked too, without calling the recorder.
  */
 @Injectable()
 export abstract class TenantPurgeParticipantHandler<TInput> implements OnModuleInit {
@@ -52,8 +57,9 @@ export abstract class TenantPurgeParticipantHandler<TInput> implements OnModuleI
   protected abstract execute(input: TInput): Promise<unknown>;
 
   async handle(event: TenantPurgePhaseEvent): Promise<void> {
+    let outcome: unknown;
     try {
-      await this.execute(this.toInput(event));
+      outcome = await this.execute(this.toInput(event));
     } catch (error) {
       const context = {
         tenantId: event.tenantId,
@@ -76,6 +82,23 @@ export abstract class TenantPurgeParticipantHandler<TInput> implements OnModuleI
       this.logger.error(`${this.constructor.name} failed — will nack for retry`, stack, context);
       throw new TenantPurgeParticipantError(this.participant, error);
     }
+    if (isLeaseBusy(outcome)) this.redeliverWhileBusy(event);
+  }
+
+  /**
+   * Another delivery holds the lease. Acknowledging here would drop the only message left if that
+   * holder dies, so nack: a later redelivery replays a finished step or claims an expired lease.
+   */
+  private redeliverWhileBusy(event: TenantPurgePhaseEvent): never {
+    this.logger.warn(`${this.constructor.name} found the step busy — will nack for redelivery`, {
+      tenantId: event.tenantId,
+      purgeJobId: event.data.purgeJobId,
+      correlationId: event.correlationId,
+    });
+    throw new TenantPurgeParticipantError(
+      this.participant,
+      new Error('the step is leased by another delivery'),
+    );
   }
 
   /** True once the failure is on the job; false when the recorder failed (the caller rethrows). */

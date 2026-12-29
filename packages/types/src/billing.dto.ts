@@ -522,7 +522,7 @@ export interface BillingOperatorPricesResponse {
   items: BillingOperatorPriceDto[];
 }
 
-/** `PUT /v1/billing/operator/prices`: a created price (201) or a hidden one (200). */
+/** `PUT /v1/billing/operator/prices` (always 200 from the BFF): a created price or a hidden one. */
 export type BillingOperatorPutPriceResponse =
   { priceId: string; versionId: string } | { priceId: string; selectable: false };
 

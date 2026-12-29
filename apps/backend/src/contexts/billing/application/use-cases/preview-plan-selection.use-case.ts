@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingPlanPreviewResponse } from '@ikaro/types';
+import type { BillingPlanPreviewResult } from '../dtos/billing-results.dto';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import { todayInTimezone } from '../../../../shared/utils/calendar-date';
 import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
@@ -23,7 +23,7 @@ export interface PreviewPlanSelectionUseCaseInput {
   items: SelectionEntry[];
 }
 
-export type PreviewPlanSelectionUseCaseResult = BillingPlanPreviewResponse;
+export type PreviewPlanSelectionUseCaseResult = BillingPlanPreviewResult;
 
 /**
  * UC-136 main flow 2: what saving a proposed selection would change, when each change takes effect

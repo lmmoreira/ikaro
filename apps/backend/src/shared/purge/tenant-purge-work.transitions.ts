@@ -42,8 +42,8 @@ export class TenantPurgeWorkTransitions {
 
   /**
    * Creates the row if this is the first delivery, then takes the lease. A completed row replays
-   * its stored result with a new event ID; a live lease is `BUSY` (the holder finishes the work, or
-   * the operator's retry resumes it once the job shows as stalled).
+   * its stored result with a new event ID; a live lease is `BUSY` (the event handler nacks, so a
+   * redelivery replays the finished work or claims the lease if its holder died).
    */
   claim(key: TenantPurgeWorkKey, correlationId: string): Promise<ClaimOutcome> {
     return this.txManager.run(async () => {

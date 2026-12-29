@@ -122,7 +122,7 @@ locals {
       filter      = "resource.type=\"cloud_run_revision\" AND jsonPayload.event=\"notification_purge_warning_failed\""
       description = "The seven-day purge warning e-mail failed to send (notification_purge_warning_failed: the `event` field is the contract, the message text differs)."
       condition   = "The purge warning e-mail failed"
-      body        = "The seven-day purge warning e-mail failed to send. Pub/Sub retries it, and it does not hold the purge, so check the notification log and, if the tenant must not be purged yet, set it exempt."
+      body        = "The seven-day purge warning e-mail failed to send. Pub/Sub retries it, and it does not hold the purge, so check the notification log. Do not set the tenant exempt to hold the purge: that reactivates it and ends its purge eligibility."
       runbook     = "purge_warning_failed"
       severity    = "WARNING"
     }

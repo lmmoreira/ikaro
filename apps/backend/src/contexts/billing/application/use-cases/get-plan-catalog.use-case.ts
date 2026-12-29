@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingPlanResponse } from '@ikaro/types';
+import type { BillingPlanResult } from '../dtos/billing-results.dto';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import { todayInTimezone } from '../../../../shared/utils/calendar-date';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
@@ -22,7 +22,7 @@ export interface GetPlanCatalogUseCaseInput {
   tenantId: string;
 }
 
-export type GetPlanCatalogUseCaseResult = BillingPlanResponse;
+export type GetPlanCatalogUseCaseResult = BillingPlanResult;
 
 /**
  * UC-136 main flow 1: the Plano tab's one read. Every selectable feature with the tier prices in

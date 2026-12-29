@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingChargesResponse } from '@ikaro/types';
+import type { BillingChargesResult } from '../dtos/billing-results.dto';
 import { toHistoryItem } from '../helpers/billing-summary.helper';
 import { CHARGE_REPOSITORY, type IChargeRepository } from '../ports/charge-repository.port';
 
@@ -9,7 +9,7 @@ export interface ListBillingChargesUseCaseInput {
   offset: number;
 }
 
-export type ListBillingChargesUseCaseResult = BillingChargesResponse;
+export type ListBillingChargesUseCaseResult = BillingChargesResult;
 
 /**
  * UC-117: the manager's charge history, newest due date first (Pattern A). It reads the tenant's own

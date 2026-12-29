@@ -26,6 +26,7 @@ class TestParticipantHandler extends TenantPurgeParticipantHandler<RecordingInpu
   protected readonly participant: PurgeParticipant = 'BOOKING';
   readonly inputs: RecordingInput[] = [];
   failWith: Error | null = null;
+  outcome: unknown = undefined;
 
   onModuleInit(): void {
     this.eventBus.subscribe<TenantPurgeRequested>(
@@ -44,9 +45,10 @@ class TestParticipantHandler extends TenantPurgeParticipantHandler<RecordingInpu
     };
   }
 
-  protected async execute(input: RecordingInput): Promise<void> {
+  protected async execute(input: RecordingInput): Promise<unknown> {
     this.inputs.push(input);
     if (this.failWith) throw this.failWith;
+    return this.outcome;
   }
 }
 
@@ -89,6 +91,15 @@ describe('TenantPurgeParticipantHandler', () => {
     expect(thrown).toBeInstanceOf(TenantPurgeParticipantError);
     expect((thrown as Error).message).toBe('[BOOKING] disk full');
     expect((thrown as Error).cause).toBe(original);
+  });
+
+  it('a_busy_step_is_nacked_so_the_message_survives_a_dead_lease_holder', async () => {
+    handler.outcome = { status: 'BUSY' };
+
+    await expect(handler.handle(new TenantPurgeRequestedEventBuilder().build())).rejects.toThrow(
+      'leased by another delivery',
+    );
+    expect(recorder.failures).toEqual([]);
   });
 
   it('a_transient_error_is_rethrown_and_the_recorder_is_not_called', async () => {

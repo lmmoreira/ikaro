@@ -1,12 +1,37 @@
-import { RecurringBookingScheduleListItem } from '@ikaro/types';
 import { RecurringBookingSchedule } from '../../domain/recurring-booking-schedule.aggregate';
+import type {
+  RecurringBookingScheduleAssignmentPolicy,
+  RecurringBookingScheduleResourceAssignmentProps,
+  RecurringBookingScheduleStatus,
+} from '../../domain/recurring-booking-schedule.types';
+import type { RecurrenceRule } from '../../domain/recurrence-rule.helpers';
 import { Service } from '../../domain/service.aggregate';
 import { IResourceRepository } from '../ports/resource-repository.port';
 
-// One mapping for a schedule as the API returns it, shared by the list and the by-id read so the
-// two shapes cannot drift (the same split as toAvailabilityAlertResult for alerts). The wire type
-// is the one definition in @ikaro/types.
-export type RecurringBookingScheduleResult = RecurringBookingScheduleListItem;
+// One mapping for a schedule as the backend returns it, shared by the list and the by-id read so
+// the two shapes cannot drift (the same split as toAvailabilityAlertResult for alerts).
+export interface RecurringBookingScheduleResult {
+  id: string;
+  customerId: string;
+  serviceId: string;
+  serviceName: string;
+  recurrence: RecurrenceRule;
+  startsOn: string; // YYYY-MM-DD
+  endsOn: string; // YYYY-MM-DD
+  status: RecurringBookingScheduleStatus;
+  assignmentPolicy: RecurringBookingScheduleAssignmentPolicy;
+  resourceIds: string[];
+  resourceAssignments: Array<{
+    resourceType: RecurringBookingScheduleResourceAssignmentProps['resourceType'];
+    resourceId: string;
+    requirementId: RecurringBookingScheduleResourceAssignmentProps['requirementId'];
+    requirementLabel: string | null;
+    resourceName?: string;
+  }>;
+  approvalHoldExpiresAt: string | null;
+  createdAt: string;
+  renewable: boolean;
+}
 
 export function toRecurringBookingScheduleResult(
   schedule: RecurringBookingSchedule,
