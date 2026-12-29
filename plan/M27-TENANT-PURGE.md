@@ -2158,9 +2158,9 @@ This story owns the **spanning scenarios** and nothing else. **Golden path A (op
 
 ## Wave 7 — Staging activation
 
-### M27-S25 — Staging manual activation (infra)
+### M27-S25 — Staging manual activation (infra) ✅ Done
 
-**Status (2026-12-29): 🚧 Drill complete, evidence PR open.** Not a heading marker on purpose: `/mark-done` sets it. The CLI `delete` proof stays outstanding for M26-S39.
+**Status (2026-12-29): ✅ Done** (PR #1008). Two criteria carry owner-accepted exceptions and the CLI `delete` proof stays outstanding for M26-S39: see the ⚠️ lines under the acceptance criteria.
 
 **Drill record, day 1 (2026-12-28, staging `ikaro-staging`):**
 - Preflight read-only, 2026-12-27/28: scheduler `ikaro-cron-billing-tenant-purge` `ENABLED` (`0 4 * * *`), last run 2026-12-27T04:00Z logged `billing_tenant_purge_run selected=0 failed=0 selectionFailed=0`; staging deploy run 52187160615 (`main` at `0d5ce7c4b`) finished `success`. The full eligibility inventory (including `SELF_DISCARD`) and the `elviodentista`/`smassagem` exempt check are still to run on day 2, before the delete.
@@ -2196,14 +2196,17 @@ Staging only. Split the rollout into S25 and S25b. Manual admissions (the discar
 **Acceptance criteria — product:**
 - [ ] Operator deletion is verified in staging through the dashboard "Excluir" on disposable tenants; the daily sweep already runs.
 - [ ] ~~The operator CLI `delete` is exercised once in staging.~~ Moved to M26-S39's relay-VM gate (scope change, owner, 2026-12-27): the CLI runs only from the relay VM, and the Foundation wiring that installs `billing-operator.sh` and its auth library is not applied (`docs/RUNBOOKS.md` § Staging, step 5 note). The dashboard action is the same use case, but it does not prove the CLI arguments, the relay authentication or the internal route; `/mark-done` records this as outstanding, not ticked.
+  - ⚠️ CLI `delete` not proven — tracked in M26-S39 (acceptance criteria), 2026-12-29
 
 **Acceptance criteria — technical:**
 - [ ] Checkov / Tfsec clean. The staging plan changes nothing unexpected (the daily scheduler job already runs). Production unchanged.
+  - ⚠️ Tfsec is not clean (13 findings, no Terraform change in this story; details in the drill record) — waived by the owner, 2026-12-29
 - [ ] Live, preflight (read-only, before any destructive step): the staging `ikaro-cron-billing-tenant-purge` job is `ENABLED` and its last run logged `billing_tenant_purge_run`; the eligibility inventory lists every suspended, non-exempt tenant, **including `SELF_DISCARD` ones** (erased 24 hours after suspension, with no warning) and the 83/173-day warning thresholds; `elviodentista` and `smassagem` are confirmed exempt and absent from it.
 - [ ] Live, delete of disposable tenant A: the job id, the nine steps `COMPLETED` (read on the exact-tenant filter of the dashboard grid, a missing row proves nothing) and the `tenant_purge_completed` line with its counts per key are captured as evidence.
 - [ ] Live, real GCS: before the delete, A holds more than `STORAGE_BATCH_SIZE` (1000, `purge-tenant-storage.use-case.ts`) objects under one private prefix, so the counts line (more than 1000 for that key) proves the adapter paged; afterwards `tenants/<A>/` in both buckets and `tmp/<A>/` are empty, a prefix that was never seeded stays harmless, and disposable tenant B's objects in both buckets survive until B is deleted.
 - [ ] Live, slug reuse: A's slug can be used again for a new self-signup.
 - [ ] Live, alerts: none of the four purge alerts (`billing_purge_job_failed`, `billing_purge_provider_incomplete`, `billing_payment_during_purge`, `notification_purge_warning_failed`) nor the DLQ alert opened during the drill (monitoring incident list for the drill window), and production is unchanged (its purge job is still paused).
+  - ⚠️ The reconcile DLQ alert opened inside the drill window (Asaas sandbox `UNAVAILABLE`); no purge alert did — exception accepted by the owner, 2026-12-29
 - [ ] The forced-failure drill is **not** run (owner, 2026-12-27): `a_permanent_failure_of_booking_fails_the_job_at_once_and_retry_completes_it` and `tenant-purge-failure-retry.spec.ts` (S24) pin it, so no table is created by hand in the staging database.
 
 **IAM / permissions:** none (no new principals or roles).
