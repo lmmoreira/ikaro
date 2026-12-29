@@ -15,12 +15,19 @@ const catalog: ShellCatalog = {
       attrs: { role: 'staff', route: '/dashboard/bookings' },
       slot: true,
     },
+    {
+      file: 'dashboard/manager-bookings-booking-1.html',
+      name: 'dashboard',
+      attrs: { role: 'manager', route: '/dashboard/bookings/booking-1' },
+      slot: true,
+    },
     { file: 'hotsite/footer.html', name: 'hotsite-footer', attrs: {}, slot: false },
   ],
   read: (file) =>
     ({
       'dashboard/manager-bookings.html': `<aside>manager</aside><main>${SLOT_MARKER}</main><nav>bottom</nav>`,
       'dashboard/staff-bookings.html': `<aside>staff</aside><main>${SLOT_MARKER}</main>`,
+      'dashboard/manager-bookings-booking-1.html': `<aside>manager</aside><main>${SLOT_MARKER}</main>`,
       'hotsite/footer.html': '<footer>© 2026</footer>',
     })[file] ?? '',
 };
@@ -78,6 +85,27 @@ describe('expandPage', () => {
       catalog,
     );
     expect(out).toContain('<aside>staff</aside>');
+  });
+
+  // A drill-down page names its fixture route exactly: a list route and its detail route are two
+  // shells, and a route the generator has no fixture for is refused, never matched by prefix.
+  it('picks a drill-down variant by its exact route, not by the list route it hangs from', () => {
+    const detail = expandPage(
+      page('x').replace('route=/dashboard/bookings', 'route=/dashboard/bookings/booking-1'),
+      catalog,
+    );
+    expect(detail).toContain('<aside>manager</aside><main>');
+    expect(detail).not.toContain('<nav>bottom</nav>');
+    expect(expandPage(page('x'), catalog)).toContain('<nav>bottom</nav>');
+  });
+
+  it('refuses a drill-down route with no fixture, naming the routes it has', () => {
+    expect(() =>
+      expandPage(
+        page('x').replace('route=/dashboard/bookings', 'route=/dashboard/bookings/booking-2'),
+        catalog,
+      ),
+    ).toThrow(/no such shell[\s\S]*route=\/dashboard\/bookings\/booking-1/);
   });
 
   it('replaces the whole region of a fragment', () => {

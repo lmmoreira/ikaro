@@ -30,7 +30,7 @@ export function CustomerBottomNav({
 
   const linkClass =
     'flex flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[0.625rem] font-semibold tracking-[0.02em] transition-opacity';
-  const labelClass = (active: boolean) => (active ? 'text-blue-600' : 'text-gray-900/40');
+  const labelClass = (active: boolean) => (active ? 'text-blue-600' : 'text-gray-600');
 
   return (
     <nav

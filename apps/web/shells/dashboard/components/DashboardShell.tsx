@@ -10,6 +10,7 @@ import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { BottomNav } from './BottomNav';
 import { MoreSheet } from './MoreSheet';
+import { MAIN_CONTENT_ID, SkipLink } from '@/shared/components/SkipLink';
 
 interface DashboardShellProps {
   readonly children: React.ReactNode;
@@ -59,6 +60,7 @@ export function DashboardShell({
 
   return (
     <div className="flex min-h-screen" data-slot="dashboard-shell">
+      <SkipLink />
       <Sidebar
         tenantName={tenantName}
         tenantSlug={tenantSlug}
@@ -73,6 +75,7 @@ export function DashboardShell({
         {/* Focusable by script only: hiding the banner hands focus here so a keyboard user keeps their place. */}
         <main
           ref={mainRef}
+          id={MAIN_CONTENT_ID}
           tabIndex={-1}
           className="flex-1 bg-surface-app p-4 pb-24 focus:outline-none lg:p-6 lg:pb-6"
         >

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { type IndexEntry, STORIES, VIEWPORTS, openStory, returnToTop } from './catalog-helpers';
+import { TAB_ORDER_DEVIATIONS } from './tab-order-deviations';
 import { clippedElements } from './clipped-elements';
 import { measureTargets, undersized } from './target-size';
 
@@ -123,29 +124,6 @@ async function walkTabOrder(page: Page): Promise<{ top: number; left: number; bo
   return rects;
 }
 
-// A reviewed departure from reading order. The lead photo of a right-hand featured gallery comes first
-// in the document (it is the main image) and is drawn on the right by its grid area, so Tab reaches
-// it before the photos on its left. The story is expected to keep failing the order check; when a
-// change makes it pass, the test fails and this row goes.
-const PANE_AFTER_FORM =
-  'the action pane follows the form in the document and is drawn beside it, at the top of the right column';
-const TAB_ORDER_DEVIATIONS: Readonly<Record<string, string>> = {
-  'components-gallery-module--featured-right':
-    'the lead photo is first in the document, drawn on the right',
-  'patterns-form-screen--create-pristine': PANE_AFTER_FORM,
-  'patterns-form-screen--create-dirty': PANE_AFTER_FORM,
-  'patterns-form-screen--create-validation-error': PANE_AFTER_FORM,
-  'patterns-form-screen--create-submitting': PANE_AFTER_FORM,
-  'patterns-form-screen--create-server-error': PANE_AFTER_FORM,
-  'patterns-form-screen--settings-dirty': PANE_AFTER_FORM,
-  'patterns-form-screen--settings-partial-failure': PANE_AFTER_FORM,
-  'patterns-form-screen--settings-error': PANE_AFTER_FORM,
-  'patterns-detail-screen--edit-in-place': PANE_AFTER_FORM,
-  'patterns-screen-states--validation-error': PANE_AFTER_FORM,
-  'patterns-screen-states--submitting': PANE_AFTER_FORM,
-  'patterns-screen-states--server-error': PANE_AFTER_FORM,
-};
-
 async function checkTabOrder(page: Page, id: string): Promise<void> {
   await openStory(page, id);
   const rects = await walkTabOrder(page);
@@ -221,7 +199,11 @@ async function checkReducedMotion(page: Page, id: string): Promise<void> {
       const box = node.getBoundingClientRect();
       return box.width <= 1 && box.height <= 1;
     });
-    await (clipped ? control.locator('xpath=ancestor::label[1]') : control).hover();
+    // A visually hidden control with no label (a skip link, drawn on focus only) has no pointer
+    // state to check: its reveal is the focus-indicator check's.
+    const label = control.locator('xpath=ancestor::label[1]');
+    if (clipped && (await label.count()) === 0) continue;
+    await (clipped ? label : control).hover();
     const running = await page.evaluate(() =>
       document.getAnimations().map((animation) => ({
         property: (animation as CSSTransition).transitionProperty ?? 'animation',
@@ -298,6 +280,7 @@ test.describe('a dialog moves focus in and gives it back to its opener', () => {
   const OPENERS: Record<string, string> = {
     'components-dialog-family--dialog-from-trigger': 'Abrir detalhes',
     'components-dialog-family--dialog-from-state': 'Abrir detalhes',
+    'components-dialog-family--booking-action-sheet-from-state': 'Recusar solicitação',
     'components-dialog-family--alert-dialog-from-trigger': 'Cancelar reserva',
     'components-dialog-family--shell-navigation-guard': 'Ir para Configurações',
   };

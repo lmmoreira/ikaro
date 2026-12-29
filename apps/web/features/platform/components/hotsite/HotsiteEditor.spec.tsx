@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HotsiteAdminContentResponse, HotsiteManifestResponse } from '@ikaro/types';
+import { finishDialogExit, holdDialogExit } from '@/shared/lib/dialog/dialog-exit.fixture';
 import {
   makeTestQueryClient,
   NavigationGuardHarness,
@@ -1925,6 +1926,27 @@ describe('HotsiteEditor', () => {
       await user.click(screen.getByTestId('module-config-discard-confirm'));
 
       expect(screen.getByRole('tablist')).toBeInTheDocument();
+    });
+
+    it('keeps the discard dialog rendered while it leaves into the tabs view', async () => {
+      const release = holdDialogExit();
+      try {
+        const user = userEvent.setup();
+        renderDetailedEditor();
+        await openHeroConfig(user);
+        await user.type(screen.getByLabelText('Título *'), 'Editado');
+        await user.click(screen.getByTestId('module-config-cancel-desktop'));
+
+        await user.click(screen.getByTestId('module-config-discard-confirm'));
+
+        expect(screen.getByRole('tablist', { hidden: true })).toBeInTheDocument();
+        const leaving = screen.getByRole('alertdialog');
+        expect(leaving).toHaveAttribute('data-state', 'closed');
+        finishDialogExit(leaving);
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+      } finally {
+        release();
+      }
     });
 
     it('"Continuar editando" closes the dialog and keeps the edit intact on the same module-config view', async () => {

@@ -7,6 +7,8 @@ import { DashboardShell } from './DashboardShell';
 const navigation = vi.hoisted(() => ({ pathname: '/dashboard/bookings' }));
 vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
 
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
 const bannerRenders = vi.hoisted(() => vi.fn());
 vi.mock('@/features/billing/components/SubscriptionBanner', () => ({
   SubscriptionBanner: ({
@@ -87,6 +89,20 @@ describe('DashboardShell', () => {
     );
 
     expect(screen.getByTestId('sidebar')).toHaveAttribute('data-operational', 'false');
+  });
+
+  it('puts the skip link first and gives it the main area as its target', () => {
+    const { container } = render(
+      <DashboardShell {...DEFAULT_PROPS} role={STAFF}>
+        <p>Conteúdo</p>
+      </DashboardShell>,
+    );
+
+    const first = container.querySelector('a, button, [tabindex]');
+    expect(first).toHaveAttribute('href', '#main-content');
+    const main = screen.getByRole('main');
+    expect(main).toHaveAttribute('id', 'main-content');
+    expect(main).toHaveAttribute('tabindex', '-1');
   });
 
   it('renders Sidebar and Topbar', () => {

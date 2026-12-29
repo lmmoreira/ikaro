@@ -10,7 +10,10 @@ import { cn } from '@/shared/utils/cn';
 // - no built-in "X / Close" button: upstream hardcodes an English `sr-only` label, so a caller
 //   composes `DialogClose` with its own translated label instead;
 // - no `tailwindcss-animate` classes (the plugin is not installed in this app);
-// - the stacking order matches `ui/alert-dialog` (`z-[70]`), the repo's other modal primitive.
+// - the stacking order matches `ui/alert-dialog` (`z-[70]`), the repo's other modal primitive;
+// - enter and exit motion (TD78 Story 12): fade and scale, or `motion="sheet"` for a bottom sheet,
+//   which slides from `--sheet-offset`. None under `prefers-reduced-motion`; the keyframes are in
+//   `app/globals.css`.
 // `ui/alert-dialog` stays the primitive for confirmations; this one is for a dialog that holds a
 // form or read-only content and may be dismissed by Escape or a backdrop click.
 
@@ -25,15 +28,29 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn('fixed inset-0 z-[70] bg-black/50', className)}
+    className={cn(
+      'fixed inset-0 z-[70] bg-black/50 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out',
+      className,
+    )}
     {...props}
   />
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+export type DialogMotion = 'dialog' | 'sheet';
+
+// `sheet` is for a panel anchored to the bottom edge: it slides up by its own height. A sheet that
+// turns into a centred card at a breakpoint also sets `--sheet-offset` there (`sm:[--sheet-offset:1rem]`).
+const CONTENT_MOTION: Record<DialogMotion, string> = {
+  dialog: 'data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out',
+  sheet:
+    '[--sheet-offset:100%] data-[state=open]:animate-sheet-in data-[state=closed]:animate-sheet-out',
+};
+
 type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
   readonly overlayClassName?: string;
   readonly overlayTestId?: string;
+  readonly motion?: DialogMotion;
 };
 
 const DialogContent = React.forwardRef<
@@ -41,7 +58,15 @@ const DialogContent = React.forwardRef<
   DialogContentProps
 >(
   (
-    { className, overlayClassName, overlayTestId, onOpenAutoFocus, onCloseAutoFocus, ...props },
+    {
+      className,
+      overlayClassName,
+      overlayTestId,
+      motion = 'dialog',
+      onOpenAutoFocus,
+      onCloseAutoFocus,
+      ...props
+    },
     ref,
   ) => {
     // A dialog opened from state, not from a `DialogTrigger`, still gives focus back to its opener.
@@ -57,6 +82,7 @@ const DialogContent = React.forwardRef<
           aria-modal="true"
           className={cn(
             'fixed left-1/2 top-1/2 z-[70] grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border bg-background p-6 text-foreground shadow-lg outline-none',
+            CONTENT_MOTION[motion],
             className,
           )}
           {...props}

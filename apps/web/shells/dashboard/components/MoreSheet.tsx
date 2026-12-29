@@ -10,6 +10,7 @@ import type { DashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { NavLockMark } from './NavLockMark';
 import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { SchedulingExceptionsSheetItem } from './SchedulingExceptionsNavItem';
+import { Dialog, DialogContent, DialogTitle } from '@/shared/components/ui/dialog';
 
 interface MoreSheetProps {
   readonly open: boolean;
@@ -47,38 +48,27 @@ export function MoreSheet({
   const t = useTranslations('dashboard');
   const logoutUrl = `${getPublicEnv('NEXT_PUBLIC_BFF_URL')}/auth/logout?tenantSlug=${tenantSlug}`;
 
+  // The shared `ui/dialog` as a bottom sheet (the recipe of `BookingActionSheetShell`): Radix gives it
+  // Escape, a focus trap, focus given back to "Mais" and an inert page behind it, and unmounts it
+  // while closed. Mobile it is anchored to the bottom edge and slides up; from `lg` (where the bar
+  // that opens it is hidden) it is a centred card.
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className={cn(
-          'fixed inset-0 z-30 bg-black/35 transition-opacity duration-200',
-          open ? 'opacity-100' : 'pointer-events-none opacity-0',
-        )}
-      />
-
-      {/* Sheet panel
-          Mobile:  slides up from bottom  (translate-y-full → translate-y-0)
-          Desktop: centered modal         (lg: overrides translate-y; opacity+scale animate instead)
-          inert removes the panel from tab order and AT tree when closed */}
-      <div
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <DialogContent
+        motion="sheet"
+        overlayClassName="bg-black/35"
+        overlayTestId="more-sheet-overlay"
         data-testid="more-sheet-panel"
-        inert={open ? undefined : true}
-        className={cn(
-          'fixed z-40 bg-white transition-[transform,opacity] duration-200',
-          // Mobile geometry
-          'bottom-0 left-0 right-0 rounded-t-2xl',
-          // Desktop geometry override
-          'lg:bottom-auto lg:top-1/2 lg:left-1/2 lg:right-auto lg:w-full lg:max-w-[28rem] lg:rounded-lg',
-          // Desktop centering transform (always applied at lg+, overrides mobile translate-y)
-          'lg:-translate-x-1/2 lg:-translate-y-1/2',
-          open
-            ? 'translate-y-0 opacity-100 lg:scale-100'
-            : 'pointer-events-none translate-y-full opacity-0 lg:scale-95',
-        )}
+        aria-describedby={undefined}
+        className="inset-x-0 bottom-0 top-auto block max-h-[85dvh] w-full max-w-none overflow-y-auto pb-[env(safe-area-inset-bottom)] translate-x-0 translate-y-0 gap-0 rounded-b-none rounded-t-2xl border-0 bg-white p-0 shadow-none lg:inset-auto lg:left-1/2 lg:top-1/2 lg:max-w-[28rem] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-lg lg:[--sheet-offset:1rem]"
       >
+        <DialogTitle className="sr-only">{t('nav.moreSheetTitle')}</DialogTitle>
+
         {/* Drag handle — mobile only */}
         <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-gray-900/15 lg:hidden" />
 
@@ -101,7 +91,7 @@ export function MoreSheet({
         {role === 'MANAGER' && (
           <>
             {/* Section label */}
-            <p className="px-5 pb-1 pt-3 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-gray-900/40">
+            <p className="px-5 pb-1 pt-3 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-gray-600">
               {t('nav.managerOnly')}
             </p>
 
@@ -132,7 +122,7 @@ export function MoreSheet({
 
         {nav.sheetPlatform.length > 0 && (
           <>
-            <p className="px-5 pb-1 pt-3 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-gray-900/40">
+            <p className="px-5 pb-1 pt-3 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-gray-600">
               {t('nav.platformOnly')}
             </p>
             {nav.sheetPlatform.map(({ href, labelKey, Icon, disabled }) => (
@@ -160,7 +150,7 @@ export function MoreSheet({
             {t('sidebar.signOut')}
           </a>
         </div>
-      </div>
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }

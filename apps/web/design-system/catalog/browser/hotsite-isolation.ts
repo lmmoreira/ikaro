@@ -195,3 +195,19 @@ export function brandedFolders(entriesDir: string): Set<string> {
   }
   return folders;
 }
+
+// The hotsite shell entry (TD78 Story 12) is tenant-branded too but has no `htmlEquivalent`: its
+// look reaches a prototype as a generated partial, not as a catalog folder. It is found by its
+// declared context, and the folder its stories live under is the one `folderOf` derives from the
+// story title, so the sweep covers it without the entry having to name a folder it does not have.
+export function hotsiteShellFolders(entriesDir: string): Set<string> {
+  const folders = new Set<string>();
+  for (const file of readdirSync(entriesDir).filter((name) => name.endsWith('.entry.ts'))) {
+    const source = readFileSync(join(entriesDir, file), 'utf8');
+    if (!/shell:\s*\{\s*context:\s*'hotsite'/.test(source)) continue;
+    const stories = join(entriesDir, file.replace('.entry.ts', '.stories.tsx'));
+    const title = /title:\s*'([^']+)'/.exec(readFileSync(stories, 'utf8'))?.[1];
+    if (title !== undefined) folders.add(title.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-'));
+  }
+  return folders;
+}

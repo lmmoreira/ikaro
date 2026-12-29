@@ -34,6 +34,42 @@ function renderControlled(onOpenChange = vi.fn()) {
   return { onOpenChange };
 }
 
+describe('Dialog motion', () => {
+  it('puts the enter and exit animation classes on a dialog and its scrim', () => {
+    renderControlled();
+
+    const classes = screen.getByRole('dialog').className.split(' ');
+    expect(classes).toContain('data-[state=open]:animate-dialog-in');
+    expect(classes).toContain('data-[state=closed]:animate-dialog-out');
+    expect(screen.getByTestId('overlay').className.split(' ')).toEqual(
+      expect.arrayContaining([
+        'data-[state=open]:animate-overlay-in',
+        'data-[state=closed]:animate-overlay-out',
+      ]),
+    );
+  });
+
+  it('puts the sheet animation classes and offset on a sheet, not the dialog ones', () => {
+    render(
+      <Dialog open>
+        <DialogContent motion="sheet">
+          <DialogTitle>Título</DialogTitle>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    const classes = screen.getByRole('dialog').className.split(' ');
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        '[--sheet-offset:100%]',
+        'data-[state=open]:animate-sheet-in',
+        'data-[state=closed]:animate-sheet-out',
+      ]),
+    );
+    expect(classes).not.toContain('data-[state=open]:animate-dialog-in');
+  });
+});
+
 describe('Dialog', () => {
   it('renders an accessible modal dialog labelled by its title and description', () => {
     renderControlled();

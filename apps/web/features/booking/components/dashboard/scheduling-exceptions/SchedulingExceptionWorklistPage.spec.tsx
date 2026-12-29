@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SchedulingExceptionItem } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
+import { finishDialogExit, holdDialogExit } from '@/shared/lib/dialog/dialog-exit.fixture';
 import { renderWithIntl } from '@/test-utils';
 import { makeSchedulingException } from './scheduling-exception.fixtures';
 import { SchedulingExceptionWorklistPage } from './SchedulingExceptionWorklistPage';
@@ -192,6 +193,24 @@ describe('SchedulingExceptionWorklistPage — bulk reassign', () => {
     );
   }
 
+  it('keeps the reassign sheet rendered while it leaves into the result view', async () => {
+    const release = holdDialogExit();
+    try {
+      const user = userEvent.setup();
+      await selectTwoAndOpenReassign(user);
+
+      await user.click(screen.getByRole('button', { name: 'Reatribuir 2 reservas' }));
+
+      expect(await screen.findByTestId('scheduling-exceptions-result')).toBeInTheDocument();
+      const leaving = screen.getByRole('dialog');
+      expect(leaving).toHaveAttribute('data-state', 'closed');
+      finishDialogExit(leaving);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      release();
+    }
+  });
+
   it('sends every selected id with AUTO and shows the per-entry result', async () => {
     const user = userEvent.setup();
     await selectTwoAndOpenReassign(user);
@@ -284,6 +303,30 @@ describe('SchedulingExceptionWorklistPage — cancel and a single row', () => {
     await waitFor(() =>
       expect(mockResolve).toHaveBeenCalledWith({ exceptionIds: ['e1'], resolutionType: 'CANCEL' }),
     );
+  });
+
+  it('keeps the cancel sheet rendered while it leaves, and removes it when the exit ends', async () => {
+    const release = holdDialogExit();
+    try {
+      const user = userEvent.setup();
+      listOf([entry('e1', BOX2, 'João Silva')]);
+      renderPage();
+      await screen.findByText('João Silva');
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(screen.getByRole('dialog', { name: 'Cancelar 1 reserva?' })).toHaveAttribute(
+        'data-state',
+        'open',
+      );
+
+      await user.keyboard('{Escape}');
+
+      const leaving = screen.getByRole('dialog', { name: 'Cancelar 1 reserva?' });
+      expect(leaving).toHaveAttribute('data-state', 'closed');
+      finishDialogExit(leaving);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      release();
+    }
   });
 
   it('cancels the whole selection from the bar with the reason', async () => {

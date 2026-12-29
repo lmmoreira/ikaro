@@ -80,12 +80,14 @@ export type SessionAnswer = SessionResponse | 'pending';
 // of different states can sit on one page, each reading its own answer.
 export const SESSION_SLUGS = {
   loading: 'lava-rapido',
+  signedOut: 'lava-rapido-visitante',
   customer: 'lava-rapido-cliente',
   staff: 'lava-rapido-equipe',
 } as const;
 
 export const SESSION_ANSWERS: Readonly<Record<string, SessionAnswer>> = {
   [SESSION_SLUGS.loading]: 'pending',
+  [SESSION_SLUGS.signedOut]: { staff: null, customer: null },
   [SESSION_SLUGS.customer]: { staff: null, customer: { customerId: 'c-1', name: 'Ana Souza' } },
   [SESSION_SLUGS.staff]: { staff: { id: 's-1', name: 'Marina' }, customer: null },
 };

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecurringBookingScheduleListItem } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
+import { finishDialogExit, holdDialogExit } from '@/shared/lib/dialog/dialog-exit.fixture';
 import { renderWithIntl } from '@/test-utils';
 import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 import { RecurringScheduleApprovalDetail } from './RecurringScheduleApprovalDetail';
@@ -521,6 +522,31 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
 
     expect(desktopPane().getByRole('button', { name: 'Aprovar recorrência' })).toBeDisabled();
     expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeDisabled();
+  });
+});
+
+describe('RecurringScheduleApprovalDetail — the decision sheet leaving', () => {
+  it('keeps what a rejection sheet showed while it leaves, not the approval it falls back to', async () => {
+    const release = holdDialogExit();
+    try {
+      const user = userEvent.setup();
+      renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />);
+      await user.click(desktopPane().getByRole('button', { name: 'Recusar' }));
+      const dialog = screen.getByRole('dialog');
+      const whileOpen = dialog.textContent;
+      expect(within(dialog).getByRole('button', { name: 'Confirmar recusa' })).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+
+      const leaving = screen.getByRole('dialog');
+      expect(leaving).toHaveAttribute('data-state', 'closed');
+      expect(leaving.textContent).toBe(whileOpen);
+      expect(within(leaving).getByRole('button', { name: 'Confirmar recusa' })).toBeInTheDocument();
+      finishDialogExit(leaving);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      release();
+    }
   });
 });
 

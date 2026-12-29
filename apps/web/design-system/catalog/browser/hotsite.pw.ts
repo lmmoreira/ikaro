@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { type IndexEntry, STORIES, VIEWPORTS, openStory } from './catalog-helpers';
-import { brandedFolders, leaks, poison } from './hotsite-isolation';
+import { brandedFolders, hotsiteShellFolders, leaks, poison } from './hotsite-isolation';
 
 // The real-browser checks of the tenant-branded entries (TD78 Story 10) that jsdom cannot see. The
 // generic per-story checks (axe with colour contrast, tab order, focus indicator, target size, reduced
@@ -91,8 +91,18 @@ test.describe('a branded entry never resolves a dashboard token: tenant tokens a
   });
 
   test('every branded story shows no dashboard token under any branding', async ({ page }) => {
-    const folders = brandedFolders(join(__dirname, '..', 'entries'));
-    const branded = STORIES.filter((story) => folders.has(folderOf(story.title)));
+    const entries = join(__dirname, '..', 'entries');
+    const folders = brandedFolders(entries);
+    const shells = hotsiteShellFolders(entries);
+    const branded = STORIES.filter(
+      (story) => folders.has(folderOf(story.title)) || shells.has(folderOf(story.title)),
+    );
+    // The hotsite shell stories are in the sweep (the entry has no `htmlEquivalent` to select it by).
+    expect(
+      branded.filter((story) => shells.has(folderOf(story.title))).map((story) => story.name),
+    ).toEqual(
+      expect.arrayContaining(['Loading', 'Signed Out', 'Signed In Customer', 'Signed In Staff']),
+    );
     expect(branded.length).toBeGreaterThan(100);
     test.setTimeout(branded.length * 4_000 + 60_000);
     expect(await sweep(page, branded)).toEqual([]);

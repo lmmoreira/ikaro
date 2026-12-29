@@ -24,11 +24,9 @@ export function RecurringDecisionSheet({
   isSubmitting,
   onClose,
   onConfirm,
-}: RecurringDecisionSheetProps): React.JSX.Element | null {
+}: RecurringDecisionSheetProps): React.JSX.Element {
   const t = useTranslations('dashboard.recurringApproval');
   const commonT = useTranslations('common');
-
-  if (!open) return null;
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -40,6 +38,7 @@ export function RecurringDecisionSheet({
 
   return (
     <BookingActionSheetShell
+      open={open}
       title={isApprove ? t('approveSheetTitle') : t('rejectSheetTitle')}
       description={summary}
       onClose={onClose}

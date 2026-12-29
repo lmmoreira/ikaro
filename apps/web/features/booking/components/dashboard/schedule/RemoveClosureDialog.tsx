@@ -2,6 +2,8 @@
 
 import type { ScheduleClosure } from '@ikaro/types';
 import { useTranslations } from 'next-intl';
+import { useOpenGeneration } from '@/shared/lib/dialog/use-open-generation';
+import { useRetainedValue } from '@/shared/lib/dialog/use-retained-value';
 import { ScheduleRemovalDialog } from './ScheduleRemovalDialog';
 
 interface RemoveClosureDialogProps {
@@ -27,23 +29,29 @@ export function RemoveClosureDialog({
 }: RemoveClosureDialogProps): React.JSX.Element | null {
   const t = useTranslations('dashboard.schedule');
 
-  if (!open || !target) return null;
+  // The page clears the target as it closes the dialog; the last one is kept while it leaves.
+  const shown = useRetainedValue(target);
+  // The dialog stays mounted while it leaves, so a failure shown for one removal would be there for the
+  // next target: a key that changes when the dialog opens, never when it closes, resets it per opening.
+  const generation = useOpenGeneration(open);
+  if (!shown) return null;
 
-  const resourceName = target.resourceId ? resourceNameById.get(target.resourceId) : undefined;
+  const resourceName = shown.resourceId ? resourceNameById.get(shown.resourceId) : undefined;
 
   return (
     <ScheduleRemovalDialog
+      key={generation}
       open={open}
-      target={target}
+      target={shown}
       onClose={onClose}
       onSubmit={onSubmit}
       title={t('removeClosureTitle')}
       description={t('removeClosureDescription')}
       submitLabel={t('submitRemoveClosure')}
       submitVariant="destructive"
-      summaryTitle={getReasonLabel(t, target.reason)}
+      summaryTitle={getReasonLabel(t, shown.reason)}
       rangeLabel={
-        target.startTime && target.endTime ? `${target.startTime}–${target.endTime}` : t('allDay')
+        shown.startTime && shown.endTime ? `${shown.startTime}–${shown.endTime}` : t('allDay')
       }
       notesLabel={t('notesLabel')}
       resourceLabel={resourceName ? `${t('resourcePickerLabel')}: ${resourceName}` : null}

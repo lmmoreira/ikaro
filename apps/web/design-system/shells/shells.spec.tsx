@@ -17,7 +17,7 @@ import {
   type ShellFile,
   renderShellFiles,
 } from './render-shells';
-import { allVariants, type ShellVariant } from './variants';
+import { DRILL_DOWN_FAMILIES, allVariants, isDrillDown, type ShellVariant } from './variants';
 
 vi.mock('next/navigation', async () => (await import('./navigation-mock')).navigationMock);
 
@@ -40,6 +40,9 @@ function hrefs(root: ParentNode): string[] {
 }
 
 const dashboard = (): ShellVariant[] => allVariants().filter((v) => v.name === 'dashboard');
+// A top-level page and the open sheet draw the bottom bar and mark one nav item; a drill-down page
+// draws neither (the next block states what it does draw).
+const topLevel = (): ShellVariant[] => dashboard().filter((v) => !isDrillDown(v));
 const NAV_ROLE: Record<string, DashboardNavRole> = {
   manager: 'MANAGER',
   owner: 'MANAGER',
@@ -65,7 +68,7 @@ describe('the variant matrix', () => {
 });
 
 describe('dashboard variants', () => {
-  it.each(dashboard().map((v) => [v.file, v] as const))(
+  it.each(topLevel().map((v) => [v.file, v] as const))(
     '%s has the landmarks, one content slot and the role navigation',
     (_file, variant) => {
       const content = files.get(variant.file) ?? '';
@@ -127,20 +130,40 @@ describe('dashboard variants', () => {
       find('dashboard', { role: 'manager', route: '/dashboard/bookings', sheet: 'open' }),
     );
     const panel = open.querySelector('[data-testid="more-sheet-panel"]') as HTMLElement;
-    expect(panel.hasAttribute('inert')).toBe(false);
-    expect(open.querySelector('[aria-hidden="true"].fixed.inset-0')?.className).toContain(
-      'opacity-100',
-    );
+    // The sheet is a dialog on the shared `ui/dialog`: Radix portals it, so it is the serialiser that
+    // brings it (and its overlay) into the file, after the page and not inside it.
+    expect(panel.getAttribute('role')).toBe('dialog');
+    expect(panel.getAttribute('aria-modal')).toBe('true');
+    expect(panel.getAttribute('data-state')).toBe('open');
+    expect(open.querySelector('[data-testid="more-sheet-overlay"]')).not.toBeNull();
+    expect(
+      open.querySelector('[data-slot="dashboard-shell"] [data-testid="more-sheet-panel"]'),
+    ).toBeNull();
+    // The modal layer's own markers describe the moment of capture, not the component.
+    expect(open.querySelector('[data-radix-focus-guard]')).toBeNull();
+    expect(open.querySelector('[data-aria-hidden]')).toBeNull();
+    expect(open.querySelector('[aria-hidden="true"][data-slot="dashboard-shell"]')).toBeNull();
     const sheetHrefs = hrefs(panel);
     for (const item of [...nav.sheetMain, ...nav.sheetManager]) {
       expect(sheetHrefs, item.href).toContain(item.href);
     }
   });
 
-  it('keeps the sheet closed and inert in every variant that is not the open one', () => {
+  it('draws no sheet in a variant that is not the open one (a closed dialog is not mounted)', () => {
     for (const variant of dashboard().filter((v) => v.attrs.sheet === undefined)) {
-      const panel = document(variant).querySelector('[data-testid="more-sheet-panel"]');
-      if (panel) expect(panel.hasAttribute('inert'), variant.file).toBe(true);
+      const doc = document(variant);
+      expect(doc.querySelector('[data-testid="more-sheet-panel"]'), variant.file).toBeNull();
+      expect(doc.querySelector('[data-testid="more-sheet-overlay"]'), variant.file).toBeNull();
+    }
+  });
+
+  it('has exactly one content slot in an open-sheet variant, and the sheet follows it', () => {
+    for (const variant of dashboard().filter((v) => v.attrs.sheet === 'open')) {
+      const content = files.get(variant.file) ?? '';
+      expect(content.split(SLOT_MARKER), variant.file).toHaveLength(2);
+      expect(content.indexOf('more-sheet-panel'), variant.file).toBeGreaterThan(
+        content.indexOf(SLOT_MARKER),
+      );
     }
   });
 
@@ -149,8 +172,64 @@ describe('dashboard variants', () => {
       find('dashboard', { role: 'staff', route: '/dashboard/bookings', sheet: 'open' }),
     );
     const panel = open.querySelector('[data-testid="more-sheet-panel"]') as HTMLElement;
-    expect(panel.hasAttribute('inert')).toBe(false);
+    expect(panel.getAttribute('data-state')).toBe('open');
     expect(hrefs(panel)).toContain('/dashboard/leads');
+  });
+});
+
+describe('drill-down variants', () => {
+  const variants = (): ShellVariant[] => dashboard().filter(isDrillDown);
+
+  it('has one variant per family fixture, with a unique file', () => {
+    expect(variants().map((v) => `${v.attrs.role} ${v.attrs.route}`)).toEqual(
+      DRILL_DOWN_FAMILIES.map((f) => `${f.role} ${f.route}`),
+    );
+    expect(new Set(variants().map((v) => v.file)).size).toBe(variants().length);
+  });
+
+  it.each(DRILL_DOWN_FAMILIES.map((f) => [`${f.role} ${f.family}`, f] as const))(
+    '%s draws no bottom bar, a title and its back link',
+    (_name, family) => {
+      const variant = find('dashboard', { role: family.role, route: family.route });
+      const content = files.get(variant.file) ?? '';
+      expect(content.split(SLOT_MARKER)).toHaveLength(2);
+      const doc = document(variant);
+      expect(doc.querySelector('nav.fixed'), 'bottom nav').toBeNull();
+      expect(doc.querySelector('header h1')?.textContent?.trim()).toBeTruthy();
+      expect(doc.querySelector('[data-testid="topbar-back-button"]')).not.toBeNull();
+      // The sidebar stays: only the bottom bar is a top-level-page affordance.
+      expect(doc.querySelector('aside nav')).not.toBeNull();
+    },
+  );
+
+  it('keeps the bottom bar on a top-level page (the contrast the drill-down is defined against)', () => {
+    expect(
+      document(find('dashboard', { role: 'manager', route: '/dashboard/bookings' })).querySelector(
+        'nav.fixed',
+      ),
+    ).not.toBeNull();
+  });
+});
+
+describe('the skip link', () => {
+  const first = (variant: ShellVariant): Element | null =>
+    document(variant).querySelector('a, button, [tabindex]');
+
+  it('is the first focusable element of every dashboard and customer variant, aimed at main', () => {
+    const shells = allVariants().filter((v) => v.name !== 'hotsite');
+    for (const variant of shells) {
+      const link = first(variant);
+      expect(link?.getAttribute('href'), variant.file).toMatch(/^#/);
+      const doc = document(variant);
+      const target = doc.getElementById((link?.getAttribute('href') ?? '').slice(1));
+      expect(target?.tagName, variant.file).toBe('MAIN');
+    }
+  });
+
+  it('is not drawn in a hotsite variant (the tenant hotsite does not change)', () => {
+    for (const variant of allVariants().filter((v) => v.name === 'hotsite')) {
+      expect(first(variant)?.getAttribute('href'), variant.file).not.toMatch(/^#/);
+    }
   });
 });
 

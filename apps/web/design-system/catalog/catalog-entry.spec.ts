@@ -70,6 +70,37 @@ describe('catalog entries', () => {
     ).toBe(true);
   });
 
+  it('has the five shell entries, each with a context and partial folders that exist, and no generated folder', () => {
+    const shells = entries.filter(([file]) => file.startsWith('./entries/shell-'));
+    expect(shells.map(([file]) => file.replace('./entries/', ''))).toEqual([
+      'shell-customer-account.entry.ts',
+      'shell-dashboard.entry.ts',
+      'shell-hotsite.entry.ts',
+      'shell-nav-link.entry.ts',
+      'shell-skip-link.entry.ts',
+    ]);
+    const contexts = Object.fromEntries(
+      shells.map(([file, entry]) => [file.replace('./entries/', ''), entry.shell?.context]),
+    );
+    expect(contexts).toEqual({
+      'shell-customer-account.entry.ts': 'customer-account',
+      'shell-dashboard.entry.ts': 'dashboard',
+      'shell-hotsite.entry.ts': 'hotsite',
+      'shell-nav-link.entry.ts': 'shared',
+      'shell-skip-link.entry.ts': 'shared',
+    });
+    for (const [, entry] of shells) {
+      expect(entry.htmlEquivalent).toBeUndefined();
+      for (const folder of entry.shell?.partials ?? []) {
+        expect(existsSync(join(repoRoot, 'design-system', 'shells', folder)), folder).toBe(true);
+      }
+    }
+    const withShell = entries.filter(([, entry]) => entry.shell !== undefined);
+    expect(
+      withShell.map(([file]) => file).every((file) => file.startsWith('./entries/shell-')),
+    ).toBe(true);
+  });
+
   it('names a different generated folder per entry that has one', () => {
     const folders = entries.flatMap(([, entry]) =>
       entry.htmlEquivalent === undefined ? [] : [entry.htmlEquivalent],
@@ -109,6 +140,17 @@ describe('catalog entries', () => {
       ]);
       expect(missingCitedPaths({ ...COMPLETE, pattern }, exists)).toEqual(['apps/web/gone.tsx']);
       expect(missingCitedPaths(COMPLETE, exists)).toEqual([]);
+    });
+
+    it('accepts a complete shell and flags an empty or blank partial folder (negative control)', () => {
+      const shell = { context: 'dashboard', partials: ['dashboard'] } as const;
+      expect(missingEntryFields({ ...COMPLETE, shell })).toEqual([]);
+      expect(missingEntryFields({ ...COMPLETE, shell: { ...shell, partials: [] } })).toContain(
+        'shell.partials',
+      );
+      expect(missingEntryFields({ ...COMPLETE, shell: { ...shell, partials: [' '] } })).toContain(
+        'shell.partials',
+      );
     });
 
     it('accepts a complete pattern and flags each pattern field left empty (negative control)', () => {

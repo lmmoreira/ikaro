@@ -25,14 +25,13 @@ export const LAYERS: readonly {
   },
   {
     z: '30',
-    layer: 'sheet scrim and sticky filters',
-    use: 'The more-sheet scrim, the floating filter dock and the schedule sticky strip.',
+    layer: 'sticky filters',
+    use: 'The floating filter dock and the schedule sticky strip.',
   },
-  { z: '40', layer: 'sheet', use: 'The more-sheet panel, above its scrim.' },
   {
     z: '50',
     layer: 'dropdown and chatbot',
-    use: 'A topbar or hotsite dropdown, the hotsite navigation and the chatbot panel and bubble.',
+    use: 'A topbar or hotsite dropdown, the hotsite navigation, the chatbot panel and bubble, and the shell skip link (drawn above the sticky topbar once focused).',
   },
   { z: '70', layer: 'modal', use: 'A dialog, an alert dialog, a popover and a select list.' },
   {
@@ -46,7 +45,7 @@ export const entry: CatalogEntry = {
   name: 'Layering',
   intent: 'The z-index of each layer of the screen, from content up to a blocking prompt.',
   usage: [
-    'Pick the layer, not a number: sticky and fixed bars sit at 20 to 30, a sheet at 30 to 40, a dropdown at 50, a modal at 70.',
+    'Pick the layer, not a number: sticky and fixed bars sit at 20 to 30, a dropdown at 50, a modal at 70; a sheet is a modal (the "Mais" sheet and the booking action sheets are `ui/dialog`), so it sits at 70.',
     'A new value goes in the table below first; the spec fails a z-index the table does not list.',
     'A dialog, an alert dialog, a popover and a select list all sit at 70.',
     'Only a prompt that must block everything (`InformationCompletionPrompt`) sits above a modal, at 100.',
@@ -68,6 +67,9 @@ export const entry: CatalogEntry = {
       result: 'a modal traps focus (Radix); the table does not change tab order',
     },
   ],
-  codePaths: ['apps/web/shells/dashboard/components/MoreSheet.tsx'],
+  codePaths: [
+    'apps/web/shared/components/ui/dialog.tsx',
+    'apps/web/shared/components/SkipLink.tsx',
+  ],
   owner: 'repository author',
 };

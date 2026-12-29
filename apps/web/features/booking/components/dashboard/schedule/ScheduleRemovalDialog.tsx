@@ -3,6 +3,7 @@
 import type { ReactNode, SubmitEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { BookingActionSheetShell } from '@/features/booking/components/dashboard/bookings/sheets/BookingActionSheetShell';
+import { useRetainedValue } from '@/shared/lib/dialog/use-retained-value';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import { resolveErrorMessageFromApiError } from '@/shared/lib/i18n/resolve-error-message';
@@ -55,18 +56,20 @@ export function ScheduleRemovalDialog({
     getErrorMessage: (err) => resolveErrorMessageFromApiError(err, locale),
   });
 
-  if (!open || !target) return null;
-
-  const removalTarget = target;
-  const dateLabel = formatCalendarDateLong(new Date(`${target.date}T00:00:00Z`));
+  // The page clears the target as it closes the dialog; the last one is kept while the dialog leaves.
+  const removalTarget = useRetainedValue(target);
+  if (!removalTarget) return null;
+  const removalId = removalTarget.id;
+  const dateLabel = formatCalendarDateLong(new Date(`${removalTarget.date}T00:00:00Z`));
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    await confirmRemoval(removalTarget.id);
+    await confirmRemoval(removalId);
   }
 
   return (
     <BookingActionSheetShell
+      open={open}
       title={title}
       description={description}
       onClose={onClose}

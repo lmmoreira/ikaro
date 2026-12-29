@@ -138,6 +138,9 @@ describe('the component catalog', () => {
       expect(container.ownerDocument.body.textContent?.trim().length).toBeGreaterThan(0);
       expect(await axe(container.ownerDocument.body)).toHaveNoViolations();
     },
+    // An axe pass over a whole page story is real work whose cost follows the runner: a shared CI
+    // runner running the full suite needed more than the suite-wide 10 s for a few pattern stories.
+    30_000,
   );
 
   it('has stories for the eight foundation entries, none with a generated folder', () => {
@@ -154,6 +157,19 @@ describe('the component catalog', () => {
       'foundations-typography',
     ]);
     expect(foundations.filter((story) => story.folder !== undefined)).toEqual([]);
+  });
+
+  it('has stories for the five shell entries, none with a generated folder', () => {
+    const shells = stories.filter((story) => story.id.startsWith('shells-'));
+    const groups = new Set(shells.map((story) => story.id.split('--')[0]));
+    expect([...groups].sort()).toEqual([
+      'shells-customer-account',
+      'shells-dashboard',
+      'shells-hotsite',
+      'shells-nav-link',
+      'shells-skip-link',
+    ]);
+    expect(shells.filter((story) => story.folder !== undefined)).toEqual([]);
   });
 
   it('keeps one generated HTML folder per entry, named by the entry', () => {

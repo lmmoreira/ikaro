@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type {
   HotsiteAdminContentResponse,
@@ -8,7 +8,6 @@ import type {
   HotsiteModuleType,
   HotsiteSeoResponse,
 } from '@ikaro/types';
-import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
 import { useTenant } from '@/providers/tenant-provider';
 import { HotsiteEditorMainView } from '@/features/platform/components/hotsite/HotsiteEditorMainView';
 import type { ActionBanner } from './useHotsiteActionFeedback';
@@ -21,7 +20,6 @@ import {
   useUnpublishHotsite,
 } from '@/features/platform/hotsite/useHotsite';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
-import { useHotsiteEditorTopbarOverride } from '@/features/platform/hotsite/useHotsiteEditorTopbarOverride';
 import { HotsitePreview } from './hotsite-editor-lazy-panels';
 import { ModuleConfigPreviewScreen } from './ModuleConfigPreviewScreen';
 import { VisualHotsiteEditorView } from './VisualHotsiteEditorView';
@@ -41,6 +39,7 @@ import { executeHotsitePublish } from './hotsite-editor-publish';
 import { applyModuleConfig } from './hotsite-module-buffer';
 import { useHotsiteTemplateApplication } from './useHotsiteTemplateApplication';
 import { useLayoutOwnerContext } from './useLayoutOwnerContext';
+import { useHotsiteEditorTopbar } from './useHotsiteEditorTopbar';
 import { useModuleConfigDiscard } from './useModuleConfigDiscard';
 import { ModuleConfigDiscardDialog } from './modules/ModuleConfigDiscardDialog';
 import { useHotsiteLeaveGuard } from './useHotsiteLeaveGuard';
@@ -128,42 +127,12 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
     tenantId,
     onDraftChanged: clearBanner,
   });
-  const topbarStatus = useDashboardTopbarStatus();
-  const setOnBackOverride = topbarStatus?.setOnBackOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
-  const setPageTitleOverride = topbarStatus?.setPageTitleOverride;
-  // "Configurar" and "Preview" both fill the screen but aren't routes, so the shared dashboard
-  // Topbar's pathname-based back-link resolution doesn't apply — push a callback override instead
-  // (same pattern BookingDetailPage/ServiceEditPage use for backHrefOverride, just with a
-  // function instead of a URL since there's nowhere to navigate to). Keyed on stable primitives,
-  // not the whole `view` object, so this doesn't re-run on every keystroke while editing a panel.
-  const configuringType = view.view === 'module-config' ? view.type : null;
-  const isPreview = view.view === 'preview';
-  const isDetailedTabs = mode === 'detailed' && view.view === 'tabs';
-  const moduleConfigPreview = view.view === 'module-config-preview' ? view : null;
-  // Stable identities across renders — these are effect dependencies inside
-  // useHotsiteEditorTopbarOverride, so a fresh inline function here would re-run that effect
-  // (and re-push the topbar override) on every render instead of only when view actually changes.
-  const onBackToModuleConfigPreview = useCallback(
-    (state: { readonly type: HotsiteModuleType; readonly localData: Record<string, unknown> }) =>
-      setView({ view: 'module-config', type: state.type, localData: state.localData }),
-    [setView],
-  );
-  const onBackToTabs = useCallback(() => setView({ view: 'tabs' }), [setView]);
-
-  useHotsiteEditorTopbarOverride({
-    configuringType,
-    isPreview,
-    isDetailedTabs,
+  useHotsiteEditorTopbar({
+    mode,
+    view,
+    setView,
     onBackToVisual: visualBuffer.backToVisual,
-    moduleConfigPreview,
-    onBackToModuleConfigPreview,
-    onBackToTabs,
     requestCancelConfig: moduleDiscard.requestCancel,
-    t,
-    setOnBackOverride,
-    setBackLabelOverride,
-    setPageTitleOverride,
   });
 
   const setBranding = (branding: HotsiteBrandingResponse): void =>
@@ -209,9 +178,9 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
       setView({ view: 'tabs' }),
     );
 
-  if (view.view === 'module-config') {
-    return (
-      <>
+  const renderView = (): React.JSX.Element => {
+    if (view.view === 'module-config') {
+      return (
         <ModuleConfigView
           type={view.type}
           layout={draft.layout}
@@ -223,14 +192,11 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
           }
           onChange={handleLocalDataChange}
         />
-        <ModuleConfigDiscardDialog discard={moduleDiscard} />
-      </>
-    );
-  }
+      );
+    }
 
-  if (view.view === 'module-config-preview') {
-    return (
-      <>
+    if (view.view === 'module-config-preview') {
+      return (
         <ModuleConfigPreviewScreen
           draft={draft}
           type={view.type}
@@ -246,57 +212,69 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
             setView({ view: 'tabs' });
           }}
         />
-        {/* The preview keeps the unapplied edit, so a shell exit from here asks too. */}
-        <ModuleConfigDiscardDialog discard={moduleDiscard} />
-      </>
-    );
-  }
+      );
+    }
 
-  if (view.view === 'preview') {
-    return (
-      <HotsitePreview draft={draft} onPublish={() => handlePublish()} isPublishing={isPublishing} />
-    );
-  }
+    if (view.view === 'preview') {
+      return (
+        <HotsitePreview
+          draft={draft}
+          onPublish={() => handlePublish()}
+          isPublishing={isPublishing}
+        />
+      );
+    }
 
-  if (mode === 'visual') {
+    if (mode === 'visual') {
+      return (
+        <VisualHotsiteEditorView
+          draft={draft}
+          visualContext={visualContext}
+          actionBanner={actionBanner}
+          tenantSlug={tenantSlug}
+          isPublishing={isPublishing}
+          publishBlocked={visualBuffer.isDirty}
+          inspector={visualBuffer.inspector}
+          templates={templates}
+          onSelectModule={visualBuffer.requestSelectModule}
+          onShowContext={visualBuffer.requestGlobalContext}
+          onBrandingChange={setBranding}
+          onSeoChange={setSeo}
+          onEditInDetail={visualBuffer.requestEditInDetail}
+          onPublish={() => handlePublish()}
+        />
+      );
+    }
+
     return (
-      <VisualHotsiteEditorView
+      <HotsiteEditorMainView
         draft={draft}
-        visualContext={visualContext}
+        activeTab={activeTab}
+        onActiveTabChange={setActiveTab}
         actionBanner={actionBanner}
         tenantSlug={tenantSlug}
         isPublishing={isPublishing}
-        publishBlocked={visualBuffer.isDirty}
-        inspector={visualBuffer.inspector}
+        isUnpublishing={unpublishHotsite.isPending}
         templates={templates}
-        onSelectModule={visualBuffer.requestSelectModule}
-        onShowContext={visualBuffer.requestGlobalContext}
         onBrandingChange={setBranding}
+        onLayoutChange={setLayout}
         onSeoChange={setSeo}
-        onEditInDetail={visualBuffer.requestEditInDetail}
+        onManifestApply={handleManifestApply}
+        onConfigureModule={handleConfigure}
+        onUnpublish={handleUnpublish}
         onPublish={() => handlePublish()}
+        onOpenPreview={() => setView({ view: 'preview' })}
       />
     );
-  }
+  };
 
+  // The discard dialog sits outside the views: confirming it switches the view, and a dialog drawn
+  // inside the old view would be unmounted before it could play its exit. The module-config views
+  // keep the unapplied edit, so a shell exit from either asks too.
   return (
-    <HotsiteEditorMainView
-      draft={draft}
-      activeTab={activeTab}
-      onActiveTabChange={setActiveTab}
-      actionBanner={actionBanner}
-      tenantSlug={tenantSlug}
-      isPublishing={isPublishing}
-      isUnpublishing={unpublishHotsite.isPending}
-      templates={templates}
-      onBrandingChange={setBranding}
-      onLayoutChange={setLayout}
-      onSeoChange={setSeo}
-      onManifestApply={handleManifestApply}
-      onConfigureModule={handleConfigure}
-      onUnpublish={handleUnpublish}
-      onPublish={() => handlePublish()}
-      onOpenPreview={() => setView({ view: 'preview' })}
-    />
+    <>
+      {renderView()}
+      <ModuleConfigDiscardDialog discard={moduleDiscard} />
+    </>
   );
 }

@@ -65,7 +65,7 @@ export function ScheduleDateTimeRangeSheet<TBody, TResponse>({
   children,
   validate,
   buildRequest,
-}: ScheduleDateTimeRangeSheetProps<TBody, TResponse>): React.JSX.Element | null {
+}: ScheduleDateTimeRangeSheetProps<TBody, TResponse>): React.JSX.Element {
   const locale = useResolvedLocale();
   const { formatCalendarDateLong } = useFormatting();
   // The popovers portal into the dialog's own content: a modal dialog leaves the rest inert.
@@ -83,8 +83,6 @@ export function ScheduleDateTimeRangeSheet<TBody, TResponse>({
     [slotGranularityMinutes],
   );
   const selectedDate = useMemo(() => new Date(`${date}T00:00:00`), [date]);
-
-  if (!open) return null;
 
   function validateValues(): string | null {
     return validate({ date, startTime, endTime, notes });
@@ -112,6 +110,7 @@ export function ScheduleDateTimeRangeSheet<TBody, TResponse>({
 
   return (
     <BookingActionSheetShell
+      open={open}
       contentRef={setPortalContainer}
       title={title}
       description={description}

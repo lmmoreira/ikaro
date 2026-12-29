@@ -18,13 +18,11 @@ export function RequestInfoSheet({
   isSubmitting,
   onClose,
   onSubmit,
-}: RequestInfoSheetProps): React.JSX.Element | null {
+}: RequestInfoSheetProps): React.JSX.Element {
   const fieldId = useId();
   const t = useTranslations('dashboard.bookingDetail');
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  if (!open) return null;
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,6 +43,7 @@ export function RequestInfoSheet({
 
   return (
     <BookingActionSheetShell
+      open={open}
       title={t('requestSheetTitle')}
       description={t('requestSheetDescription', { status: t('statusPending') })}
       onClose={onClose}

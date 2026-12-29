@@ -1,17 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
-import type {
-  HotsiteBusinessInfoResponse,
-  HotsiteNavigationItem,
-  SessionResponse,
-} from '@ikaro/types';
+import type { SessionResponse } from '@ikaro/types';
 import { CustomerShell } from '@/features/customer/components/CustomerShell';
+import { normaliseIds, serialise } from '@/design-system/catalog/html/serialise';
+import { MAIN_CONTENT_ID } from '@/shared/components/SkipLink';
 import { DashboardShell } from '@/shells/dashboard/components/DashboardShell';
-import { Footer } from '@/shells/hotsite/components/Footer';
-import { HotsiteAuthBar } from '@/shells/hotsite/components/HotsiteAuthBar';
+import { DashboardTopbarStatusProvider } from '@/shells/dashboard/components/topbar-status-context';
 import { FIXTURE_TENANT_NAME, FIXTURE_TENANT_SLUG, Providers, makeQueryClient } from './harness';
+import { HotsiteFrame, HotsiteRoot } from './hotsite-frame';
 import { setPathname } from './navigation-mock';
-import { type ShellVariant, allVariants } from './variants';
+import { PageTopbarStateSetter } from './page-topbar-state';
+import { type ShellVariant, allVariants, pageTopbarStateOf } from './variants';
 
 // Renders each shell variant with the real component from typed fixtures and serialises it. A shell
 // that wraps page content is rendered around a marker element and split there, so the file holds the
@@ -29,33 +28,7 @@ export const PINNED_YEAR = 2026;
 
 const USER_NAME = 'Camila Duarte';
 
-// `app/[slug]/layout.tsx` wraps every tenant page, the hotsite and the customer account alike, in
-// this root: the tenant's body font on a wrapper that also carries the `--ba-*` values (the static
-// stylesheet has the defaults on `:root`). That layout is a server component the generator cannot
-// render, so the wrapper is written here and `shells.spec.tsx` checks the layout still has it.
-export const HOTSITE_ROOT_ID = 'hotsite-root';
-export const HOTSITE_ROOT_FONT = 'var(--ba-body-font)';
-
-function HotsiteRoot({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
-  return (
-    <div id={HOTSITE_ROOT_ID} style={{ fontFamily: HOTSITE_ROOT_FONT }}>
-      {children}
-    </div>
-  );
-}
-
-const HOTSITE_NAVIGATION: HotsiteNavigationItem[] = [
-  { label: 'Início', target: 'home' },
-  { label: 'Serviços', target: 'service-list' },
-  { label: 'Sobre', target: 'about' },
-];
-
-const HOTSITE_BUSINESS: HotsiteBusinessInfoResponse = {
-  phone: '+5511999990000',
-  email: 'oi@lavarapido.example',
-  address: null,
-  socialLinks: null,
-};
+export { HOTSITE_ROOT_FONT, HOTSITE_ROOT_ID } from './hotsite-frame';
 
 const SESSIONS: Record<string, SessionResponse> = {
   'signed-out': { staff: null, customer: null },
@@ -90,25 +63,37 @@ function dashboardHtml(variant: ShellVariant): string {
   const { role, route, sheet } = variant.attrs;
   setPathname(route);
   stubFetch(null);
+  const pageState = pageTopbarStateOf(variant);
   const { container } = render(
     <Providers client={makeQueryClient()}>
-      <DashboardShell
-        tenantName={FIXTURE_TENANT_NAME}
-        tenantSlug={FIXTURE_TENANT_SLUG}
-        userName={USER_NAME}
-        role={role === 'staff' ? 'STAFF' : 'MANAGER'}
-        leadFormEnabled
-        lockedFeatures={[]}
-        operational
-        isPlatformOwner={role === 'owner'}
-      >
-        <div data-ds-slot="" />
-      </DashboardShell>
+      <DashboardTopbarStatusProvider>
+        <DashboardShell
+          tenantName={FIXTURE_TENANT_NAME}
+          tenantSlug={FIXTURE_TENANT_SLUG}
+          userName={USER_NAME}
+          role={role === 'staff' ? 'STAFF' : 'MANAGER'}
+          leadFormEnabled
+          lockedFeatures={[]}
+          operational
+          isPlatformOwner={role === 'owner'}
+        >
+          {pageState === null ? null : <PageTopbarStateSetter state={pageState} />}
+          <div data-ds-slot="" />
+        </DashboardShell>
+      </DashboardTopbarStatusProvider>
     </Providers>,
   );
-  if (sheet === 'open') fireEvent.click(screen.getByRole('button', { name: /mais/i }));
-  return container.innerHTML;
+  // The open sheet is a dialog: Radix portals it (and its overlay) to <body>, outside the container,
+  // so the closed page serialises as is and the open one through the catalog's serialiser, which
+  // appends the portal and drops the modal layer's scaffolding.
+  // React's generated ids (the landmark names use them) are renamed in order, so the file is the same
+  // on every run; `main-content` is the skip link's target and stays as written.
+  if (sheet !== 'open') return normaliseIds(container.innerHTML, KEPT_IDS);
+  fireEvent.click(screen.getByRole('button', { name: /mais/i }));
+  return serialise(container, KEPT_IDS);
 }
+
+const KEPT_IDS: ReadonlySet<string> = new Set([MAIN_CONTENT_ID]);
 
 function customerHtml(variant: ShellVariant): string {
   const { tab } = variant.attrs;
@@ -140,22 +125,9 @@ async function hotsiteHtml(variant: ShellVariant): Promise<string> {
   stubFetch(state === 'loading' ? null : SESSIONS[state]);
   const { container } = render(
     <Providers client={makeQueryClient()}>
-      <HotsiteRoot>
-        <HotsiteAuthBar
-          slug={FIXTURE_TENANT_SLUG}
-          logoUrl=""
-          tenantName={FIXTURE_TENANT_NAME}
-          navigation={HOTSITE_NAVIGATION}
-        />
+      <HotsiteFrame>
         <div data-ds-slot="" />
-        <Footer
-          slug={FIXTURE_TENANT_SLUG}
-          tenantName={FIXTURE_TENANT_NAME}
-          logoUrl=""
-          data={{ tagline: 'Seu carro brilhando', showWhatsapp: false }}
-          business={HOTSITE_BUSINESS}
-        />
-      </HotsiteRoot>
+      </HotsiteFrame>
     </Providers>,
   );
   if (state === 'loading') {

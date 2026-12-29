@@ -188,7 +188,15 @@ describe('Topbar', () => {
   it('renders user initials in the mobile avatar', () => {
     render(<Topbar tenantName="Lavacar BH" userName="Ana Pereira" />);
 
-    expect(screen.getByText('AP')).toBeInTheDocument();
+    expect(screen.getByTestId('topbar-avatar')).toHaveTextContent('AP');
+  });
+
+  it('keeps the page title as the level-one heading below lg, visually hidden but not removed', () => {
+    render(<Topbar tenantName="Lavacar BH" userName="Ana Pereira" />);
+
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading).toHaveClass('sr-only', 'lg:not-sr-only');
+    expect(heading).not.toHaveClass('hidden');
   });
 
   it('shows "?" as initials when userName is null', () => {

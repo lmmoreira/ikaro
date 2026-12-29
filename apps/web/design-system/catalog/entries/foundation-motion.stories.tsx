@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { FoundationRows, FoundationSection } from '../foundations/foundation-sheet';
-import { ANIMATIONS, DURATIONS, THEME, TRANSITIONS, entry } from './foundation-motion.entry';
+import { ANIMATIONS, THEME, TRANSITIONS, entry } from './foundation-motion.entry';
 
 const meta = {
   title: 'Foundations/Motion',
@@ -20,9 +20,6 @@ export const Default: Story = {
             { name: 'default easing', value: THEME.defaultEase },
           ]}
         />
-      </FoundationSection>
-      <FoundationSection title="Durations in use">
-        <FoundationRows rows={DURATIONS.map((item) => ({ name: item.name, detail: item.use }))} />
       </FoundationSection>
       <FoundationSection title="Transitions in use">
         <FoundationRows rows={TRANSITIONS.map((item) => ({ name: item.name, detail: item.use }))} />

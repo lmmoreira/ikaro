@@ -47,6 +47,7 @@ vi.mock('next-intl', () => ({
       'nav.hotsite': 'Hotsite',
       'nav.managerOnly': 'Somente Gerente',
       'nav.platformOnly': 'Somente Ikaro',
+      'nav.mainNavigation': 'Navegação principal',
       'nav.platformAccounts': 'Contas',
       'nav.platformPrices': 'Preços',
       'sidebar.roleManager': 'Gerente',
@@ -97,6 +98,27 @@ describe('Sidebar', () => {
     );
 
     expect(container.querySelector('aside')).toHaveClass('bg-sidebar');
+  });
+
+  it('names every navigation landmark, so a screen reader can tell them apart (WCAG 1.3.1)', () => {
+    render(
+      <Sidebar
+        tenantName="Lavacar BH"
+        tenantSlug="lavacar-bh"
+        userName="Ana Pereira"
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+      />,
+    );
+
+    const names = screen
+      .getAllByRole('navigation')
+      .map((nav) => nav.getAttribute('aria-label') ?? nav.getAttribute('aria-labelledby'));
+    expect(names).toHaveLength(2);
+    expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument();
+    // The manager group is named by the heading above it, not by a second copy of the words.
+    expect(screen.getByRole('navigation', { name: 'Somente Gerente' })).toBeInTheDocument();
   });
 
   it('renders tenant name and @slug', () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useRetainedValue } from '@/shared/lib/dialog/use-retained-value';
 import type { ServiceIntakeSchemaVersion } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import {
@@ -11,7 +12,7 @@ import {
 } from '@/shared/components/ui/dialog';
 
 interface IntakeVersionModalProps {
-  readonly version: ServiceIntakeSchemaVersion;
+  readonly version: ServiceIntakeSchemaVersion | null;
   readonly onClose: () => void;
 }
 
@@ -19,16 +20,19 @@ interface IntakeVersionModalProps {
 // story's own AC ("a simple dialog is sufficient"). Built on the shared `ui/dialog`: Radix gives
 // the focus trap, Escape and focus return, and the backdrop is its overlay, so click-to-close needs
 // no hand-written `role="dialog"` div or key handler (the SonarCloud S6819 concern this file used
-// to document). The caller mounts it only while a version is being previewed.
+// to document). The caller keeps it rendered and passes `null` for no preview: the last version is
+// kept while the dialog leaves, so its content does not empty during the exit animation.
 export function IntakeVersionModal({
   version,
   onClose,
-}: IntakeVersionModalProps): React.JSX.Element {
+}: IntakeVersionModalProps): React.JSX.Element | null {
   const t = useTranslations('dashboard.servicesPage');
+  const shown = useRetainedValue(version);
+  if (!shown) return null;
 
   return (
     <Dialog
-      open
+      open={version !== null}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -40,10 +44,10 @@ export function IntakeVersionModal({
         className="max-h-[80vh] max-w-lg overflow-y-auto rounded-2xl p-6 shadow-xl"
       >
         <DialogTitle className="mb-3">
-          {t('formularioVersionModalTitle', { version: version.version })}
+          {t('formularioVersionModalTitle', { version: shown.version })}
         </DialogTitle>
         <ul className="mb-4 space-y-2 text-sm">
-          {version.questions.map((question) => (
+          {shown.questions.map((question) => (
             <li key={question.fieldKey} className="rounded-lg bg-slate-50 px-3 py-2">
               <p className="font-semibold text-gray-900">{question.label}</p>
               <p className="text-xs text-gray-500">
@@ -52,7 +56,7 @@ export function IntakeVersionModal({
             </li>
           ))}
         </ul>
-        <DialogDescription className="mb-4 text-gray-600">{version.consentText}</DialogDescription>
+        <DialogDescription className="mb-4 text-gray-600">{shown.consentText}</DialogDescription>
         <Button
           type="button"
           variant="outline"

@@ -2,6 +2,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { finishDialogExit, holdDialogExit } from '@/shared/lib/dialog/dialog-exit.fixture';
 import { renderWithIntl } from '@/test-utils';
 import { ApiError, ForbiddenError } from '@/shared/lib/api/errors';
 import { BookingDetailSheets } from './BookingDetailSheets';
@@ -50,6 +51,39 @@ describe('BookingDetailSheets', () => {
     cancelBookingMutateAsync.mockReset();
     markNoShowMutateAsync.mockReset();
     correctNoShowMutateAsync.mockReset();
+  });
+
+  it.each(['reject', 'info', 'cancel', 'no-show', 'correct-no-show'] as const)(
+    'keeps the %s sheet rendered while it leaves, and removes it when the exit ends',
+    (sheetState) => {
+      const release = holdDialogExit();
+      try {
+        const { rerender } = renderWithIntl(<BookingDetailSheets {...baseProps({ sheetState })} />);
+        expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open');
+
+        rerender(<BookingDetailSheets {...baseProps({ sheetState: null })} />);
+
+        const leaving = screen.getByRole('dialog');
+        expect(leaving).toHaveAttribute('data-state', 'closed');
+        finishDialogExit(leaving);
+        expect(screen.queryByRole('dialog')).toBeNull();
+      } finally {
+        release();
+      }
+    },
+  );
+
+  it('opens a sheet with an empty field after an earlier one was dismissed', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithIntl(
+      <BookingDetailSheets {...baseProps({ sheetState: 'reject' })} />,
+    );
+    await user.type(screen.getByRole('textbox'), 'Motivo antigo');
+
+    rerender(<BookingDetailSheets {...baseProps({ sheetState: null })} />);
+    rerender(<BookingDetailSheets {...baseProps({ sheetState: 'reject' })} />);
+
+    expect(screen.getByRole('textbox')).toHaveValue('');
   });
 
   it('renders nothing when sheetState is null', () => {

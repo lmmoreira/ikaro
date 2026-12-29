@@ -87,12 +87,13 @@ export function BottomNav({
   const itemClass = (active: boolean, disabled = false) =>
     cn(
       'relative flex flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[0.625rem] font-semibold tracking-[0.02em] transition-colors',
-      active ? 'text-blue-600' : 'text-gray-900/40',
+      active ? 'text-blue-600' : 'text-gray-600',
       disabled && 'cursor-not-allowed opacity-50',
     );
 
   return (
     <nav
+      aria-label={t('nav.quickNavigation')}
       className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-white lg:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0)' }}
     >

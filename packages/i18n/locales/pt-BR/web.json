@@ -1,5 +1,6 @@
 {
   "common": {
+    "skipToContent": "Pular para o conteúdo",
     "back": "Voltar",
     "next": "Próximo",
     "confirm": "Confirmar",
@@ -3138,6 +3139,9 @@
       "managerOnly": "Somente Gerente",
       "more": "Mais",
       "moreOptions": "Mais opções",
+      "mainNavigation": "Navegação principal",
+      "quickNavigation": "Navegação rápida",
+      "moreSheetTitle": "Mais opções de navegação",
       "billing": "Assinatura",
       "platformOnly": "Somente Ikaro",
       "platformAccounts": "Contas",
