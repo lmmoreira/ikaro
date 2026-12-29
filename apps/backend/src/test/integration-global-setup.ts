@@ -2,6 +2,7 @@ import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { GenericContainer, Wait } from 'testcontainers';
 import { Storage } from '@google-cloud/storage';
 import { readFileSync } from 'fs';
+import { AddressInfo, createServer } from 'net';
 import { join } from 'path';
 import 'reflect-metadata';
 import { assertHeavyLockOwned } from '../../../../scripts/heavy-lock-guard.cjs';
@@ -363,14 +364,24 @@ export default async function globalSetup(): Promise<void> {
 // real cross-bucket copy, real delete — instead of the InMemoryStorageService double every other
 // integration spec uses. See docs/API_CONTRACTS.md.
 //
-// A fixed port is required (not a Testcontainers-assigned dynamic one): fake-gcs-server's V4
-// signed URLs are only valid against the exact `-public-host`/`-external-url` the server was
-// started with, which must be known before `withCommand()` — chosen once, before the container's
-// dynamic port would otherwise be known. Deliberately different from docker-compose.yml's 4443 so
-// a developer's already-running `pnpm infra:up` stack never conflicts with a test run.
-const GCS_TEST_PORT = 14443;
+// The port is chosen here and not by Testcontainers: fake-gcs-server's V4 signed URLs are only valid
+// against the exact `-public-host`/`-external-url` the server was started with, which must be known
+// before `withCommand()`. It is a free port, not a fixed one, so two runs can each start their own
+// emulator (`IKARO_LOCK_SLOTS` above 1) beside a developer's `pnpm infra:up` stack.
+async function findFreePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject).listen(0, resolve);
+  });
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+  return port;
+}
 
 async function startGcsEmulator(): Promise<void> {
+  const port = await findFreePort();
   const container = await new GenericContainer('fsouza/fake-gcs-server:latest')
     .withCommand([
       '-scheme',
@@ -380,17 +391,17 @@ async function startGcsEmulator(): Promise<void> {
       '-backend',
       'memory',
       '-public-host',
-      `localhost:${GCS_TEST_PORT}`,
+      `localhost:${port}`,
       '-external-url',
-      `http://localhost:${GCS_TEST_PORT}`,
+      `http://localhost:${port}`,
     ])
-    .withExposedPorts({ container: 4443, host: GCS_TEST_PORT })
+    .withExposedPorts({ container: 4443, host: port })
     .withWaitStrategy(Wait.forHttp('/_internal/healthcheck', 4443).forStatusCode(200))
     .start();
 
   (globalThis as Record<string, unknown>)['__TC_GCS_CONTAINER__'] = container;
 
-  const apiEndpoint = `http://localhost:${GCS_TEST_PORT}`;
+  const apiEndpoint = `http://localhost:${port}`;
   process.env['GCS_EMULATOR_HOST'] = apiEndpoint;
   process.env['GCS_BUCKET_NAME'] = 'ikaro-local';
   process.env['GCS_PUBLIC_BUCKET_NAME'] = 'ikaro-local-public';

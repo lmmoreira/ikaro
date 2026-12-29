@@ -52,6 +52,8 @@ Each story updates the instructions its own guard would otherwise break, with th
 
 **Agent instructions:** `/pre-pr` Step 4 loses its run-all rule and four-shard recipe: it runs related specs through `local:int`, BFF included; when "related" is about 60% or more of the suite it runs the specs the story's test plan names and leaves the rest to CI; the PR body says what ran. `/implement-story` drops `ci:local`, its direct integration `npx jest` command and its old per-clone lock text (Dockerfile changes: build and scan that image; `infra/`: Terraform and Checkov checks).
 
+**Parallel backend runs:** the integration setup started the storage emulator on the fixed port 14443, so with 2 slots the second backend run failed. It now picks a free port (found in a live test with 2 slots, fixed in this story on the user's request, 2026-12-29).
+
 **Rollout:** every worktree runs the main checkout's hook, so all switch once `main` is pulled. A separate clone that has not pulled keeps the old per-clone lock.
 
 New migration / i18n keys / feature flags: none. Env vars: `IKARO_LOCK_DIR`, `IKARO_LOCK_SLOTS`, `IKARO_LOCK_NO_WAIT`, `IKARO_LOCK_TIMEOUT`. One PR, no infrastructure.
