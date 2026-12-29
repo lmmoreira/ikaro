@@ -818,7 +818,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ## Phase 3 — Workflow and enforcement
 
-### Story 13 — Journey manifest schema and generator
+### Story 13 — Journey manifest schema and generator ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; `journeys/README.md`; `docs/STORY_SCHEMA.md`; Story 1 inventory format.
