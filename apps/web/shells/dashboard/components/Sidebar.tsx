@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useId } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { FeatureKey } from '@ikaro/types';
@@ -56,6 +56,9 @@ export function Sidebar({
   lockedFeatures,
 }: SidebarProps): React.JSX.Element {
   const t = useTranslations('dashboard');
+  // The two section headings name the navigation groups under them.
+  const managerHeadingId = useId();
+  const platformHeadingId = useId();
   const pathname = usePathname();
   const initials = getInitials(userName);
   const logoutUrl = `${getPublicEnv('NEXT_PUBLIC_BFF_URL')}/auth/logout?tenantSlug=${tenantSlug}`;
@@ -74,7 +77,7 @@ export function Sidebar({
       </div>
 
       {/* Main nav */}
-      <nav className="mt-2 flex flex-col gap-0.5 px-2">
+      <nav aria-label={t('nav.mainNavigation')} className="mt-2 flex flex-col gap-0.5 px-2">
         {nav.sidebarMain.map(({ href, labelKey, Icon, locked, disabled, testId }, index) => {
           return (
             <Fragment key={href}>
@@ -105,10 +108,13 @@ export function Sidebar({
       {/* Manager-only section */}
       {role === 'MANAGER' && (
         <>
-          <p className="px-4 pb-1 pt-[0.875rem] text-[0.625rem] font-bold uppercase tracking-[0.09em] text-white/50">
+          <p
+            id={managerHeadingId}
+            className="px-4 pb-1 pt-[0.875rem] text-[0.625rem] font-bold uppercase tracking-[0.09em] text-white/50"
+          >
             {t('nav.managerOnly')}
           </p>
-          <nav className="flex flex-col gap-0.5 px-2">
+          <nav aria-labelledby={managerHeadingId} className="flex flex-col gap-0.5 px-2">
             {nav.sidebarManager.map(({ href, labelKey, Icon, locked, disabled, testId }) => {
               return (
                 <ShellNavLink
@@ -134,12 +140,13 @@ export function Sidebar({
       {nav.sidebarPlatform.length > 0 && (
         <>
           <p
+            id={platformHeadingId}
             data-testid="sidebar-platform-label"
             className="px-4 pb-1 pt-[0.875rem] text-[0.625rem] font-bold uppercase tracking-[0.09em] text-white/50"
           >
             {t('nav.platformOnly')}
           </p>
-          <nav className="flex flex-col gap-0.5 px-2">
+          <nav aria-labelledby={platformHeadingId} className="flex flex-col gap-0.5 px-2">
             {nav.sidebarPlatform.map(({ href, labelKey, Icon, disabled, testId }) => (
               <ShellNavLink
                 key={href}

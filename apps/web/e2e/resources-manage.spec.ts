@@ -180,7 +180,8 @@ test.describe('manager resource management flow', () => {
       await expect(dialog.getByRole('button', { name: 'Continuar editando' })).toBeFocused();
       const a11y = await new AxeBuilder({ page }).include('[role="alertdialog"]').analyze();
       expect(a11y.violations).toEqual([]);
-      await expect(sheet).toHaveAttribute('inert', '');
+      // The sheet is a modal dialog: it is unmounted when it closes, not kept hidden.
+      await expect(sheet).toHaveCount(0);
 
       await dialog.getByRole('button', { name: 'Continuar editando' }).click();
       await expect(dialog).not.toBeVisible();
@@ -190,6 +191,16 @@ test.describe('manager resource management flow', () => {
       await sheet.locator('a[href="/dashboard/team"]').click();
       await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
       await expect(page).toHaveURL('/dashboard/team');
+    });
+
+    // WCAG 2.4.1: the first Tab on a dashboard page reaches the skip link, and following it moves
+    // focus into `main`, past the sidebar and the topbar.
+    await test.step('the skip link is the first Tab stop and lands in main', async () => {
+      await page.goto('/dashboard/team');
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: 'Pular para o conteúdo' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('main')).toBeFocused();
     });
   });
 });

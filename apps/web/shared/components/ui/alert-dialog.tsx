@@ -16,7 +16,10 @@ const AlertDialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Overlay
     ref={ref}
-    className={cn('fixed inset-0 z-[70] bg-black/50', className)}
+    className={cn(
+      'fixed inset-0 z-[70] bg-black/50 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out',
+      className,
+    )}
     {...props}
   />
 ));
@@ -34,7 +37,7 @@ const AlertDialogContent = React.forwardRef<
       <AlertDialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-background p-6 text-foreground shadow-lg outline-none',
+          'fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-background p-6 text-foreground shadow-lg outline-none data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out',
           className,
         )}
         {...props}

@@ -1,5 +1,6 @@
 {
   "common": {
+    "skipToContent": "Skip to content",
     "back": "Back",
     "next": "Next",
     "confirm": "Confirm",
@@ -3138,6 +3139,9 @@
       "managerOnly": "Manager only",
       "more": "More",
       "moreOptions": "More options",
+      "mainNavigation": "Main navigation",
+      "quickNavigation": "Quick navigation",
+      "moreSheetTitle": "More navigation options",
       "billing": "Subscription",
       "platformOnly": "Ikaro only",
       "platformAccounts": "Accounts",

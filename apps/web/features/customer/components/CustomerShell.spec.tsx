@@ -33,6 +33,22 @@ describe('CustomerShell', () => {
     clearPublicEnv();
   });
 
+  it('puts the skip link first and makes the main area its focusable target', () => {
+    const { container } = render(
+      <CustomerShell {...DEFAULT_PROPS}>
+        <p>Conteúdo da página</p>
+      </CustomerShell>,
+    );
+
+    expect(container.querySelector('a, button, [tabindex]')).toHaveAttribute(
+      'href',
+      '#main-content',
+    );
+    const main = screen.getByRole('main');
+    expect(main).toHaveAttribute('id', 'main-content');
+    expect(main).toHaveAttribute('tabindex', '-1');
+  });
+
   it('paints the page area with the app-surface token, not a hex', () => {
     render(
       <CustomerShell {...DEFAULT_PROPS}>

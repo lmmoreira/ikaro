@@ -81,6 +81,71 @@
   --tone-slate-ink: oklch(44.6% 0.043 257.281); /* slate-600 */
 }
 
+/* Enter and exit motion of the two modal primitives (`ui/dialog`, `ui/alert-dialog`, TD78 Story 12).
+   Radix keeps a closing dialog mounted until its exit animation ends, so every `-out` keeps its end
+   state (`forwards`). Reduced motion is switched off HERE, once, not per call site: a
+   `data-[state=open]:animate-*` class out-ranks a plain `motion-reduce:animate-none`, so a guard
+   written in the component would leave the animation running. Every `--animate-*` above has its
+   line in the reduced-motion block below, and `source-scans.spec.ts` fails one that has not.
+   `scale` and `translate` are the individual properties Tailwind 4 uses for centring, so these
+   keyframes compose with it. A sheet slides from `--sheet-offset` (100% = its own height). */
+@theme {
+  --animate-overlay-in: overlay-in 150ms ease-out;
+  --animate-overlay-out: overlay-out 120ms ease-in forwards;
+  --animate-dialog-in: dialog-in 150ms ease-out;
+  --animate-dialog-out: dialog-out 120ms ease-in forwards;
+  --animate-sheet-in: sheet-in 200ms ease-out;
+  --animate-sheet-out: sheet-out 160ms ease-in forwards;
+
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes overlay-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+  @keyframes dialog-out {
+    to {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+      transform: translateY(var(--sheet-offset, 100%));
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      opacity: 0;
+      transform: translateY(var(--sheet-offset, 100%));
+    }
+  }
+}
+
+/* The user asked for less motion: no dialog, alert dialog or sheet animates. With no animation Radix
+   unmounts a closing dialog at once. A new `--animate-*` above needs its line here. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-overlay-in: none;
+    --animate-overlay-out: none;
+    --animate-dialog-in: none;
+    --animate-dialog-out: none;
+    --animate-sheet-in: none;
+    --animate-sheet-out: none;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

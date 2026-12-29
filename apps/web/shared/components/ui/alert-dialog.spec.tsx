@@ -33,6 +33,20 @@ function renderDialog(open: boolean, onAction = vi.fn(), onOpenChange = vi.fn())
   return { onAction, onOpenChange };
 }
 
+describe('AlertDialog motion', () => {
+  it('puts the enter and exit animation classes on the alert dialog', () => {
+    renderDialog(true);
+
+    const classes = screen.getByRole('alertdialog').className.split(' ');
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        'data-[state=open]:animate-dialog-in',
+        'data-[state=closed]:animate-dialog-out',
+      ]),
+    );
+  });
+});
+
 describe('AlertDialog', () => {
   it('renders its content when open', () => {
     renderDialog(true);

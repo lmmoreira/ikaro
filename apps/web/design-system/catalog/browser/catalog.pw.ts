@@ -129,7 +129,26 @@ async function walkTabOrder(page: Page): Promise<{ top: number; left: number; bo
 // change makes it pass, the test fails and this row goes.
 const PANE_AFTER_FORM =
   'the action pane follows the form in the document and is drawn beside it, at the top of the right column';
+// The dashboard shell draws a sidebar column and then the page: Tab walks the whole sidebar (down to
+// its sign-out control at the bottom) before it reaches the page's first control at the top right,
+// which is the right reading order for two columns and fails a top-to-bottom comparison at 1280.
+const SIDEBAR_THEN_PAGE =
+  'the sidebar column is read to its end before the page column, as a skip link lets a user pass';
+const DASHBOARD_SHELL_STORIES = [
+  'manager',
+  'staff',
+  'platform-owner',
+  'locked-feature',
+  'suspended-account',
+  'sheet-open',
+  'drill-down',
+  'with-floating-create-button',
+  'with-week-nav',
+];
 const TAB_ORDER_DEVIATIONS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    DASHBOARD_SHELL_STORIES.map((name) => [`shells-dashboard--${name}`, SIDEBAR_THEN_PAGE]),
+  ),
   'components-gallery-module--featured-right':
     'the lead photo is first in the document, drawn on the right',
   'patterns-form-screen--create-pristine': PANE_AFTER_FORM,
@@ -221,7 +240,11 @@ async function checkReducedMotion(page: Page, id: string): Promise<void> {
       const box = node.getBoundingClientRect();
       return box.width <= 1 && box.height <= 1;
     });
-    await (clipped ? control.locator('xpath=ancestor::label[1]') : control).hover();
+    // A visually hidden control with no label (a skip link, drawn on focus only) has no pointer
+    // state to check: its reveal is the focus-indicator check's.
+    const label = control.locator('xpath=ancestor::label[1]');
+    if (clipped && (await label.count()) === 0) continue;
+    await (clipped ? label : control).hover();
     const running = await page.evaluate(() =>
       document.getAnimations().map((animation) => ({
         property: (animation as CSSTransition).transitionProperty ?? 'animation',

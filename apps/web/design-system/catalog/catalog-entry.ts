@@ -24,6 +24,21 @@ export interface CatalogPattern {
   readonly prototypeSimulation: string;
 }
 
+/** The design context a shell belongs to (docs/DESIGN_SYSTEM.md § 1), or `shared` for a piece every shell uses. */
+export type ShellContext = 'dashboard' | 'customer-account' | 'hotsite' | 'shared';
+
+/**
+ * What a shell entry (`Shells/<Name>`, TD78 Story 12) says beyond a component's fields: the context it
+ * belongs to and the folders of generated partials under the top-level `design-system/shells/` that
+ * a prototype includes it from. `catalog-entry.spec.ts` fails a shell that leaves one empty and one
+ * that names a folder that does not exist.
+ */
+export interface CatalogShell {
+  readonly context: ShellContext;
+  /** Folders of `design-system/shells/` holding this shell's generated partials (`dashboard`, `customer`, `hotsite`). */
+  readonly partials: readonly string[];
+}
+
 export interface CatalogEntry {
   /** The component's name as a reader looks for it, for example `Button`. */
   readonly name: string;
@@ -51,6 +66,8 @@ export interface CatalogEntry {
   readonly deviations?: readonly string[];
   /** Present on a pattern entry only. */
   readonly pattern?: CatalogPattern;
+  /** Present on a shell entry only. */
+  readonly shell?: CatalogShell;
 }
 
 export const REQUIRED_TEXT_FIELDS = ['name', 'intent', 'owner'] as const;
@@ -61,6 +78,14 @@ function missingPatternFields(pattern: CatalogPattern): string[] {
   if (pattern.builtSibling.trim() === '') missing.push('pattern.builtSibling');
   if (pattern.composes.length === 0) missing.push('pattern.composes');
   if (pattern.prototypeSimulation.trim() === '') missing.push('pattern.prototypeSimulation');
+  return missing;
+}
+
+function missingShellFields(shell: CatalogShell): string[] {
+  const missing: string[] = [];
+  if (shell.partials.length === 0 || shell.partials.some((folder) => folder.trim() === '')) {
+    missing.push('shell.partials');
+  }
   return missing;
 }
 
@@ -78,6 +103,7 @@ export function missingEntryFields(entry: CatalogEntry): string[] {
     missing.push('htmlEquivalent');
   }
   if (entry.pattern !== undefined) missing.push(...missingPatternFields(entry.pattern));
+  if (entry.shell !== undefined) missing.push(...missingShellFields(entry.shell));
   for (const item of entry.a11y) {
     if (item.check.trim() === '' || item.result.trim() === '') missing.push('a11y item');
   }

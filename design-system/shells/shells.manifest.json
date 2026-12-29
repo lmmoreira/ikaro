@@ -175,6 +175,150 @@
       "slot": true
     },
     {
+      "file": "dashboard/manager-bookings-booking-1.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/bookings/booking-1"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/staff-bookings-booking-1.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "staff",
+        "route": "/dashboard/bookings/booking-1"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-bookings-new.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/bookings/new"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-bookings-recurring-schedule-1.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/bookings/recurring/schedule-1"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-bookings-recurring-new.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/bookings/recurring/new"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-services-service-1-edit.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/services/service-1/edit"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-services-new.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/services/new"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-loyalty-customer-1.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/loyalty/customer-1"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-team-invite.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/team/invite"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-team-staff-1.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/team/staff-1"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-resources-new.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/resources/new"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-resources-resource-1.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/resources/resource-1"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-scheduling-exceptions-exception-1-reschedule.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/scheduling-exceptions/exception-1/reschedule"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-billing-cancel.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/billing/cancel"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/manager-billing-discard.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/billing/discard"
+      },
+      "slot": true
+    },
+    {
+      "file": "dashboard/owner-platform-accounts-account-1-suspend.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "owner",
+        "route": "/dashboard/platform/accounts/account-1/suspend"
+      },
+      "slot": true
+    },
+    {
       "file": "customer/home.html",
       "name": "customer",
       "attrs": {

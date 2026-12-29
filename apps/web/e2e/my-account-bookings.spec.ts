@@ -54,6 +54,16 @@ test.describe('customer my-account: home + bookings list', () => {
       await page.getByRole('link', { name: /Ver todos os agendamentos/ }).click();
       await expect(page).toHaveURL(`/${TENANT_SLUG}/my-account/bookings`);
     });
+
+    // WCAG 2.4.1: the first Tab on a my-account page reaches the skip link, and following it moves
+    // focus into `main`, past the topbar and the tabs.
+    await test.step('the skip link is the first Tab stop and lands in main', async () => {
+      await page.goto(`/${TENANT_SLUG}/my-account/bookings`);
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: 'Pular para o conteúdo' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('main')).toBeFocused();
+    });
   });
 
   test('an APPROVED booking scheduled inside the cancellation window hides the cancel link', async ({

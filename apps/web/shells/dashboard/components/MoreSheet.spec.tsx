@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { ComponentProps } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { type ComponentProps, useState } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { clearPublicEnv, renderUnderNavigationGuard, stubPublicEnv } from '@/test-utils';
@@ -173,8 +173,25 @@ describe('MoreSheet', () => {
       />,
     );
 
-    const backdrop = document.querySelector('[aria-hidden="true"]') as HTMLElement;
-    await userEvent.click(backdrop);
+    await userEvent.click(screen.getByTestId('more-sheet-overlay'));
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('calls onClose on Escape', async () => {
+    const onClose = vi.fn();
+    render(
+      <MoreSheet
+        open={true}
+        onClose={onClose}
+        tenantSlug="lavacar-bh"
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+      />,
+    );
+
+    await userEvent.keyboard('{Escape}');
 
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -215,7 +232,7 @@ describe('MoreSheet', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('applies pointer-events-none when closed', () => {
+  it('is not in the document while closed', () => {
     render(
       <MoreSheet
         open={false}
@@ -227,27 +244,11 @@ describe('MoreSheet', () => {
       />,
     );
 
-    const panel = document.querySelector('.pointer-events-none');
-    expect(panel).toBeInTheDocument();
+    expect(screen.queryByTestId('more-sheet-panel')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('marks the panel inert when closed to keep it out of tab order', () => {
-    render(
-      <MoreSheet
-        open={false}
-        onClose={vi.fn()}
-        tenantSlug="lavacar-bh"
-        role={MANAGER}
-        leadFormEnabled={false}
-        lockedFeatures={[]}
-      />,
-    );
-
-    const panel = screen.getByTestId('more-sheet-panel');
-    expect(panel).toHaveAttribute('inert');
-  });
-
-  it('removes inert from the panel when open', () => {
+  it('is a modal dialog with an accessible name while open', () => {
     render(
       <MoreSheet
         open={true}
@@ -259,8 +260,43 @@ describe('MoreSheet', () => {
       />,
     );
 
-    const panel = screen.getByTestId('more-sheet-panel');
-    expect(panel).not.toHaveAttribute('inert');
+    const dialog = screen.getByRole('dialog', { name: 'nav.moreSheetTitle' });
+    expect(dialog).toBe(screen.getByTestId('more-sheet-panel'));
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+  });
+
+  it('moves focus into the sheet and gives it back to its opener when it closes', async () => {
+    function Harness(): React.JSX.Element {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Mais
+          </button>
+          <MoreSheetView
+            open={open}
+            onClose={() => setOpen(false)}
+            tenantSlug="lavacar-bh"
+            role={STAFF}
+            nav={resolveDashboardNav({
+              role: STAFF,
+              lockedFeatures: [],
+              toggles: { leadForm: true },
+            })}
+            lockedFeatures={[]}
+          />
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Mais' });
+
+    await userEvent.click(opener);
+    expect(screen.getByTestId('more-sheet-panel').contains(document.activeElement)).toBe(true);
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('more-sheet-panel')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
   });
 
   it('lists "Reservas a resolver" first in the manager section, with the open count', () => {

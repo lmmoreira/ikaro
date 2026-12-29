@@ -40,6 +40,7 @@ vi.mock('next-intl', () => ({
       'nav.loyalty': 'Fidelidade',
       'nav.more': 'Mais',
       'nav.moreOptions': 'Mais opções',
+      'nav.quickNavigation': 'Navegação rápida',
     };
     return map[key] ?? key;
   },
@@ -183,6 +184,14 @@ describe('BottomNav', () => {
       expect(screen.getByText('Mais')).toBeInTheDocument();
     },
   );
+
+  it("is a named navigation landmark, distinct from the sidebar's", () => {
+    render(
+      <BottomNav role={STAFF} leadFormEnabled={false} lockedFeatures={[]} onOpenSheet={vi.fn()} />,
+    );
+
+    expect(screen.getByRole('navigation', { name: 'Navegação rápida' })).toBeInTheDocument();
+  });
 
   it('renders the 4 core nav items for STAFF, no "Mais" when leadFormEnabled is false', () => {
     render(

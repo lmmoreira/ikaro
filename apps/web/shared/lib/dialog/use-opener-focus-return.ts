@@ -28,7 +28,13 @@ export function useOpenerFocusReturn({
     },
     onCloseAutoFocus: (event) => {
       onCloseAutoFocus?.(event);
-      if (!event.defaultPrevented) openerRef.current?.focus();
+      // A dialog that closes with an exit animation stays mounted for its length, so a guard dialog
+      // opened in the same click may already hold focus when this runs: it keeps it.
+      const active = document.activeElement;
+      const takenByAnotherDialog =
+        active instanceof HTMLElement &&
+        active.closest('[role="dialog"], [role="alertdialog"]') !== null;
+      if (!event.defaultPrevented && !takenByAnotherDialog) openerRef.current?.focus();
     },
   };
 }

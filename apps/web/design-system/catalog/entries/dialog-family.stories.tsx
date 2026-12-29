@@ -71,6 +71,29 @@ export const DialogOpen: Story = {
   ),
 };
 
+// `motion="sheet"`: a panel that rises from the bottom edge on a phone and slides back down. The
+// shells' "Mais" sheet and the booking action sheets are this, with their own layout classes.
+export const SheetOpen: Story = {
+  render: () => (
+    <Dialog open>
+      <DialogContent
+        motion="sheet"
+        className="inset-x-0 bottom-0 top-auto w-full max-w-none translate-x-0 translate-y-0 rounded-b-none"
+      >
+        <DialogHeader>
+          <DialogTitle>Mais opções</DialogTitle>
+          <DialogDescription>Um painel que sobe da borda inferior no celular.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Fechar</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+};
+
 export const DialogFromTrigger: Story = {
   render: () => (
     <Dialog>

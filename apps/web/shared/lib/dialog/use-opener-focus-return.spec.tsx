@@ -22,6 +22,21 @@ describe('useOpenerFocusReturn', () => {
     expect(opener).toHaveFocus();
   });
 
+  it('leaves focus with another dialog that took it while this one was closing', () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const { result } = renderHook(() => useOpenerFocusReturn({}));
+
+    result.current.onOpenAutoFocus(event());
+    const guard = document.body.appendChild(document.createElement('div'));
+    guard.setAttribute('role', 'alertdialog');
+    const keep = guard.appendChild(document.createElement('button'));
+    keep.focus();
+    result.current.onCloseAutoFocus(event());
+
+    expect(keep).toHaveFocus();
+  });
+
   it('calls the caller handlers and leaves focus alone when the caller prevents the close', () => {
     const opener = document.body.appendChild(document.createElement('button'));
     opener.focus();

@@ -28,7 +28,7 @@ export function CustomerTabNav({
       active ? 'border-blue-600' : 'border-transparent',
     );
   const labelClass = (active: boolean) =>
-    cn(active ? 'text-blue-600' : 'text-gray-900/40 group-hover:text-gray-900/70');
+    cn(active ? 'text-blue-600' : 'text-gray-600 group-hover:text-gray-900');
 
   return (
     <nav

@@ -47,7 +47,7 @@ describe('CustomerBottomNav', () => {
       nav.querySelector('a[href="/lavacar-bh/my-account/bookings"] span')?.className,
     ).toContain('text-blue-600');
     expect(nav.querySelector('a[href="/lavacar-bh/my-account"] span')?.className).toContain(
-      'text-gray-900/40',
+      'text-gray-600',
     );
     expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
     expect(nav.querySelector('a[href="/lavacar-bh/my-account/bookings"]')).toHaveAttribute(

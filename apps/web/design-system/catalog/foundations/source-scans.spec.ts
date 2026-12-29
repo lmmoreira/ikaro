@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ANIMATIONS, DURATIONS, TRANSITIONS } from '../entries/foundation-motion.entry';
+import { ANIMATIONS, TRANSITIONS } from '../entries/foundation-motion.entry';
 import {
   ICONS,
   ICON_SIZES,
@@ -171,7 +172,8 @@ describe('the real source against the foundation tables', () => {
 
   it('lists every duration, transition and animation in use and no other', () => {
     const motion = scanMotion(files);
-    expect(diffAgainstTable(motion.durations, names(DURATIONS))).toEqual(none);
+    // No `duration-*` utility is used: a dialog's timing is its theme animation.
+    expect(motion.durations).toEqual([]);
     expect(diffAgainstTable(motion.transitions, names(TRANSITIONS))).toEqual(none);
     expect(diffAgainstTable(motion.animations, names(ANIMATIONS))).toEqual(none);
     expect(motion.easings).toEqual([]);
@@ -182,6 +184,33 @@ describe('the real source against the foundation tables', () => {
       /^(?:shared\/components\/ui\/|shells\/hotsite\/|features\/(?:booking|platform|billing)\/components\/public\/|features\/platform\/hotsite\/)/;
     expect(motion.reducedMotionGuards.filter((path) => !tenantFacing.test(path))).toEqual([]);
     expect(motion.reducedMotionGuards.length).toBeGreaterThan(0);
+  });
+
+  it('lists every `--animate-*` the theme declares and no other', () => {
+    const css = readFileSync(join(__dirname, '..', '..', '..', 'app', 'globals.css'), 'utf8');
+    const declared = [
+      ...new Set([...css.matchAll(/--animate-([a-z-]+):/g)].map((match) => match[1] ?? '')),
+    ].sort();
+    expect(
+      names(ANIMATIONS)
+        .filter((name) => declared.includes(name.replace('animate-', '')))
+        .map((name) => name.replace('animate-', ''))
+        .sort(),
+    ).toEqual(declared);
+  });
+
+  it('switches off every theme animation under prefers-reduced-motion, in the theme itself', () => {
+    const css = readFileSync(join(__dirname, '..', '..', '..', 'app', 'globals.css'), 'utf8');
+    const declared = [...css.matchAll(/^\s*--animate-([a-z-]+):[ \t]+(?!none\b)\S/gm)].map(
+      (match) => match[1] ?? '',
+    );
+    const block = /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{([^}]*)\}/.exec(css)?.[1];
+    expect(block).toBeDefined();
+    const off = [...(block ?? '').matchAll(/--animate-([a-z-]+):\s*none;/g)].map(
+      (match) => match[1] ?? '',
+    );
+    expect(declared.length).toBeGreaterThan(0);
+    expect([...off].sort()).toEqual([...declared].sort());
   });
 
   it('finds the raw palette steps feature code draws', () => {
