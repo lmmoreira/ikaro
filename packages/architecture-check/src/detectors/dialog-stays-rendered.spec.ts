@@ -50,6 +50,30 @@ describe('checkDialogStaysRendered', () => {
     ]);
   });
 
+  it('flags a key built from the same value as open, whatever it is called', () => {
+    const result = scan(`
+      export function Demo({ ui, sheetOpen }: { ui: { openingSheetOpen: boolean }; sheetOpen: boolean }) {
+        return (
+          <>
+            <ReasonSheet key={sheetOpen} open={sheetOpen} />
+            <OtherSheet key={String(ui.openingSheetOpen)} open={ui.openingSheetOpen} />
+          </>
+        );
+      }
+    `);
+    expectScannedTargets(result, 2);
+    expect(result.findings).toHaveLength(2);
+  });
+
+  it('does not flag a key built from other state than open', () => {
+    const result = scan(`
+      export function Demo({ sheet }: { sheet: { kind: string; nonce: number } | null }) {
+        return <ReassignSheet key={\`reassign-\${sheet?.nonce}\`} open={sheet?.kind === 'reassign'} />;
+      }
+    `);
+    expect(result.findings).toEqual([]);
+  });
+
   it('flags a key that contains open, on any dialog element', () => {
     const result = scan(`
       export function Demo({ open }: { open: boolean }) {
@@ -104,6 +128,23 @@ describe('checkDialogStaysRendered', () => {
     `);
     expectScannedTargets(result, 1);
     expect(result.findings).toEqual([]);
+  });
+
+  it('does not flag another property of the same object, but flags one beneath the condition', () => {
+    const result = scan(`
+      export function Demo({ nav, ui }: { nav: { hasSheet: boolean; sheetOpen: boolean }; ui: { sheet: { kind: string } | null } }) {
+        return (
+          <>
+            {nav.hasSheet && <MoreSheet open={nav.sheetOpen} />}
+            {ui.sheet && <CancelSheet open={ui.sheet.kind === 'cancel'} />}
+          </>
+        );
+      }
+    `);
+    expectScannedTargets(result, 2);
+    expect(result.findings).toEqual([
+      expect.objectContaining({ message: expect.stringContaining('CancelSheet') }),
+    ]);
   });
 
   it('does not flag the retained-value pattern, whose condition is not the open state', () => {

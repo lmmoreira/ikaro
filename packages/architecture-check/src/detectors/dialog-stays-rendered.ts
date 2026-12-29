@@ -27,7 +27,8 @@ const FIX =
  *    `open` is a bare `open`, `true` or built from an identifier the condition reads
  *    (`{target && <RemoveDialog open />}`). A condition on other state, such as a capability gate, is
  *    a different shape and not flagged;
- * 2. a dialog element's `key` mentions `open` (a new, closed instance replaces the leaving one);
+ * 2. a dialog element's `key` is built from the value that opens it, or is `open` itself (a new,
+ *    closed instance replaces the leaving one);
  * 3. a component that renders a dialog returns `null` when `!open`.
  *
  * What it cannot see, and a spec with the real dialog and a held exit covers instead
@@ -121,11 +122,13 @@ function mountProblem(element: JsxOpeningLikeElement): string | undefined {
 }
 
 // The dialog's `open` is the thing the condition already decides when it is a bare `open`, a literal
-// `true`, or built from an identifier the condition reads (`{target && <Sheet open={!!target} />}`).
-// An `open` driven by other state (`{nav.hasSheet && <MoreSheet open={sheetOpen} />}`, a capability
-// gate that does not change while the dialog is up) is a different shape and not flagged.
+// `true`, or built from a value the condition reads: the same access path or one beneath it
+// (`{sheet && <Sheet open={sheet.kind === 'x'} />}`). A different property of the same object
+// (`{nav.hasSheet && <MoreSheet open={nav.sheetOpen} />}`, a capability gate that does not change while
+// the dialog is up) is a different shape and not flagged.
+type AccessPath = readonly string[];
 type OpenValue =
-  { readonly alwaysOn: true } | { readonly alwaysOn: false; readonly names: Set<string> };
+  { readonly alwaysOn: true } | { readonly alwaysOn: false; readonly paths: AccessPath[] };
 
 function openValue(element: JsxOpeningLikeElement): OpenValue {
   const attribute = element
@@ -134,33 +137,51 @@ function openValue(element: JsxOpeningLikeElement): OpenValue {
       (candidate) =>
         Node.isJsxAttribute(candidate) && candidate.getNameNode().getText() === OPEN_PROP,
     );
-  if (!attribute || !Node.isJsxAttribute(attribute)) return { alwaysOn: false, names: new Set() };
+  if (!attribute || !Node.isJsxAttribute(attribute)) return { alwaysOn: false, paths: [] };
   const initializer = attribute.getInitializer();
   if (!initializer) return { alwaysOn: true };
   const expression = Node.isJsxExpression(initializer) ? initializer.getExpression() : undefined;
   if (expression?.getKind() === SyntaxKind.TrueKeyword) return { alwaysOn: true };
-  return { alwaysOn: false, names: readIdentifiers(expression) };
+  return { alwaysOn: false, paths: accessPaths(expression) };
 }
 
 function openFollowsCondition(open: OpenValue, condition: Node): boolean {
   if (open.alwaysOn) return true;
-  const read = readIdentifiers(condition);
-  return [...read].some((name) => open.names.has(name));
+  return pathsRelated(open.paths, accessPaths(condition));
 }
 
-// Identifiers read as values: `a.b?.c` reads `a`, not `b` or `c`.
-function readIdentifiers(node: Node | undefined): Set<string> {
-  const names = new Set<string>();
-  if (!node) return names;
-  const candidates = Node.isIdentifier(node)
-    ? [node]
-    : node.getDescendantsOfKind(SyntaxKind.Identifier);
-  for (const identifier of candidates) {
-    const parent = identifier.getParent();
-    const isMember = Node.isPropertyAccessExpression(parent) && parent.getNameNode() === identifier;
-    if (!isMember) names.add(identifier.getText());
+// Two values are the same state when one path is the other or sits beneath it: `sheet` and
+// `sheet.kind`, never `nav.hasSheet` and `nav.sheetOpen`.
+function pathsRelated(left: AccessPath[], right: AccessPath[]): boolean {
+  return left.some((a) =>
+    right.some((b) => {
+      const shared = Math.min(a.length, b.length);
+      return a.slice(0, shared).join('.') === b.slice(0, shared).join('.');
+    }),
+  );
+}
+
+// The values an expression reads, as access paths: `a.b?.c` is `a.b.c`, a bare `x` is `x`. A member
+// name alone (`c` in `a.b.c`) is not a value, and a path is taken whole, never as its parts.
+function accessPaths(node: Node | undefined): AccessPath[] {
+  if (!node) return [];
+  const candidates = [node, ...node.getDescendants()];
+  const paths: AccessPath[] = [];
+  for (const candidate of candidates) {
+    const parent = candidate.getParent();
+    if (Node.isPropertyAccessExpression(candidate)) {
+      const continues =
+        Node.isPropertyAccessExpression(parent) && parent.getExpression() === candidate;
+      if (!continues) paths.push(candidate.getText().replace(/\?\./g, '.').split('.'));
+    } else if (Node.isIdentifier(candidate)) {
+      const isMember =
+        Node.isPropertyAccessExpression(parent) && parent.getNameNode() === candidate;
+      const isRoot =
+        Node.isPropertyAccessExpression(parent) && parent.getExpression() === candidate;
+      if (!isMember && !isRoot) paths.push([candidate.getText()]);
+    }
   }
-  return names;
+  return paths;
 }
 
 function unwrap(node: Node): Node {
@@ -174,12 +195,17 @@ function keyProblem(element: JsxOpeningLikeElement): string | undefined {
       (attribute) => Node.isJsxAttribute(attribute) && attribute.getNameNode().getText() === 'key',
     );
   if (!key || !Node.isJsxAttribute(key)) return undefined;
-  const mentionsOpen = key
-    .getDescendantsOfKind(SyntaxKind.Identifier)
-    .some((identifier) => identifier.getText() === OPEN_PROP);
-  return mentionsOpen
-    ? `The \`key\` of <${element.getTagNameNode().getText()}> contains \`open\`, so closing swaps in a new instance and cuts the exit; key it with the count of openings instead.`
+  const keyPaths = accessPaths(key.getInitializer());
+  const open = openValue(element);
+  const followsOpen =
+    (!open.alwaysOn && pathsRelated(open.paths, keyPaths)) || mentionsOpen(keyPaths);
+  return followsOpen
+    ? `The \`key\` of <${element.getTagNameNode().getText()}> is built from the value that opens it, so closing swaps in a new instance and cuts the exit; key it with the count of openings (\`useOpenGeneration\`) instead.`
     : undefined;
+}
+
+function mentionsOpen(paths: AccessPath[]): boolean {
+  return paths.some((path) => path.length === 1 && path[0] === OPEN_PROP);
 }
 
 function returnsNullWhenNotOpen(guard: Node): boolean {
