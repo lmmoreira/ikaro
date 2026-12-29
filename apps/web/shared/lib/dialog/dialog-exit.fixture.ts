@@ -14,7 +14,7 @@ export function holdDialogExit(): () => void {
     return new Proxy(style, {
       get(target, property) {
         if (property === 'animationName') {
-          const state = element.getAttribute('data-state');
+          const state = element instanceof HTMLElement ? element.dataset.state : undefined;
           if (state === 'closed') return 'sheet-out';
           if (state === 'open') return 'sheet-in';
         }

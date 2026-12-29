@@ -38,7 +38,7 @@ export const entry: CatalogEntry = {
       'the skip link is the first stop and lands in `main`; then the sidebar (from `lg`) or the bottom bar in reading order; the open sheet traps focus, Escape closes it and focus returns to "Mais"',
     target: 'every sidebar, bottom-bar and sheet item is at least 24 by 24 CSS px',
     motion:
-      'the sheet slides in and out in 200 ms and not at all under `prefers-reduced-motion` (`ui/dialog`)',
+      'the sheet slides in over 200 ms and out over 160 ms, and does neither under `prefers-reduced-motion` (`ui/dialog`)',
   }),
   codePaths: [
     'apps/web/shells/dashboard/components/DashboardShell.tsx',
@@ -54,7 +54,7 @@ export const entry: CatalogEntry = {
   shell: { context: 'dashboard', partials: ['dashboard'] },
   deviations: [
     'At 1280 Tab reads the whole sidebar column (down to its sign-out control) before the page column, so the generic top-to-bottom tab-order check departs by design; `catalog.pw.ts` lists the dashboard stories as a reviewed deviation, and the skip link is what lets a user pass the sidebar.',
-    'The "Mais" button is hidden from `lg` (the sidebar has every item), so the sheet is a phone affordance. Its story opens it by script and the generic checks run it at 1280 too, where it is the centred card the sheet becomes; a real desktop user never reaches it.',
+    'The "Mais" button is hidden from `lg` (the sidebar has every item), so the sheet is a phone affordance. Its story opens it by script only where the button is shown, so at 1280 the story stays closed and the sheet is checked at 390; the centred card the dialog becomes from `lg` is covered by the dialog-family stories.',
     'The story renders the shell with the providers a layout mounts (the status provider, the tenant) and a stubbed network; the billing banner never has an answer, so it is not drawn.',
     'Nothing fails CI when a shell changes and this entry does not: `catalog-coverage` does not scan `shells/` (Story 20 of TD78 closes that gap). Change the entry in the same commit as the shell.',
   ],

@@ -59,12 +59,45 @@ export function BookingDecisionPanel({
   // The sheet state is cleared as a sheet closes; the last one is kept while the sheet leaves.
   const shownSheet = useRetainedValue(decision.sheet);
 
+  // The sheets are drawn whatever the panel shows (a resolve can leave nothing to decide or fail to
+  // reload as its sheet closes), at one place in the tree, so a closing sheet still plays its exit.
+  const shownEntries = useRetainedValue(entries.length > 0 ? entries : null) ?? entries;
+  const sheets = shownSheet ? (
+    <>
+      <ReassignSheet
+        key={`reassign-${shownSheet.nonce}`}
+        open={decision.sheet?.kind === 'reassign'}
+        items={shownEntries.filter((e) => shownSheet.ids.includes(e.id))}
+        isSubmitting={decision.isSubmitting}
+        error={decision.sheetError}
+        onClose={decision.closeSheet}
+        onSubmit={decision.submitReassign}
+      />
+      <CancelSheet
+        key={`cancel-${shownSheet.nonce}`}
+        open={decision.sheet?.kind === 'cancel'}
+        count={shownSheet.ids.length}
+        isSubmitting={decision.isSubmitting}
+        error={decision.sheetError}
+        onClose={decision.closeSheet}
+        onSubmit={decision.submitCancel}
+      />
+    </>
+  ) : null;
+
   // The resolve went through but the booking could not be reloaded: every entry shown here is
   // stale, so no action is offered (a second click would act on state that no longer exists).
-  if (decision.refreshFailed) return <RefreshFailedPanel />;
+  if (decision.refreshFailed) {
+    return (
+      <>
+        <RefreshFailedPanel />
+        {sheets}
+      </>
+    );
+  }
 
   // Nothing matches (resolved elsewhere a moment ago): there is nothing left to decide here.
-  if (!decision.isLoading && !decision.isError && entries.length === 0) return null;
+  if (!decision.isLoading && !decision.isError && entries.length === 0) return sheets;
 
   const severalEntries = entries.length > 1;
   const reschedule = () =>
@@ -158,28 +191,7 @@ export function BookingDecisionPanel({
         mobileActions={renderBody('-mobile')}
       />
 
-      {shownSheet && (
-        <>
-          <ReassignSheet
-            key={`reassign-${shownSheet.nonce}`}
-            open={decision.sheet?.kind === 'reassign'}
-            items={entries.filter((e) => shownSheet.ids.includes(e.id))}
-            isSubmitting={decision.isSubmitting}
-            error={decision.sheetError}
-            onClose={decision.closeSheet}
-            onSubmit={decision.submitReassign}
-          />
-          <CancelSheet
-            key={`cancel-${shownSheet.nonce}`}
-            open={decision.sheet?.kind === 'cancel'}
-            count={shownSheet.ids.length}
-            isSubmitting={decision.isSubmitting}
-            error={decision.sheetError}
-            onClose={decision.closeSheet}
-            onSubmit={decision.submitCancel}
-          />
-        </>
-      )}
+      {sheets}
     </>
   );
 }

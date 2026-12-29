@@ -158,6 +158,20 @@ describe('BookingDecisionPanel (M23-S46)', () => {
     expect(screen.getByTestId('cancel-sheet')).toHaveTextContent('2');
   });
 
+  it.each([
+    ['the booking could not be reloaded', { refreshFailed: true }],
+    ['no open entry is left', { entries: [] }],
+  ])('keeps the closing sheet rendered when %s as the sheet closes', (_name, change) => {
+    setDecision({ sheet: { kind: 'cancel', ids: ['e1'], nonce: 1 } });
+    const { rerender } = renderPanel();
+    expect(screen.getByTestId('cancel-sheet')).toHaveAttribute('data-open', 'true');
+
+    setDecision({ sheet: null, ...change });
+    rerender(<BookingDecisionPanel booking={booking('APPROVED')} onBookingRefreshed={vi.fn()} />);
+
+    expect(screen.getByTestId('cancel-sheet')).toHaveAttribute('data-open', 'false');
+  });
+
   it('disables Reatribuir for an entry with no alternative and says why', () => {
     setDecision({ entries: [entry('e1', 'Sala 1', [])] });
     renderPanel();

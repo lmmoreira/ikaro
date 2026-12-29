@@ -193,6 +193,24 @@ describe('SchedulingExceptionWorklistPage — bulk reassign', () => {
     );
   }
 
+  it('keeps the reassign sheet rendered while it leaves into the result view', async () => {
+    const release = holdDialogExit();
+    try {
+      const user = userEvent.setup();
+      await selectTwoAndOpenReassign(user);
+
+      await user.click(screen.getByRole('button', { name: 'Reatribuir 2 reservas' }));
+
+      expect(await screen.findByTestId('scheduling-exceptions-result')).toBeInTheDocument();
+      const leaving = screen.getByRole('dialog');
+      expect(leaving).toHaveAttribute('data-state', 'closed');
+      finishDialogExit(leaving);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      release();
+    }
+  });
+
   it('sends every selected id with AUTO and shows the per-entry result', async () => {
     const user = userEvent.setup();
     await selectTwoAndOpenReassign(user);

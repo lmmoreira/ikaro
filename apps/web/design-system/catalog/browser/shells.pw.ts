@@ -217,37 +217,37 @@ test.describe('the skip link story', () => {
   });
 });
 
+async function openMoreSheetStory(page: Page): Promise<void> {
+  await openStory(page, 'shells-dashboard--manager');
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+  await expect(page.getByTestId('more-sheet-panel')).toBeVisible();
+}
+
 test.describe('the "Mais" sheet is a modal dialog', () => {
   test.use({ viewport: VIEWPORTS.mobile });
 
-  async function open(page: Page): Promise<void> {
-    await openStory(page, 'shells-dashboard--manager');
-    await page.getByRole('button', { name: 'Mais opções' }).click();
-    await expect(page.getByTestId('more-sheet-panel')).toBeVisible();
-  }
-
   test('it opens as a dialog with a name and focus inside', async ({ page }) => {
-    await open(page);
+    await openMoreSheetStory(page);
     const panel = page.getByRole('dialog', { name: 'Mais opções de navegação' });
     await expect(panel).toBeVisible();
     expect(await panel.evaluate((node) => node.contains(document.activeElement))).toBe(true);
   });
 
   test('Escape closes it and focus returns to the button that opened it', async ({ page }) => {
-    await open(page);
+    await openMoreSheetStory(page);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('more-sheet-panel')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Mais opções' })).toBeFocused();
   });
 
   test('a click on the scrim closes it', async ({ page }) => {
-    await open(page);
+    await openMoreSheetStory(page);
     await page.getByTestId('more-sheet-overlay').click({ position: { x: 20, y: 20 } });
     await expect(page.getByTestId('more-sheet-panel')).toHaveCount(0);
   });
 
   test('Tab and Shift+Tab stay inside it while open', async ({ page }) => {
-    await open(page);
+    await openMoreSheetStory(page);
     for (let step = 0; step < 24; step += 1) {
       await page.keyboard.press(step < 12 ? 'Tab' : 'Shift+Tab');
       const inside = await page.evaluate(() =>
