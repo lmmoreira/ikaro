@@ -811,7 +811,7 @@ describe('BillingSummaryTab content', () => {
     );
 
     expect(screen.getByTestId('billing-retention')).toHaveTextContent(
-      'Seus dados são mantidos por pelo menos 180 dias; depois dessa data (a partir de 01/05/2027) podem ser apagados.',
+      'Seus dados são mantidos por pelo menos 180 dias; depois dessa data (a partir de 01/05/2027) podem ser apagados. Antes de apagar, avisamos por e-mail com pelo menos 7 dias de antecedência.',
     );
   });
 
