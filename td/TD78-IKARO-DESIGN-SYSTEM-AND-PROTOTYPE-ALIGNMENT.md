@@ -38,7 +38,7 @@ Decided with the user (2026-12-22):
 3. **Freeze, do not hand-align, shipped prototypes.** For a shipped screen the built code is the reference (the repo's own code-wins rule). Shipped prototypes are marked **Built, frozen** mechanically, kept as history, excluded from default agent context and never copied from. Planned and draft journeys are aligned or regenerated from the inventory. A shipped journey that is about to be extended gets a *new* prototype in `prototypes/`, which supersedes the old one. A banner alone leaves 592 files greppable and copyable, so Story 17 discovery decides with the user between (a) freezing in place with the banner plus a "never load" rule in `.copilot/context.md`, and (b) moving frozen journeys to an `archive/`-style path (already in the "Never load" set) using Story 18's link-rewriting script. Option (b) is recommended if the rewrite script proves reliable.
 4. **Lifecycle.** Every journey is `Exploration` → `Approved` → `Built (frozen)` → `Retired`, recorded in its manifest.
 5. **Two prototype tiers, decided by a spike.** (a) low-fidelity HTML explorations, disposable, written against the generated CSS and shell partials; (b) spec screens composed from the real React components with fixtures. If the spike (Story 2) shows rendering real screens is too costly, tier (b) is dropped and tier (a) is the only path; the TD then still removes hex, inline-style and shell copy-paste drift, but its prototypes are not literally built from components. The decision record states which.
-6. **Parity is enforced mechanically, not by prose.** A journey manifest plus a `journey-integrity` check in `packages/architecture-check` with a ratchet baseline (the count of today's violations may fall, never grow; new or changed prototypes must be clean). No claim that skill text alone prevents drift.
+6. **Parity is enforced mechanically, not by prose.** A journey manifest plus a `journey-integrity` check in `packages/architecture-check` with a ratchet baseline (the baseline of files not yet in a manifest may shrink, never grow; new prototype files must be clean, and edits to existing `journeys/` files are not checked for colour or shell rules, per Story 14). No claim that skill text alone prevents drift.
 7. **Existing infrastructure first.** Reuse Vitest + jsdom + RTL, jest-axe, Playwright + `@axe-core/playwright`, `globals-css-tokens.spec.ts`, `hotsite-token-isolation.spec.ts` and the `architecture-check` detectors. A catalog tool (Storybook, Ladle, Histoire or an in-app route) and a visual-comparison tool are chosen in Story 2 from a working pilot; none is assumed. **No screenshot or snapshot spec exists in `apps/web` today** (and `playwright.config.ts` sets no `threshold`/`maxDiff`), so every "threshold-0 screenshot" in this TD depends on a harness Story 2 selects and Story 5 builds first: baseline storage, OS/font determinism, tolerance and CI cost (Story 4 proves the hotsite with a one-off before and after instead).
 8. **Foundations and governance are part of the system, not an afterthought.** Components sit on documented foundations (colour roles, type, spacing, radius, elevation, icons, motion, breakpoints, layering; Story 6a). A change to a `shared/components/ui/` primitive without its catalog entry fails a mechanical check (Story 6b), so the catalog cannot drift the way the prototypes did. Contribution, deprecation and decision rights are written in Story 3.
 
@@ -868,23 +868,54 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Carried from Story 13 (discovery 2026-12-29):** run `journey-manifest --check` in CI (through this detector), so a hand edit of a generated hub, table or index row fails.
 
-**Description:** Add a `journey-integrity` detector to `packages/architecture-check`: every manifest validates; every screen file in a manifest exists and every prototype file is in a manifest (or its journey is `Built (frozen)` or `Retired`); relative links resolve; lifecycle and status are present; no Portuguese path segment in a new or changed prototype path (extends `english-names` reach, with the existing exception mechanism); and, for prototypes in `prototypes/` and any changed non-frozen prototype, no hand-written hex colour, no `style=` colour and no pasted shell. Today's violations are recorded in a baseline file the count of which may fall but never grow. The baseline is keyed by journey id and rule (counts), plus a path list only for files not yet in a manifest, so Story 18's renames do not invalidate it: Story 18's rewrite script updates those paths in the same change. The check also reports, per run, total hex colours and inline styles across non-frozen prototypes as a trend line (the adoption metric Story 20 compares with the Problem snapshot). Register any exceptions in `architecture-policy.json` with owner and review date, never by wildcard.
+**Description:** Add a `journey-integrity` detector to `packages/architecture-check`. Rules: every manifest validates (duplicate entry route or generated output fails); every generated hub, table and README row matches the generator; every prototype `.html` other than a hub is listed in a manifest, unless its journey is `built` or `retired` or its path is in the baseline; every relative link in `journeys/**` and `prototypes/**` resolves; a path added or renamed to under a prototype folder has no Portuguese word; and no hand-written hex colour, literal `style=` colour or pasted shell in (a) any file under `prototypes/` and (b) any file **added** under `journeys/` against the merge-base with `origin/main` (untracked included, a detected rename is not an addition). Existing `journeys/` files are not checked for those three rules, even when edited. The baseline holds only the paths of files not yet in a manifest; it may only shrink, and a renamed path keeps its row. The check prints the total hex colours and inline styles for all prototypes and for the non-frozen ones (Story 20 compares them with the Problem snapshot). Register any exception in `architecture-policy.json` with owner and review date, never by wildcard.
 
 **Prototype references:** the two pilot manifests from Story 13.
 **New migration / i18n keys / env vars / feature flags:** none.
-**Files to create/modify:**
-- `packages/architecture-check/src/detectors/journey-integrity.ts` and `.spec.ts`; detector registration; baseline file; `packages/architecture-check/architecture-policy.json` only if an exception is genuinely needed (needs an explicit yes).
-- `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors — one line for the new detector.
+**Files to create/modify** (under `packages/architecture-check/` unless noted):
+- Create: `src/detectors/journey-integrity.ts`, `src/journeys/journey-html-rules.ts` (colour and shell rules), `src/journeys/journey-change-context.ts`, each with its `.spec.ts`; `src/journeys/journey-manifest-outputs.ts` (generation moved out of the CLI); `journey-integrity-baseline.json`.
+- Modify: `src/journeys/journey-manifest.ts` and `.spec.ts` (no unlisted-file check for `built`/`retired`); `src/journeys/journey-manifest-cli.ts`; `src/catalog-change-context.ts` (share the merge-base resolution); `src/cli.ts`; `src/index.ts`.
+- Modify (repo): `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors (one line); `docs/DESIGN_SYSTEM.md` §§ 5 and 7 (CI now reads the manifests); `journeys/README.md` (adding a screen, resolving a failure).
+- Verify only: `src/journeys/journey-manifest-cli.spec.ts`, `src/catalog-change-context.spec.ts`, `src/journey-inventory-scan.ts` (reused scanners), `design-system/shells/shells.manifest.json` and partials, `apps/web/design-system/pages/expand-shells.ts` (the chrome contract), `architecture-policy.json` (no exception expected; a new one needs an explicit yes).
 
 **Acceptance criteria — product:**
-- [ ] CI fails when a new prototype uses a hex colour, links a missing file or lacks a manifest entry, and does not fail on today's frozen files.
-**Acceptance criteria — technical:**
-- Unit:
-  - [ ] A deliberately mismatched example fails and a matching example passes, for each rule.
-  - [ ] Ratchet: baseline count may decrease; an increase fails.
+- [ ] CI fails when a new prototype file uses a hex colour, links a missing file or lacks a manifest entry, and does not fail on today's existing files.
+
+**Acceptance criteria — technical** (fixtures only; no spec reads the real `journeys/` tree; `detectors/journey-integrity.spec.ts` unless named):
+- Unit — manifests and generated files:
+  - [ ] passes a matching fixture tree
+  - [ ] fails on an invalid manifest, a missing listed screen, a duplicate entry route and a duplicate generated output
+  - [ ] fails on a hand-edited or missing generated hub, table or README row
+- Unit — listing and baseline:
+  - [ ] fails on an unlisted screen not in the baseline; passes a baselined one and a hub
+  - [ ] passes an unlisted screen in a `built` or `retired` journey (also in `journeys/journey-manifest.spec.ts`; a missing listed file still fails)
+  - [ ] fails on a stale baseline row and on an added row; passes a renamed row and the first introduction of the baseline; fails when a later deletion and recreation adds rows
+- Unit — links and paths:
+  - [ ] fails on a broken HTML `href`/`src`, inline Markdown link and reference-style definition; ignores external, root-absolute and fragment targets and examples in code blocks
+  - [ ] fails on an added or renamed-to Portuguese prototype path; passes an unchanged or edited one
+- Unit — colour and shell rules (`journeys/journey-html-rules.spec.ts`, with cases taken from real files):
+  - [ ] fails on hex and a literal style colour; passes `var()` colours and `href="#top"`
+  - [ ] fails on a pasted shell; passes ordinary page `nav`/`header` elements
+  - [ ] passes an intact slot-shell frame and a whole fragment; fails on an edited chrome block, one that does not match the variant its `ds:include` names, and malformed markers
+- Unit — what is checked:
+  - [ ] fails on an added journey file (tracked or untracked, also in a `built` journey); passes an edited or renamed one with old violations; always checks `prototypes/**`
+  - [ ] `journeys/journey-change-context.spec.ts`: added, modified, renamed (staged) and untracked files; an unstaged move reads as an addition; unresolved base is a finding in CI and a skip locally
+- Unit — run contract:
+  - [ ] zero scanned targets fails; freezing an unchanged journey leaves the all-prototype totals and lowers the non-frozen ones; both are printed
 - E2E: none.
-- [ ] Runs inside `ci:fast` time budget (measured).
-- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+- [ ] `pnpm architecture-check` passes on the real tree and its added time is measured against `ci:fast`.
+- [ ] Coverage ≥80% on changed code (`jest --coverage` locally); `tsc --noEmit` and lint clean.
+
+**Resolved during story-discovery (2026-12-29):**
+- **Pattern:** detector with a shrink-only baseline; force: manifests and the generator exist but nothing in CI reads them.
+- **Decisions:** 1. Old prototype files → no colour or shell checks, even when edited; new files must be clean (decided by: user; replaces the earlier changed-file and per-journey-count wording). 2. Baseline → unlisted paths only (user). 3. Loader skips the unlisted check for `built`/`retired` (reviewer-accepted). 4. Link syntax → HTML `href`/`src`, inline Markdown, reference definitions; the inventory scanners need a definition scanner added; unsupported forms are documented (reviewer-accepted). 5. A chrome block must match the exact variant its `ds:include` names, read from `shells.manifest.json`, without importing `apps/web` (reviewer-accepted). 6. The shell rule's pass and fail cases come from the real tree first; narrow it if it flags valid markup (`docs/ENGINEERING_RULES_SHARED.md` § A new `architecture-check` detector must be decidable from source text). 7. A new screen in a journey without a manifest fails until that journey has one (product criterion and shrink-only baseline).
+- **Design review:** one detector reusing the manifest loader and renderers and the inventory scanners, with a change context shared with `catalog-coverage`; not a hot path. Likely next changes: Story 18 renames (baseline rows only), Story 17 manifests (delete baseline rows).
+- **Accepted limits:** a hand-written colour can be added to an existing `journeys/` file unnoticed, and a file merged clean is not rechecked when edited later (user). CSS files are not scanned. An unstaged move reads as a new file, so stage renames before checking.
+- **Out of scope / Non-goals:** manifests for other journeys and freezing (Story 17), renames (Story 18), navigation href rewriting (Story 15), skills (Story 16), any screen HTML edit.
+- **Independent review:** Codex · 2 rounds · final VERDICT: CHANGES_REQUESTED (0 critical, 2 important, 1 minor); all three are reflected in this contract.
+- **Not verified:** zero broken links under the wider link syntax; the shell rule against the real tree; added runtime.
+
+---
 
 ### Story 15 — TSX spec-screen authoring path (tier b), piloted on one planned journey
 **Agent:** frontend-ts
