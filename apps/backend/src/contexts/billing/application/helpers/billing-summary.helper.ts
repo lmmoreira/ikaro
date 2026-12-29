@@ -1,10 +1,10 @@
 import type {
-  BillingChargeHistoryItemDto,
-  BillingOpenChargeDto,
-  BillingSummaryItemDto,
-  BillingSummaryReadyResponse,
-  BillingUpcomingPriceChangeDto,
-} from '@ikaro/types';
+  BillingChargeHistoryItem,
+  BillingOpenCharge,
+  BillingSummaryItem,
+  BillingSummaryReadyResult,
+  BillingUpcomingPriceChange,
+} from '../dtos/billing-results.dto';
 import type { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import type { Charge } from '../../domain/charge.aggregate';
 import type { FeaturePrice } from '../../domain/feature-price.aggregate';
@@ -30,7 +30,7 @@ export function priceEntry(
   return { entry, price, amountMinor: version?.amount.amountMinor ?? null };
 }
 
-export function toSummaryItems(priced: readonly PricedEntry[]): BillingSummaryItemDto[] {
+export function toSummaryItems(priced: readonly PricedEntry[]): BillingSummaryItem[] {
   return priced.map(({ entry, amountMinor }) => ({
     featureKey: entry.featureKey,
     tier: entry.tier,
@@ -56,8 +56,8 @@ export function sumTotal(priced: readonly PricedEntry[]): number | null {
 export function upcomingChanges(
   priced: readonly PricedEntry[],
   date: CalendarDate,
-): BillingUpcomingPriceChangeDto[] {
-  const changes: BillingUpcomingPriceChangeDto[] = [];
+): BillingUpcomingPriceChange[] {
+  const changes: BillingUpcomingPriceChange[] = [];
   for (const { entry, price, amountMinor } of priced) {
     if (price === null || amountMinor === null) continue;
     for (const version of price.announcedVersionsAfter(date)) {
@@ -80,7 +80,7 @@ export function upcomingChanges(
  * The open charge as the page shows it. The use case result has no URL field at all: it only says
  * whether a usable link exists at `now` (`POST …/payment-link` is the one place that returns it).
  */
-export function toOpenCharge(charge: Charge, now: Date): BillingOpenChargeDto {
+export function toOpenCharge(charge: Charge, now: Date): BillingOpenCharge {
   const expiresAt = charge.paymentUrlExpiresAt;
   return {
     id: charge.id,
@@ -99,7 +99,7 @@ export function toOpenCharge(charge: Charge, now: Date): BillingOpenChargeDto {
 /** What the use case read besides the subscription row itself. */
 export interface SummaryParts {
   readonly priced: readonly PricedEntry[];
-  readonly upcoming: BillingUpcomingPriceChangeDto[];
+  readonly upcoming: BillingUpcomingPriceChange[];
   readonly openCharge: Charge | null;
   readonly firstChargePaid: boolean;
   readonly addressRequired: boolean;
@@ -113,7 +113,7 @@ export interface SummaryParts {
 }
 
 type PageFacts = Pick<
-  BillingSummaryReadyResponse,
+  BillingSummaryReadyResult,
   'suspendedAt' | 'hasEverPaid' | 'nextInvoiceIssuesAt' | 'canCancel' | 'cancelEffectiveAt'
 >;
 
@@ -141,7 +141,7 @@ function toPageFacts(subscription: Subscription, parts: SummaryParts): PageFacts
 export function toReadySummary(
   subscription: Subscription,
   parts: SummaryParts,
-): BillingSummaryReadyResponse {
+): BillingSummaryReadyResult {
   const { priced, openCharge, now } = parts;
   return {
     provisioning: false,
@@ -175,7 +175,7 @@ export function toReadySummary(
   };
 }
 
-export function toHistoryItem(charge: Charge): BillingChargeHistoryItemDto {
+export function toHistoryItem(charge: Charge): BillingChargeHistoryItem {
   return {
     id: charge.id,
     kind: charge.kind,

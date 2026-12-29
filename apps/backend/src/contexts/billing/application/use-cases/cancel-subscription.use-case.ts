@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingCancelResponse } from '@ikaro/types';
+import type { BillingCancelResult } from '../dtos/billing-results.dto';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import {
@@ -29,7 +29,7 @@ export interface CancelSubscriptionUseCaseInput {
   correlationId: string;
 }
 
-export type CancelSubscriptionUseCaseResult = BillingCancelResponse;
+export type CancelSubscriptionUseCaseResult = BillingCancelResult;
 
 /** What the transaction decided, for the provider step and the answer. */
 interface CancelOutcome {

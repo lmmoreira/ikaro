@@ -1,10 +1,10 @@
 import { FEATURE_KEYS, type FeatureKey } from '@ikaro/validation';
 import type {
-  BillingPlanCurrentItemDto,
-  BillingPlanFeatureDto,
-  BillingPlanScheduledItemDto,
-  BillingPlanTierDto,
-} from '@ikaro/types';
+  BillingPlanCurrentItem,
+  BillingPlanFeature,
+  BillingPlanScheduledItem,
+  BillingPlanTier,
+} from '../dtos/billing-results.dto';
 import { utcDateToLocalDate } from '../../../../shared/utils/calendar-date';
 import {
   FEATURE_REQUIREMENTS,
@@ -16,8 +16,8 @@ import type { SelectablePriceItem } from './selectable-prices.helper';
 
 /** What the Plano tab shows as the plan now and what is queued (UC-136 main flow 1). */
 export interface PlanView {
-  current: BillingPlanCurrentItemDto[];
-  scheduled: BillingPlanScheduledItemDto[] | null;
+  current: BillingPlanCurrentItem[];
+  scheduled: BillingPlanScheduledItem[] | null;
 }
 
 const byFeatureOrder = (a: { featureKey: FeatureKey }, b: { featureKey: FeatureKey }): number =>
@@ -26,11 +26,11 @@ const byFeatureOrder = (a: { featureKey: FeatureKey }, b: { featureKey: FeatureK
 /** Every feature in catalogue order with each tier it is sold in; a tier with no selectable price is unavailable. */
 export function toCatalogFeatures(
   selectable: readonly SelectablePriceItem[],
-): BillingPlanFeatureDto[] {
+): BillingPlanFeature[] {
   return FEATURE_KEYS.map((featureKey) => ({
     featureKey,
     requires: [...FEATURE_REQUIREMENTS[featureKey]],
-    tiers: tiersSoldFor(featureKey).map((tier): BillingPlanTierDto => {
+    tiers: tiersSoldFor(featureKey).map((tier): BillingPlanTier => {
       const price = selectable.find((item) => item.featureKey === featureKey && item.tier === tier);
       return {
         tier,
@@ -42,7 +42,7 @@ export function toCatalogFeatures(
   }));
 }
 
-function asCurrent(entries: readonly SelectionEntry[]): BillingPlanCurrentItemDto[] {
+function asCurrent(entries: readonly SelectionEntry[]): BillingPlanCurrentItem[] {
   return entries
     .map((entry) => ({ featureKey: entry.featureKey, tier: entry.tier, endsAt: null }))
     .sort(byFeatureOrder);
@@ -56,7 +56,7 @@ function trialView(subscription: Subscription, now: Date): PlanView {
   const entitled = new Map(subscription.entitledAt(now).map((e) => [e.featureKey, e.tier]));
   const selected = new Map(subscription.selection.map((e) => [e.featureKey, e.tier]));
   const startsAt = subscription.firstInvoiceFrom;
-  const scheduled: BillingPlanScheduledItemDto[] = [];
+  const scheduled: BillingPlanScheduledItem[] = [];
   for (const featureKey of FEATURE_KEYS) {
     const before = entitled.get(featureKey);
     const after = selected.get(featureKey) ?? null;
@@ -86,7 +86,7 @@ export function toPlanView(subscription: Subscription, now: Date): PlanView {
   const later = subscription.items.filter((item) => item.startsAfter(now));
   const replaced = new Set(later.map((item) => item.featureKey));
 
-  const scheduled: BillingPlanScheduledItemDto[] = [
+  const scheduled: BillingPlanScheduledItem[] = [
     ...later.map((item) => ({
       featureKey: item.featureKey,
       tier: item.tier,

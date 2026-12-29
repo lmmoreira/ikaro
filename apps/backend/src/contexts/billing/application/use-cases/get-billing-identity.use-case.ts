@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingIdentityResponse } from '@ikaro/types';
+import type { BillingIdentityResult } from '../dtos/billing-results.dto';
 import { toBillingIdentityResponse } from '../helpers/billing-identity.helper';
 import {
   BILLING_ACCOUNT_REPOSITORY,
@@ -10,7 +10,7 @@ export interface GetBillingIdentityUseCaseInput {
   tenantId: string;
 }
 
-export type GetBillingIdentityUseCaseResult = BillingIdentityResponse;
+export type GetBillingIdentityUseCaseResult = BillingIdentityResult;
 
 /**
  * UC-118: the billing identity the "Dados de cobrança" tab edits. It takes no lock. A tenant with no

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingPaymentReturnResponse } from '@ikaro/types';
+import type { BillingPaymentReturnResult } from '../dtos/billing-results.dto';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import {
@@ -17,7 +17,7 @@ export interface RecordPaymentReturnUseCaseInput {
   correlationId: string;
 }
 
-export type RecordPaymentReturnUseCaseResult = BillingPaymentReturnResponse;
+export type RecordPaymentReturnUseCaseResult = BillingPaymentReturnResult;
 
 /**
  * UC-119 / UC-116: the manager is back from the hosted payment page. For an open charge it records
@@ -89,7 +89,7 @@ export class RecordPaymentReturnUseCase {
   }
 }
 
-function toResponse(charge: Charge): BillingPaymentReturnResponse {
+function toResponse(charge: Charge): BillingPaymentReturnResult {
   return {
     status: charge.status,
     paymentConfirmationPending: charge.paymentConfirmationPending,

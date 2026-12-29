@@ -1,9 +1,9 @@
-import type { BillingIdentityReadyResponse } from '@ikaro/types';
+import type { BillingIdentityReadyResult } from '../dtos/billing-results.dto';
 import type { BillingAccount } from '../../domain/billing-account.aggregate';
 
 // The account as the manager sees it (UC-118). The tax id is the normalised value and its type; a
 // manager reads their own, and nothing here is ever logged.
-export function toBillingIdentityResponse(account: BillingAccount): BillingIdentityReadyResponse {
+export function toBillingIdentityResponse(account: BillingAccount): BillingIdentityReadyResult {
   const { taxId, address } = account;
   return {
     provisioning: false,

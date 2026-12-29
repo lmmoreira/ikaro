@@ -1,4 +1,4 @@
-import type { BillingPlanReadyResponse } from '@ikaro/types';
+import type { BillingPlanReadyResult } from '../dtos/billing-results.dto';
 import type { FeatureKey } from '@ikaro/validation';
 import { localDateEndUTC, localDateStartUTC } from '../../../../shared/utils/calendar-date';
 import {
@@ -74,7 +74,7 @@ describe('GetPlanCatalogUseCase', () => {
       .withCurrentPeriod(new Date('2026-10-20T03:00:00Z'), localDateEndUTC('2026-11-19', ZONE))
       .withItems([item('HOTSITE'), item('BOOKING'), item('CHATBOT', 'BASIC')]);
 
-  async function readyOf(subscription: Subscription): Promise<BillingPlanReadyResponse> {
+  async function readyOf(subscription: Subscription): Promise<BillingPlanReadyResult> {
     await subscriptions.save(subscription);
     const result = await useCase.execute({ tenantId: subscription.tenantId });
     if (result.provisioning) throw new Error('expected a full plan');

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingIdentityReadyResponse } from '@ikaro/types';
+import type { BillingIdentityReadyResult } from '../dtos/billing-results.dto';
 import {
   ITransactionManager,
   TRANSACTION_MANAGER,
@@ -23,7 +23,7 @@ export interface UpdateBillingIdentityUseCaseInput extends BillingIdentityPatch 
   tenantId: string;
 }
 
-export type UpdateBillingIdentityUseCaseResult = BillingIdentityReadyResponse;
+export type UpdateBillingIdentityUseCaseResult = BillingIdentityReadyResult;
 
 // The shared value objects keep their own codes for every other caller (a signup's `SIGNUP_TAX_ID_*`,
 // the generic email code); the identity save speaks Billing's. The address errors keep the shared

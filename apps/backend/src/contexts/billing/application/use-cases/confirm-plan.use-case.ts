@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingPlanConfirmResponse } from '@ikaro/types';
+import type { BillingPlanConfirmResult } from '../dtos/billing-results.dto';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import {
@@ -23,7 +23,7 @@ export interface ConfirmPlanUseCaseInput {
   correlationId: string;
 }
 
-export type ConfirmPlanUseCaseResult = BillingPlanConfirmResponse;
+export type ConfirmPlanUseCaseResult = BillingPlanConfirmResult;
 
 /**
  * UC-136 A13, UC-130: the manager confirms the trial's default selection unchanged. One

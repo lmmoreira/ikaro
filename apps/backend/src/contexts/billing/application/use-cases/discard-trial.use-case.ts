@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingDiscardResponse } from '@ikaro/types';
+import type { BillingDiscardResult } from '../dtos/billing-results.dto';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import {
   ITransactionManager,
@@ -20,7 +20,7 @@ export interface DiscardTrialUseCaseInput {
   confirmSlug: string;
 }
 
-export type DiscardTrialUseCaseResult = BillingDiscardResponse;
+export type DiscardTrialUseCaseResult = BillingDiscardResult;
 
 /**
  * UC-141: the manager discards a never-paid tenant. A suspension, not a purge request: the
