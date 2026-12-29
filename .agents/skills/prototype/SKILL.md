@@ -73,6 +73,8 @@ For every screen, fill this table and show it to the user before writing HTML:
 
 A prototype change is not done until the text that describes it says the same thing. After the screens are right, check and update, in this order, whatever applies:
 
+**A journey with a manifest** (`journeys/<actor>/<slug>.manifest.json`) has its prototype `index.html`, its Status line, its "Pages referenced" and "Prototype" tables and its README index row generated from it. Wherever a step below touches one of these, edit the manifest instead, then run `pnpm --filter @ikaro/architecture-check journey-manifest`. A new, renamed or removed screen file always needs its manifest entry.
+
 1. **`journeys/<actor>/<slug>.md`:** the mermaid flow (a node per screen, `gap` marks only where nothing is drawn or built), the "Pages referenced" table and the "Open questions" list. A screen added, removed or renamed, or a decision closed, changes them.
 2. **`journeys/<actor>/use-cases.md`:** the UC rows and statuses the journey touches.
 3. **`journeys/README.md`:** the index row (screen count, built or gap, story id) and, for a new actor folder, the folder tree.

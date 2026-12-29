@@ -922,6 +922,8 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Description:** Update the agent and human entry points to the new workflow. `/prototype` and the `create-discovery` skill load `docs/DESIGN_SYSTEM.md`, build new prototypes in `prototypes/` from the catalog and generated CSS, record a missing component as a `GAP` instead of inventing a look-alike, distinguish prototype simulation from production behaviour, never copy from a frozen prototype, and keep the journey `.md`-before-prototype order and the `/docs-audit` baseline. Split `journeys/README.md` into: the spec (folder structure, journey file template, mermaid conventions, workflow), a pointer to `docs/DESIGN_SYSTEM.md` for assets and patterns, and an archived lessons log (the Part 4 items that Story 12 made obsolete are removed, the rest kept short). Update `.copilot/context.md` §15 and §10 loading table (write to `.copilot/context.md` directly, never through the symlinks) so frozen prototypes are in the "never load" set and the design-system doc is in the frontend loading rows. Edit `docs/DEFINITION_OF_DONE.md` only for the journey GAP-status rule that now reads the manifest. State plainly what the checks cannot prove.
 
+**Carried from Story 13 (2026-12-29):** the skills must work with journey manifests (generated hub, Status line, tables and README row). `/prototype`, `/docs-audit` and `docs/DEFINITION_OF_DONE.md` already carry a short rule; keep it through the rewrite and check `/discovery-to-milestone` too.
+
 **Prototype references:** none.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
