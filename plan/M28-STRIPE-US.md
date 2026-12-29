@@ -163,7 +163,7 @@ Open the Stripe test account and run the flow before any code. **Method (decided
 
 ---
 
-### M28-S03 — Stripe secrets, provider-config guard and env contract **[infra]**
+### M28-S03 — Stripe secrets, provider-config guard and env contract **[infra]** ✅ Done
 
 **Agent:** `devops + backend-ts`
 **Complexity:** M
