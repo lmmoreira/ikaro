@@ -1,6 +1,6 @@
 import type { FactoryProvider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { ProviderCustomerIdentityBuilder } from '../../../../test/builders/billing';
 import { FixedClock } from '../../../../test/infrastructure/fixed-clock';
 import { CLOCK } from '../../../../shared/ports/clock.port';
@@ -168,18 +168,20 @@ describe('Billing config providers', () => {
 
   describe('BILLING_CONFIG_PROVIDERS boot', () => {
     // Nest instantiates every provider on `compile()`, so a factory that throws is a revision that
-    // fails to start. The environment is fixed per case, the config is what the deploy carries.
-    const compile = (appEnv: string, values: Record<string, string>) =>
-      Test.createTestingModule({
+    // fails to start. Each case sets the environment variables the deploy carries and the APP_ENV.
+    let values: Record<string, string>;
+    let builder: TestingModuleBuilder;
+
+    beforeEach(() => {
+      values = {};
+      builder = Test.createTestingModule({
         providers: [
           ...BILLING_CONFIG_PROVIDERS,
-          { provide: ConfigService, useValue: configOf(values) },
+          { provide: ConfigService, useValue: { get: (key: string) => values[key] } },
           { provide: CLOCK, useValue: new FixedClock() },
         ],
-      })
-        .overrideProvider(BILLING_APP_ENV)
-        .useValue(appEnv)
-        .compile();
+      });
+    });
 
     it('registers both key factories', () => {
       expect(BILLING_CONFIG_PROVIDERS).toEqual(
@@ -188,16 +190,21 @@ describe('Billing config providers', () => {
     });
 
     it('boots in a production-shaped config with both keys unset, the inert empty containers', async () => {
-      const module = await compile('production', {});
+      const module = await builder
+        .overrideProvider(BILLING_APP_ENV)
+        .useValue('production')
+        .compile();
 
       expect(module.get(STRIPE_SECRET_KEY)).toBeNull();
     });
 
     it('boots in staging with a test key for each provider', async () => {
-      const module = await compile('staging', {
+      values = {
         ASAAS_API_KEY: keyOf('$aact_hmlg_'),
         STRIPE_SECRET_KEY: keyOf('sk_test_'),
-      });
+      };
+
+      const module = await builder.overrideProvider(BILLING_APP_ENV).useValue('staging').compile();
 
       expect(module.get(STRIPE_SECRET_KEY)).toBe(keyOf('sk_test_'));
     });
@@ -205,19 +212,23 @@ describe('Billing config providers', () => {
     it.each([
       ['Asaas', { ASAAS_API_KEY: keyOf('$aact_hmlg_') }],
       ['Stripe', { STRIPE_SECRET_KEY: keyOf('sk_test_') }],
-    ] as const)('refuses to boot in production with a %s test key', async (_name, values) => {
-      await expect(compile('production', values)).rejects.toBeInstanceOf(
-        ProviderApiKeyNotAllowedError,
-      );
+    ] as const)('refuses to boot in production with a %s test key', async (_name, keys) => {
+      values = { ...keys };
+
+      await expect(
+        builder.overrideProvider(BILLING_APP_ENV).useValue('production').compile(),
+      ).rejects.toBeInstanceOf(ProviderApiKeyNotAllowedError);
     });
 
     it.each([
       ['Asaas', { ASAAS_API_KEY: keyOf('$aact_prod_') }],
       ['Stripe', { STRIPE_SECRET_KEY: keyOf('sk_live_') }],
-    ] as const)('refuses to boot in staging with a %s live key', async (_name, values) => {
-      await expect(compile('staging', values)).rejects.toBeInstanceOf(
-        ProviderApiKeyNotAllowedError,
-      );
+    ] as const)('refuses to boot in staging with a %s live key', async (_name, keys) => {
+      values = { ...keys };
+
+      await expect(
+        builder.overrideProvider(BILLING_APP_ENV).useValue('staging').compile(),
+      ).rejects.toBeInstanceOf(ProviderApiKeyNotAllowedError);
     });
   });
 

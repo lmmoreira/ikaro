@@ -409,22 +409,28 @@ Each entry below is its own heading, so an alert body links to the exact entry (
 
 #### Provider keys: the key-mode precondition and the Stripe webhook endpoint
 
-*Why it exists (M28-S03):* the backend refuses to start when a provider API key is of the other mode than `APP_ENV` (`assertProviderApiKeyAllowed`, `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration): production accepts only a live key, staging and local only a test key, and a key that is not a key at all (empty, blank, a `pk_` or `sk_org_` or `whsec_` value, a body with whitespace) is refused everywhere. A secret that has **no version** is not an error: an unset key only means the adapter is not served. A refused key stops the new revision from starting and the previous one keeps serving.
+*Why it exists (M28-S03):* the backend refuses to start when a provider API key is of the other mode than `APP_ENV` (`assertProviderApiKeyAllowed`, `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration): production accepts only a live key, staging and local only a test key, and a key that is not a key at all (empty, blank, a `pk_` or `sk_org_` or `whsec_` value, a body with whitespace) is refused everywhere. An environment variable that is **unset** is not an error: the adapter is simply not served. A secret that is **mounted** (`secret_env_vars`, every environment except production while `bootstrap_mode` is true) is not an unset variable: Cloud Run resolves its `latest` version when the revision is created, so a mounted secret with **no version** fails the whole revision before the app starts (`infra/terraform/modules/cloudrun-service/main.tf`). Populate a mounted secret before the deploy that mounts it. A refused key (wrong mode or wrong shape) also stops the new revision from starting, and the previous one keeps serving.
 
-**Precondition before any deploy that holds a key (pass or fail only, never print the value).** The Asaas prefixes (`$aact_hmlg_` sandbox, `$aact_prod_` live) come from the Asaas documentation, not from our own keys, so confirm the first characters of each environment's stored value once:
+**Precondition before any deploy that holds a key (pass or fail only, never print the value).** The Asaas prefixes (`$aact_hmlg_` sandbox, `$aact_prod_` live) come from the Asaas documentation, not from our own keys, so confirm each environment's stored value once. The check matches the **whole** value, the way the backend does (a prefix, then a body with no whitespace, and nothing trimmed), so a value with a trailing newline fails here as it would fail at startup:
 
 ```bash
-gcloud secrets versions access latest --secret asaas-api-key --project ikaro-staging | head -c 11 | grep -qxF '$aact_hmlg_' && echo PASS || echo FAIL
-gcloud secrets versions access latest --secret stripe-secret-key --project ikaro-staging | head -c 8 | grep -qE '^(sk|rk)_test_$' && echo PASS || echo FAIL
+PROJECT=ikaro-staging   # ikaro-prod for production
+check_key() { gcloud secrets versions access latest --secret "$1" --project "$PROJECT" \
+  | python3 -c 'import re,sys; sys.exit(0 if re.fullmatch(sys.argv[1], sys.stdin.read()) else 1)' "$2" \
+  && echo PASS || echo FAIL; }
+check_key asaas-api-key '\$aact_hmlg_\S+'      # production: '\$aact_prod_\S+'
+check_key stripe-secret-key '(sk|rk)_test_\S+'  # production: '(sk|rk)_live_\S+'
 ```
 
-For production use `ikaro-prod`, `$aact_prod_` and `^(sk|rk)_live_$`. A `FAIL` means the deploy would stop the backend from starting: fix the stored value first (a new Secret Manager version), then deploy. A `FAIL` on a secret with no version is expected until it is populated.
+A `FAIL` means the deploy would stop the backend from starting: fix the stored value first (a new Secret Manager version), then deploy. A `FAIL` on a secret with no version is expected until it is populated, and a mounted secret must be populated before the deploy that mounts it.
 
-**Register the Stripe webhook endpoint (staging first; production at M17-S37).** Run it in your own terminal. The API key is typed at a hidden prompt, goes to `curl` on stdin (never as an argument: `ps` lists arguments), and the signing secret that Stripe returns **once** goes straight into Secret Manager and is never printed:
+**Register the Stripe webhook endpoint (staging first; production at M17-S37).** Set `PROJECT`, `GATEWAY` and the key for the **target** environment: the endpoint URL and the project that stores the signing secret must be the same environment's. Run it in your own terminal. The API key is typed at a hidden prompt, goes to `curl` on stdin (never as an argument: `ps` lists arguments), and the signing secret that Stripe returns **once** goes straight into Secret Manager and is never printed:
 
 ```bash
+PROJECT=ikaro-staging   # ikaro-prod for production, with the live key
+GATEWAY="<the web gateway origin of that environment; staging: § Reach the staging web gateway>"
 read -rs STRIPE_KEY; echo
-URL="<the web gateway origin, § Reach the staging web gateway>/v1/public/billing/webhooks/stripe"
+URL="$GATEWAY/v1/public/billing/webhooks/stripe"
 SECRET_AND_ID=$(printf 'header = "Authorization: Bearer %s"\n' "$STRIPE_KEY" | curl -sS --config - \
   https://api.stripe.com/v1/webhook_endpoints \
   --data-urlencode "url=$URL" --data-urlencode "api_version=2026-12-16.endive" \
@@ -433,7 +439,7 @@ SECRET_AND_ID=$(printf 'header = "Authorization: Bearer %s"\n' "$STRIPE_KEY" | c
   -d "enabled_events[]=charge.dispute.updated" -d "enabled_events[]=charge.dispute.closed" \
   | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["id"], d["secret"])')
 ENDPOINT_ID=${SECRET_AND_ID%% *}
-[ -n "$SECRET_AND_ID" ] && printf '%s' "${SECRET_AND_ID#* }" | gcloud secrets versions add stripe-webhook-secret --project ikaro-staging --data-file=-
+[ -n "$SECRET_AND_ID" ] && printf '%s' "${SECRET_AND_ID#* }" | gcloud secrets versions add stripe-webhook-secret --project "$PROJECT" --data-file=-
 unset STRIPE_KEY SECRET_AND_ID
 echo "endpoint id: $ENDPOINT_ID"
 ```
@@ -442,7 +448,7 @@ The `api_version` is the `STRIPE_API_VERSION` constant (`stripe-api-version.ts`)
 
 **Orphan recovery.** The secret cannot be read from Stripe again. If the value did not reach Secret Manager (the command failed after the endpoint was created, the terminal closed), the endpoint is an orphan: `DELETE /v1/webhook_endpoints/<id>` (same stdin header), then register it again and store the new secret. Never keep the first endpoint "for later".
 
-**Rotating the Stripe API key.** Create the new key in the Stripe dashboard (a restricted `rk_` key with only the permissions the adapter needs is preferred), add it as a new version of `stripe-secret-key`, run the precondition, redeploy the backend, confirm one call succeeds, then roll or delete the old key in Stripe. The staging value is **never the S01 probe key**: if the probe key was ever stored, rotate it first. Rotating a webhook signing secret is a new endpoint (above), then delete the old one after its last delivery.
+**Rotating the Stripe API key.** Create the new key in the Stripe dashboard (a restricted `rk_` key with only the permissions the adapter needs is preferred), add it as a new version of `stripe-secret-key`, run the precondition, redeploy the backend, confirm one call succeeds, then roll or delete the old key in Stripe. The staging value is **never the S01 probe key**: if the probe key was ever stored, rotate it first. **Rotating the webhook signing secret** is a new endpoint (above): register it and store its secret as a new version of `stripe-webhook-secret`, then **force a new BFF revision** (a running revision keeps the old value: `infra/terraform/SECRETS.md` § Rotation procedure, step 3: re-run the deploy pipeline, or force a real spec change), confirm the revision is healthy and that one delivery signed by the new endpoint verifies, and only then delete the old endpoint. Until the redeploy, a delivery from the new endpoint fails verification and Stripe retries it.
 
 *Who:* operator.
 
