@@ -384,3 +384,14 @@ An acceptance criterion such as "negative, fractional, zero and empty input are 
 - **`doc-link-integrity`, `doc-orientation`:** doc pointers resolve, and every doc has its `When to load` / `Tags` header.
 - **`doc-detector-citations`, `doc-size-annotations`:** a detector id written next to the word "detector" is a rule the run prints (use the id from the `[architecture-check] <id>:` line, never a source-file name), and a `N KB` figure in `.copilot/context.md` stays within about 8% (at least 2 KB) of the doc's real size. Scope: the citation check reads `docs/` (not `docs/discovery/`), `.claude/commands/` and `.copilot/context.md`, skips fenced code blocks, and only sees an id written next to the word "detector" or "detectors"; the size check reads `.copilot/context.md` only.
 - **`agent-context-file`:** guards `.copilot/context.md` itself (deleted gate, broken pointer, PR number or ISO-date literal, section budget, divergent `CLAUDE.md` / `AGENTS.md` / `gemini.md` symlink).
+
+## A new `architecture-check` detector must be decidable from source text, and its corpus comes first
+
+A detector reads source text, so it can only enforce a rule whose truth is visible there. A rule that depends on what a handler does, how state flows or what the component renders at runtime (whether a dialog unmounts on close, whether a gate can stay true while a value clears) is not decidable from the source: each narrowing of the check moves its boundary and the next reviewer finds the new edge. That rule is documented and enforced by a test that runs the component (`docs/ENGINEERING_RULES_TESTING.md` § A test of a dialog's exit), not by a blocking scan (a source-text check for it was written, narrowed over four review rounds and closed unmerged).
+
+Before writing a detector:
+1. **Say whether the rule is decidable from source, in one line.** If it is not, write the runtime test instead.
+2. **Fix the corpus first, from the real tree and the history:** the files or snippets it must flag (the defects that motivated it, restored from git) and the valid code it must not flag (the shapes already in the tree that look similar). The detector is done when it flags the first set and none of the second, in both directions, and that corpus is its tests. A counterexample outside the corpus and outside the stated scope is a documented limit, not a defect.
+3. **State the known limits in the PR body and the detector's doc comment**, never "no false positives" or "catches every": an unqualified claim invites the next review to hunt for the counterexample.
+4. **A blocking detector has no false positives on the real tree and says what it cannot see.** If it can only be made precise by guessing, make it advisory or drop it.
+
