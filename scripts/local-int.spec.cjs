@@ -171,6 +171,11 @@ test('the full-run scripts are gone', () => {
   const backend = JSON.parse(read('apps/backend/package.json')).scripts;
   assert.equal(backend['test:integration'], undefined);
   assert.ok(!fs.existsSync(path.join(repo, 'scripts', 'ci-local.sh')));
+  for (const name of ['infra:e2e', 'infra:e2e:down', 'test:e2e'])
+    assert.equal(root[name], undefined);
+  const web = JSON.parse(read('apps/web/package.json')).scripts;
+  for (const name of ['e2e', 'e2e:ui']) assert.equal(web[name], undefined);
+  assert.ok(!fs.existsSync(path.join(repo, 'scripts', 'infra-e2e.sh')));
 });
 
 test('no command file or current doc asks for a removed script or a direct integration run', () => {
@@ -182,7 +187,7 @@ test('no command file or current doc asks for a removed script or a direct integ
     '.copilot/context.md',
   ];
   const stale =
-    /ci:(integration|full|local)\b|ci-local|pre-push-lock|test:integration(?![:\w])|jest [^`\n]*--selectProjects integration/;
+    /ci:(integration|full|local)\b|ci-local|pre-push-lock|test:integration(?![:\w])|jest [^`\n]*--selectProjects integration|infra[:-]e2e|test:e2e\b|(npx|pnpm exec) playwright test/;
   const hits = files.flatMap((file) =>
     read(file)
       .split('\n')

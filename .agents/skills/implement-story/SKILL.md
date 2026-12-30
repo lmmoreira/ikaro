@@ -67,7 +67,7 @@ The per-layer checks above are the early signal; this is the final pass. Run the
 - a story that adds integration suites: read the **Budget** line in the job summary of the last green `Backend Integration Tests` run before assuming two more files fit (`docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit);
 - a Dockerfile change: build and scan that image; an `infra/` change: the Terraform and Checkov checks.
 
-**Look at the screen before committing a frontend story.** The unit tests never see layout. Open the new screen and its built sibling side by side at 1280 px and 390 px (Playwright on the local E2E stack from the story's worktree, `docs/TESTING_STRATEGY.md` § Running Playwright locally; CLAUDE.md §0 lets a story worktree run it without an ask and requires one when a stack is already up, and the dev server or compose stack is never started just to look without asking; a `file://` page needs no ask for a prototype) and compare the filter row, the row shape, the avatar, the dividers, the action pane and the topbar badge. A difference is fixed or named in the PR body; "the tests pass" is not evidence for layout.
+**Look at the screen before committing a frontend story.** The unit tests never see layout. Open the new screen and its built sibling side by side at 1280 px and 390 px (Playwright through `pnpm local:e2e --exec <script>`, `docs/TESTING_STRATEGY.md` § Running Playwright locally; a `file://` page needs no stack for a prototype) and compare the filter row, the row shape, the avatar, the dividers, the action pane and the topbar badge. A difference is fixed or named in the PR body; "the tests pass" is not evidence for layout.
 
 **Acceptance proof.** Before committing, list every `Acceptance criteria — technical` bullet and name the spec, test or command that proves it. A bullet that holds only by construction ("imports nothing from X", "exempt") needs a test that pins it (`/story-discovery` check 4q). A bullet with no proof is a gap to close now, not one for `/mark-done` to find after the merge.
 
@@ -75,7 +75,7 @@ The per-layer checks above are the early signal; this is the final pass. Run the
 
 **For a story sized L, get one independent read before committing.** Spawn a fresh `general-purpose` agent with the diff range, the story block and the docs it is judged against, but not your own conclusions. Ask for Critical/Important defects with a concrete failing scenario, gaps against the ACs and UC alternative flows, tests that would still pass with the production line removed, and comments that no longer match the code (read-only). Re-read each finding yourself before acting. Optional for S and M stories.
 
-Do not start a dev server or the compose stack without asking (CLAUDE.md §0). Local Playwright E2E needs no ask, from the story's worktree only: `pnpm infra:e2e` first (ask if a stack is already up), then stop the apps by PID, delete the generated `AGENTS.md`/`CLAUDE.md` and run `pnpm infra:e2e:down` (`docs/TESTING_STRATEGY.md` § Running Playwright locally).
+Setting up the local stack needs no ask (CLAUDE.md §0). Playwright runs only as `pnpm local:e2e <spec>`, which starts and removes its own stack; if a dev stack blocks it, `pnpm infra:down` first (the database is kept, files in the storage emulator are lost) and say so (`docs/TESTING_STRATEGY.md` § Running Playwright locally).
 
 ---
 

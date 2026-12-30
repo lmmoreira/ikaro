@@ -8,11 +8,17 @@ loadDotenv({ path: playwrightEnvPath, quiet: true });
 
 export default defineConfig({
   testDir: './e2e',
+  // Refuses a run outside `pnpm local:e2e` (GitHub Actions excepted). An absolute path, so a config
+  // outside the repo that imports this one still loads it.
+  globalSetup: path.join(__dirname, 'e2e', 'global-setup.cjs'),
   // CI shards the suite across jobs (--shard=N/M). With fullyParallel on, Playwright would split
   // individual tests; off, it splits by file, so a file's tests (and its serial groups) stay together.
   fullyParallel: !process.env.CI,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // A local run shares the machine with other work and compiles each route on its first visit, so an
+  // assertion waits longer than Playwright's 5 s. CI keeps the default.
+  expect: { timeout: process.env.GITHUB_ACTIONS === 'true' ? 5_000 : 15_000 },
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {
@@ -32,7 +38,7 @@ export default defineConfig({
     // e2e/helpers/auth/shared.ts's WEB_INTERNAL_KEY export.
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // webServer intentionally omitted — tests run against the already-running dev stack.
-  // Local: docker compose -f docker/docker-compose.yml up -d && pnpm dev
+  // webServer intentionally omitted — tests run against an already-running stack.
+  // Local: `pnpm local:e2e` starts it, runs with one worker and removes it (scripts/local-e2e.sh)
   // CI: the `e2e` job in pr-tests.yml starts the full stack before running Playwright (absorbed from M16-S06).
 });

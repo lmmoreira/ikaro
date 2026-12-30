@@ -571,6 +571,168 @@ test('--status shows every slot, held or free', async () => {
   await first.done;
 });
 
+test('--status shows a held slot past the configured count, and no free one', async () => {
+  const { repo } = makeRepo();
+  const two = withEnv({ IKARO_LOCK_SLOTS: '2' });
+  const one = gate();
+  const other = gate();
+  const first = run(['first-label', ...HOLD, one], { cwd: repo, env: two });
+  await waitFor(held(one), 'the first holder to run');
+  const second = run(['second-label', ...HOLD, other], { cwd: repo, env: two });
+  await waitFor(held(other), 'the second holder to run');
+  const status = () => run(['--status'], { cwd: repo, env: withEnv({}) }).done;
+  assert.match((await status()).stdout, /slot 2: held by pid \d+, second-label/);
+  release(other);
+  await second.done;
+  assert.doesNotMatch((await status()).stdout, /slot 2/);
+  release(one);
+  await first.done;
+});
+
+// --- what a caller adds around the command -------------------------------------------------------------
+
+// A cleanup that records whether the slot was still held while it ran.
+const PROBE =
+  'flock -n "$IKARO_LOCK_DIR/heavy-1.lock" true && echo released > "$OUT" || echo held > "$OUT"';
+const cleanupIn = (dir, command = PROBE, extra = {}) =>
+  withEnv({ OUT: path.join(dir, 'cleaned'), IKARO_LOCK_CLEANUP: command, ...extra });
+const cleaned = (dir) => fs.readFileSync(path.join(dir, 'cleaned'), 'utf8').trim();
+
+test('the cleanup runs after success, failure and the time limit, with the slot still held', async () => {
+  const { repo } = makeRepo();
+  for (const [command, code, extra] of [
+    ['true', 0, {}],
+    ['exit 7', 7, {}],
+    ['sleep 60', 124, { IKARO_LOCK_TIMEOUT: '1' }],
+  ]) {
+    const dir = gate();
+    const env = cleanupIn(dir, PROBE, extra);
+    const result = await lock([BASH, '-c', command], { cwd: repo, env }).done;
+    assert.equal(result.code, code, result.stderr);
+    assert.equal(cleaned(dir), 'held', command);
+  }
+});
+
+for (const [signal, code] of [
+  ['SIGTERM', 143],
+  ['SIGINT', 130],
+  ['SIGHUP', 129],
+]) {
+  test(`the cleanup runs after ${signal}`, async () => {
+    const { repo } = makeRepo();
+    const dir = gate();
+    const holder = lock([BASH, '-c', 'echo $$ > "$1/child"; sleep 60', '_', dir], {
+      cwd: repo,
+      env: cleanupIn(dir),
+    });
+    await waitFor(hasPid(dir, 'child'), 'the command to run');
+    holder.child.kill(signal);
+    assert.equal((await holder.done).code, code);
+    assert.equal(cleaned(dir), 'held');
+  });
+}
+
+test('a waiter that is canceled runs no cleanup', async () => {
+  const { repo } = makeRepo();
+  const [dir, other] = [gate(), gate()];
+  const first = lock([...HOLD, dir], { cwd: repo });
+  await waitFor(held(dir), 'the holder to run');
+  const waiter = lock([BASH, '-c', 'true'], { cwd: repo, env: cleanupIn(other) });
+  await waitFor(() => WAITING.test(waiter.err()), 'the waiting line');
+  waiter.child.kill('SIGTERM');
+  await waiter.done;
+  release(dir);
+  await first.done;
+  assert.ok(!fs.existsSync(path.join(other, 'cleaned')));
+});
+
+test('TERM during the cleanup of a successful command does not stop it', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const slow = 'touch "$OUT.started"; sleep 1; echo done > "$OUT"';
+  const holder = lock([BASH, '-c', 'true'], { cwd: repo, env: cleanupIn(dir, slow) });
+  await waitFor(() => fs.existsSync(path.join(dir, 'cleaned.started')), 'the cleanup');
+  holder.child.kill('SIGTERM');
+  assert.equal((await holder.done).code, 0);
+  assert.equal(cleaned(dir), 'done');
+});
+
+test('a failed cleanup makes a green run fail and keeps the status of a failed one', async () => {
+  const { repo } = makeRepo();
+  for (const [command, code] of [
+    ['true', 5],
+    ['exit 7', 7],
+  ]) {
+    const env = withEnv({ IKARO_LOCK_CLEANUP: 'exit 5' });
+    const result = await lock([BASH, '-c', command], { cwd: repo, env }).done;
+    assert.equal(result.code, code);
+    assert.match(result.stderr, /cleanup of 'spec' failed/);
+  }
+});
+
+test('a hung cleanup is ended at its deadline with what it started, and the slot is freed', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const env = cleanupIn(dir, 'sleep 60 & echo $! > "$OUT"; wait', {
+    IKARO_LOCK_CLEANUP_TIMEOUT: '1',
+  });
+  const result = await lock([BASH, '-c', 'true'], { cwd: repo, env }).done;
+  assert.equal(result.code, 124);
+  assert.match(result.stderr, /passed 1s and was ended/);
+  await waitFor(() => !alive(pidIn(dir, 'cleaned')), 'the cleanup tree to end');
+  assert.ok(await slotIsFree(repo));
+});
+
+test('the status file holds the final status, after the cleanup', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const file = path.join(dir, 'status');
+  const env = withEnv({ IKARO_LOCK_STATUS_FILE: file, IKARO_LOCK_CLEANUP: 'exit 5' });
+  await lock([BASH, '-c', 'true'], { cwd: repo, env }).done;
+  assert.equal(fs.readFileSync(file, 'utf8'), '5\n');
+});
+
+test('neither the timer of a killed holder nor the command keeps the extra lock', async () => {
+  const { root, repo } = makeRepo();
+  const dir = gate();
+  const extra = path.join(root, 'extra.lock');
+  const entry = `exec 7>>"${extra}"; flock 7; IKARO_LOCK_EXTRA_FD=7 exec bash "${script}" spec bash -c 'echo $$ > "$1/child"; sleep 60' _ "${dir}"`;
+  const holder = launch(BASH, ['-c', entry], { cwd: repo });
+  await waitFor(hasPid(dir, 'child'), 'the command to run');
+  holder.child.kill('SIGKILL');
+  await exited(holder.child);
+  try {
+    assert.equal(spawnSync('flock', ['-n', extra, 'true']).status, 0, 'the extra lock is free');
+  } finally {
+    killGroup(pidIn(dir, 'child'));
+  }
+  // The timer is still alive here; it holds no slot either.
+  await waitFor(() => !alive(pidIn(dir, 'child')), 'the command to be gone');
+  assert.ok(await slotIsFree(repo));
+});
+
+test('a lock call of the command inherits neither the cleanup nor the status file', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const file = path.join(dir, 'status');
+  const env = cleanupIn(dir, 'echo ran >> "$OUT"', { IKARO_LOCK_STATUS_FILE: file });
+  const nested = 'IKARO_LOCK_DIR="$2" bash "$1" inner true && test ! -e "$3"';
+  const args = [BASH, '-c', nested, '_', script, gate(), file];
+  const result = await lock(args, { cwd: repo, env }).done;
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(cleaned(dir), 'ran');
+});
+
+test('--status shows the holder of e2e.lock', async () => {
+  const { root, repo } = makeRepo();
+  const env = withEnv({ IKARO_E2E_LOCK_DIR: root });
+  const free = await run(['--status'], { cwd: repo, env }).done;
+  assert.match(free.stdout, /e2e: free/);
+  const entry = `exec 7>>"${root}/e2e.lock"; flock 7; printf 'pid=%s\\nlabel=local:e2e\\n' $$ > "${root}/e2e.lock"; exec bash "${script}" --status`;
+  const held = await launch(BASH, ['-c', entry], { cwd: repo, env }).done;
+  assert.match(held.stdout, /e2e: held by pid \d+, local:e2e/);
+});
+
 // --- the glue in .githooks/pre-push -------------------------------------------------------------------------------
 
 // The real hook file and script copied into <root>/hooks/{.githooks,scripts}, the way the main checkout lays them

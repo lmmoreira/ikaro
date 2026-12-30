@@ -136,11 +136,11 @@ New migration / i18n keys / feature flags: none. Env vars: `IKARO_LOCK_DIR`, `IK
 
 **Startup and result:** waiting for the apps is limited to 180 seconds, as in CI, and ends at once when an app process exits. After teardown the holder publishes the final status (the one after any cleanup failure or time limit, not the job's own) atomically to a file named for this run only, in the `e2e.lock` directory, which the foreground reads; no status file once the holder is gone means a failed run.
 
-**Playwright:** the run sets `PLAYWRIGHT_HTML_OPEN=never` and passes `--timeout=90000` (a caller's `--timeout` wins), retries stay 0. Measure the first compile of a cold run and adjust the number. `apps/web/AGENTS.md` and `apps/web/CLAUDE.md` are deleted only if this run created them. `--exec <command>` runs a script or visual comparison inside the same lifecycle. `--ui` and `--debug` hold the slot while their window is open, so their time limit is 900 seconds when `IKARO_LOCK_TIMEOUT` is unset.
+**Playwright:** the run sets `PLAYWRIGHT_HTML_OPEN=never` and passes `--timeout=90000` (a caller's `--timeout` wins) and `--retries=0` (`--retries` is refused). `playwright.config.ts` raises the assertion timeout from 5 s to 15 s outside GitHub Actions (added after the first live runs: the booking page's day list missed 5 s on a cold or loaded machine). Measure the first compile of a cold run and adjust the number. `next.config.ts` sets `agentRules: false`, so a run creates no `AGENTS.md` or `CLAUDE.md` and deletes none. The apps are started one `pnpm` each, so one app that exits during startup, with any status, ends the run. `--exec <command>` runs a script or visual comparison inside the same lifecycle. `--ui` and `--debug` hold the slot while their window is open, so their time limit is 900 seconds when `IKARO_LOCK_TIMEOUT` is unset.
 
 **Guard:** `apps/web/e2e/global-setup.cjs` refuses a run outside GitHub Actions that does not own the lock, using `scripts/heavy-lock-guard.cjs` with its own message (the design-system catalog config is separate). It is `.cjs` because the web image does not copy `scripts/` and `next build` type-checks every `.ts` file. The config names it by absolute path, so an override config outside the repo still loads it.
 
-**Removed:** `scripts/infra-e2e.sh`, `infra:e2e`, `infra:e2e:down`, the root `test:e2e`, the web `e2e` and `e2e:ui` scripts (`e2e:ci` stays for CI; `--ui` goes through `local:e2e`) and the worktree-only restriction. `pnpm lock:status` also shows the `e2e.lock` holder.
+**Removed:** `scripts/infra-e2e.sh`, `infra:e2e`, `infra:e2e:down`, the root `test:e2e`, the web `e2e` and `e2e:ui` scripts (`e2e:ci` stays for CI; `--ui` goes through `local:e2e`) and the worktree-only restriction. `pnpm lock:status` also shows the `e2e.lock` holder, and every held slot, whatever `IKARO_LOCK_SLOTS` says in that shell.
 
 **Rollout and limits:** a worktree that has not merged `main` keeps the old `infra:e2e`, which deletes the dev database volume, and unguarded Playwright; merge `main` into it before any E2E run. A logout or systemd scope stop kills the holder and the watcher, and a sandboxed Codex is untested; in both cases the next run cleans up. A holder killed outright (`kill -9`) leaves its containers until the next run. A watcher killed on its own is not noticed: the run goes on, and if the caller or holder then dies too, the next run cleans up.
 
@@ -188,7 +188,7 @@ New migration / i18n keys / feature flags: none. Env vars: `IKARO_E2E_SUBNET`, `
   - [ ] a dev container or busy port that appears during the slot wait refuses the run
   - [ ] an app that exits, or never listens, fails the run within the startup limit and tears down; a missing status file is a failure
   - [ ] `--ui` and `--debug` get the 900 s limit
-  - [ ] `--exec` returns its exit code; `AGENTS.md` and `CLAUDE.md` are kept when they existed and removed when the run created them
+  - [ ] `--exec` returns its exit code; no file of the checkout is deleted
 - `scripts/heavy-lock.spec.cjs`:
   - [ ] cleanup runs after success, failure, signal and time limit, with the slot held until it ends
   - [ ] a hung cleanup is ended at its deadline, reports leftovers and releases the slot
