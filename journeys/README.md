@@ -186,7 +186,7 @@ Every prototype folder must contain:
 
 | File | Required | Purpose |
 |---|---|---|
-| `tokens.css` | ❌ **never create locally** | Do NOT create in the prototype folder — every step file must reference `../../../shared/tokens.css` instead. Individual copies create update drift. |
+| `tokens.css` | ❌ **never create locally** | Do NOT create in the prototype folder. A page that uses `ds:include` links `design-system/css/prototype.css` (`design-system/README.md`); an existing hand-written page keeps `../../../shared/tokens.css`. Individual copies create update drift. |
 | `index.html` | ✅ | Navigation hub — lists all screens + dry-run checklist |
 | `dev-notes.md` | ✅ | Implementation handoff — components, API calls, validation rules, states |
 | `00-hotsite.html` | when journey starts on hotsite | Fake hotsite with login bar at top |
@@ -716,7 +716,7 @@ Creating a validation error variant (e.g. `01b-validation-error.html`) that show
 
 Sidebar, bottom-nav, and bottom-sheet items that point to another journey (e.g. "Fidelidade" from inside `servicos/`, or "Equipe"/"Configurações"/"Hotsite" from inside any staff page) were found pointing at `href="#"` or self-looping back to the current page's own file, instead of the real destination — **218 separate occurrences** across `staff/` and `manager/` in one audit pass (2026-06-17). This happens easily because every dashboard page copies its sidebar/bottom-nav markup from an earlier page rather than generating it, so a placeholder link or a self-referencing copy from the "home" page's own nav item silently propagates into every page copied from it afterward.
 
-**Fix:** Every nav item representing a journey OTHER than the current one must link to that journey's real canonical entry-point file (e.g. Agenda → `staff/prototypes/agenda/00-agenda.html`, Equipe → `manager/prototypes/equipe/01-team-list.html`), using the standard relative-path convention (`../<journey>/<file>.html` within the same actor, `../../../<other-actor>/prototypes/<journey>/<file>.html` across actors). Before declaring a prototype done, grep the folder for `href="#"` on `sidebar-nav-item`/`bottom-nav-item`/`bottom-sheet-item` classes, and for any nav item whose href resolves to the current file under a different journey's label — both are bugs.
+**Fix (existing hand-written shells only; a new screen uses `ds:include`, whose generated nav is not edited):** Every nav item representing a journey OTHER than the current one must link to that journey's real canonical entry-point file (e.g. Agenda → `staff/prototypes/agenda/00-agenda.html`, Equipe → `manager/prototypes/equipe/01-team-list.html`), using the standard relative-path convention (`../<journey>/<file>.html` within the same actor, `../../../<other-actor>/prototypes/<journey>/<file>.html` across actors). Before declaring a prototype done, grep the folder for `href="#"` on `sidebar-nav-item`/`bottom-nav-item`/`bottom-sheet-item` classes, and for any nav item whose href resolves to the current file under a different journey's label — both are bugs.
 
 ---
 
@@ -744,7 +744,7 @@ A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its S
 
 `pnpm architecture-check` (the `journey-integrity` check) fails on:
 
-- **a new screen no manifest lists:** add it to the journey's manifest; a journey without one needs its manifest first (a `built` or `retired` journey is exempt);
+- **a new screen no manifest lists:** add it to the journey's manifest; a journey without one needs its manifest first (only a journey whose manifest says `built` or `retired` may hold unlisted screens);
 - **a stale or hand-edited generated file:** change the manifest and run `journey-manifest`;
 - **a broken relative link** (an HTML `href` or `src`, a markdown link, image or reference definition; `srcset` and CSS `url()` are not checked), or a new path with a Portuguese word;
 - **a hand-written colour or a pasted shell** in a new file (anything under `prototypes/`, or added here): use the design tokens and `ds:include` (`design-system/README.md`);

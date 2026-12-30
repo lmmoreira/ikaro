@@ -118,6 +118,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 | `tenant-access-route-metadata`, `event-handler-suspension-declaration` | every backend route declares its tenant-access policy (UC-125); every `subscribe()` call carries a literal `{ skipWhenSuspended }` |
 | `lock-catalog-coverage`, `occupancy-release-choke-point` | every lock in the code is in `docs/LOCK_CATALOG.md`; occupancy is released only through the shared choke-point helper |
 | `catalog-coverage` | every `shared/components/ui` and `hotsite` component has a catalog entry or a baseline row, and a covered component changes together with its entry (diffed against `git merge-base HEAD origin/main`, so the job checks out full history) |
+| `journey-integrity` | journey manifests are valid and their generated files current; prototype pages are listed (or baselined); relative links resolve; new prototype paths are English; new prototype files hold no hand-written colour or pasted shell (diffed against `git merge-base HEAD origin/main`) |
 
 **Weekly billing provider contract job** (`weekly-billing-contract.yml`, M26-S37) — a scheduled workflow, not a PR gate; description and policy: `docs/CI_CD_PIPELINE.md` § Weekly billing provider contract job; strategy: `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock.
 

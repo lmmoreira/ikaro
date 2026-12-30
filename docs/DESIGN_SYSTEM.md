@@ -154,7 +154,7 @@ These browser checks are **local only**: no CI job runs them (user decision, TD7
 
 ## 13. Prototype rules that bind the system
 
-- A prototype's names are English (paths, ids, class names, test ids); its visible copy is locale values (§ 10). The `english-names` check covers `apps/` and `packages/` only today; Story 18 renames the Portuguese paths in `journeys/`.
+- A prototype's names are English (paths, ids, class names, test ids); its visible copy is locale values (§ 10). The `english-names` check covers `apps/` and `packages/`; `journey-integrity` fails a new or renamed Portuguese prototype path; Story 18 renames the existing ones.
 - Tier (a) HTML explorations link the generated CSS and shell partials; tier (b) spec screens are React screens from the real components with typed fixtures rendered to static HTML (`docs/design-system/spike-decision-record.md` § Decisions, D1 to D3).
 - The `journeys/` hard stop still applies: `/docs-audit` baseline, then the journey `.md`, then the prototype (`journeys/README.md`).
 

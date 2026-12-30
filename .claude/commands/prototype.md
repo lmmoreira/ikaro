@@ -7,7 +7,7 @@ metadata:
 
 Create or change prototype screens so they look and behave like the product that exists, not like a fresh design. A prototype is a picture of what the code does (or will do, for an unbuilt story) in the shared design system; it is never a place to invent a new look.
 
-> **HARD RULE — NO CODE CHANGES:** this command writes only under `journeys/` (HTML, `dev-notes.md`, `index.html`). It never edits `apps/`, `packages/` or a doc outside `journeys/`.
+> **HARD RULE — NO CODE CHANGES:** this command writes only under `journeys/` (HTML, `dev-notes.md`, `index.html`), plus removing (or renaming with its file) a row of `packages/architecture-check/journey-integrity-baseline.json` when the check asks for it; never add a row. It never edits `apps/`, other `packages/` files or a doc outside `journeys/`.
 
 Read `journeys/README.md` Part 2 (Shared assets, Screen HTML conventions, State checklist) and Part 4 (pitfalls) for the file rules. This command is the order of work and the pattern checklist; it does not restate them.
 
@@ -24,7 +24,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 
 - **Screen type** is one of: list, form with an action pane, detail, confirmation, empty/loading/error variant, shell/nav.
 - **Real component:** `ls apps/web/shared/components/ui/` and grep `apps/web/features/**/components/**` for the nearest screen of that type (a list: `LeadFormSubmissionsList`; a filter row: `ui/filter-chip.tsx`; a form: `ui/action-pane.tsx`, `ui/form-action-pane.tsx`; an empty state: `ui/empty-state.tsx`). "None built yet" is a valid answer, never a guess.
-- **Sibling prototype:** open one prototype of the same type from another actor folder (`manager/prototypes/resources/01-resources-list.html`, `manager/prototypes/leads/01-submissions-list.html`, `staff/prototypes/servicos/03-service-edit.html`, `manager/prototypes/feedback-pane/*`). Copy its structure and class names.
+- **Sibling prototype:** open one prototype of the same type from another actor folder (`manager/prototypes/resources/01-resources-list.html`, `manager/prototypes/leads/01-submissions-list.html`, `staff/prototypes/servicos/03-service-edit.html`, `manager/prototypes/feedback-pane/*`). Copy its content structure and class names, not its shell or literal colours (`journey-integrity` rejects both in a new file).
 - **Read the built component's JSX, not only its name:** where the filters sit (inside or above the card), what the row is made of, which `ui/` components it composes, where the action pane and the topbar badge sit. Copy that, then the sibling prototype's classes. A screenshot of the running page beats a description from memory, but starting the dev server or the compose stack just to look needs the user's yes (CLAUDE.md §0, Local verification gate); local Playwright E2E in a story worktree is the one exception, and it asks first when a stack is already up. A `file://` prototype needs no ask.
 - No row may stay empty. If no sibling exists, say so and ask before inventing one.
 
@@ -37,7 +37,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 ## Step 3 — Reuse, do not invent
 
 - Use the classes that already exist in `journeys/shared/tokens.css`, `feedback-pane.css` and the sibling (`filter-tabs`/`filter-tab`, `member-row`, `list-avatar`, `pagination`/`page-btn`, `fb-layout`, `fb-pane`, `fb-mobile-bar`, `role-badge`, `status-badge`). A new class needs a reason you can state.
-- Draw the dashboard shell (sidebar, bottom nav, "Mais" sheet) with a `<!-- ds:include dashboard … -->` directive (`design-system/README.md`); never retype or paste it, `journey-integrity` rejects pasted shell markup in a new screen. Real nav links, never `href="#"` or a self-loop.
+- Draw the dashboard shell (sidebar, bottom nav, "Mais" sheet) with `<!-- ds:include dashboard role=… route=… -->` … `<!-- /ds:include -->`, link `design-system/css/prototype.css`, then run `pnpm design-system:pages <page.html>` (`design-system/README.md`); never retype, paste or edit the generated chrome, `journey-integrity` rejects it in a new screen. Links you write yourself are real, never `href="#"` or a self-loop.
 - `--ba-*` is hotsite-only; a dashboard screen uses the fixed platform blue and the shared tokens.
 - Never invent a token value; read it from `tokens.css` or the generated `design-system/tokens/*.css` (`pnpm design-system:tokens`); never hand-copy it.
 
