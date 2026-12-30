@@ -808,7 +808,9 @@ function makeHookTree() {
       '#!/usr/bin/env bash',
       'echo "pnpm $*" >> "$PNPM_STATE/log"',
       'mkdir "$PNPM_STATE/busy" 2>/dev/null || echo OVERLAP >> "$PNPM_STATE/log"',
-      'sleep "${PNPM_SLEEP:-0.3}"',
+      // A test that needs a run to stay inside sets PNPM_HOLD and releases it itself: no timed overlap.
+      'sleep 0.3',
+      'while [ -n "${PNPM_HOLD:-}" ] && [ -d "$PNPM_STATE" ] && [ ! -e "$PNPM_STATE/release" ]; do sleep 0.05; done',
       'rmdir "$PNPM_STATE/busy" 2>/dev/null',
       'exit "${PNPM_EXIT:-0}"',
       '',
@@ -827,7 +829,7 @@ function makeHookTree() {
   git(repoSet.repo, 'commit', '-q', '-m', 'docs change');
   const c2 = git(repoSet.repo, 'rev-parse', 'HEAD');
 
-  const runHook = (kind, { cwd = repoSet.repo, sleep = '0.3', exit = '0' } = {}) => {
+  const runHook = (kind, { cwd = repoSet.repo, hold = false, exit = '0' } = {}) => {
     const input =
       kind === 'app'
         ? `refs/heads/b ${c1} refs/heads/b ${c0}\n`
@@ -839,7 +841,7 @@ function makeHookTree() {
         ...process.env,
         PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         PNPM_STATE: state,
-        PNPM_SLEEP: sleep,
+        PNPM_HOLD: hold ? '1' : '',
         PNPM_EXIT: exit,
       },
     });
@@ -848,15 +850,16 @@ function makeHookTree() {
     const file = path.join(state, 'log');
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
   };
-  return { ...repoSet, runHook, pnpmLog };
+  return { ...repoSet, runHook, pnpmLog, releaseHooks: () => release(state) };
 }
 
 test('hook: an app change runs pnpm ci:fast, and two hooks at once run it one after the other', async () => {
   const tree = makeHookTree();
-  const first = tree.runHook('app', { sleep: '0.8' });
+  const first = tree.runHook('app', { hold: true });
   await waitFor(() => tree.pnpmLog().length === 1, 'the first pnpm to start');
-  const second = tree.runHook('app', { sleep: '0.8' });
+  const second = tree.runHook('app', { hold: true });
   await waitFor(() => WAITING.test(second.err()), 'the second hook to wait');
+  tree.releaseHooks();
   const results = await Promise.all([first.done, second.done]);
   assert.deepEqual(
     results.map((result) => result.code),
@@ -868,10 +871,11 @@ test('hook: an app change runs pnpm ci:fast, and two hooks at once run it one af
 
 test('hook: a docs-only change runs pnpm architecture-check under the lock and prints the skip line', async () => {
   const tree = makeHookTree();
-  const first = tree.runHook('docs', { sleep: '0.8' });
+  const first = tree.runHook('docs', { hold: true });
   await waitFor(() => tree.pnpmLog().length === 1, 'the first pnpm to start');
-  const second = tree.runHook('docs', { sleep: '0.8' });
+  const second = tree.runHook('docs', { hold: true });
   await waitFor(() => WAITING.test(second.err()), 'the second hook to wait');
+  tree.releaseHooks();
   const results = await Promise.all([first.done, second.done]);
   assert.deepEqual(tree.pnpmLog(), ['pnpm architecture-check', 'pnpm architecture-check']);
   assert.match(results[0].stdout, /only docs\/tooling changed/);
@@ -879,10 +883,11 @@ test('hook: a docs-only change runs pnpm architecture-check under the lock and p
 
 test('hook: a docs-only hook and an app hook started together share one lock', async () => {
   const tree = makeHookTree();
-  const docs = tree.runHook('docs', { sleep: '0.8' });
+  const docs = tree.runHook('docs', { hold: true });
   await waitFor(() => tree.pnpmLog().length === 1, 'the docs hook to start');
-  const app = tree.runHook('app', { sleep: '0.8' });
+  const app = tree.runHook('app', { hold: true });
   await waitFor(() => WAITING.test(app.err()), 'the app hook to wait behind the docs hook');
+  tree.releaseHooks();
   await Promise.all([docs.done, app.done]);
   assert.deepEqual(tree.pnpmLog(), ['pnpm architecture-check', 'pnpm ci:fast']);
 });
@@ -908,10 +913,11 @@ test('hook: a wait from a worktree without the doc names the doc of the hook che
   const checkout = path.join(tree.root, 'hooks');
   writeDoc(checkout);
   assert.ok(!fs.existsSync(path.join(tree.worktree, 'docs')));
-  const first = tree.runHook('app', { sleep: '0.8' });
+  const first = tree.runHook('app', { hold: true });
   await waitFor(() => tree.pnpmLog().length === 1, 'the first pnpm to start');
   const second = tree.runHook('app', { cwd: tree.worktree });
   await waitFor(() => DOC_LINE.test(second.err()), 'the doc line of the second hook');
+  tree.releaseHooks();
   assert.equal(DOC_LINE.exec(second.err())[1], docOf(checkout));
   assert.equal(openNamedDoc(second.err()), `doc of ${checkout}\n`);
   await Promise.all([first.done, second.done]);
