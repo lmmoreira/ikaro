@@ -859,7 +859,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Independent review:** Codex · 1 round · `BLOCKED_NEEDS_DECISION` (0 critical, 5 important, 1 minor); all findings accepted or settled by the user's decisions.
 - **Not verified:** `/docs-audit` baseline for the two pilots has not run — run it before touching their files; whether generated hubs match the old ones in substance is judged in the PR. `guest/book-a-class.md` records Portuguese routes (`/{slug}/aulas/...`): copy as written, and flag it for `M24-S19` discovery.
 
-### Story 14 — `journey-integrity` check with ratchet baseline
+### Story 14 — `journey-integrity` check with ratchet baseline ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors; `packages/architecture-check` detector conventions (`doc-link-integrity` as the nearest precedent); Story 13 schema; `docs/CI_TRAPS.md` (architecture-check entries).
