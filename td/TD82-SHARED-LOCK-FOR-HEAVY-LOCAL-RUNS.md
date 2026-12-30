@@ -6,7 +6,7 @@
 - **Context**: `scripts/`, `.githooks/`, `docker/`, backend and BFF Jest setup, Playwright config, `.claude/commands/`, `docs/`
 - **Created**: 2026-12-29
 - **Discovered**: request to make local e2e wait for other sessions; picks up what `archive/td/TD72-PRE-PUSH-HOOK-MEMORY-CONTENTION.md` left out of scope
-- **Decision status**: story by story, in order 1, 2, 3; TD82-S01 done (PR #1011), TD82-S02 discovery done, 3 still needs `/story-discovery`
+- **Decision status**: story by story, in order 1, 2, 3; TD82-S01 done (PR #1011), TD82-S02 done (PR #1015), 3 still needs `/story-discovery`
 - **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (suite memory and CI time, not local locking)
 
 ## Problem
@@ -114,7 +114,8 @@ New migration / i18n keys / feature flags: none. Env vars: `IKARO_LOCK_DIR`, `IK
 - **Independent review:** Codex · 2 rounds · round 1 BLOCKED_NEEDS_DECISION (answered by the user), round 2 CHANGES_REQUESTED, all findings accepted into this text · no open disagreement.
 - **Not verified:** importing the shared guard from inside `src/` under type-check; real Jest setup behaviour (test path in the setup file, refusal timing); memory use with more than one slot. Check the first two first.
 
-### Story 2 - `local:e2e`: one command from start to teardown
+### Story 2 - `local:e2e`: one command from start to teardown ✅ Done
+  - ⚠️ Live check not run on the final script: closing a whole agent session mid-run. `kill -9` of the command and Ctrl-C were run on it, and discovery checked the `setsid -f` mechanism under a Claude Code `/exit`; the user accepted skipping it, 2026-12-30.
 
 **Agent:** devops
 **Complexity:** L
