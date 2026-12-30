@@ -26,6 +26,8 @@ export interface IXxxRepository {
 }
 ```
 
+**Not enforced today:** most ports declare only the methods a caller needs (e.g. `customer-repository.port.ts` has no `findAllByTenant`). Every tenant-scoped method still takes `tenantId`.
+
 **Applies to `shared/infrastructure/` cross-cutting classes too, not just bounded-context aggregates.** Any class outside a `typeorm-xxx.repository.ts` file that touches `@InjectRepository`, `Repository<T>.query()`, raw SQL, or `EntityManager` directly has the same problem a context's use case would have — extract the port to `shared/ports/xxx-repository.port.ts` and the adapter to `shared/infrastructure/<feature>/typeorm-xxx.repository.ts`. Worked example: `shared/infrastructure/outbox/typeorm-outbox.repository.ts` — `OutboxPublisher`/`OutboxRelayService` originally embedded every `INSERT`/`SELECT ... FOR UPDATE SKIP LOCKED`/`UPDATE`/`DELETE` statement directly before this split (TD24 D13; see `docs/ANTI_PATTERNS.md`).
 
 **Transaction boundary:** a repository port describes reads/writes only. Do not add `runInTransaction(...)` to it and do not pass `EntityManager` through it. The use case/service injects `ITransactionManager` and owns the short transaction; the TypeORM repository adapter joins the ambient manager with `getActiveEntityManager()`. If the flow includes external I/O, claim durable work in one short transaction, perform I/O outside it, then mark/release in another short transaction.
@@ -77,9 +79,13 @@ export class XxxInvalidStateError extends XxxDomainError {
 // src/contexts/<ctx>/infrastructure/http/xxx-error.mapper.ts
 import { HttpStatus } from '@nestjs/common';
 import { throwProblemDetail } from '@ikaro/nestjs-http';
+import { mapSharedAddressError } from '../../../../shared/http/address-validation-error.mapper';
+import { mapSharedVoError } from '../../../../shared/http/vo-validation-error.mapper';
 import { XxxDomainError, XxxNotFoundError } from '../../domain/errors/xxx-domain.error';
 
 export function mapXxxError(err: unknown): never {
+  mapSharedAddressError(err); // only when the context accepts an Address
+  mapSharedVoError(err); // shared value-object validation errors
   if (err instanceof XxxNotFoundError) {
     throw throwProblemDetail(HttpStatus.NOT_FOUND, err.code, err.message, err.field);
   }
@@ -105,7 +111,7 @@ import { z } from 'zod';
 
 export const UpdateXxxSchema = z.object({
   name: z.string().min(1).optional(),
-  tenantId: z.uuid(),           // z.uuid() — NOT z.string().uuid() (Zod v4)
+  serviceId: z.uuid(),          // z.uuid() — NOT z.string().uuid() (Zod v4); never `tenantId` (RequestContext, §6)
   email: z.email().optional(),  // z.email() — NOT z.string().email() (Zod v4)
   field: z.string().nullable().optional(),
 });
@@ -237,15 +243,19 @@ Canonical example: `apps/backend/src/contexts/customer/application/use-cases/upd
 
 ```typescript
 // src/contexts/<ctx>/infrastructure/controllers/xxx.controller.ts
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, UseGuards } from '@nestjs/common';
 import { RequestContext } from '../../../../shared/request/request-context';
-import { ZodValidationPipe } from '@ikaro/nestjs-http';
+import { RequiresFeature, SuspensionAccess, ZodValidationPipe } from '@ikaro/nestjs-http';
+import { CustomerRoleGuard } from '../../../../shared/guards/customer-role.guard';
 import { mapXxxError } from '../http/xxx-error.mapper';
 import { UpdateXxxDto, UpdateXxxSchema } from '../../application/dtos/update-xxx.dto';
 import { GetXxxUseCase, GetXxxUseCaseResult } from '../../application/use-cases/get-xxx.use-case';
 import { UpdateXxxUseCase, UpdateXxxUseCaseResult } from '../../application/use-cases/update-xxx.use-case';
 
 @Controller('xxxs')
+@RequiresFeature('HOTSITE') // pick the feature, or @NoFeatureGate (CI: tenant-access-route-metadata)
+@SuspensionAccess('DEFAULT_DENY') // pick the suspension policy
+@UseGuards(CustomerRoleGuard) // pick the role guard
 export class XxxController {
   constructor(
     private readonly getXxx: GetXxxUseCase,
@@ -302,7 +312,7 @@ import { TypeOrmXxxRepository } from './infrastructure/repositories/typeorm-xxx.
     TypeOrmModule.forFeature([XxxEntity]),
     RequestModule,             // always — controller injects RequestContext; RequestModule is NOT @Global()
     TransactionManagerModule, // always — write use cases use ITransactionManager
-    // EventBusModule,        // add only if use cases publish domain events
+    // AuditLogModule,        // add when the context has domain events: its XxxAuditLogHandler subscribes each one (events publish via the repository/outbox; EventBusModule is @Global)
     // OtherContextModule,    // add only if cross-context port+adapter needed (import the module, not its repo token)
   ],
   controllers: [XxxController],
@@ -661,6 +671,7 @@ import { InMemoryEventBus } from '../infrastructure/in-memory-event-bus';
 import { InMemoryStorageService } from '../infrastructure/in-memory-storage.service';
 import { testCacheModule } from './test-cache-module';
 import { testConfigModule } from './test-config-module';
+import { testTenantAccessModule } from './test-tenant-access-module';
 
 // A harness takes `useRealOutbox` / `outboxConfig` (and `failableOutbox` where a spec needs a failing publish) instead of a spec building an outbox; see docs/TESTING_STRATEGY.md § Real outbox in an integration app
 export async function createXxxIntegrationApp(): Promise<{
@@ -673,6 +684,7 @@ export async function createXxxIntegrationApp(): Promise<{
     imports: [
       testConfigModule(), // never reads .env
       testCacheModule(),
+      testTenantAccessModule(), // stands in for Billing's TENANT_ACCESS_PORT
       TypeOrmModule.forRoot({
         type: 'postgres',
         url: process.env['TEST_DATABASE_URL'],
@@ -710,6 +722,7 @@ export async function createXxxIntegrationApp(): Promise<{
 | Module / provider | Why required |
 |-------------------|-------------|
 | `testConfigModule()` / `testCacheModule()` | A test never reads `.env`; supplies the config and cache the real modules expect |
+| `testTenantAccessModule()` | `PlatformModule` injects `TENANT_ACCESS_PORT`, which only Billing provides in production |
 | `TypeOrmModule.forRoot(...)` | DB connection via `TEST_DATABASE_URL` |
 | `RequestModule` | `RequestContext` DI + populates `X-Tenant-ID` header |
 | `TransactionManagerModule` | `ITransactionManager` DI for write use cases |
@@ -850,16 +863,14 @@ Register in `apps/bff/src/app.module.ts` imports array (the module lives under `
 ```typescript
 // apps/bff/src/features/<domain>/xxxs.controller.ts
 import { Body, Controller, Get, HttpCode, HttpStatus, Patch } from '@nestjs/common';
-import { z } from 'zod';
 import { ZodValidationPipe } from '@ikaro/nestjs-http';
 import { Roles } from '../../shared/decorators/roles.decorator';
 import { BackendHttpService } from '../../shared/http/backend-http.service';
 import { XxxResponse } from './xxxs.types';
-
-const UpdateXxxBodySchema = z.object({
-  field: z.string().min(1).optional(),
-});
-type UpdateXxxBody = z.infer<typeof UpdateXxxBodySchema>;
+// Schemas and Body/Query types live in xxxs.schemas.ts, never inline in the controller
+// (CI: bff-controller-inline-type): `export const UpdateXxxBodySchema = z.object({ field: z.string().min(1).optional() });`
+// `export type UpdateXxxBody = z.infer<typeof UpdateXxxBodySchema>;`
+import { UpdateXxxBody, UpdateXxxBodySchema } from './xxxs.schemas';
 
 @Controller('xxxs')
 @Roles('CUSTOMER') // or 'MANAGER' | 'STAFF' — enforced by RolesGuard before reaching backend

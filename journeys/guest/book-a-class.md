@@ -39,9 +39,9 @@ flowchart TD
 <!-- journey:pages:start -->
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/{slug}/aulas/agenda` | `GuestClassAgendaPage` | M24-S19 | ❓ GAP |
-| `/{slug}/aulas/[sessionId]/acesso` | `GuestClassAccessFlow` (+ `GuestClassVerificationPending` for the e-mail verification landing state) | M24-S19 | ❓ GAP |
-| `/{slug}/aulas/[sessionId]/fila` | `GuestClassWaitlistStatus` | M24-S19 | ❓ GAP |
+| `/{slug}/classes/agenda` | `GuestClassAgendaPage` | M24-S19 | ❓ GAP |
+| `/{slug}/classes/agenda/[sessionId]/access` | `GuestClassAccessFlow` (+ `GuestClassVerificationPending` for the e-mail verification landing state) | M24-S19 | ❓ GAP |
+| `/{slug}/classes/agenda/[sessionId]/waitlist` | `GuestClassWaitlistStatus` | M24-S19 | ❓ GAP |
 <!-- journey:pages:end -->
 
 ## BFF calls in this flow

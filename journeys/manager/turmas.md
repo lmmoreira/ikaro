@@ -13,8 +13,8 @@
 flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
-    List["❓ GAP: /dashboard/turmas<br/>Tipos de aula (01-turmas-list)"] -->|"+ Nova aula"| Nova["❓ GAP: .../turmas/nova<br/>Criar tipo (02-nova-aula)"]
-    Nova -->|"Adicionar horário"| Horario["❓ GAP: .../horario<br/>Adicionar horário recorrente (03-adicionar-horario)"]
+    List["❓ GAP: /dashboard/classes<br/>Tipos de aula (01-turmas-list)"] -->|"+ Nova aula"| Nova["❓ GAP: .../classes/new<br/>Criar tipo (02-nova-aula)"]
+    Nova -->|"Adicionar horário"| Horario["❓ GAP: .../schedule<br/>Adicionar horário recorrente (03-adicionar-horario)"]
     Horario -->|"Opcional: staff por dia/slot"| DefinirStaff["❓ GAP: .../staff<br/>Definir staff (04-definir-staff)"]
     DefinirStaff -->|"POST /class-schedule-templates"| List
 
@@ -23,8 +23,8 @@ flowchart TD
     List -->|"Ver contratos"| Contract["❓ GAP: /dashboard/class-contracts<br/>Contrato de acesso (05-class-contract)"]
     Contract -->|"conflito"| ContractErr["❓ GAP: erro — período sobreposto<br/>(05b-class-contract-erro)"]
 
-    List -->|"Ver matrículas"| Matriculas["❓ GAP: /dashboard/turmas/[id]/matriculas<br/>Matrículas (06-matriculas)"]
-    Matriculas -->|"+ Nova matrícula manual"| NovaMatricula["❓ GAP: .../matriculas/nova<br/>Matrícula manual (07-nova-matricula)"]
+    List -->|"Ver matrículas"| Matriculas["❓ GAP: /dashboard/classes/[id]/enrollments<br/>Matrículas (06-matriculas)"]
+    Matriculas -->|"+ Nova matrícula manual"| NovaMatricula["❓ GAP: .../enrollments/new<br/>Matrícula manual (07-nova-matricula)"]
     NovaMatricula -->|"cliente inelegível"| MatriculaErr["❓ GAP: erro<br/>(07b-nova-matricula-erro)"]
 ```
 
@@ -32,11 +32,11 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/dashboard/turmas` | `ClassTemplateListPage` | — | ❓ GAP |
-| `/dashboard/turmas/nova` | `ClassTemplateCreateWizard` (type → schedule → staff, 3 steps) | — | ❓ GAP |
+| `/dashboard/classes` | `ClassTemplateListPage` | — | ❓ GAP |
+| `/dashboard/classes/new` | `ClassTemplateCreateWizard` (type → schedule → staff, 3 steps) | — | ❓ GAP |
 | `/dashboard/class-contracts` | `ClassAccessContractForm` | — | ❓ GAP |
-| `/dashboard/turmas/[id]/matriculas` | `EnrollmentListPage` | — | ❓ GAP |
-| `/dashboard/turmas/[id]/matriculas/nova` | `AdminEnrollmentForm` | — | ❓ GAP |
+| `/dashboard/classes/[id]/enrollments` | `EnrollmentListPage` | — | ❓ GAP |
+| `/dashboard/classes/[id]/enrollments/new` | `AdminEnrollmentForm` | — | ❓ GAP |
 
 ## BFF calls in this flow
 

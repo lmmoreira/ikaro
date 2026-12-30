@@ -275,7 +275,7 @@ POST /recurring-booking-schedules
 
 ### Alert creation is not in this folder
 
-The "Avise-me quando abrir" alert page is a page of the booking flow (tenant branding, login-required), so its screens (`16`–`16i`) live in `customer/prototypes/book-a-service/` and are specified in that folder's `dev-notes.md` § "Avise-me quando abrir": the button and the alert page. This folder holds only "Meus avisos" (`07`, M23-S12): list and cancel (no edit yet).
+The "Avise-me quando abrir" alert page is a page of the booking flow (tenant branding, login-required), so its screens (`16`–`16i`) live in `customer/prototypes/book-a-service/` and are specified in that folder's `dev-notes.md` § "Avise-me quando abrir": the button and the alert page. This folder holds only "Meus avisos" (`07`, M23-S43): list and cancel (no edit yet).
 
 **BFF calls (whole extension):**
 ```
@@ -337,19 +337,22 @@ The customer area had **no reschedule screen** (only the staff `RescheduleBookin
 
 | File | Screen | Production route (proposed) |
 |---|---|---|
-| `08-turmas-lista.html` | Minhas Turmas — lista de matrículas | `/{slug}/my-account/turmas` |
-| `09-turma-detail.html` / `09b`/`09c`/`09d` | Detalhe da matrícula + variantes (série, waitlist, promovida) | `/{slug}/my-account/turmas/[enrollmentId]` |
-| `10-pular-sessao.html` / `10b` / `10c` | Pular sessão + sucesso + erro | `/{slug}/my-account/turmas/[enrollmentId]/pular` |
-| `11-cancelar-matricula.html` / `11b` | Cancelar matrícula + erro | `/{slug}/my-account/turmas/[enrollmentId]/cancelar` |
+| `08-turmas-lista.html` | Minhas Turmas — lista de matrículas | `/{slug}/my-account/classes` |
+| `09-turma-detail.html` / `09b`/`09c`/`09d` | Detalhe da matrícula + variantes (série, waitlist, promovida) | `/{slug}/my-account/classes/[enrollmentId]` |
+| `10-pular-sessao.html` / `10b` / `10c` | Pular sessão + sucesso + erro | `/{slug}/my-account/classes/[enrollmentId]/skip` |
+| `11-cancelar-matricula.html` / `11b` | Cancelar matrícula + erro | `/{slug}/my-account/classes/[enrollmentId]/cancel` |
 | `12-waitlist-offer.html` / `12b` | Aceitar/recusar oferta de vaga + confirmação | same route as `09b`, inline action |
 
 **File map (❓ none exist yet):**
 
 | File | Status |
 |---|---|
-| `apps/web/features/booking/components/account/MinhasTurmasPage.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/account/TurmaDetailPage.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/account/WaitlistOfferDecision.tsx` | ❓ Gap |
+| `apps/web/features/customer/components/my-account/ClassBookingsList.tsx` | ❓ Gap — M24-S18 |
+| `apps/web/features/customer/components/my-account/ClassBookingDetailPage.tsx` | ❓ Gap — M24-S18 |
+| `apps/web/features/customer/components/my-account/SkipOccurrenceSheet.tsx` | ❓ Gap — M24-S18 |
+| `apps/web/features/customer/components/my-account/RescheduleOccurrenceSheet.tsx` | ❓ Gap — M24-S18 |
+| `apps/web/features/customer/components/my-account/EditAttendeesSheet.tsx` | ❓ Gap — M24-S18 |
+| `apps/web/features/customer/components/my-account/WaitlistOfferBanner.tsx` | ❓ Gap — M24-S18 |
 
 **BFF calls:** see the "M24 — Multi-Vertical Scheduling, Cluster 4 extension" section of `journeys/customer/minha-conta.md` (a different file from this one).
 
@@ -361,9 +364,9 @@ The customer area had **no reschedule screen** (only the staff `RescheduleBookin
 
 ### Screen 06 — window and resource notes (added with `M23-S08`, 2026-09-30)
 
-- **The windows apply.** Skipping an occurrence is the ordinary customer cancel of its booking and rescheduling is the ordinary customer reschedule, so a refusal inside the tenant's cancellation / reschedule window is shown as `06e` / `06f`, worded like the one-off `03b` ("… com pelo menos N horas de antecedência", the deadline, and a contact-the-business hint). The "48 horas" in the prototype is the example value; the real number is the tenant's setting.
+- **The windows apply.** Skipping an occurrence is the ordinary customer cancel of its booking and rescheduling is the ordinary customer reschedule, so a refusal inside the tenant's cancellation / reschedule window is shown by the ordinary pages (`03b` for a refused skip, `15j` for a refused reschedule), worded like the one-off `03b` ("… com pelo menos N horas de antecedência", the deadline, and a contact-the-business hint). The "48 horas" in the prototype is the example value; the real number is the tenant's setting.
 - **Occurrences are listed with `GET /bookings?recurringScheduleId=<id>`** and each row's actions call the ordinary booking cancel / reschedule (`PATCH /bookings/:id/cancel`, `PATCH /bookings/:id/reschedule`). There is no per-occurrence route any more.
-- **The resource on each row is unresolved.** `06` draws "Sala Aurora" on every occurrence, but the customer booking list item carries no resource (`assignedResources` is staff-only). `M23-S12`'s discovery decides whether to add it for customers; until then the copy is illustrative. A row must never read the resource from the schedule's own assignment (it only records what was requested).
+- **Occurrence rows show no resource (`M23-S12`).** `06` draws "Sala Aurora" on every occurrence, but the customer booking list item carries no resource (`assignedResources` is staff-only), so that copy is illustrative. A row must never read the resource from the schedule's own assignment (it only records what was requested).
 
 ## Full booking detail cards (audit of 2026-10-15)
 

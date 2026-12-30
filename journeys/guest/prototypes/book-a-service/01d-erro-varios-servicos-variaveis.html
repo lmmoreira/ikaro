@@ -38,7 +38,7 @@
     services never appear — class entry is M24-S20). Each card carries data-service-id="<uuid>" (E2E hook, not visible).
     ERROR VARIANT: 422 BOOKING_INVALID_MULTIPLE_VARIABLE_SERVICES (UC-067 A4 / UC-068 A4). It arrives on POST /bookings (or on the
     availability/quote call that already carries the basket), NOT while ticking boxes — the form routes back to THIS step
-    and shows the message inline under the list (data-testid="step1-error"); selections are kept.
+    and shows the message inline under the list (data-testid="step1-submit-error"); selections are kept.
     COPY: the catalogue text of the wire code (errors.json) is the headline; the second line is screen copy (new web.json key).
   -->
   <div style="background:white;border-bottom:1px solid var(--ba-secondary);padding:0.625rem 1.5rem;display:flex;align-items:center;justify-content:space-between;">
@@ -57,7 +57,7 @@
     </ul>
     
     <div class="nav-buttons"><a class="btn-secondary" href="00-hotsite.html">Voltar</a><a class="btn-primary" href="05-staff-picker.html">Próximo</a></div>
-    <div class="fb-ba fb-ba-error" role="alert" data-testid="step1-error" style="margin:1rem 0;"><span class="fb-title">Só é possível incluir um serviço de duração variável ou com formulário na mesma reserva.</span> Desmarque um deles para continuar. Suas outras escolhas foram mantidas.</div>
+    <div class="fb-ba fb-ba-error" role="alert" data-testid="step1-submit-error" style="margin:1rem 0;"><span class="fb-title">Só é possível incluir um serviço de duração variável ou com formulário na mesma reserva.</span> Desmarque um deles para continuar. Suas outras escolhas foram mantidas.</div>
   </div>
 </body>
 </html>

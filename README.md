@@ -61,6 +61,8 @@ The `.vscode/settings.json` is pre-configured for:
 4. Select the **`local`** environment from the VS Code status bar (bottom-right corner)
 5. Click **"Send Request"** above any request block — the response appears in a split panel
 
+For example:
+
 ```
 apps/backend/http/
 └── platform/
@@ -136,7 +138,7 @@ pnpm db:revert     # Revert last migration
 
 ## Triggering Cron Jobs Locally
 
-Cron jobs run in prod via Cloud Scheduler → Pub/Sub → the shared `/pubsub/push` receiver (M17-S03) — the backend has no public endpoint Scheduler calls directly. Locally, three `POST` endpoints publish the same triggers onto the Pub/Sub emulator's trigger channel, protected by `InternalApiGuard` (send `X-Internal-Key`, matching `INTERNAL_API_KEY` in `apps/backend/.env`). The shell does not read `.env` files automatically — export the value first, or the header will be sent empty and the request will fail authentication:
+Cron jobs run in prod via Cloud Scheduler → Pub/Sub → the shared `/pubsub/push` receiver (M17-S03) — the backend has no public endpoint Scheduler calls directly. Locally, one `POST /cron/<name>` endpoint per scheduled job publishes the same trigger (see the `cron*.http` files under `apps/backend/http/`; three examples below). Each publishes onto the Pub/Sub emulator's trigger channel, protected by `InternalApiGuard` (send `X-Internal-Key`, matching `INTERNAL_API_KEY` in `apps/backend/.env`). The shell does not read `.env` files automatically — export the value first, or the header will be sent empty and the request will fail authentication:
 
 ```bash
 export INTERNAL_API_KEY='<value from apps/backend/.env>'
@@ -150,7 +152,7 @@ These endpoints publish the trigger and return `{ "ok": true }` immediately — 
 
 ## Seed Data (local dev)
 
-After running migrations, seed the database with three tenants and realistic test data:
+After running migrations, seed the database with four tenants and realistic test data:
 
 ```bash
 pnpm db:seed
@@ -158,7 +160,7 @@ pnpm db:seed
 
 | Tenant | Slug | Admin email | `google_oauth_id` |
 |--------|------|-------------|-------------------|
-| Ikaro | `ikaro` | admin@ikaro.com.br | `google-sub-admin-ikaro` |
+| Ikaro | `ikaro` | admin@ikaro.com | `google-sub-admin-ikaro` |
 | Lavacar BeloAuto | `lavacar-beloauto` | admin@lavacar.com.br | `google-sub-admin-a` |
 | AutoSpa Premium | `autospa-premium` | admin@autospa.com.br | `google-sub-admin-b` |
 | Equipe E2E | `equipe-e2e` | admin@equipe-e2e.com.br | `google-sub-admin-team` |
@@ -183,12 +185,13 @@ apps/
 packages/
   types/     Shared TypeScript DTOs
   config/    Shared ESLint, TypeScript, Prettier configs
+  ...        and others (i18n, validation, observability, …); see packages/
 ```
 
 See `docs/` for full architecture documentation and `plan/` for the implementation roadmap.
 
 ## Requirements
 
-- Node.js ≥ 20
-- pnpm ≥ 9
+- Node.js ≥ 22.12
+- pnpm ≥ 11
 - Docker (for local infrastructure)

@@ -9,16 +9,16 @@ Naming: everything in code is English (`CLAUDE.md` §7). The route, the folders 
 
 | File | Status | Action |
 |---|---|---|
-| `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | An item has `group: 'main' \| 'manager'` (no `section` field), `roles`, `surfaces` and optional `toggle`; the only filters are the role and the toggle / locked state. Add `group: 'platform'` (label "Somente Ikaro"), an optional `ownerOnly` flag and an `isPlatformOwner` input to `resolveDashboardNav`; the sidebar, the bottom bar and the "Mais" sheet are three views of this one list |
-| `apps/web/app/dashboard/platform/layout.tsx` | ✅ EXISTS | Create: reads the owner flag from the backend and calls `notFound()` when false (`07-not-available.html`); thin |
-| `apps/web/app/dashboard/platform/accounts/page.tsx` | ✅ EXISTS | Create: thin, renders `PlatformAccountsPage` |
-| `apps/web/app/dashboard/platform/accounts/[tenantId]/{suspend,unsuspend,grace,exempt}/page.tsx` | ✅ EXISTS | Create: four thin pages, each renders `AccountActionPage` with its `action` |
-| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx`, `AccountRow.tsx` (+ `.spec.tsx` each; no `AccountsStatusFilter`: the filter is `FilterChip`s in the page) | ✅ EXISTS | Create |
-| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` (+ `.spec.tsx`) | ✅ EXISTS | Create: one component, four actions, shared reason field and "registered as" line |
-| `apps/web/features/billing/api/operator.ts` and `operator.server.ts`, `hooks/useOperatorAccounts.ts`, `model/account-actions.ts` | ✅ EXISTS | Create: fetchers through `bffServerFetch` / `bffClient`, the per-status action rule in one function |
-| `apps/bff/src/features/billing/billing-operator.controller.ts`, `billing-operator.schemas.ts` | ✅ EXISTS | Create: `/v1/billing/operator/accounts*`, thin, forwards the backend's typed answers |
-| `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Add the keys for every string drawn here, in both locales |
-| `apps/web/e2e/` platform-owner spec | ✅ EXISTS | Create: owner sees the section, a manager of another tenant gets a 404 |
+| `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | An item has `group: 'main' \| 'manager' \| 'platform'` (no `section` field), `roles`, `surfaces`, optional `toggle` and `ownerOnly`; `platform` is the "Somente Ikaro" group and `resolveDashboardNav` takes `isPlatformOwner` for `ownerOnly`; the sidebar, the bottom bar and the "Mais" sheet are three views of this one list |
+| `apps/web/app/dashboard/platform/layout.tsx` | ✅ EXISTS | Created: reads the owner flag from the backend and calls `notFound()` when false (`07-not-available.html`); thin |
+| `apps/web/app/dashboard/platform/accounts/page.tsx` | ✅ EXISTS | Created: thin, renders `PlatformAccountsPage` |
+| `apps/web/app/dashboard/platform/accounts/[tenantId]/{suspend,unsuspend,grace,exempt}/page.tsx` | ✅ EXISTS | Created: four thin pages, each renders `AccountActionPage` with its `action` |
+| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx`, `AccountRow.tsx` (+ `.spec.tsx` each; no `AccountsStatusFilter`: the filter is `FilterChip`s in the page) | ✅ EXISTS | Created |
+| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` (+ `.spec.tsx`) | ✅ EXISTS | Created: one component, four actions, shared reason field and "registered as" line |
+| `apps/web/features/billing/api/operator.ts` and `operator.server.ts`, `hooks/useOperatorAccounts.ts`, `model/account-actions.ts` | ✅ EXISTS | Created: fetchers through `bffServerFetch` / `bffClient`, the per-status action rule in one function |
+| `apps/bff/src/features/billing/billing-operator.controller.ts`, `billing-operator.schemas.ts` | ✅ EXISTS | Created: `/v1/billing/operator/accounts*`, thin, forwards the backend's typed answers |
+| `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Keys added for every string drawn here, in both locales |
+| `apps/web/e2e/` platform-owner spec | ✅ EXISTS | Created: owner sees the section, a manager of another tenant gets a 404 |
 
 **Where the code lives.** The data is Billing's, so the web, BFF and backend code is in the `billing` slice (`CLAUDE.md` §11), not `platform`; "platform" is the audience and the URL. Confirm at story discovery.
 

@@ -1,5 +1,7 @@
 # M11 — Notifications & Cron Jobs: Implementation Details (Developer Learning Guide)
 
+> **Note:** `SendGridEmailAdapter`, named below, was never implemented; the production adapter is `BrevoEmailAdapter` (Brevo SMTP).
+
 > Detailed learning doc for the human developer. Explains every architectural decision with rationale, real code examples from this codebase, and enough context to understand NestJS, DDD, and the engineering patterns used here.
 
 ---

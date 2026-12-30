@@ -132,19 +132,19 @@
   ],
   "pages": [
     {
-      "route": "`/{slug}/aulas/agenda`",
+      "route": "`/{slug}/classes/agenda`",
       "component": "`GuestClassAgendaPage`",
       "story": "M24-S19",
       "status": "❓ GAP"
     },
     {
-      "route": "`/{slug}/aulas/[sessionId]/acesso`",
+      "route": "`/{slug}/classes/agenda/[sessionId]/access`",
       "component": "`GuestClassAccessFlow` (+ `GuestClassVerificationPending` for the e-mail verification landing state)",
       "story": "M24-S19",
       "status": "❓ GAP"
     },
     {
-      "route": "`/{slug}/aulas/[sessionId]/fila`",
+      "route": "`/{slug}/classes/agenda/[sessionId]/waitlist`",
       "component": "`GuestClassWaitlistStatus`",
       "story": "M24-S19",
       "status": "❓ GAP"

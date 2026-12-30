@@ -111,7 +111,7 @@ apps/backend/src/shared/
 └── database/         # data-source.ts, seed.ts and the seed fixtures
 ```
 
-**Context isolation rule:** a context module MUST NOT import from another context's path. Only `src/shared/` is importable across contexts.
+**Context isolation rule:** a context module MUST NOT import from another context's path. Only `src/shared/` is importable across contexts, except the exact paths listed in `packages/architecture-check/architecture-policy.json#contextDependencyMatrix.permittedEdges` (adapters in `infrastructure/cross-context/`, handlers importing another context's events).
 
 ---
 
@@ -242,7 +242,7 @@ apps/web/
 ```text
 apps/backend/src/test/
 ├── infrastructure/   # InMemory doubles: InMemoryEventBus, InMemoryTransactionManager,
-│                     # InMemoryXxxRepository, InMemoryXxxPort, InMemoryStorageService;
+│                     # InMemoryXxxPort, InMemoryStorageService, inbox/outbox doubles;
 │                     # also the billing-*-harness.ts files (cancel, issue, plan, reconcile, reminders,
 │                     # self-heal, sweep) that wire a real use-case graph over the in-memory doubles, and clock/sleeper/tracing/config fakes
 ├── contracts/        # billing-provider.contract.ts + .contract-cases.ts (the provider-port contract suite),
@@ -259,7 +259,7 @@ apps/backend/src/test/
 │                     # billing, booking, customer, loyalty, notification, platform, staff, and
 │                     # shared/ (inbox-record and outbox-event entity builders)
 ├── factories/        # request-context.factory.ts
-└── repositories/     # test-only repository helpers
+└── repositories/     # <context>/ InMemoryXxxRepository doubles and other test-only repository helpers
 ```
 
 Also at the root of `apps/backend/src/test/`: `test-datasource.ts`, `integration-global-setup.ts`, `integration-global-teardown.ts`, `integration-run-guard.ts` (+ spec), `entity-column-types.integration.spec.ts` and `integration-gcs-setup.ts` (runs before every spec of the `integration-gcs` Jest project and fails fast when the real-storage run flag is missing).

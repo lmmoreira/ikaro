@@ -57,7 +57,7 @@ apps/bff/src/
 
 **Sibling files, same flat `features/<domain>/` folder (no `presentation/application/infrastructure` subfolders):** `<context>.mapper.ts` (extracted mapper functions, see below), `<context>.types.ts` (request/response interfaces), and `<context>.schemas.ts` (Zod validation schemas — present in nearly every feature folder alongside the other three; a schema the backend shares lives in `packages/validation` and the feature's file re-exports it, so check there before looking for a second copy).
 
-- **`.public.controller.ts` always lives under a `public/<resource>` prefix — never the bare resource path.** (The rule is per `*.public.controller.ts` file. Some `@Public()` routes sit under bare resource paths inside non-`.public` controllers, for example `POST /bookings` (guest or JWT), `GET /schedule/availability` and its `/summary`, `POST /bookings/attachments/signed-url` and the guest-token booking routes (`GET /bookings/:id/guest`, `PATCH /bookings/:id/submit-info/guest`); the route table below is the authoritative list.) Settled in `M13-S05` after `ServicesController`'s staff list (`GET /services`, returning inactive services too) needed the exact same method+path the existing `ServicesPublicController` already occupied (`GET /services`, active-only). Putting the public variant under `public/` frees the bare resource path entirely for the authenticated controller, so audience-split controllers never have to coordinate which one "owns" a given method+path. This is the default now — not an "optional-auth guard" workaround, and not something to re-litigate per endpoint.
+- **`.public.controller.ts` always lives under a `public/<resource>` prefix — never the bare resource path.** (The rule is per `*.public.controller.ts` file. Some `@Public()` routes sit under bare resource paths inside non-`.public` controllers, for example `POST /bookings` (guest), `GET /schedule/availability` and its `/summary`, `POST /bookings/attachments/signed-url` and the guest-token booking routes (`GET /bookings/:id/guest`, `PATCH /bookings/:id/submit-info/guest`); the route table below is the authoritative list.) Settled in `M13-S05` after `ServicesController`'s staff list (`GET /services`, returning inactive services too) needed the exact same method+path the existing `ServicesPublicController` already occupied (`GET /services`, active-only). Putting the public variant under `public/` frees the bare resource path entirely for the authenticated controller, so audience-split controllers never have to coordinate which one "owns" a given method+path. This is the default now — not an "optional-auth guard" workaround, and not something to re-litigate per endpoint.
 - A single `.public.controller.ts` can serve **multiple hotsite module types** — it is not 1:1 with `HotsiteModuleType`.
 - `@Public()` is binary — a public route never receives `req.user`. Two different audiences needing the same conceptual resource get two different paths (`public/<resource>` vs `<resource>`), each with its own consistent guard — not one route branching on whether a JWT happens to be present.
 - Public route paths describe the **resource/action returned**, prefixed with `public/` (`public/platform/manifest/:slug`, `public/services`), independent of the module folder name.
@@ -124,6 +124,7 @@ bffPublicFetch(path: string, init?: BffServerFetchInit): Promise<Response>
 - Builds `BFF_UPSTREAM_URL + path` on the web server
 - Default `cache: 'no-store'`
 - Default timeout via `AbortSignal.timeout(8000)` when no signal is provided
+- Attaches the gateway transport headers (`X-Web-Internal-Key`, `X-Real-Client-Ip` and, in IAM mode, `Authorization`); a raw `fetch` lacks them and the BFF's `WebOnlyGuard` rejects it
 - Use this instead of a raw `fetch(NEXT_PUBLIC_BFF_URL + ...)` whenever the call is server-side but not cookie-authenticated
 
 Canonical callers:
@@ -425,7 +426,7 @@ Full pattern (code catalog, naming convention, frontend resolver, "adding a new 
 | `GET /schedule/availability`, `GET /schedule/availability/summary` | No | X-Tenant-Slug | — |
 | `GET /schedule/day-grid` | JWT | No | MANAGER |
 | `GET`/`POST /schedule/closures`, `DELETE /schedule/closures/:id`; `GET`/`POST /schedule/openings`, `DELETE /schedule/openings/:id` | JWT | No | STAFF \| MANAGER |
-| `POST /bookings` | No (guest) or JWT | X-Tenant-Slug | — (public) |
+| `POST /bookings` | No (guest) | X-Tenant-Slug | — (public) |
 | `POST /bookings/authenticated` | JWT | No | CUSTOMER |
 | `POST /bookings/staff` (UC-108) | JWT | No | STAFF \| MANAGER |
 | `POST /bookings/attachments/signed-url` | No | No | — (public) |
@@ -459,7 +460,7 @@ Full pattern (code catalog, naming convention, frontend resolver, "adding a new 
 
 > **No cron routes in the BFF.** The `/cron/*` trigger endpoints live in the backend (`InternalApiGuard`, local/manual path only); in production Cloud Scheduler publishes straight to the `cron-*` Pub/Sub topics. All routes above sit under the global `/v1` prefix (`main.ts`). Authoritative source: the `*.controller.ts` files under `apps/bff/src/features/`.
 
-> **Guest booking:** `POST /bookings` is `@Public()` and callable without a JWT; a guest identifies themselves through the body's `contactEmail`/`contactName`/`contactPhone` (`RequestBookingBodySchema`, `apps/bff/src/features/booking/bookings.schemas.ts`). The BFF detects the absence of a Bearer token and passes the request through as a guest booking. Tenant identification comes from `X-Tenant-Slug`.
+> **Guest booking:** `POST /bookings` is `@Public()` and callable without a JWT; a guest identifies themselves through the body's `contactEmail`/`contactName`/`contactPhone` (`RequestBookingBodySchema`, `apps/bff/src/features/booking/bookings.schemas.ts`). It is always a guest booking: the BFF inspects no session or header and forwards no actor; a signed-in customer uses `POST /bookings/authenticated`. Tenant identification comes from `X-Tenant-Slug`.
 
 ---
 
@@ -577,12 +578,13 @@ The BFF has no workflow of its own; it runs through the shared pipelines describ
 
 | Stage | Workflow | What runs |
 |---|---|---|
-| PR gate | `pr-quality.yml`, `pr-tests.yml` | ESLint, `tsc --noEmit`, unit + integration tests, Gitleaks and the other quality/security gates |
+| PR gate | `pr-quality.yml`, `pr-tests.yml` | ESLint, `tsc --noEmit`, unit and component tests, Gitleaks and the other quality/security gates |
 | Merge to `main` | `deploy-staging.yml`, `deploy-production.yml` | Build the images, deploy staging, then production |
 
 **Testing in CI:**
 - Unit tests: NestJS test module with mocked `BackendHttpService`
 - Tests use Jest (`apps/bff/jest.config.ts`); there is no MSW (no `msw` dependency)
+- Component specs (`*.component.spec.ts`) run apart: `test:component`, the `bff-component` job
 - No Testcontainers needed for the BFF (it owns no database schema)
 
 ---
@@ -600,7 +602,7 @@ pnpm dev
 **BFF-specific scripts (run from `apps/bff/`):**
 ```bash
 pnpm --filter bff dev          # start BFF in watch mode
-pnpm --filter bff test         # unit + integration tests
+pnpm --filter bff test         # unit specs only; component specs: pnpm local:int bff <path>
 pnpm --filter bff lint         # ESLint
 pnpm --filter bff type-check   # tsc --noEmit
 ```
@@ -641,7 +643,8 @@ apps/bff/
 └── .env.example          ← safe defaults for local dev (no secrets)
 ```
 
-**Dockerfile pattern (multi-stage):**
+**Dockerfile pattern (multi-stage):** simplified. `apps/bff/Dockerfile` is the real one: it also builds the runtime workspace packages and runs `pnpm deploy`, without which the container crashes at startup.
+
 ```dockerfile
 # Stage 1: build
 FROM node:22-alpine AS builder  # the real Dockerfile pins this by sha256 digest

@@ -1,6 +1,6 @@
 # M25 — Tenant Billing: Foundation & Dark Enforcement — Implementation Details (IA)
 
-36 stories done (S01–S22, S24–S34 incl. S15a/b, S18a/b, S21a, S31a/b); S21b merged into S21a; S23 dropped. Nothing is charged: every existing tenant is backfilled `exempt`, so enforcement ships dark. M26 builds the money loop on this.
+36 stories done (S01–S22, S24–S34 incl. S15a/b, S18a/b, S21a, S31a/b); S21b merged into S21a; S23 dropped. As of M25 nothing is charged: every existing tenant is backfilled `exempt`, so enforcement ships dark. M26 builds the money loop on this.
 
 ## Artifacts
 

@@ -118,9 +118,9 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds UC-133 (cancelamento agendado) + UC-134 (reativar antes do fim). See docs/USE_CASES.md and docs/discovery/tenant-billing/tenant-billing.md.
     Now a TAB of the single "Assinatura" page (Resumo tab pre-selected): one page, 5 tabs (Resumo | Plano | Cobranças | Dados de cobrança | Cobrança automática), switched with showTab() like servicos/03-service-edit.html.
-    COMPONENT: BillingPage (GAP) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is GAP)
-               -> ResumoTab (GAP), PlanoTab (GAP: FeatureToggleCard, ChatbotTierPicker, PlanChangePreview), CobrancasTab (GAP), DadosCobrancaTab (GAP), CobrancaAutomaticaTab (GAP)
-    FOCUS:     ResumoTab + CancellationBanner (GAP)
+    COMPONENT: BillingPage (built) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is built)
+               -> BillingSummaryTab, BillingPlanTab (PlanFeatureRow, PlanTierSelect, PlanChangePreview), BillingChargesTab, BillingIdentityTab (BillingIdentityForm), AutoBillingComingSoon (Cobrança automática, deferred)
+    FOCUS:     BillingSummaryTab (aviso de cancelamento em BillingSummaryNotices)
     BFF CALL:  GET /v1/billing/summary (cancelAt = 2026-11-09, fim do dia) ; POST /v1/billing/reactivate
     Estado: ACTIVE com cancelAt = 09/11/2026, fim do dia ("Cancelada — acesso até 09/11/2026"). Sem novas cobranças, sem link de cancelar. "Reativar assinatura" desfaz o cancelamento agora (sem pagamento, o período já está pago).
     ACTION PANE: like ServiceEditPage — desktop (>=1024px) sticky .detail-aside card (22rem) with the current tab's single primary button (label/href swap in showTab via updateAside), secondary button ("Falar com a gente"), hint and the outlined red button "Cancelar assinatura" (no arrows); below 1024px the aside is hidden and the bottom .form-actions row is the single primary.

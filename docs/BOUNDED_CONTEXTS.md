@@ -121,13 +121,14 @@ Notification Context subscribes:
 │                                                      └───────────────┘ │
 │                                                                          │
 │  ┌───────────────────────────────────────────────────────────────────┐ │
-│  │          BILLING CONTEXT  (Supporting, 7th; partly built)          │ │
+│  │          BILLING CONTEXT  (Supporting, 7th; Stripe/US: M28)        │ │
 │  │  Aggregates: Subscription (+ items), BillingAccount, Charge        │ │
 │  │             (+ lines), FeaturePrice (+ versions, platform-wide)    │ │
 │  │  Published: ChargeIssued, ChargePaid, Subscription*, PlanChanged,  │ │
 │  │             BillingReminderDue, TenantPurge*                       │ │
-│  │  Consumes:  TenantProvisioned (Platform), TenantPurgeContext-      │ │
-│  │             Completed; implements the shared TenantAccessPort      │ │
+│  │  Consumes:  TenantProvisioned (Platform), TenantPurgeRequested,    │ │
+│  │             TenantPurgeContextCompleted                            │ │
+│  │  Implements the shared TenantAccessPort                            │ │
 │  └───────────────────────────────────────────────────────────────────┘ │
 └────────────────────────────────────────────────────────────────────────┘
 ```
@@ -140,7 +141,7 @@ Notification Context subscribes:
 
 ## Context Descriptions
 
-> The Billing context drawn in the diagram above is **only partly built** (§ 7): its `billing` schema, the `FeaturePrice`, `Subscription` and `BillingAccount` aggregates with their repositories, and the price-list read use cases exist (M25-S03, S04, S08); built so far are also the two events `SubscriptionSuspended` / `SubscriptionReactivated`, the operator, access, registration and non-production dev-clock routes, the trial handler on `TenantProvisioned` and the `TenantAccessPort` read; the `Charge` aggregate, the `ProviderEvent` inbox and their repositories are built too (M26-S02), as are the use cases that issue, pay, sweep, reconcile and self-heal charges and subscriptions, the six cron triggers (issue, status sweep, reconcile, self-heal, reminders, provider-events purge), the remaining events with their nine Notification handlers and the manager-facing routes (`billing.controller.ts`); also built are the plan save and trial confirm (M26-S19b), cancel and reactivate (M26-S20) and the real Asaas adapter (M26-S37). Contexts **1–5** are described below. **§ 6. Platform Context (Foundational Domain)** is further down, after *Deployment & CI/CD Implications* — it was added later and was not moved here. Use the heading `6. Platform Context` to find it. **§ 7. Billing Context (Supporting Domain)** follows Platform, directly before *Future Scaling*.
+> The Billing context drawn in the diagram above is built (§ 7), except the second provider, Stripe / US (M28): its `billing` schema, the `FeaturePrice`, `Subscription` and `BillingAccount` aggregates with their repositories, and the price-list read use cases exist (M25-S03, S04, S08); built so far are also the two events `SubscriptionSuspended` / `SubscriptionReactivated`, the operator, access, registration and non-production dev-clock routes, the trial handler on `TenantProvisioned` and the `TenantAccessPort` read; the `Charge` aggregate, the `ProviderEvent` inbox and their repositories are built too (M26-S02), as are the use cases that issue, pay, sweep, reconcile and self-heal charges and subscriptions, the six cron triggers (issue, status sweep, reconcile, self-heal, reminders, provider-events purge), the remaining events with their nine Notification handlers and the manager-facing routes (`billing.controller.ts`); also built are the plan save and trial confirm (M26-S19b), cancel and reactivate (M26-S20) and the real Asaas adapter (M26-S37). Contexts **1–5** are described below. **§ 6. Platform Context (Foundational Domain)** is further down, after *Deployment & CI/CD Implications* — it was added later and was not moved here. Use the heading `6. Platform Context` to find it. **§ 7. Billing Context (Supporting Domain)** follows Platform, directly before *Future Scaling*.
 
 ### **1. Booking Context (Core Domain, Tenant-Scoped)**
 
@@ -415,7 +416,7 @@ Billing events (classes built in M26-S03; the publishers and the nine Notificati
 
 **Consumed Events:**
 - `TenantPurgeRequested` *(M27; UC-132, UC-141, UC-147)* → this context is a purge participant: it erases its own tenant data per `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` in bounded batches and then publishes `TenantPurgeContextCompleted` (handler declares a literal `{ skipWhenSuspended: false }`; see Communication Patterns § 1)
-- None directly, but referenced by Booking events (tenant-scoped)
+- Booking events reference customers (tenant-scoped), but this context subscribes to none of them
 
 **Dependencies:**
 - **Input:** None

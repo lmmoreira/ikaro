@@ -6,7 +6,7 @@
 - **Priority**: Low — no current incident, nothing broken today
 - **Context**: `apps/web` (all of it)
 - **Created**: 2026-07-13
-- **Found during**: TD23 Story 12, adding `resolveErrorMessage`'s dev-mode/fallback `console.warn` calls (`apps/web/shared/lib/i18n/resolve-error-message.ts`) — the first `console.*` usage anywhere in `apps/web`. `scripts/pre-pr.sh`'s no-console check needed a one-off file exception since there's no established logging pattern to route through instead.
+- **Found during**: TD23 Story 12, adding `resolveErrorMessage`'s dev-mode/fallback `console.warn` calls (`apps/web/shared/lib/i18n/resolve-error-message.ts`) — the first `console.*` usage anywhere in `apps/web`. `scripts/pre-pr.sh`'s no-console check needed a one-off file exception since there's no established logging pattern to route through instead. `apps/web/app/sitemap.ts` is now a second exception in the same check (it logs a tenant skipped from the sitemap).
 
 ---
 

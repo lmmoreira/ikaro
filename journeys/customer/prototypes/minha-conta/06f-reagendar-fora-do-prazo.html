@@ -93,7 +93,7 @@
 <body>
 
   <!--
-    COMPONENT: RescheduleOccurrenceRefusedPage  (GAP — M23-S12)
+    COMPONENT: RescheduleOccurrenceRefusedPage  (superseded, not built — the ordinary reschedule screen 15j is used)
     PAGE:       apps/web/app/[slug]/my-account/recurring-schedules/[id]/page.tsx — estado de erro da página de detalhe (06)
     SCENARIO:   Reagendar uma ocorrência recusado fora do prazo de reagendamento (mesma recusa de 15j), mostrado com o contexto da recorrência
     DATA:       PATCH /bookings/:id/reschedule → 422 fora do prazo de reagendamento do tenant (a ocorrência é a própria reserva — M23-S08). Chega aqui a partir de 06 → 15-reagendar; "Voltar" leva à recorrência (06).

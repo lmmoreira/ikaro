@@ -1,7 +1,7 @@
 # STAFF — Horários (Schedule & Closure Management)
 
 **Actor(s):** STAFF | MANAGER  
-**Goal:** View the calendar of approved bookings and manage schedule closures and openings  
+**Goal:** View the calendar of bookings and manage schedule closures and openings  
 **UCs covered:** UC-010a, UC-010b, UC-010c, UC-010d, UC-010e, UC-010f, UC-057 (✅ Done — M22 Cluster 2, manager bounded multi-resource column view)  
 **Status:** Built — resource-scoped extension shipped in `M21-S05`; the Cluster 2 bounded multi-resource columns board shipped in `M22-S06`, see `dev-notes.md`
 
@@ -129,10 +129,9 @@ Folder: `staff/prototypes/horarios/`
 | `notes` | text area | ❌ | max 200 chars is the product spec — not enforced by the BFF (`notes: z.string().optional()`) or the backend aggregate |
 
 **Error states (from UC-010a alt flows):**
-- `422` date in the past → "Não é possível bloquear datas passadas."
-- `409` overlapping closure → "Já existe um bloqueio nesse período."
-- `409` full-day vs. partial conflict → "Conflito com bloqueio parcial existente na mesma data."
-- Warning (not blocking): approved bookings exist in the window → "[X] agendamentos existem nesse período. Reagende ou cancele manualmente."
+- `422` date in the past → "Não é possível fechar a agenda para uma data no passado."
+- `409` overlapping closure, including a full-day vs. partial conflict (one code) → "A agenda já está fechada para esta data."
+- Warning (not blocking): approved bookings exist in the window → "{count} agendamentos já estão dentro deste bloqueio."
 
 ## ScheduleOpening form fields (UC-010c)
 
@@ -144,9 +143,12 @@ Folder: `staff/prototypes/horarios/`
 | `notes` | text area | ❌ | max 200 chars is the product spec — not enforced by the BFF (`notes: z.string().optional()`) or the backend aggregate |
 
 **Error states (from UC-010c alt flows):**
-- `422` date in the past → "Não é possível abrir datas passadas."
-- `422` day already open in `business_hours` → "Esse dia já está aberto nas configurações regulares. Ajuste os horários de funcionamento em vez disso."
-- `409` opening already exists for this date → "Já existe uma abertura para esta data."
+- `422` date in the past → "Não é possível abrir a agenda para uma data no passado."
+- `422` day already open in `business_hours` → "Este dia já está aberto nas configurações de horário de funcionamento."
+- `409` opening already exists for this date → "Já existe uma abertura de agenda para esta data."
+- `422` resource opening with no business-wide opening on a normally closed day (`BOOKING_TENANT_OPENING_REQUIRED`) → "Abra o negócio para essa data antes de abrir um recurso específico."
+- `422` resource opening wider than the business window (`BOOKING_OPENING_EXCEEDS_TENANT_WINDOW`) → "A janela de abertura do recurso não pode ultrapassar a abertura do negócio para essa data."
+- `409` removing a business-wide opening that resource openings depend on (UC-010d, `BOOKING_TENANT_OPENING_HAS_RESOURCE_DEPENDENTS`) → "Remova as aberturas específicas de recursos dessa data antes de remover a abertura geral do negócio."
 
 ## Open questions / gaps
 
@@ -154,7 +156,7 @@ Folder: `staff/prototypes/horarios/`
 - [x] **APPROVED booking display** — bookings appear as colour-coded time blocks on the calendar. What colour? Does clicking a block navigate to the booking detail? — **Resolved (`M13-S21`).** Blue left border + `--ba-secondary` background; links to `/dashboard/bookings/[id]`.
 - [x] **Closure visual** — how are closures rendered? — **Resolved (`M13-S21`).** Grey hatched overlay (`repeating-linear-gradient 135deg`); a booking inside a closure window gets an orange tint + warning icon (UC-010a A4).
 - [x] **Normally-closed day entry** — how does staff reach the "Abrir dia especial" sheet? — **Resolved (`M13-S21`).** Closed days show an empty state with an "Abrir dia especial" CTA that opens `OpeningFormSheet` (replaces the FAB on those days).
-- [x] **Warning for bookings in blocked window** — UC-010a A4 says "show warning." Is this blocking or non-blocking? — **Resolved (`M13-S21`).** Non-blocking inline warning banner shown after the closure is created: "[X] agendamento(s) aprovado(s) existe(m) nesse período. Reagende ou cancele manualmente."
+- [x] **Warning for bookings in blocked window** — UC-010a A4 says "show warning." Is this blocking or non-blocking? — **Resolved (`M13-S21`).** Non-blocking inline warning banner shown after the closure is created: "{count} agendamentos já estão dentro deste bloqueio." (`closureWarning`).
 - [x] **BFF `.http` gap** — `apps/bff/http/schedule/` has `schedule-closures.http` but is missing `schedule-openings.http` and `availability.http`. — **Resolved/assigned.** `M13-S21` explicitly creates both files as part of its own scope (no longer a "should be created" — it's now a concrete deliverable).
 - **Story assignment** — confirmed: `M13-S21` ("Horários: schedule management page + closure/opening flows") is the assigned story. Scope: `ScheduleView`/`SchedulePage`, `ClosureFormSheet`, `RemoveClosureDialog`, `OpeningFormSheet`, `RemoveOpeningDialog`.
 

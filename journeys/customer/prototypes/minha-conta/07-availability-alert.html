@@ -101,8 +101,8 @@
 <body>
 
   <!--
-    COMPONENT: AvailabilityAlertList  (GAP — M23-S12)
-    PAGE:       apps/web/app/[slug]/my-account/alerts/page.tsx  (GAP — M23-S12)
+    COMPONENT: AvailabilityAlertList  (built, M23-S43)
+    PAGE:       apps/web/app/[slug]/my-account/alerts/page.tsx  (built, M23-S43)
     UC cobertos: UC-076 (list / cancel). EDIT IS NOT IN THE UI YET — PATCH /availability-alerts/:id exists in the API (M23-S06) but no screen offers it; a customer who wants different criteria cancels and creates a new alert from the booking flow. There is NO create button: creation always starts from the booking flow's (customer/prototypes/book-a-service/16*, a hotsite-tree page) "Avise-me quando abrir" (M23-S31, screens 16*).
     BFF:  GET /availability-alerts  ·  DELETE /availability-alerts/:id   (customer only; PATCH exists but is not used by this screen yet)
     DATA: items newest first, history included (at most the 100 most recent); ACTIVE alerts are cancellable, NOTIFIED / EXPIRED / CANCELLED are read-only history

@@ -95,6 +95,8 @@
 
 ## Module System: `MODULE_MAP` + Validation Gate
 
+> **Historical, as of M12; superseded by `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § Adding a New Module.** Do not follow the checklist below: `MODULE_MAP` no longer exists (the page renders through `buildHotsiteModuleRenderPlan`), and the backend takes the module types from `HOTSITE_MODULE_TYPES` in `@ikaro/validation`.
+
 `HotsiteModuleType = 'HERO' | 'SERVICE_LIST' | 'GALLERY' | 'TESTIMONIALS' | 'BOOKING_CTA' | 'ABOUT' | 'CONTACT' | 'FOOTER'`
 
 - `MODULE_DATA_SCHEMAS: Partial<Record<HotsiteModuleType, z.ZodType>>` in `lib/hotsite/module-schemas.ts` — one Zod schema per module type, each declared `satisfies z.ZodType<XxxModuleData>`.
@@ -211,7 +213,7 @@ export const viaCepAddressLookup: AddressLookup = { /* GET viacep.com.br, null o
 - `[slug]/page.tsx` `generateMetadata` → `buildHotsiteMetadata({ manifest, slug })`; also renders `<script type="application/ld+json">${toJsonLdScript(buildLocalBusinessJsonLd({manifest, slug}))}</script>` (home page only).
 - `[slug]/booking/page.tsx` `generateMetadata` → `buildHotsiteMetadata({ manifest, slug, path: '/booking' })` with `robots: {index:false, follow:false}` **always**, and `title` overridden to `'Agendar serviço'` / `'Em breve — Ikaro'`.
 - `toJsonLdScript(data)` — `JSON.stringify(data).replaceAll('<', '\\u003c')` — prevents `</script>` breakout.
-- `ListPublishedHotsitesUseCase` (`GET /internal/tenants/published-hotsites`, `InternalApiGuard`) — `platform.tenants ⋈ platform.hotsite_configs` where `tenants.is_active = true AND hotsite_configs.is_published = true` → `{ items: [{ slug, updatedAt }] }`. BFF: `GET /platform/published-hotsites` (`@Public()`) → `HotsiteSitemapEntryListResponse`. Frontend: `fetchPublishedHotsiteSlugs()` (`lib/api/platform.ts`) → `app/sitemap.ts` maps to `{ url: \`${SITE_URL}/${slug}\`, lastModified: updatedAt }`.
+- `ListPublishedHotsitesUseCase` (`GET /internal/tenants/published-hotsites`, `InternalApiGuard`) — `platform.tenants ⋈ platform.hotsite_configs` where `hotsite_configs.is_published = true`, excluding suspended tenants (if that lookup fails, all published tenants are listed) → `{ items: [{ slug, updatedAt }] }`. BFF: `GET /platform/published-hotsites` (`@Public()`) → `HotsiteSitemapEntryListResponse`. Frontend: `fetchPublishedHotsiteSlugs()` (`lib/api/platform.ts`) → `app/sitemap.ts` maps to `{ url: \`${SITE_URL}/${slug}\`, lastModified: updatedAt }`.
 - `app/robots.ts` — `allow: '/'`, `disallow: ['/dashboard', '/auth']`, `sitemap: ${SITE_URL}/sitemap.xml`.
 
 ---

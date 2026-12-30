@@ -118,8 +118,8 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds UC-117 (Manager Views the Billing Page) (erro de carregamento). See docs/USE_CASES.md and docs/discovery/tenant-billing/tenant-billing.md.
     Now a TAB of the single "Assinatura" page (Resumo tab pre-selected): one page, 5 tabs (Resumo | Plano | Cobranças | Dados de cobrança | Cobrança automática), switched with showTab() like servicos/03-service-edit.html.
-    COMPONENT: BillingPage (GAP) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is GAP)
-               -> ResumoTab (GAP), PlanoTab (GAP: FeatureToggleCard, ChatbotTierPicker, PlanChangePreview), CobrancasTab (GAP), DadosCobrancaTab (GAP), CobrancaAutomaticaTab (GAP)
+    COMPONENT: BillingPage (built) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is built)
+               -> BillingSummaryTab, BillingPlanTab (PlanFeatureRow, PlanTierSelect, PlanChangePreview), BillingChargesTab, BillingIdentityTab (BillingIdentityForm), AutoBillingComingSoon (Cobrança automática, deferred)
     FOCUS:     FeedbackMessage existente (apps/web shared/components/ui) dentro de cada painel
     BFF CALL:  GET /v1/billing/summary -> 5xx / rede
     Estado: Status desconhecido (GET /v1/billing/summary falhou): FeedbackMessage com retry em todas as abas. Se o status já era SUSPENDED (cache do guard), o shell continua restrito.

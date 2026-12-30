@@ -36,7 +36,7 @@ Every event — Booking, Loyalty, Notification, or any future event — is publi
 
 > **Multi-tenancy:** `tenantId` in the envelope is the authoritative tenant scope. The Notification Context running for Tenant A MUST discard any event whose envelope `tenantId` does not match Tenant A. Same rule for every other context.
 
-> **Idempotency:** Consumers MUST persist `eventId` via the shared `shared.inbox` table (`IInboxRepository.hasBeenProcessed`/`markProcessed`, keyed on `(eventId, consumerName)` — TD24-S04) and skip on duplicate.
+> **Idempotency:** Consumers MUST persist `eventId` via the shared `shared.inbox` table (`IInboxRepository.hasBeenProcessed`/`markProcessed`, keyed on `(eventId, consumerName)` — TD24-S04) and skip on duplicate. The Notification and audit-log consumers claim the event atomically instead (`tryClaim`/`unclaim`); see `docs/DATABASE_SCHEMA.md` § `shared.inbox`.
 
 ---
 
@@ -682,7 +682,7 @@ Customer clicks "Cancel"
        NO         YES
         │           │
         ▼           ▼
-   400 error  BookingCancelled
+   422 error  BookingCancelled
               ├──► Notification (customer "confirmed", admin "cancelled by …")
               (No Loyalty consumer — points are only created on COMPLETED,
                and a booking cannot reach COMPLETED then be cancelled.)
@@ -714,7 +714,7 @@ Customer clicks "Cancel"
 
 #### **StaffDeactivated**
 - **Trigger:** MANAGER-role staff member deactivates a team member (UC-029)
-- **State change:** `staff.isActive` set to `false`; active sessions invalidated at next JWT check
+- **State change:** `staff.isActive` set to `false`; the BFF `ActiveStaffGuard` refuses the staff member's next request (403), although the token itself lives until its JWT TTL
 - **Data:**
   ```json
   {
@@ -723,7 +723,7 @@ Customer clicks "Cancel"
   ```
   (`tenantId`/`correlationId` are envelope fields on every event, not part of `data`. `deactivatedBy` is **not** part of the event payload — it's tracked on the `Staff` row itself, same pattern as `StaffInvited`'s `invitedBy`.)
 - **Consumers:**
-  - **Booking Context** (UC-048, added M21 Cluster 1) → cascades to the wrapping `STAFF`-type `Resource`: `isActive = false` for new scheduling, any active class-schedule-template bundle containing it ends for future generation (planned, M24; not built — `CascadeStaffDeactivationUseCase` touches only the `STAFF` Resource today). First real consumer of this event — sessions themselves still expire naturally via JWT TTL, independent of this.
+  - **Booking Context** (UC-048, added M21 Cluster 1) → cascades to the wrapping `STAFF`-type `Resource`: `isActive = false` for new scheduling, any active class-schedule-template bundle containing it ends for future generation (planned, M24; not built — `CascadeStaffDeactivationUseCase` touches only the `STAFF` Resource today). First real consumer of this event — ending the session does not depend on it: the BFF `ActiveStaffGuard` refuses the deactivated staff member's next request (403), while the token itself lives until its JWT TTL.
 
 #### **StaffActivated**
 - **Trigger:** MANAGER-role staff member reactivates a previously deactivated team member (UC-031)

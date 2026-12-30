@@ -137,7 +137,7 @@ Batch ready for review:
 Happy to merge both, one, or want changes on either first?
 ```
 
-Merge each per CLAUDE.md §9 Step 10's command, then `/mark-done` each individually.
+Merge each per CLAUDE.md §9 Step 10's command (from a worktree, use the form in `.claude/commands/mark-done.md`), then `/mark-done` each individually.
 
 ---
 

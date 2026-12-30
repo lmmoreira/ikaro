@@ -318,7 +318,7 @@ Três casos de uso reais precisavam funcionar sem que o usuário escolhesse um "
 
 ## 13. `06-minhas-turmas.html` — Minhas Turmas: lista de matrículas (13/08/2026)
 
-**O que é:** área do cliente para gerenciar participação em turmas. Nova tab em `/{slug}/my-account/turmas` — complementa "Agendamentos" (serviços avulsos) sem misturar os dois modelos.
+**O que é:** área do cliente para gerenciar participação em turmas. Nova tab em `/{slug}/my-account/classes` — complementa "Agendamentos" (serviços avulsos) sem misturar os dois modelos.
 
 **Por que foi criado:**
 A tela de "Minha Conta" existente cobre agendamentos pontuais. Turmas têm comportamento recorrente: a cliente não agenda sessão a sessão, ela tem uma matrícula que gera sessões automaticamente. Misturar os dois no mesmo lugar criaria confusão sobre o que cada item é e que ações estão disponíveis.

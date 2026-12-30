@@ -53,9 +53,9 @@ p.sub{font-size:.9375rem;opacity:.7;color:var(--ba-text);margin-bottom:1.5rem;li
 </head>
 <body>
 <!--
-DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only, not built.
+PROTOTYPE -- illustrative only; the page is built (M26).
 Grounds the self-signup entry (UC-127). Ikaro's own tenant hotsite (slug "ikaro"), starts from journeys/shared/hotsite.html.
-COMPONENT (GAP): TrialSignupCtaModule (new hotsite module TRIAL_SIGNUP_CTA, mirrors BookingCtaModule.tsx which EXISTS); rendered only when the manifest of tenant "ikaro" has the entry.
+COMPONENT: TrialSignupCtaModule (new hotsite module TRIAL_SIGNUP_CTA, mirrors BookingCtaModule.tsx which EXISTS); rendered only when the manifest of tenant "ikaro" has the entry.
 Existing: HeroModule, BookingCtaModule, HotsiteAuthBar (auth bar: "Área da Equipe" + "Entrar", unauthenticated).
 BFF CALL: GET /v1/public/platform/manifest/ikaro (existing manifest endpoint; adds a TRIAL_SIGNUP_CTA entry). No new call for the CTA itself.
 -->

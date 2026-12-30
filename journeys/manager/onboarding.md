@@ -15,7 +15,7 @@ flowchart TD
 
     Start(["New tenant, no scheduling configuration"]) --> Choose["❓ GAP: /dashboard/onboarding<br/>Etapa 1 — Escolher preset (01-onboarding-preset)"]
     Choose -->|"Auto/Estética, Salão/Barbearia,<br/>Sala/Coworking (Presets A/B/C/G)"| Questions["Etapa 2 — Perguntas mínimas do preset"]
-    Choose -.->|"Estúdio de turmas, Box/Academia,<br/>Estúdio misto (Presets D/E/F)"| SessionNote["Inert until Cluster 4 ships<br/>ClassScheduleTemplate"]
+    Choose -.->|"Estúdio de turmas, Box/Academia,<br/>Estúdio misto (Presets D/E/F)"| SessionNote["Entregues por M24-S05<br/>(ClassScheduleTemplate), dependência do M24-S22"]
     Questions --> Review["Etapa 3 — Revisão em linguagem de negócio"]
     Review -->|"Confirma"| Bootstrap(("POST /onboarding/bootstrap"))
     Bootstrap -->|"201"| Done["Configuração criada — recursos,<br/>serviços e horários prontos"]
@@ -47,11 +47,11 @@ Folder: `manager/prototypes/onboarding/` — relocated from `docs/discovery/mult
 | `01-onboarding-preset.html` | Preset choice → minimum questions → review (Estúdio de turmas example shown) | UC-075 | ❓ GAP |
 | `01b-onboarding-preset-erro.html` | Bootstrap failure — full rollback | UC-075 A3 | ❓ GAP |
 
-**Not yet prototyped:** the appointment-only presets (A/B/C/G) this cluster actually delivers — the discovery's own worked example walks the SESSION preset (D, Estúdio de turmas) end-to-end; the implementing story needs an equivalent worked example for at least one appointment-only preset (e.g. Preset A, Auto/Estética) before this is implementation-ready.
+**Not yet prototyped:** the appointment-only presets (A/B/C/G) — the discovery's own worked example walks the SESSION preset (D, Estúdio de turmas) end-to-end; the implementing story needs an equivalent worked example for at least one appointment-only preset (e.g. Preset A, Auto/Estética) before this is implementation-ready.
 
 ## Open questions / gaps
 
 - [ ] Billing (planned, optional): a tenant created by self-signup also sees the trial banner and a "Confirmar plano" step in this wizard (UC-129, `docs/USE_CASES.md`); delivered only if `M24-S22` ships. No second onboarding is introduced; see `journeys/manager/billing.md`.
 - [ ] Stories exist in `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md` (`M24-S21`, `M24-S05`, `M24-S22`) — each needs `/story-discovery` before implementation.
-- [ ] This cluster only delivers Presets A/B/C/G (appointment-only) — the prototype's worked example is Preset D (SESSION), which is inert until Cluster 4 ships. The implementing story must either re-target the worked example to an appointment preset or explicitly scope the SESSION branch out.
+- [ ] The wizard (`M24-S22`) covers all seven presets (A/B/C/G from `M24-S21`, D/E/F from `M24-S05`), but the prototype's only worked example is Preset D (SESSION): no appointment preset has a worked screen yet.
 - [ ] Final preset copy/labels are explicitly deferred to a copy round per `multivertical-booking_ONBOARDING_PRESETS.md` §6 — not a blocker for implementation, but not final either.

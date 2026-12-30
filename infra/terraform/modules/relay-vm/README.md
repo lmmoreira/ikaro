@@ -52,16 +52,23 @@ This has to run *from inside* the relay VM via SSH — that's the whole reason i
 gcloud compute ssh ikaro-relay-vm-<env> --tunnel-through-iap --zone=<zone> --project=ikaro-<env>
 ```
 
-Inside the VM, the bundled script authenticates through the metadata server as the relay VM's own service account. No gcloud CLI, login step, or manual secret export is needed:
+**The installed `/usr/local/bin/provision-tenant.sh` does not work today:** it sources `lib/relay-auth.sh`, which no Foundation root passes in `additional_scripts`. Until it does, copy the scripts with their folder layout from the repository root on your machine:
 
 ```bash
-/usr/local/bin/provision-tenant.sh \
+gcloud compute scp --recurse --tunnel-through-iap --zone=<zone> --project=ikaro-<env> \
+  scripts/provision-tenant.sh scripts/billing-operator.sh scripts/lib ikaro-relay-vm-<env>:~/
+```
+
+Inside the VM, the copied script authenticates through the metadata server as the relay VM's own service account. No gcloud CLI, login step, or manual secret export is needed:
+
+```bash
+bash ~/provision-tenant.sh \
   "<tenant-name>" \
   "<tenant-slug>" \
   "<admin-email>" \
   "BR" \
   "America/Sao_Paulo" \
-  --tax-id "<cpf-or-cnpj>"
+  --tax-id "<cpf-cnpj-or-ein>"
 ```
 
 Every tenant is provisioned through one pattern: the script first reserves an `OPERATOR` Billing registration (`POST /internal/billing/registrations`), then posts to `POST /internal/tenants` with the required `country_code`, the optional IANA `timezone` and the `registrationId` Billing returned. `--tax-id` is optional (the operator is trusted; without it the manager types the tax id in the billing page) and `--exempt` provisions a free tenant (an `ACTIVE`, exempt subscription instead of the trial); both go to the registration, not to the tenant call. If the tenant call fails after the reservation, run the script again: the abandoned `RESERVED` registration is harmless and is released by the one-hour sweep (M26-S08). The full usage is in `docs/RUNBOOKS.md`. A successful response is HTTP `201` and contains the new `tenantId`; the initial manager is created asynchronously from the `TenantProvisioned` event.

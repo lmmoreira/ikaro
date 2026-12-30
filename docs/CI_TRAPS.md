@@ -327,7 +327,7 @@ Check at least one route from every distinct policy branch the middleware produc
 
 ## Web test binary resolution (`npx vitest` vs `pnpm exec vitest`)
 
-`ci:fast` runs web tests via `pnpm --filter @ikaro/web test`, which resolves the Vitest binary from the workspace's own `node_modules`. Running tests via `npx --prefix apps/web vitest run` can resolve to a completely different binary — different version, different plugin chain — producing results that don't match CI.
+`ci:fast` does not run web tests (CI's Web Unit Tests job runs `test:cov`). `pnpm --filter @ikaro/web test` resolves the Vitest binary from the workspace's own `node_modules`. Running tests via `npx --prefix apps/web vitest run` can resolve to a completely different binary — different version, different plugin chain — producing results that don't match CI.
 
 **The trap:** an agent sees 4 specs "failing" with `npx` and spends time on phantom fixes. The same specs pass immediately with `pnpm`. Or vice versa: `npx` gives a green result that CI later contradicts.
 
@@ -336,7 +336,7 @@ Check at least one route from every distinct policy branch the middleware produc
 | `npx --prefix apps/web vitest run <file>` | `pnpm --prefix apps/web exec vitest run <file>` |
 | `npx --prefix apps/web vitest run` | `pnpm --filter @ikaro/web test` |
 
-**Rule:** to verify web tests locally in a way that matches `ci:fast`, always use `pnpm --filter @ikaro/web test` (full suite) or `pnpm --prefix apps/web exec vitest run <file>` (single spec). Never use `npx vitest` for authoritative results.
+**Rule:** to verify web tests locally in a way that matches CI, always use `pnpm --filter @ikaro/web test` (full suite) or `pnpm --prefix apps/web exec vitest run <file>` (single spec). Never use `npx vitest` for authoritative results.
 
 ---
 
@@ -631,7 +631,7 @@ These affect `.github/workflows/` files, not application code — but cause CI t
 | `Playwright E2E` fails in CI only, on an older spec, after a change that gave a `nav`/landmark an `aria-label` | An e2e helper picks `nav[aria-label]` (`.last()`) and the new names now match the sidebar or bottom-nav links too (`platform-owner.spec.ts` broke when the dashboard landmarks were named) | Scope such a helper to `main` (`listRowOf` in `e2e/helpers/billing/account-ui.ts`); when naming a landmark, grep `e2e/` for `nav[aria-label]` and `getByRole('navigation'` first |
 | `Web Unit Tests` fails with `Test timed out in 10000ms` on per-story axe tests (`design-system/catalog/catalog.spec.tsx`) that pass locally | The shared runner is several times slower and the job already runs 17 to 18 minutes, so a heavy per-story loop crosses vitest's default 10 s | Give the loop its own explicit timeout (the per-story axe `it.each` has 30 000 ms), not a global raise and not a re-run; a new heavy per-story loop gets one the same way |
 | SonarCloud's issues API still lists issues a pushed commit already fixed, while the gate is green | The Sonar analysis job is gated behind the test jobs: when a test job fails it is skipped, and the API keeps the previous analysis | Fix the failing test job, then read Sonar again once an analysis ran on the current head; never conclude from the old list that the fix did not work |
-| A job sits `in_progress` for 10+ minutes on its `actions/checkout` step with nothing after it (a PR's `Terraform validate`, a manually dispatched Foundation run; M28-S03, twice) | The runner never finished fetching the repository; nothing in the PR or the workflow is wrong, and waiting does not resolve it | Re-run only the current head's run: `gh run rerun <run id> --failed` (never an older head's run: `docs/CI_TRAPS.md`'s concurrency-group row and `.claude/commands/pr-land.md` Step 4). A dispatched Foundation run is `gh run cancel`led and dispatched again from `main`. |
+| A job sits `in_progress` for 10+ minutes on its `actions/checkout` step with nothing after it (a PR's `Terraform validate`, a manually dispatched Foundation run; M28-S03, twice) | The runner never finished fetching the repository; nothing in the PR or the workflow is wrong, and waiting does not resolve it | Re-run only the current head's run: `gh run rerun <run id> --failed` (never an older head's run: `.claude/commands/pr-land.md` Step 4). A dispatched Foundation run is `gh run cancel`led and dispatched again from `main`. |
 
 ---
 

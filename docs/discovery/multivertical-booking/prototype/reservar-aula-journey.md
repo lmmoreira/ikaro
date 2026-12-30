@@ -15,8 +15,8 @@ flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
     Dashboard(["customer-dashboard<br/>'Novo → Reservar aula'"]) --> AuthGuard{"Logado como CUSTOMER?"}
-    AuthGuard -- "não" --> Login["/{slug}/login?next=/{slug}/aulas"]
-    AuthGuard -- "sim" --> Catalog["❓ GAP: /{slug}/aulas<br/>Catálogo de aulas (00-lista-aulas)"]
+    AuthGuard -- "não" --> Login["/{slug}/login?next=/{slug}/classes"]
+    AuthGuard -- "sim" --> Catalog["❓ GAP: /{slug}/classes<br/>Catálogo de aulas (00-lista-aulas)"]
 
     Catalog -->|"Clica numa aula"| TypeCheck{"allowsDropIn E allowsSeries?"}
     TypeCheck -- "ambos" --> TipoReserva["❓ GAP: .../reservar<br/>Escolher tipo (00-tipo-reserva)"]
@@ -40,7 +40,7 @@ flowchart TD
     PostEnrollSerie -->|"status: ACTIVE"| Success
     PostEnrollSerie -->|"status: WAITLISTED / PROMOTION_PENDING"| Waitlist
 
-    Success -->|"'Ver minhas turmas'"| MinhasTurmas["❓ GAP: /{slug}/my-account/turmas<br/>Minhas Turmas (journey: minha-conta.md)"]
+    Success -->|"'Ver minhas turmas'"| MinhasTurmas["❓ GAP: /{slug}/my-account/classes<br/>Minhas Turmas (journey: minha-conta.md)"]
     Waitlist -->|"'Ver minhas turmas'"| MinhasTurmas
 
     class Login existing
@@ -50,14 +50,14 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/{slug}/login?next=/{slug}/aulas` | existing login page | M03 | ✅ Existente |
-| `/{slug}/aulas` | `ClassCatalogPage` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar` | `ReservaTypePicker` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/avulsa` | `DropInSessionPicker` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/avulsa/confirmar` | `DropInConfirmPage` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/serie` | `SeriesBuilderPage` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/serie/confirmar` | `SeriesConfirmPage` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/sucesso` | `EnrollmentSuccessPage` | — | ❓ GAP |
+| `/{slug}/login?next=/{slug}/classes` | existing login page | M03 | ✅ Existente |
+| `/{slug}/classes` | `ClassCatalogPage` | — | ❓ GAP |
+| `/{slug}/classes/[classTypeId]/book` | `ReservaTypePicker` | — | ❓ GAP |
+| `/{slug}/classes/[classTypeId]/book/drop-in` | `DropInSessionPicker` | — | ❓ GAP |
+| `/{slug}/classes/[classTypeId]/book/drop-in/confirm` | `DropInConfirmPage` | — | ❓ GAP |
+| `/{slug}/classes/[classTypeId]/book/series` | `SeriesBuilderPage` | — | ❓ GAP |
+| `/{slug}/classes/[classTypeId]/book/series/confirm` | `SeriesConfirmPage` | — | ❓ GAP |
+| `/{slug}/classes/[classTypeId]/book/success` | `EnrollmentSuccessPage` | — | ❓ GAP |
 
 ## BFF calls in this flow
 

@@ -58,7 +58,7 @@ flowchart TD
     %% TD72 — several requirements of one resource type (Recursos tab) — built in TD72 Story 5
     EditForm --> ResTab["Aba 'Recursos' (03)<br/>um cartão por tipo; um tipo com 1 item = hoje"]
     ResTab --> SameType["Built (TD72-S5) — '+ Adicionar outro equipamento' (03k, 03l)<br/>rótulo por item · limite 4 por tipo, 8 no total (03o)"]
-    SameType --> SameTypeErr["GAP — rótulo repetido/vazio (03m) · demanda combinada (03n)"]
+    SameType --> SameTypeErr["✅ rótulo repetido/vazio (03m) · demanda combinada (03n)"]
     SameType --> EditSuccess
 
     CreateSuccess --> EditForm
@@ -69,7 +69,7 @@ flowchart TD
     class List,EditForm,DeactivateConfirm,EditSuccess,DeactivateSuccess,InactiveEdit,ActivateSuccess existing
     class PublicTab,PublicLive,Unpublished,StaffLocked existing
     class NameError gap
-    class SameType,SameTypeErr gap
+    class SameType,SameTypeErr existing
 ```
 
 ## Pages referenced

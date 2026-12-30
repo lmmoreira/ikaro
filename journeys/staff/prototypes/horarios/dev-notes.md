@@ -61,7 +61,7 @@ GET /v1/bookings?status=<csv>&from=YYYY-MM-DD&to=YYYY-MM-DD
 
 **File:** `apps/web/app/dashboard/schedule/page.tsx` + `apps/web/features/booking/components/dashboard/schedule/SchedulePage.tsx` (✅ Exists)
 
-**Type:** Server page — prefetches the current week's closures, openings, and approved bookings; passes to the client component.
+**Type:** Server page — prefetches the current week's closures, openings, and bookings of all statuses (the default view hides PENDING); passes to the client component.
 
 **Week range:** Monday–Sunday of the currently selected week (default: current week).
 
@@ -144,6 +144,9 @@ Shows: reason label + formatted date + time range. "Remover bloqueio" button = d
 - 409 already exists (`BOOKING_SCHEDULE_OPENING_ALREADY_EXISTS`): "Já existe uma abertura de agenda para esta data."
 - 422 past date (`BOOKING_OPENING_DATE_IN_PAST`): "Não é possível abrir a agenda para uma data no passado."
 - 422 day already open (`BOOKING_DAY_ALREADY_OPEN_IN_SETTINGS`): "Este dia já está aberto nas configurações de horário de funcionamento."
+- 422 resource opening with no business-wide opening on a normally closed day (`BOOKING_TENANT_OPENING_REQUIRED`): "Abra o negócio para essa data antes de abrir um recurso específico."
+- 422 resource opening wider than the business window (`BOOKING_OPENING_EXCEEDS_TENANT_WINDOW`): "A janela de abertura do recurso não pode ultrapassar a abertura do negócio para essa data."
+- 409 on removing a business-wide opening with dependent resource openings (`BOOKING_TENANT_OPENING_HAS_RESOURCE_DEPENDENTS`): "Remova as aberturas específicas de recursos dessa data antes de remover a abertura geral do negócio."
 
 ## Component: RemoveOpeningDialog (UC-010d)
 

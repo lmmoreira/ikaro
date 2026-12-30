@@ -66,22 +66,23 @@
     SHARED FILE — journeys/shared/hotsite-logged-in.html
     Represents the hotsite AFTER the customer has authenticated.
     Differences from hotsite.html:
-      • Auth bar: "Entrar" replaced by avatar + dropdown (Minha conta | Sair)
+      • Auth bar: "Entrar" replaced by avatar + dropdown (Minha conta | Trocar empresa | Sair)
       • "Agendar" CTAs go directly to booking step 1 (no login redirect)
       • "Sair" → hotsite.html (logged-out state)
 
-    PROTOTYPE ONLY: "Área da Equipe" in auth bar is not in production.
-    In the real app: /{slug}/layout.tsx reads JWT cookie to decide which auth-bar variant to render.
+    "Área da Equipe" is also shown to a logged-in customer in production (StaffAreaLink).
+    In the real app: HotsiteAuthBar fetches /api/session client-side to decide which variant to render.
   -->
 
   <!--
     AUTH BAR — authenticated state
-    LEFT  → "Área da Equipe" — PROTOTYPE ONLY (not in production hotsite)
-    RIGHT → Avatar dropdown: Minha conta (→ /minha-conta) | Sair (→ clears cookie, back to hotsite)
+    LEFT  → "Área da Equipe" — in production, linking to the staff login
+    RIGHT → Avatar dropdown: Minha conta (→ /{slug}/my-account) | Trocar empresa (→ /switch-tenant,
+            only with 2+ tenants) | Sair (→ clears cookie, back to hotsite)
   -->
   <div class="auth-bar" style="justify-content: space-between;">
 
-    <!-- PROTOTYPE ONLY -->
+    <!-- Staff area link -->
     <a href="./staff-login.html" style="display: flex; align-items: center; gap: 0.375rem;
        font-size: 0.8125rem; font-weight: 500; color: rgba(17,24,39,0.4); text-decoration: none;">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -189,7 +190,7 @@
   </section>
 
   <!--
-    LEAD_FORM MODULE — teaser section (LeadFormModule.tsx, GAP — see M20-S07, mirrors
+    LEAD_FORM MODULE — teaser section (LeadFormModule.tsx, built — see M20-S07, mirrors
     BookingCtaModule.tsx exactly). Authenticated variant links straight to the pre-filled
     customer form (customer/prototypes/lead-form/01-form-prefilled.html) — no login redirect,
     same "logged-in skips the auth hop" pattern the Agendar CTA above already uses.

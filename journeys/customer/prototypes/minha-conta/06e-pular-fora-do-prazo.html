@@ -93,7 +93,7 @@
 <body>
 
   <!--
-    COMPONENT: SkipOccurrenceRefusedPage  (GAP — M23-S12)
+    COMPONENT: SkipOccurrenceRefusedPage  (superseded, not built — the ordinary cancel error page is used)
     PAGE:       apps/web/app/[slug]/my-account/recurring-schedules/[id]/page.tsx — estado de erro da página de detalhe (06)
     SCENARIO:   Pular uma ocorrência recusada fora do prazo de cancelamento — o mesmo cancelamento de uma reserva avulsa (03b), mostrado com o contexto da recorrência
     DATA:       PATCH /bookings/:id/cancel → 422 fora do prazo de cancelamento do tenant (a ocorrência é a própria reserva — M23-S08). Chega aqui a partir de 06 → 03-cancel-confirm; "Voltar" leva à recorrência (06).

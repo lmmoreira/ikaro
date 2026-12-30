@@ -90,12 +90,12 @@ toDomain(entity: CustomerEntity): Customer {
     email: Email.create(entity.email),
     phone: entity.phone ? PhoneNumber.create(entity.phone) : null,
     // JSONB column — skip re-validation with reconstitute()
-    defaultAddress: entity.defaultAddress
-      ? Address.reconstitute(entity.defaultAddress as unknown as AddressProps)
-      : null,
+    defaultAddress: entity.defaultAddress ? Address.reconstitute(entity.defaultAddress) : null,
   });
 }
 ```
+
+`Money`, `Slug`, `TimeOfDay` and `Timezone` have no `reconstitute()`. `Email` and `PhoneNumber` have one, but the customer repository re-validates them with `create()`, as above.
 
 ### `toEntity()` — aggregate → DB row
 
@@ -105,8 +105,7 @@ toEntity(customer: Customer): CustomerEntity {
   entity.email = customer.email.address;          // Email VO
   entity.phone = customer.phone?.value ?? null;   // PhoneNumber; Slug / HexColor follow the same shape
   // JSONB column — extract plain object
-  entity.defaultAddress =
-    (customer.defaultAddress?.toJSON() as unknown as Record<string, unknown>) ?? null;
+  entity.defaultAddress = customer.defaultAddress?.toJSON() ?? null;
   return entity;
 }
 ```

@@ -102,7 +102,7 @@ Small car wash businesses face challenges:
 **Ikaro solves this** by providing:
 - Self-service online booking with staff approval workflow
 - Real-time schedule availability
-- Customer loyalty tracking (wash counts, cancellations)
+- Customer loyalty tracking (points per completed service)
 - Email notifications for all stakeholders
 - Professional hotsite for customer discovery
 
@@ -129,7 +129,7 @@ Small car wash businesses face challenges:
 - Customer account with booking history
 - View past/upcoming bookings
 - Cancel bookings (default 48-hour notice, configurable per tenant through `cancellationWindowHours`)
-- View loyalty metrics (wash count, loyalty status)
+- View loyalty metrics (points balance and history)
 - Receive booking reminders (sent between 06:00 and 06:29 tenant-local time, for tomorrow's and today's bookings)
 - Build history for future loyalty programs
 
@@ -168,8 +168,8 @@ Small car wash businesses face challenges:
 2. System pre-fills: name, email, phone (from profile)
 3. Customer selects service and preferred date/time
 4. Booking follows same workflow as Journey 1
-5. **Difference:** System knows customer history (wash count, etc.)
-6. Can cancel within the tenant's cancellation window (default 48h notice) → loyalty system updated
+5. **Difference:** System knows customer history (past bookings, points balance, etc.)
+6. Can cancel within the tenant's cancellation window (default 48h notice)
 ```
 
 ### **Journey 3: Complete Wash (Staff/Admin)**
@@ -177,8 +177,8 @@ Small car wash businesses face challenges:
 1. Staff member completes customer wash
 2. Staff marks booking as COMPLETED in dashboard
 3. System triggers:
-   - Loyalty tracking: increment wash count
-   - Email to customer: "Thanks for your wash! Your loyalty count: X"
+   - Loyalty tracking: points earned per completed service line
+   - Email to customer: points earned
    - Log entry in audit trail
 ```
 
@@ -188,7 +188,7 @@ Small car wash businesses face challenges:
 2. Clicks "Cancel" (only if outside the tenant's cancellation window, default 48h before the appointment)
 3. Booking state: APPROVED → CANCELLED
 4. System triggers:
-   - Loyalty tracking: mark cancellation (for future: may affect promotions)
+   - (Loyalty does not track cancellations)
    - Email to customer: "Cancellation confirmed"
    - Email to admin: "Customer [name] cancelled booking for [date]"
    - Log entry in audit trail
@@ -227,7 +227,7 @@ Small car wash businesses face challenges:
 - ✓ Google OAuth login for customers
 - ✓ Customer profile (name, email, phone)
 - ✓ View booking history
-- ✓ Loyalty tracking (wash count, cancellations)
+- ✓ Loyalty tracking (points per completed service)
 
 ### **Staff Management**
 - ✓ Google OAuth login for staff
@@ -278,7 +278,7 @@ The lists above describe the original MVP. These have since shipped; the canonic
 
 ## Out of Scope (original MVP — see `plan/` for what has since shipped or is planned)
 
-- ❌ Payment processing between a tenant and its customers (the business handles cash/card at the location). Ikaro charging its own tenants is a separate capability (UC-110..UC-150, some optional or dropped): M25 (the foundation) has shipped; M26 (collection, self-signup, launch) is built except its launch-readiness gate (M26-S39), and Billing is not yet live in production; M27 (tenant purge and discard) has shipped.
+- ❌ Payment processing between a tenant and its customers (the business handles cash/card at the location). Ikaro charging its own tenants is a separate capability (UC-110..UC-150, some optional or dropped): M25 (the foundation) has shipped; M26 (collection, self-signup, launch) is built except its launch-readiness gate (M26-S39) and staging live verification (M26-S43, deferred), and Billing is not yet live in production; M28 (USD through Stripe, staging test mode only) is in progress; M27 (tenant purge and discard) has shipped.
 - ❌ SMS notifications (email only for now)
 - ❌ Multi-location support (single location MVP)
 - ❌ Loyalty promotions (tracking only, business logic later)
@@ -293,7 +293,7 @@ The lists above describe the original MVP. These have since shipped; the canonic
 | Aspect | Value |
 |--------|-------|
 | **Country** | Brazil 🇧🇷 |
-| **Language** | Portuguese (pt-BR) — all customer-facing text, email templates, and UI copy |
+| **Language** | Portuguese (pt-BR) — primary for customer-facing text, email templates, and UI copy; an `en` locale also ships |
 | **Currency** | BRL (R$) — displayed as `R$ 1.234,56` (Brazilian number format) |
 | **Timezone** | One timezone per tenant, stored in `settings.businessHours.timezone`. Default: `America/Sao_Paulo` (UTC-3). All DB timestamps in UTC. |
 | **Compliance** | Brazil — all customer data stored in Brazil or Brazilian-approved regions. |
@@ -334,7 +334,7 @@ The lists above describe the original MVP. These have since shipped; the canonic
 | **Staff/Admin** | Employee managing bookings and schedule |
 | **Booking** | Service request from guest/customer for specific date/time |
 | **Service** | Type of car wash offered (e.g., Basic Wash, Premium Wash) |
-| **Loyalty** | Tracking wash completion and cancellations for future rewards |
+| **Loyalty** | Points earned on completed services, redeemable and time-limited |
 | **Hotsite** | Public marketing website (no authentication) |
 | **BFF** | Backend-for-Frontend gateway (API layer between frontend & backend) |
 

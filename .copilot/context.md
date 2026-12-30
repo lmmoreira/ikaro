@@ -313,7 +313,7 @@ When stuck, stop and describe the specific blocker — don't keep iterating to f
 
 ### Step 10 — Ask user before merging
 
-Treat the merge review as a substantive read of the actual diff. **Before asking, confirm mergeability directly** — a green Codex/CI/SonarCloud-issues read is not sufficient on its own. Run `gh pr view <PR-number> --repo lmmoreira/ikaro --json mergeStateStatus,mergeable` and only ask once `mergeStateStatus` is `CLEAN` (`/pr-land` runs this check before reporting merge-ready). → `docs/CI_TRAPS.md` § A green Codex/CI/SonarCloud-issues read is not sufficient proof a PR can merge
+Treat the merge review as a substantive read of the diff. **Before asking, confirm mergeability directly** — a green Codex/CI/SonarCloud-issues read is not sufficient on its own. Run `gh pr view <PR-number> --repo lmmoreira/ikaro --json mergeStateStatus,mergeable` and only ask once `mergeStateStatus` is `CLEAN`, or `BLOCKED` solely by `REVIEW_REQUIRED` (`/pr-land` Step 4). → `docs/CI_TRAPS.md` § A green Codex/CI/SonarCloud-issues read is not sufficient proof a PR can merge
 
 Ask: *"All checks are green on PR #N — happy to merge?"* Then:
 `gh pr merge <PR-number> --repo lmmoreira/ikaro --squash --delete-branch && git checkout main && git pull origin main && git branch -D <branch-name>`

@@ -134,7 +134,7 @@ Two new origins, added in `packages/types/src/error-codes.ts` as `BillingErrorCo
 
 ## For API Developers (Backend/BFF, AI Agents)
 
-Adding a new error is a 3-step checklist — full detail in `docs/ENGINEERING_RULES_SHARED.md` § Exception handling & i18n pattern:
+Adding a new error follows the checklist in `docs/ENGINEERING_RULES_SHARED.md` § Exception handling & i18n pattern (a brand-new origin, and copy for a code thrown for several countries, need more steps there). The three core steps:
 
 1. Add the code to the relevant literal union in `packages/types/src/error-codes.ts`.
 2. Add a translation entry to **both** `packages/i18n/locales/pt-BR/errors.json` and `.../en/errors.json` — CI-enforced by `apps/web/shared/lib/i18n/error-codes-exhaustiveness.spec.ts`.

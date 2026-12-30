@@ -56,7 +56,7 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds the PAST_DUE rung of the status ladder: 14 days of grace with FULL access (nothing locked), a persistent warning banner and email reminders.
     Same slot and component as 04-dashboard-trial-banner.html; only the variant (amber) and copy change. "Pagar agora" goes to the billing page, which opens the provider's hosted payment page (card, Pix or boleto) -- never a provider name in the UI.
-    COMPONENT (GAP): <SubscriptionBanner status="PAST_DUE" dueDate suspendsAt amount /> in the dashboard shell.
+    COMPONENT: <SubscriptionBanner status="PAST_DUE" dueDate suspendsAt amount /> in the dashboard shell.
     BFF CALL: GET /v1/billing/access -> { status, operational, features: [{ key, tier }] }  (amount and dates from GET /v1/billing/summary)
   -->
 

@@ -105,7 +105,7 @@ A bounded context is an autonomous domain with clear boundaries and its own mode
 **Published Events:**
 - `StaffInvited` — consumed by Notification Context (invitation email). Published on staff invite (UC-028), re-invite, a re-sent first-manager invitation (UC-127 A10) and during tenant provisioning (M04-S06 handles `TenantProvisioned` → creates first MANAGER → publishes `StaffInvited`).
 - `StaffActivated` — consumed by the shared `audit-log` consumer only (UC-031).
-- `StaffDeactivated` — consumed by Booking (cascade-deactivates the wrapping `STAFF`-type `Resource`, UC-048) and the shared `audit-log` consumer; active sessions still expire via JWT TTL.
+- `StaffDeactivated` — consumed by Booking (cascade-deactivates the wrapping `STAFF`-type `Resource`, UC-048) and the shared `audit-log` consumer; the token itself lives until its JWT TTL, but the BFF `ActiveStaffGuard` refuses the deactivated staff member's next request (403).
 
 > `ScheduleClosure` is owned by the **Booking Context** (it directly controls calendar availability). The Staff Context does not read or write closures.
 

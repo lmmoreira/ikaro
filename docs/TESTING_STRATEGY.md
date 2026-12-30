@@ -123,6 +123,8 @@ describe('Booking state machine', () => {
     { from: 'INFO_REQUESTED', action: 'cancel',           to: 'CANCELLED' },
     { from: 'APPROVED',       action: 'complete',         to: 'COMPLETED' },
     { from: 'APPROVED',       action: 'cancel',           to: 'CANCELLED' },
+    { from: 'APPROVED',       action: 'markNoShow',       to: 'NO_SHOW' },   // after the appointment ends
+    { from: 'NO_SHOW',        action: 'correctNoShow',    to: 'COMPLETED' }, // manager only
   ];
 
   test.each(validTransitions)(
@@ -278,43 +280,24 @@ describe('ApproveBookingUseCase', () => {
 - ONE shared Postgres container is started once per Jest invocation (a full run makes two: the `integration` and `integration-gcs` projects) in `src/test/integration-global-setup.ts` (wired in `apps/backend/jest.config.ts`); migrations run there, and specs connect through `TEST_DATABASE_URL`. A spec never starts its own container. Locally, integration and component specs run only through `pnpm local:int backend|bff <jest args>` (`--all` for a whole suite), which takes the lock of `scripts/heavy-lock.sh`; a direct `jest` run is refused outside GitHub Actions.
 - `beforeAll`: build the app/DataSource against the shared database.
 - `afterEach`: truncate context tables (not drop) — keeps the schema, clears data.
+  **Not enforced today:** most specs do not truncate; they rely on per-suite `tenantId` values.
 - `afterAll`: destroy the DataSource / close the app (the container is stopped by global teardown).
 - Each test suite creates its own unique `tenantId` (UUID) to avoid cross-test contamination even within the same container.
 
 ### Testcontainers setup (illustrative — the real container lives in `integration-global-setup.ts`)
 ```typescript
 // src/contexts/booking/infrastructure/repositories/booking.repository.integration.spec.ts
-import { v7 as uuidv7 } from 'uuid';
+import { DataSource } from 'typeorm';
+import { createTestDataSource } from '../../../../test/test-datasource';
 
 let dataSource: DataSource;
-let container: StartedPostgreSqlContainer;
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer('postgres:17-alpine')
-    .withDatabase('ikaro_test')
-    .start();
-
-  dataSource = new DataSource({
-    type: 'postgres',
-    url: container.getConnectionUri(),
-    schema: 'booking',   // ← only this context's schema
-    entities: [BookingEntity, BookingLineEntity, ServiceEntity, ScheduleClosureEntity],
-    migrations: [/* booking context migrations only */],
-  });
-
-  await dataSource.initialize();
-  await dataSource.runMigrations();
-});
-
-afterEach(async () => {
-  // truncate in FK-safe order — keeps schema, clears rows
-  await dataSource.query('TRUNCATE booking.booking_lines CASCADE');
-  await dataSource.query('TRUNCATE booking.bookings CASCADE');
+  dataSource = await createTestDataSource(); // connects to TEST_DATABASE_URL
 });
 
 afterAll(async () => {
   await dataSource.destroy();
-  await container.stop();
 });
 ```
 
@@ -326,14 +309,14 @@ describe('BookingRepository', () => {
   const TENANT_B = uuidv7();
 
   beforeEach(() => {
-    repo = new TypeOrmBookingRepository(dataSource);
+    repo = buildBookingRepository(dataSource); // constructor arguments: see the real spec above
   });
 
   it('should save and retrieve a booking within the same tenant', async () => {
     const booking = BookingFactory.pending({ tenantId: TENANT_A });
     await repo.save(booking);
 
-    const found = await repo.findByTenant(booking.id, TENANT_A);
+    const found = await repo.findById(booking.id, TENANT_A);
     expect(found).not.toBeNull();
     expect(found!.tenantId).toBe(TENANT_A);
   });
@@ -342,7 +325,7 @@ describe('BookingRepository', () => {
     const booking = BookingFactory.pending({ tenantId: TENANT_A });
     await repo.save(booking);
 
-    const found = await repo.findByTenant(booking.id, TENANT_B);
+    const found = await repo.findById(booking.id, TENANT_B);
     expect(found).toBeNull(); // tenant isolation enforced at query level
   });
 
@@ -443,7 +426,7 @@ npx @stoplight/spectral-cli lint docs/api/openapi.yaml --fail-severity warn
 
 **Rules:**
 - Happy path only — edge cases belong to unit and integration layers.
-- **Local dev:** run against the local docker-compose stack (`pnpm up` + `pnpm dev`). Use `pnpm test:e2e` from the repo root.
+- **Local dev:** see § Running Playwright locally (story worktree, `pnpm infra:e2e`, only the touched specs).
 - **Template images:** `pnpm infra:up` seeds the hotsite template catalogue's images into the GCS emulator (`pnpm hotsite-templates:seed`); the CI `e2e` job runs the same seed as an explicit step, because it starts compose directly. A stack started any other way (`docker compose up`, a restarted emulator) renders template images as broken until the seed runs again.
 - **CI:** the `e2e` job in `.github/workflows/pr-tests.yml` runs the full Playwright suite on every applicable PR to `main` — starts the required dependencies and services, installs Chromium, and runs `pnpm --filter @ikaro/web e2e:ci`. E2E is **not** a local-only gate. It does not feed the SonarCloud coverage gate (see the coverage-exclusions note near the end of this doc).
 - **One test per user flow, not per assertion.** The suite is a few hundred tests run one at a time in CI, and every test pays its own login and seed (about 1-1.5 s of a roughly 20-minute run). The variants of a flow that share its setup (an axe pass, a phone viewport, a second role, an empty state, the "back" link) are named `test.step` blocks of that flow's test, not tests of their own; keep a merged test under about 12 s. A step that needs state the survivor no longer has goes where that state exists, not at the end. A test with its own login, seed or booking is not a variant of another flow: folding it in saves almost nothing (the one such merge measured about 0.3 s) and costs failure isolation, so it stays a separate test.
@@ -496,7 +479,7 @@ test('UC-001: guest can submit a booking request and see pending confirmation', 
   await page.goto('/ikaro');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-  await page.goto('/ikaro/booking');
+  await gotoBookingPage(page, '/ikaro/booking'); // from './helpers/booking-form/goto'
   await expect(page.locator('[data-testid="step-service-selection"]')).toBeVisible();
 
   await page.locator('[data-testid="service-card"]').first().click();
@@ -805,7 +788,7 @@ describe('RescheduleBookingUseCase', () => {
 });
 ```
 
-> `BookingRescheduled` is consumed only by **Notification Context** (sends the customer a "your booking has been rescheduled" email). Loyalty Context does NOT consume this event — reschedule does not affect points.
+> `BookingRescheduled` is consumed by **Notification Context** (sends the customer a "your booking has been rescheduled" email), by Booking's availability-alert rematch handler (`booking-rescheduled-availability-alert.handler.ts`) and by Booking's audit log. Loyalty Context does NOT consume this event — reschedule does not affect points.
 
 ---
 
@@ -868,7 +851,7 @@ describe('RescheduleBookingUseCase', () => {
 |---|---|---|
 | **Local** | Fast feedback during development | Testcontainers (ephemeral) |
 | **CI runner** | Gate on every PR | Testcontainers (ephemeral, spun per job) |
-| **Staging** | E2E tests + UAT | Seeded data, reset between runs |
+| **Staging** | UAT and manual checks (no automated E2E runs against it) | Seeded data |
 | **Production** | — | Never tested against directly |
 
 ---
@@ -1155,13 +1138,13 @@ Currently affected helpers and their default overrides:
 
 | Helper | Tokens overridden by default |
 |---|---|
-| `createBookingIntegrationApp()` | `STORAGE_SERVICE` → `InMemoryStorageService`; `EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus` (real `GatedEventBus` on top); `useRealOutbox` / `outboxConfig` keep the real outbox (§ Real outbox in an integration app) |
-| `createNotificationIntegrationApp()` | `STORAGE_SERVICE` → `InMemoryStorageService` (BookingModule pulled via `extraModules`); `EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus`, real `GatedEventBus` on top (pass `useRealOutbox: true` to skip the `OUTBOX_PUBLISHER` override) |
+| `createBookingIntegrationApp()` | `STORAGE_SERVICE` → `InMemoryStorageService`; `FRONTEND_REVALIDATION_PORT` → in-memory double; `EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus` (real `GatedEventBus` on top); `useRealOutbox` / `outboxConfig` keep the real outbox (§ Real outbox in an integration app) |
+| `createNotificationIntegrationApp()` | `STORAGE_SERVICE` → `InMemoryStorageService` (BookingModule pulled via `extraModules`); `EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus`, real `GatedEventBus` on top (pass `useRealOutbox: true` to skip the `OUTBOX_PUBLISHER` override); `NOTIFICATION_DISPATCHER`, `TENANT_SETTINGS_PORT` → test doubles |
 | `createLoyaltyIntegrationApp()` | `EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus` (real `GatedEventBus` on top); `STORAGE_SERVICE` → `InMemoryStorageService`; `TENANT_SETTINGS_PORT` → `InMemoryTenantSettingsPort`; `LOYALTY_BOOKING_PORT` → the in-memory service catalog; `useRealOutbox` / `outboxConfig` keep the real outbox |
-| `createPlatformIntegrationApp()` | `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `InMemoryEventBus` (no gate; returned as `eventBus`); `useRealOutbox` / `outboxConfig` keep the real outbox |
-| `createCustomerIntegrationApp()` | `STORAGE_SERVICE` → `InMemoryStorageService`; `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `InMemoryEventBus` (no gate); `useRealOutbox` / `outboxConfig` keep the real outbox |
+| `createPlatformIntegrationApp()` | `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `InMemoryEventBus` (no gate; returned as `eventBus`); `FRONTEND_REVALIDATION_PORT`, `TENANT_SETTINGS_PORT` → in-memory doubles; `STORAGE_SERVICE` → `InMemoryStorageService` unless `useRealStorage`; `useRealOutbox` / `outboxConfig` keep the real outbox |
+| `createCustomerIntegrationApp()` | `STORAGE_SERVICE` → `InMemoryStorageService`; `TENANT_SETTINGS_PORT` → `InMemoryTenantSettingsPort`; `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `InMemoryEventBus` (no gate); `useRealOutbox` / `outboxConfig` keep the real outbox |
 | `createStaffIntegrationApp()` | `STORAGE_SERVICE`, `TENANT_SETTINGS_PORT` → in-memory doubles; `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same bus (no gate; a `RoutingInMemoryEventBus` with `withPurgeKit`); `useRealOutbox` / `outboxConfig` keep the real outbox |
-| `createBillingIntegrationApp()` | `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus` (no gate); further overrides come in through its `overrideProviders` option; `useRealOutbox`, `failableOutbox` and `outboxConfig` keep the real outbox (§ Real outbox in an integration app) |
+| `createBillingIntegrationApp()` | `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus` (no gate); with `withAllPurgeParticipants`, `STORAGE_SERVICE`, `FRONTEND_REVALIDATION_PORT` and `TENANT_SETTINGS_PORT` → in-memory doubles; further overrides come in through its `overrideProviders` option; `useRealOutbox`, `failableOutbox` and `outboxConfig` keep the real outbox (§ Real outbox in an integration app) |
 | `createSuspendedExperienceApp()` | `EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus`; `EVENT_BUS` deliberately **not** overridden, so the real `GatedEventBus` decides delivery from the real Billing access answer; `FRONTEND_REVALIDATION_PORT` and `STORAGE_SERVICE` → in-memory doubles |
 
 ### Real outbox in an integration app: `useRealOutbox`, `failableOutbox`, `outboxConfig`
@@ -1319,3 +1302,6 @@ it('has no axe violations', async () => {
 | `AboutModule` | `imagePosition: 'left'` → image before text; `imagePosition: 'right'` → image after text; no `imageUrl` → no `<img>`; markdown `body` rendered as HTML; `<script>` in `body` stripped (XSS) |
 | `ContactModule` | `showMap: false` → no `<iframe>`; `showWhatsapp: false` → no WhatsApp link; `showAddress: false` → no address; WhatsApp → `wa.me/` with correct number |
 | `BookingCtaModule` | CTA links to `/<slug>/booking`; section has `id="booking-form"` |
+| `ContentBlockModule` | Each layout renders its items (numbered trust tiles, ordered process steps, images, fact term/value pairs, statement); decorative image has empty `alt`; no image rendered from the Markdown body |
+| `LeadFormModule` | Title and CTA link to the lead-form page; section has `id="lead-form"`; `subtitle` rendered only when provided |
+| `TrialSignupCtaModule` | CTA links to `/ikaro-trial` with the saved label; `subtitle` optional; alignment per variant; surface tokens; axe |

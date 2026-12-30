@@ -53,13 +53,13 @@ flowchart TD
 
     %% UC-031 — Reactivate
     List --> ActivateBtn(("Click 'Ativar' em uma linha inativa"))
-    ActivateBtn --> ActivateSuccess["texto inline na linha<br/>'Membro ativado!'"]
+    ActivateBtn --> ActivateSuccess["a linha passa a Ativo / Desativar<br/>(sem mensagem)"]
     ActivateSuccess --> List
 
     class List,InviteForm,EmailError,ReactivateSuccess,InviteSuccess,DeactivateConfirm,SelfError,LastManagerError,DeactivateSuccess,EditDetail,EditSuccess,ActivateSuccess existing
 ```
 
-**UC-028 A2, as built:** an invite for an email whose record has no linked Google account (a pending invitee) re-sends the invite (`Staff.reinvite`). An email whose record is already linked — including a deactivated member — returns `409 STAFF_ALREADY_EXISTS`; a deactivated member is brought back only through "Ativar" (UC-031). Success feedback is the inline `?invited=<email>` banner (invite), a plain redirect to the list (deactivate, edit) and the inline "Membro ativado!" text (activate) — there are no toasts.
+**UC-028 A2, as built:** an invite for an email whose record has no linked Google account (a pending invitee) re-sends the invite (`Staff.reinvite`). An email whose record is already linked — including a deactivated member — returns `409 STAFF_ALREADY_EXISTS`; a deactivated member is brought back only through "Ativar" (UC-031). Success feedback is the inline `?invited=<email>` banner (invite), a plain redirect to the list (deactivate, edit) and, on activate, the row itself flipping to Ativo / Desativar (no message) — there are no toasts.
 
 **Also shipped, not originally covered by this journey (2026-07-31 docs audit):** UC-030 (Admin Edits Staff Member Profile, `/dashboard/team/[id]`) and UC-031 (Admin Reactivates Staff Member, one-click "Ativar" on deactivated rows) — both `M13-S43`/`M13-S44`, ✅ Done. Prototype coverage: `04-staff-detail-edit.html` exists for UC-030 — see the Prototype table below; UC-031's one-click reactivate has no dedicated screen (it's a row action on `01-team-list.html`).
 

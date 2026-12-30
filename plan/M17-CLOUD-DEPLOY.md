@@ -84,7 +84,7 @@
 **Updated (`TD38`, staging):** BFF is no longer public in staging — `INGRESS_TRAFFIC_INTERNAL_ONLY`,
 `allUsers` public invoker grant removed. The only caller is `ikaro-web`'s IAM-authenticated
 server-side call (plus an app-layer shared-secret guard). See
-`plan/M17-CLOUD-DEPLOY.md`. Prod is unchanged (Story B,
+`archive/td/TD38-BFF-CLIENT-IP-RESOLUTION-BROKEN-BY-SAME-ORIGIN-GATEWAY.md`. Prod is unchanged (Story B,
 not yet done) — still `INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER` with BFF reachable via the ALB.
 
 ### Hostnames & URLs
@@ -1580,13 +1580,15 @@ Runbook story mirroring S27 for prod, plus DNS cutover and the first real tenant
 
 **Go-live checklist:**
 1. **OAuth consent verification:** submit the consent screen for Google verification (started back in Wave 5 per S10 — confirm status; production login for arbitrary users requires it).
-2. **Prod secrets:** populate all values — **freshly generated, never staging’s** (`jwt-secret`, `internal-api-key`, `platform-admin-key`, `hotsite-revalidate-secret` via `openssl rand -hex 64`; prod OAuth pair; prod Brevo SMTP key; DB user + `db-password` per the S13 out-of-band snippet). Record in `SECRETS.md`.
+2. **Prod secrets:** populate all values — **freshly generated, never staging’s** (`jwt-secret`, `internal-api-key`, `platform-admin-key`, `hotsite-revalidate-secret`, `web-internal-key` via `openssl rand -hex 64`; prod OAuth pair; prod Brevo SMTP key; DB user + `db-password` per the S13 out-of-band snippet). Record in `SECRETS.md`.
+   **Every secret `envs/prod/main.tf` mounts needs at least one enabled version before `bootstrap_mode` is turned off (step 3), or revision creation fails.** Besides the values above and the billing values below: `db-migrator-password` (with the `ikaro_migrator` database role, the DDL user of the migrate job, created as in M17-S27 step 1), `openrouter-api-key`, `anthropic-api-key`, `openai-api-key`, `openrouter-management-api-key`, `turnstile-secret-key`, `asaas-api-key` and `asaas-webhook-token` (placeholders until M26-S39 sets the real values; a placeholder `asaas-api-key` must still have the live shape, `$aact_prod_` followed by a non-empty body, or the backend refuses to boot). `infra/terraform/SECRETS.md` is the catalog to check against.
    **Billing provider values (M28-S03 and M26-S01; the containers and the Foundation accessor grants already exist in production and are empty, populate them here, never earlier):**
    - **Stripe live key:** create a live key (`sk_live_` or a restricted `rk_live_`, never a test key) and populate `stripe-secret-key` with `gcloud secrets versions add ... --data-file=-` from a hidden prompt. Never print or paste it; record its kind and permissions in `SECRETS.md`.
    - **Stripe live webhook endpoint:** register it through the API (the production web origin plus `/v1/public/billing/webhooks/stripe`, explicit `api_version` `2026-12-16.endive`, exactly the six `enabled_events` named in the M28-S03 block of `plan/M28-STRIPE-US.md`), read it back with `GET /v1/webhook_endpoints/{id}`, and store its signing secret in `stripe-webhook-secret` straight from the response (it is shown once and never printed). The recipe is added to `docs/RUNBOOKS.md` by M28-S03.
    - **Key-mode check before step 5:** from M28-S03 the backend refuses to boot when `APP_ENV=production` holds a key that is not a live key: the Asaas key must start with `$aact_prod_`, the Stripe key with `sk_live_` or `rk_live_` (an empty or absent key is allowed). Confirm both prefixes as pass or fail only (read the first characters, never print the value) before the first promote; the Asaas prefixes come from the provider's documentation and have not been checked against a real key.
    - **The US production gate stays separate:** US signup, the `USD_STRIPE_LIVE` smoke charge and G1 to G7 are the owner's checks in the M28 plan's Known open items (item 1).
 3. **Flip `enable_database=true` and `enable_edge=true` in `envs/prod/terraform.tfvars` (TD30 — Terraform rejects a plan where only one is flipped), then Prod Terraform apply** via the infra pipeline (`production-infrastructure` approval) — creates the real Cloud SQL instance and the edge module (S22): ALB, certs, Cloudflare records. Verify cert ACTIVE before cutover.
+   **Then set `bootstrap_mode = false` in `envs/prod/terraform.tfvars` and apply, before step 5.** While it is `true`, `cloudrun_backend`, `cloudrun_bff`, `cloudrun_web` and the migrate job mount no secrets and the services probe `/`. Do this only once every mounted secret has a version (step 2) and both database users exist.
 4. **Prod env vars:** `ENABLE_DEV_AUTH` **unset**, `LOG_LEVEL=INFO`, `OTEL_TRACES_SAMPLER_ARG=0.1`, `ALLOWED_ORIGINS=https://ikaro.online`.
 5. **First promote:** run `deploy-production.yml` with the current staging-validated SHA. Approve after reviewing the diff summary. **This is also where S26's own deferred live-verification ACs get closed out** (marked `✅ Done` 2026-07-23 with two `⚠️ Not verified` annotations, since prod's `cloudrun_web`/`edge` didn't exist yet to test against): confirm the digest-pinned deploy actually promotes byte-identical images, and run the runtime-env smoke's "prove once" check (deliberately wrong Cloud Run env var on a scratch deploy or dry run) before/around this first real promote.
 6. **Smoke through the edge:** `https://bff.ikaro.online/v1/health/ready` → 200 via Cloudflare (orange-cloud); login page loads on `https://ikaro.online`; browser login and authenticated calls use `https://ikaro.online/v1/*` with the host-only cookie (verify in Chrome and Safari). Verify origin lockdown active (S36): direct LB-IP access → 403.
@@ -1596,6 +1598,8 @@ Runbook story mirroring S27 for prod, plus DNS cutover and the first real tenant
    ```bash
    /usr/local/bin/provision-tenant.sh "<tenant-name>" "<slug>" "<admin-email>" "BR" "America/Sao_Paulo"
    ```
+   **Not working today:** the script sources `lib/relay-auth.sh`, and no Foundation root passes `additional_scripts` to `modules/relay-vm`, so only `provision-tenant.sh` is installed on the VM and it fails at that line. The Foundation change is part of M26-S43; until it is applied, copy the scripts with their folder layout as `infra/terraform/modules/relay-vm/README.md` describes and run the copy.
+
    The script obtains the metadata-server identity token and reads both `platform-admin-key` and `internal-api-key`; no secret is copied to the operator machine or sent through `Authorization`. Verify the `201` response, asynchronous manager/invitation processing, and the tenant hotsite.
    Verify: `TenantProvisioned` handled (staff row + default templates seeded — M04/M11 behavior), invite email delivered, hotsite renders at `https://ikaro.online/<slug>`.
 8. **E2E-lite against prod:** guest booking journey only (no dev-auth in prod by design) + manual staff approval pass.
@@ -1606,7 +1610,7 @@ Runbook story mirroring S27 for prod, plus DNS cutover and the first real tenant
     3. **Tests, in order:** `terraform fmt`/`validate` clean → `terraform test` still green for `modules/database`/`modules/edge` (unaffected — they test the modules in isolation, not this call-site change, but confirm rather than assume) → live `terraform plan` against real `ikaro-prod` **must show 0 to add, 0 to change, 0 to destroy**. If it shows anything else, stop and investigate before applying — that means the `count` hardcoding didn't preserve the resource address as expected.
     4. Only apply once the plan confirms zero changes.
     5. Optional cleanup: `outputs.tf`'s `try(module.edge[0].lb_ip_address, "")` no longer needs the `try()` fallback once `edge` can never be absent — safe to simplify to a direct reference, but harmless to leave as-is.
-11. Add the runbooks to `docs/RUNBOOKS.md`: relay access and tenant provisioning, rollback, secret rotation, and **DLQ inspection + replay** (per the S19 contract: pull from the `-inspect` subscription, fix root cause, re-publish envelope to the source topic — safe via `eventId` idempotency).
+11. Check the runbooks cover relay access and tenant provisioning, rollback, secret rotation, and **DLQ inspection + replay** (per the S19 contract: pull from the `-inspect` subscription, fix root cause, re-publish envelope to the source topic — safe via `eventId` idempotency). `docs/RUNBOOKS.md` already has provisioning, rollback and the dead-letter procedure; secret rotation is described in `infra/terraform/SECRETS.md`.
 
 **Acceptance criteria:** checklist fully executed and recorded (step 2's billing provider values and key-mode check included); prod serving on `ikaro.online` behind Cloudflare; first tenant live; zero critical alerts in the first 24h.
 
@@ -1616,7 +1620,7 @@ Runbook story mirroring S27 for prod, plus DNS cutover and the first real tenant
 
 ## Wave 7 — Post-launch product stories (do not block go-live)
 
-> S38–S40 implement **customer custom domains** (tenant buys `www.beloauto.com.br` → serves their hotsite). ⚠️ **Doc gate first:** this capability has no UC. S38 begins by adding **UC-032 — Admin configures a custom hotsite domain** to `docs/USE_CASES.md` (+ §6 index in `CLAUDE.md`) — per the repo rule “Missing UCs: do not implement until documented.”
+> S38–S40 implement **customer custom domains** (tenant buys `www.beloauto.com.br` → serves their hotsite). ⚠️ **Doc gate first:** this capability has no UC. S38 begins by adding **UC-032 — Admin configures a custom hotsite domain** to `docs/USE_CASES.md` (the index is in that file) — per the repo rule “Missing UCs: do not implement until documented.”
 
 ---
 
@@ -1631,6 +1635,8 @@ Runbook story mirroring S27 for prod, plus DNS cutover and the first real tenant
 2. **Backend (Platform context):** migration adding `custom_domain` (nullable, **globally unique**, lowercase-normalized) and `custom_domain_status` (`PENDING|VERIFIED|FAILED`) to `tenants` (expand/contract; register in `integration-global-setup.ts` same commit). Domain VO (`shared/value-objects/`): RFC hostname validation, no scheme/path, reject `ikaro.online` and subdomains (typed domain error + mapper branches per repo rule). Use cases: `SetTenantCustomDomainUseCase`, `RemoveTenantCustomDomainUseCase`, `GetTenantByCustomDomainUseCase` (the host-routing read — canonical single read, no bespoke query service). Public BFF endpoint `GET /v1/hotsite/domain-lookup?host=` → `{ slug } | 404` (rate-limited public tier; response cacheable 5 min).
 3. **Dashboard UI:** field in tenant settings (hotsite section) with status chip + CNAME instructions (`CNAME www.beloauto.com.br → hotsites.ikaro.online`). Localization-ready pt-BR + en (repo rule); co-located `.spec.tsx`.
 4. Verification worker: on save → `PENDING`; a check (triggered on save + retry via the existing cron path) resolves the domain’s CNAME/HTTP and flips status. Keep the check behind a port (`IDomainVerificationPort`) — infrastructure adapter does DNS-over-HTTPS lookup; unit-testable with an InMemory double.
+
+**Route annotations:** every new backend route also declares `@RequiresFeature` or `@NoFeatureGate`, and `@SuspensionAccess` (CI-enforced; `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement).
 
 **Tenant isolation:** global uniqueness on `custom_domain` is intentionally cross-tenant (a domain can belong to one tenant); conflict → typed error, never reveals the owning tenant.
 
@@ -1677,6 +1683,7 @@ SSL + edge routing for customer domains. Cloudflare for SaaS on the `ikaro.onlin
 **Acceptance criteria:**
 - [ ] A real test domain (any owned spare) CNAMEs to the fallback origin → HTTPS works with a Cloudflare-issued cert → hotsite renders via S39
 - [ ] Removing the domain in the dashboard deletes the custom hostname (no orphans; verify via API list)
+- [ ] Tenant purge also deletes the tenant's Cloudflare custom hostname (M17-S51 item 4 leaves this to the custom-domain stories)
 - [ ] Token scoped minimally; failure of the Cloudflare call surfaces as `FAILED` status, never a 500 to the admin UI
 - [ ] Cost note updated (§1 table) with the per-hostname line
 - [ ] Cloudflare for SaaS pricing re-verified against current Cloudflare docs before implementation (plan assumes 100 hostnames included + ~$0.10/additional/month, as of 2026-07-07)
@@ -1714,6 +1721,8 @@ Today Cloudflare caches only static assets (default). Turn on HTML edge caching 
 **Docs to load:** entire `docs/` folder via `/docs-audit` (widened from the original infra-only scope). The 6 already-flagged docs (`docs/DEPLOYMENT_STRATEGY.md`, `docs/INFRASTRUCTURE_SETUP.md`, `docs/CI_CD_PIPELINE.md`, `docs/INFRASTRUCTURE_TOOLING_MAP.md`, `docs/COST_OPTIMIZATION_STRATEGY.md`, `docs/OBSERVABILITY_STRATEGY.md`) carry known specific fixes below. Likely additional candidates worth close attention (not yet verified, let `/docs-audit` confirm): `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (CI/CD structure fully redone in Wave 3), `docs/TECH_STACK_DECISIONS.md`, `docs/BFF_ARCHITECTURE.md`. **`docs/RELEASE_LIFECYCLE_OPERATIONS.md` (flagged M17-S26, 2026-07-23):** unlike `docs/DEPLOYMENT_STRATEGY`, has no "superseded by M17" banner at all, and its § 4 Rollback Procedures / release flow describe an architecture that was never built here — Fargate (this repo is Cloud Run only, D1), Blue/Green deploys, Loki/Grafana (D9: OTel + Cloud Trace/Monitoring/Logging, no self-hosted stack at launch), AWS Secrets Manager (GCP Secret Manager only), a GitHub Action named "Release to Production"/"Rollback Production" (the real workflows are `deploy-production.yml` and `rollback-production.yml`, and the real rollback mechanism is a Cloud Run revision traffic-shift, not "reverts the container image to the previous tag").
 
 **Description:**
+**Already done:** `docs/RELEASE_LIFECYCLE_OPERATIONS.md` now describes the real stack, and no `docs/*.md` names SendGrid as the email provider or instructs a VPC connector. The full-sweep acceptance criteria below stay.
+
 Run `/docs-audit` across the **entire `docs/` folder** (widened from the original infra-only scope — the whole milestone's decisions across Waves 1-6 need reconciling against every doc they could have affected, not just the 4 pre-identified ones), then update every doc `/docs-audit` flags to describe what was actually built (docs describe reality, not aspiration). Known specific fixes to verify regardless of what the audit finds: VPC connector → direct egress; pull → push; SA keys → WIF; Cloud Armor/IAP § → removed with a pointer to D4; secret catalog → live list; CI/CD § → the three real workflows; observability § → OTel + sidecar + managed backends (keep the self-hosted Grafana design as an explicitly-labeled *future option*, referencing D9's config-swap path); cost doc → §1 model; email provider references → Brevo, not SendGrid (S10). Also: revisit deployer SA scope-tightening (S08 note) and file follow-ups for anything intentionally deferred (manual business spans, Memorystore throttling, Authenticated Origin Pulls, staging edge). Each `.md` edit goes through the doc gate.
 
 **Acceptance criteria:**

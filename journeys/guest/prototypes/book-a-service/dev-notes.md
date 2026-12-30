@@ -107,7 +107,7 @@ Slot button label = `startsAt–appointmentEndsAt` (start + the service duration
 - `selectedSlot: AvailableSlot | null`
 - `step2Error: string | null`
 
-**Error handling:** a failed `POST /bookings` is routed by its error code through `resolveErrorStep()` (`apps/web/features/booking/model/booking-steps.ts`), which returns the step to go back to and the catalogue message from `packages/i18n/locales/{pt-BR,en}/errors.json` (for example `BOOKING_SLOT_UNAVAILABLE` returns to the availability step with "O horário solicitado não está mais disponível."; data-testid: `step2-error`; `BOOKING_SLOT_CLOSED` and `BOOKING_OUTSIDE_BUSINESS_HOURS` take the same route with their catalogue messages, TD50 Story 2). A code with no mapped step falls back to Confirmation with the generic message.
+**Error handling:** a failed `POST /bookings` is routed by its error code through `resolveErrorStep()` (`apps/web/features/booking/model/booking-steps.ts`), which returns the step to go back to and the catalogue message from `packages/i18n/locales/{pt-BR,en}/errors.json` (for example `BOOKING_SLOT_UNAVAILABLE` returns to the availability step with "O horário solicitado não está mais disponível."; data-testid: `step2-error`; `BOOKING_SLOT_CLOSED` and `BOOKING_OUTSIDE_BUSINESS_HOURS` take the same route with their catalogue messages, TD50 Story 2). A code with no mapped step lands on Confirmation with its catalogue message; the generic message is used only when the mapped step is not in the current step list.
 
 **Loading states:** `AvailabilityCarousel` renders skeleton placeholders while fetching (already implemented).
 
@@ -182,7 +182,7 @@ Body (CreateBookingRequest from @ikaro/types):
 | `'error'` | "Confirmar agendamento" | enabled | Error message shown (data-testid: `confirmation-error`) |
 
 **Error messages:**
-- `errorMessage` is the catalogue message for the response's error code (see Error handling above); the generic message (`resolveErrorMessage(undefined, locale)`) is the fallback when the code has no mapped step
+- `errorMessage` is the catalogue message for the response's error code (see Error handling above); the generic message (`resolveErrorMessage(undefined, locale)`) is the fallback when the mapped step is not in the current step list (or the error carries no code)
 - 409 → navigate back to step 2, not shown in step 4
 - 401 on submit (an authenticated customer whose session lapsed) → redirect to `/{slug}/login?returnTo=…` (`useBookingFormCore.ts`, `useBookingFormController.ts`). **Not drawn** — no prototype screen shows this redirect.
 
@@ -203,8 +203,7 @@ All steps use `max-w-2xl mx-auto px-6` (from `BookingForm` wrapper).
 
 ## Accessibility notes
 
-- **Inline validation errors** (`step1-error`, `step2-error`, `personal-info-error`, `confirmation-error`) are plain `<p>` elements with no `role="alert"` / `aria-live`. Screen reader users get no announcement when these appear after clicking "Próximo" / "Confirmar agendamento". Add `role="alert"` (or `aria-live="assertive"`) to each.
-- **Focus management on validation failure** is unspecified — clicking "Próximo" with invalid input doesn't currently move focus to the error message or the first invalid field, leaving keyboard/screen-reader users on the button with no indication anything happened. Recommend moving focus to the error `<p>` (`tabindex="-1"` + `.focus()`) or the first invalid input.
+- **Inline errors** render through `BrandedFeedbackMessage` (`role="alert"`); an error return to a step moves focus to the alert (`focusOnMount`).
 - **Color contrast — error red `#dc2626`:**
   - On `--ba-background` (`#ffffff`): 4.83:1 — passes WCAG AA (4.5:1) for normal text, fails AAA (7:1).
   - On `--ba-secondary` (`#eff6ff`) — e.g. if an error appears inside a card/section using the secondary background: ~4.44:1 — **fails WCAG AA** for normal-size text by a small margin. Avoid placing `#dc2626` error text directly on `--ba-secondary`; use `--ba-background`, or a darker red such as `#b91c1c` (~5.9:1 on `#eff6ff`).
@@ -312,13 +311,13 @@ Per-leg picks go in `resourceSelections[].legIndex` (there is no `legSelections`
 | `BOOKING_BUNDLE_PARTIALLY_UNAVAILABLE` | availability | `09b` | services, picks, duration | slot |
 | `BOOKING_LEG_UNAVAILABLE` | availability | `10b` | services, picks, duration | slot |
 | `BOOKING_DURATION_OUT_OF_RANGE` (`field = durationMinutes`) | duration step | `12b` | services, picks | duration |
-| `BOOKING_RESOURCE_SELECTION_REQUIRED`, `BOOKING_SERVICE_RESOURCE_TYPE_UNAVAILABLE` | resource picker — the first picker step whose pick is missing/invalid after the options are re-fetched (the error names no leg) | `05e` | services, other picks | invalid pick |
+| `BOOKING_RESOURCE_SELECTION_REQUIRED`, `BOOKING_SERVICE_RESOURCE_TYPE_UNAVAILABLE`, `BOOKING_RESOURCE_REQUIREMENT_UNKNOWN` | resource picker — the first picker step whose pick is missing/invalid after the options are re-fetched (the error names no leg) | `05e` | services, other picks | invalid pick |
 | `BOOKING_INTAKE_ANSWER_MISSING` | intake step | `13c` (summary only — no field names) | all answers | — |
 | `BOOKING_INVALID_MULTIPLE_VARIABLE_SERVICES` | Step 1 | `01d` | selection | — |
 | `BOOKING_SERVICE_NOT_ACTIVE` | Step 1 | `01d`-style inline error | rest of selection | — |
 | `field = pickupAddress` / `contactAddress` | their steps | existing `01b` / `03b` | — | — |
 | `401` (authenticated path) | hotsite login | existing handling | — | — |
-| anything else | Confirmation, generic message | `04c` | — | — |
+| anything else | Confirmation, the code's catalogue message (generic when there is no code) | `04c` | — | — |
 
 ### UX rules (docs audit, 2026-10-03) — apply to every new screen in this set
 
@@ -412,7 +411,7 @@ The public hotsite uses the branded feedback pattern (`manager/prototypes/feedba
 | Screen | State | Rule |
 |---|---|---|
 | `01b` | Pickup address missing | Form-level `BrandedFeedbackMessage` (`step1-error`) under the buttons; each empty address field `.fb-field-invalid`. |
-| `01d`, `01f` | Variable-duration conflict; form load failure | Title + body in one branded box (`step1-error`). |
+| `01d`, `01f` | Variable-duration conflict; form load failure | Title + body in one branded box (`01d`: `step1-submit-error`; `01f`: `step1-form-error`). |
 | `01g` | Service unavailable | Branded error (`service-unavailable`), not a state card: the service cannot be booked, so it is a failure the visitor must act on. |
 | `02c`, `02f` | Availability / slot fetch fails | Load failure: the branded error **replaces the content that failed to load**, with a "Tentar novamente" retry (`onRetry`). Not under the buttons. |
 | `02d` | Fully booked | Branded error (`fully-booked-message`): no new variant; same id and `role`. |

@@ -77,8 +77,9 @@
     AUTH BAR — unauthenticated state
     LEFT  → "Área da Equipe" — rendered in production (HotsiteAuthBar), linking to
             /dashboard/login?tenantSlug={slug}.
-    RIGHT → "Entrar" (customer login) — /auth/login?redirect=/{slug}/booking  (UC-021)
-    In the real app: /{slug}/layout.tsx reads JWT cookie;
+    RIGHT → "Entrar" (customer login) — /{slug}/login  (UC-021)
+    In the real app: HotsiteAuthBar resolves the session client-side (fetch /api/session;
+    no server cookie read, which would disable the hotsite cache);
     unauthenticated → "Entrar"; authenticated → customer name + avatar.
   -->
   <div class="auth-bar" style="justify-content: space-between;">
@@ -178,7 +179,7 @@
   </section>
 
   <!--
-    LEAD_FORM MODULE — teaser section (LeadFormModule.tsx, GAP — see M20-S07, mirrors
+    LEAD_FORM MODULE — teaser section (LeadFormModule.tsx, built — see M20-S07, mirrors
     BookingCtaModule.tsx exactly, same as the cta-banner section above). Renders only when
     GET /public/platform/manifest/:slug includes a LEAD_FORM entry with enabled: true (UC-038).
     Title/subtitle/CTA label below are tenant-authored teaser content, configured via UC-037's
@@ -206,7 +207,7 @@
   </footer>
 
   <!--
-    CHATBOT MODULE — collapsed/idle bubble (ChatbotWidget.tsx, GAP — see
+    CHATBOT MODULE — collapsed/idle bubble (ChatbotWidget.tsx, built — see
     guest/prototypes/ask-chatbot/dev-notes.md). Additive only — matches
     01-bubble-collapsed.html's visual treatment from the original discovery prototype.
     Renders only when GET /public/platform/chatbot/status returns { available: true } (UC-034);

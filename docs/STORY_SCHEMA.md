@@ -82,7 +82,7 @@ Besides `✅ Done` and `❌ Cut`, real story headings carry these markers, and e
 | `➡️ Moved to <ID>` | Re-homed in another milestone, where the full spec now lives | `M23-S10`, `M23-S15` → `M24-S21`, `M24-S22` |
 | `⏸ Deferred (<date>)` | Deferred, not cancelled; the story body states when to reopen it | TD62 Story 2 |
 
-`/story-discovery` and `/run-batch` only test for `✅ Done` (they do not parse these markers), so a story carrying one still reads as "not done" to them: never select one for discovery or a batch, and do not treat a dependency carrying one as satisfied without reading its body. A `⏸ Deferred` story is reopened only when the condition its body states is met, with the corrections its body lists applied. Like `❌ Cut`, these stories are exempt from the core fields below.
+`/story-discovery` raises a BLOCKER on each of these markers, but `/run-batch` only tests for `✅ Done`, so a story carrying one still reads as "not done" to it: never select one for discovery or a batch, and do not treat a dependency carrying one as satisfied without reading its body. A `⏸ Deferred` story is reopened only when the condition its body states is met, with the corrections its body lists applied. Like `❌ Cut`, these stories are exempt from the core fields below.
 
 ### Core fields (every story, no exceptions)
 

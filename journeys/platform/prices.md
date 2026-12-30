@@ -64,7 +64,7 @@ flowchart TD
 
 ## Open questions / gaps
 
-- [ ] **UC text.** UC-112 names only "Operator"; M26-S42 adds the dashboard alternative to `docs/USE_CASES.md`.
+- [x] **UC text.** `docs/USE_CASES.md` UC-112 has the dashboard alternative (M26-S42).
 - [ ] **Which tenants are affected.** The preview returns a count and sample totals; the list of affected tenants is not in the contract and is not drawn.
 - [ ] **No edit or delete of a pending version.** A pending version is replaced by scheduling another for the same date (supersession, UC-112 A5); the screen draws no "cancelar agendamento" because the contract has none. Raise it if the product wants one.
 - [ ] **"Oferecer de novo".** Turning an offered flag back on is not drawn and not built in M26-S42.

@@ -57,9 +57,9 @@ p.sub{font-size:.9375rem;opacity:.7;color:var(--ba-text);margin-bottom:1.5rem;li
 </head>
 <body>
 <!--
-DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only, not built.
+PROTOTYPE -- illustrative only; the page is built (M26).
 Grounds UC-127 (account-created page after signup). Inline success banner, no toast.
-COMPONENT (GAP): SignupAccountCreatedPage. Signup does not issue a tenant JWT or redirect to the dashboard: TenantProvisioned asynchronously creates the first manager and Billing trial, and the existing invitation/login email is the access handoff.
+COMPONENT: AccountCreatedPage. Signup does not issue a tenant JWT or redirect to the dashboard: TenantProvisioned asynchronously creates the first manager and Billing trial, and the existing invitation/login email is the access handoff.
 BFF CALL: none after successful signup. This page must not poll provisioning or call an authenticated billing endpoint.
 -->
 <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:.375rem 1rem;font-size:.8125rem;text-align:center;color:#92400e;">Protótipo — UC-127 — conta criada (sucesso)</div>

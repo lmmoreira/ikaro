@@ -43,7 +43,7 @@ flowchart TD
     Plan -->|"trial: Confirmar plano"| Billing
     Plan -->|"save"| Billing
 
-    Billing -->|"Cancelar assinatura (UC-133)"| CancelConfirm["❓ GAP: separate confirmation page (06)"]:::gap
+    Billing -->|"Cancelar assinatura (UC-133)"| CancelConfirm["Separate confirmation page (06), built M26-S31"]
     CancelConfirm -->|"ACTIVE or paid trial"| Scheduled["Cancelada — acesso até dd/mm (06b)"]
     CancelConfirm -->|"unpaid trial: immediate (06d) · PAST_DUE: immediate (06f)"| Suspended["Conta suspensa por cancelamento — única página acessível (01e)"]
     CancelConfirm -->|"paid trial: effective at the end of the first paid period (06e)"| Scheduled
@@ -67,6 +67,7 @@ flowchart TD
 | `/dashboard/billing` (tabs, `?tab=`) | `BillingPage`, `BillingTabs`, `BillingSummaryTab` (Resumo), `BillingPlanTab` (Plano; `PlanFeatureRow`, `PlanTierSelect`), `BillingChargesTab` (Cobranças), `BillingIdentityTab` (Dados de cobrança; `BillingIdentityForm`), `BillingActionPane`; `AutoBillingComingSoon` (the deferred "Em breve" preview of Cobrança automática). Names follow the `dev-notes.md` File map and `plan/M26` § M26-S27, which win over the prototype-era `ResumoTab`/`PlanoTab`/`CobrancasTab`/`DadosCobrancaTab` | M26-S27 (shell, Resumo, Cobranças), S28 (Pagar agora), S29 (Dados), S30 (Plano); Cobrança automática is a deferred preview | ✅ Built in M26-S27: shell, Resumo, Cobranças; in M26-S28: Pagar agora, the return and the wait; in M26-S29: Dados (`BillingIdentityTab`, `BillingIdentityForm`, `BillingAddressFields`, `AddressRequiredNotice`). Plano (S30): `BillingPlanTab` with its rows, the changes card, the trial prompt and the removal notice. |
 | `/dashboard/billing/cancel` — cancel confirmation (a separate page: `app/dashboard/billing/cancel/page.tsx`; S27 hides `BottomNav` there and the suspended-redirect helper skips it) | `CancelSubscriptionPage` (prototype name `CancelSubscriptionConfirm`; the outcomes are the Resumo's own states and "Reativar assinatura" is a Resumo pane button, so there is no `CancelOutcome` or `ReactivateAction` component) | M26-S31 | ✅ Built (M26-S31) |
 | A feature the tenant has not bought (its settings section, or its route opened by URL) | `FeatureGate` locked state (settings section) and `LockedFeaturePage` (route opened by URL) (HTTP 200 with the explanation; the API answers `BILLING_FEATURE_NOT_ENTITLED`, 403, M25-S16; the "Contratar este recurso" action is added by M26) | M25-S29 | ✅ Done |
+| `/dashboard/billing/discard` — Descartar este teste (a separate page: `app/dashboard/billing/discard/page.tsx`) | `DiscardTrialPage` | M27-S20 | ✅ Built (M27-S20) |
 | Every `/dashboard/**` section but billing | `SubscriptionBanner` (manager-only; trial, past due, address missing; dismissible until reload) mounted once in `DashboardShell`, `DismissedBannersProvider` in `app/dashboard/layout.tsx` | M26-S32 | ✅ Done (M26-S32) |
 | A suspended manager's navigation | The redirect to `/dashboard/billing` (`suspended-redirect.ts`) and every nav entry but "Assinatura" disabled (`ShellNavLink` `disabled`, no `href`); `ManagerSuspendedNotice` links here | M26-S32 | ✅ Done (M26-S32) |
 | `dashboard-nav.ts` (`DASHBOARD_NAV`) | One manager-only "Assinatura" entry; `Sidebar`/`MoreSheet` render it with no edit, no bottom tab | M26-S27 ✅ Done (M26-S27) |
@@ -80,7 +81,7 @@ flowchart TD
 | `POST /v1/billing/charges/{chargeId}/payment-link`, `…/payment-return` | Pagar agora / return from the hosted page (BFF shipped, M26-S15) | MANAGER |
 | `GET /v1/billing/plan`, `POST /plan/preview`, `PUT /plan`, `POST /plan/confirm` | Plano tab (BFF shipped, M26-S17, S19b) | MANAGER |
 | `POST /v1/billing/cancel`, `POST /v1/billing/reactivate` | Cancel page / Reativar assinatura (BFF shipped, M26-S20) | MANAGER |
-| `GET /v1/billing/access` | Every `/dashboard/**` request (feature entitlement and suspension routing, fetched first in `loadDashboardShellContext`, not `app/dashboard/layout.tsx`; UC-125, UC-121). M25 interim: a suspended manager lands on `/dashboard/suspended` (M25-S29); M26 repoints it to the billing page | any authenticated role |
+| `GET /v1/billing/access` | Every `/dashboard/**` request (feature entitlement and suspension routing, fetched first in `loadDashboardShellContext`, not `app/dashboard/layout.tsx`; UC-125, UC-121). A suspended manager is redirected to `/dashboard/billing` (M26-S32); suspended staff to `/dashboard/suspended` | any authenticated role |
 | `POST /v1/billing/discard` *(built, M27-S16b; the page, M27-S20)* | Descartar este teste (`10`); the pane button renders only while `canDiscard` is true | MANAGER |
 | `POST` / `DELETE /v1/billing/auto-billing` *(deferred, not yet built)* | Cobrança automática tab | MANAGER |
 

@@ -586,9 +586,9 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 
 ### AUD-032 — Distributed rate limiting + trust proxy + per-tenant
 **Risk:** 🟠 High · **Effort:** S · **Phase:** Infra/Deploy · **Depends on:** AUD-031 · **Audit ref:** §13.2
-**What's wrong:** `ThrottlerModule.forRoot` (BFF `app.module.ts`) uses the in-memory store (per-instance counters → ineffective across instances); BFF `main.ts` doesn't set `trust proxy` (IP keying is wrong behind the LB); no per-tenant limit.
-**Fix:** `@nest-lab/throttler-storage-redis`, `app.set('trust proxy', …)` keying on real client IP, add a per-tenant tier.
-**Acceptance:** ☐ Rate limits hold across instances; per-tenant throttling works; correct client IP is used.
+**What's wrong:** `ThrottlerModule.forRoot` (BFF `app.module.ts`) uses the in-memory store (per-instance counters → ineffective across instances); no per-tenant limit. (Client-IP keying is already correct: `AppThrottlerGuard.getTracker` uses `getClientIp`, so do not add `trust proxy`.)
+**Fix:** `@nest-lab/throttler-storage-redis`, add a per-tenant tier.
+**Acceptance:** ☐ Rate limits hold across instances; per-tenant throttling works. ☑ Correct client IP is used.
 
 ### AUD-033 — Readiness probe checks dependencies ✅ Done
 **Status:** ✅ Resolved by **M17-S04 — Real readiness checks (`/health/ready`) on all 3 services**
@@ -615,8 +615,8 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 
 **Implemented notes (2026-08-19 re-verify):** `docs/DATA_RETENTION_AND_PRIVACY.md` exists (shipped by M17-S45, ✅ Done) — documents a concrete, Terraform-enforced photo retention/deletion lifecycle (`booking_photo_retention_days` = 365 days, GCS lifecycle rule, 7-day soft-delete safety net). That doc's own "What this stub does not yet cover" section names exactly the remaining AUD-035 gaps — export/deletion/erasure workflow, tenant-offboarding, backup interplay — and assigns them to **M17-S51**, which is scoped in detail (`plan/M17-CLOUD-DEPLOY.md`) but not yet marked done. No field-level encryption of sensitive columns exists in any entity or migration.
 **What's wrong (historical):** Raw PII (`contactEmail`/`contactName`/`contactPhone`/addresses) flows through events → the enriched `dead-letter` topic → logs; photos in GCS; loyalty entries append-only. No scrubbing, retention, encryption, or erasure workflow — a Brazil/LGPD liability.
-**Fix:** Subject-rights/erasure/tenant-offboarding workflow (M17-S51); field-level encryption for sensitive columns at rest; scrub PII from logs; list sub-processors.
-**Acceptance:** ☑ Photo retention/deletion designed and shipped (M17-S45). ☐ Subject-rights/erasure/offboarding design → implementation (M17-S51). ☐ Field-level encryption still open.
+**Fix:** Subject-rights/erasure workflow (M17-S51; tenant offboarding is shipped by M27); field-level encryption for sensitive columns at rest; scrub PII from logs; list sub-processors.
+**Acceptance:** ☑ Photo retention/deletion designed and shipped (M17-S45). ☑ Tenant offboarding (M27). ☐ Subject-rights/erasure design → implementation (M17-S51). ☐ Field-level encryption still open.
 
 ### AUD-036 — Resilience: retry/backoff + circuit breaker (BFF→backend)
 **Risk:** 🟡 Medium · **Effort:** M · **Phase:** Infra/Deploy · **Audit ref:** §13.6
@@ -626,9 +626,9 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 
 ### AUD-037 — Auth lifecycle: JWT revocation/refresh/rotation
 **Risk:** 🟡 Medium · **Effort:** M · **Phase:** Infra/Deploy · **Depends on:** AUD-031 · **Audit ref:** §13.7
-**What's wrong:** Stateless HS256 JWTs with no revocation/denylist or refresh-token rotation; rotating `JWT_SECRET` kills all sessions; `ENABLE_DEV_AUTH` bypass needs a prod guard.
-**Fix:** Short-lived access token + refresh token with a revocation list (Redis), `kid`-based key rotation, and env validation that hard-fails if `ENABLE_DEV_AUTH` is set under `NODE_ENV=production`.
-**Acceptance:** ☐ Tokens can be revoked server-side; key rotation doesn't drop all sessions; dev-auth is impossible in prod.
+**What's wrong:** Stateless HS256 JWTs with no revocation/denylist or refresh-token rotation; rotating `JWT_SECRET` kills all sessions; the `ENABLE_DEV_AUTH` bypass is guarded: env validation rejects it under `APP_ENV=production` (`apps/bff/src/config/env.validation.ts`).
+**Fix:** Short-lived access token + refresh token with a revocation list (Redis), `kid`-based key rotation. (Staging also builds with `NODE_ENV=production`, so the dev-auth guard stays on `APP_ENV`.)
+**Acceptance:** ☐ Tokens can be revoked server-side; key rotation doesn't drop all sessions. ☑ Dev-auth is impossible in prod.
 
 ### AUD-038 — CD pipeline + migration job + IaC + DR
 **Risk:** 🟡 Medium · **Effort:** L · **Phase:** Infra/Deploy · **Audit ref:** §13.8, §9.6

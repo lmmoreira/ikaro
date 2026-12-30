@@ -36,7 +36,7 @@ How a staff session is created, kept tenant-bound and revoked (BFF: `apps/bff/sr
 5. **Edge gate (`apps/web/proxy.ts`).** For `/dashboard/**` (except `/dashboard/login`) it verifies the cookie's HS256 signature and `exp` (`verifyStaffToken`, `jose`) and requires `role` `STAFF` or `MANAGER`, else redirects to `/dashboard/login`; the manager-only routes (`settings`, `team`, `hotsite`, `resources`, `scheduling-exceptions`, `billing`, `platform`; `MANAGER_ONLY_ROUTES` is the list) send a `STAFF` back to `/dashboard`. For `/<slug>/my-account/**` it requires a `CUSTOMER` token whose `tenantSlug` equals the slug in the path. This is a routing gate for the web shell; the BFF and backend checks below are the authorization boundary.
 6. **Actor forwarding (BFF → backend).** `buildBackendHeaders` sends `X-Tenant-ID` from the JWT (never from the browser) and, when the JWT has a `sub`, `X-Actor-ID` (= `sub`), `X-Actor-Type` (`CUSTOMER` for role `CUSTOMER`, otherwise `STAFF`) and `X-Actor-Role`, plus `X-Correlation-ID`. A guest request has no `sub`, so no actor headers. The BFF `TenantGuard` rejects an `X-Tenant-Slug` header that differs from the JWT's `tenantSlug` (`403 AUTH_TENANT_MISMATCH`) and lets a request without that header through. The backend trusts `X-Actor-Role` because it is reachable only from the BFF (`ManagerRoleGuard`); `RequestInterceptor` copies the three actor headers into `RequestContext` (only when all three are present and valid).
 7. **Backend suspension/entitlement gate.** `TenantAccessGuard` reads `x-tenant-id` and `x-actor-role` straight from the headers (Guards run before `RequestContext` exists). A request with **no** `x-tenant-id` (scheduler, Pub/Sub, outbox relay, health) is let through, and so is a request whose tenant-access lookup throws (logged as a warning) — it **fails open**; only a definite verdict yields `403 BILLING_FEATURE_NOT_ENTITLED` or `403 BILLING_TENANT_SUSPENDED`. Anything that must be enforced for a request with no tenant header needs its own check.
-9. **Purged tenant (M27).** From the moment a purge is requested (`subscriptions.purge_requested_at`, never cleared) the tenant is denied under every policy, including to its staff and customers, with `403 BILLING_TENANT_SUSPENDED`, also after the tenant root is gone. The one BFF route that still answers for it is `GET /v1/billing/access` (`@AdmitTenantDenial()`, tenant-less backend read). Event consumers that write tenant data declare `skipWhenPurging`, which fails **closed** (nack) when the access state cannot be read; see `docs/BOUNDED_CONTEXTS.md` § Communication Patterns.
+8. **Purged tenant (M27).** From the moment a purge is requested (`subscriptions.purge_requested_at`, never cleared) the tenant is denied under every policy, including to its staff and customers, with `403 BILLING_TENANT_SUSPENDED`, also after the tenant root is gone. The one BFF route that still answers for it is `GET /v1/billing/access` (`@AdmitTenantDenial()`, tenant-less backend read). Event consumers that write tenant data declare `skipWhenPurging`, which fails **closed** (nack) when the access state cannot be read; see `docs/BOUNDED_CONTEXTS.md` § Communication Patterns.
 
 ---
 
@@ -56,7 +56,7 @@ Ikaro uses the **"Shared Database, Shared Schema"** pattern for simplicity and c
   ```
 
 ### **The "Tenant Context" Flow**
-1. **Detection:** Tenant identity comes exclusively from the JWT/session cookie (post-TD35 — see `docs/BFF_ARCHITECTURE.md` § Request Lifecycle). The BFF reads `tenantId` from `req.user` and forwards it to the backend as the `X-Tenant-ID` header — the browser never sends a tenant header itself.
+1. **Detection:** For an authenticated request, tenant identity comes exclusively from the JWT/session cookie (post-TD35 — see `docs/BFF_ARCHITECTURE.md` § Request Lifecycle). The BFF reads `tenantId` from `req.user` and forwards it to the backend as the `X-Tenant-ID` header — the browser never sends a tenant ID. A public (guest) request has no JWT: the BFF resolves the tenant from the slug in the path or in the `X-Tenant-Slug` header (`withPublicTenant`).
 2. **Injection:** The `RequestInterceptor` injects this ID into the Request Context.
 3. **Enforcement:** By convention, not automatically: every repository method takes `tenantId` and filters on it explicitly, and use cases always receive it from the request context. There is no shared base class, subscriber or row-level security that adds it for you, so a missing `WHERE tenant_id` is a defect that only review, the composite `(tenant_id, id)` FKs and the tenant-isolation tests catch.
 
@@ -134,7 +134,7 @@ All events emitted by the system include the `tenant_id`.
 ## Security Guarantees
 
 1. **No Cross-Tenant Leaks:** Even if a user knows a `booking_id` from another tenant, the mandatory `WHERE tenant_id = ?` clause ensures the query returns 404/Empty.
-2. **Authorized Access:** Every API request is validated: `user.tenant_id === requested.tenant_id`.
+2. **Authorized Access:** Every authenticated API request is validated: `user.tenant_id === requested.tenant_id`.
 3. **Database Constraints:** Composite foreign keys `(tenant_id, id)` prevent referencing entities across boundaries.
 
 ---
@@ -213,7 +213,7 @@ booking.createdAt = nowUTC; // Database row
 ### **Tenant Admin Control:**
 - Timezone is set at provisioning (UC-024) and a manager cannot change it: `PATCH /tenants/settings` refuses a different value (`422 PLATFORM_TENANT_TIMEZONE_IMMUTABLE`, UC-026 A4). Only an operator corrects it, by runbook (`docs/RUNBOOKS.md` § Correct a tenant's timezone (operator)), updating the tenant's zone, the billing subscription's zone, `trial_ends_at` and the trial's item rows together
 - Impacts: business hours interpretation, availability calculations, email timestamps
-- An operator correction applies to **future bookings only** (past bookings, stored in UTC, are unaffected)
+- The runbook supports a correction only for a tenant still in its trial with no charge and no bookings, recurring schedules, availability alerts, schedule closures or openings; any other case stops for an owner decision
 
 ### **Multi-Location Future (Post-MVP):**
 - If a tenant needs multiple locations with different timezones, model as separate tenants or Phase 2 enhancement

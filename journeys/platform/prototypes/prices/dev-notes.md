@@ -10,23 +10,24 @@ Everything in code is English; Portuguese is only the visible copy.
 | File | Status | Action |
 |---|---|---|
 | `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | Same entry as `accounts/dev-notes.md` (the "Preços" item of the `platform` group) |
-| `apps/web/app/dashboard/platform/prices/page.tsx` | ✅ EXISTS | Create: thin, renders `PlatformPricesPage` |
-| `apps/web/app/dashboard/platform/prices/{adjust,new}/page.tsx` | ✅ EXISTS | Create: thin; `adjust` renders the form and, after "Ver prévia", the preview in the same route |
-| `apps/web/app/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/{schedule,unselect}/page.tsx` | ✅ EXISTS | Create: thin |
-| `apps/web/features/billing/components/operator/prices/PlatformPricesPage.tsx`, `PriceRow.tsx` (+ `.spec.tsx`; the country tabs are `FilterChip`s in the page, no `PriceCountryTabs`) | ✅ EXISTS | Create |
-| `…/prices/PriceAdjustForm.tsx`, `PriceAdjustPreview.tsx`, `PriceScheduleForm.tsx`, `PriceCreateForm.tsx`, `PriceUnselectConfirm.tsx` (+ `.spec.tsx`) | ✅ EXISTS | Create |
-| `apps/web/features/billing/api/operator.ts`, `hooks/useOperatorPrices.ts`, `model/price-change.ts` | ✅ EXISTS | Create: fetchers, the rounding display helper, the 40-day minimum date |
+| `apps/web/app/dashboard/platform/prices/page.tsx` | ✅ EXISTS | Created: thin, renders `PlatformPricesPage` |
+| `apps/web/app/dashboard/platform/prices/{adjust,new}/page.tsx` | ✅ EXISTS | Created: thin; `adjust` renders the form and, after "Ver prévia", the preview in the same route |
+| `apps/web/app/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/{schedule,unselect}/page.tsx` | ✅ EXISTS | Created: thin |
+| `apps/web/features/billing/components/operator/prices/PlatformPricesPage.tsx`, `PriceRow.tsx` (+ `.spec.tsx`; the country tabs are `FilterChip`s in the page, no `PriceCountryTabs`) | ✅ EXISTS | Created |
+| `…/prices/PriceAdjustForm.tsx`, `PriceAdjustPreview.tsx`, `PriceScheduleForm.tsx`, `PriceCreateForm.tsx`, `PriceUnselectConfirm.tsx` (+ `.spec.tsx`) | ✅ EXISTS | Created |
+| `apps/web/features/billing/api/operator.ts`, `hooks/useOperatorPrices.ts`, `model/price-change.ts` | ✅ EXISTS | Created: fetchers, the rounding display helper, the 40-day minimum date |
 | `apps/bff/src/features/billing/billing-operator.controller.ts` (+ schemas; no mapper file) | ✅ EXISTS | Same controller as `accounts` (one operator controller for both pages) |
 | `apps/backend/src/contexts/billing/infrastructure/controllers/internal-billing-prices-admin.controller.ts` | ✅ Built (M26-S38) | Key-guarded only (`InternalApiGuard` + `PlatformAdminGuard`) and unchanged; S42 adds `billing-owner-operator.controller.ts` (`ManagerRoleGuard` + `PlatformOwnerGuard`) calling the same use cases |
-| `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Add the keys, both locales |
+| `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Keys added, both locales |
 
 ## Screen 1 — Preços list (`PlatformPricesPage`) — `01-prices-list.html`
 
 **BFF call (read: new `ListOperatorPricesUseCase`, backend `GET /billing/operator/prices?countryCode=`):**
 ```
 GET /v1/billing/operator/prices?countryCode=BR
-  Response: [{ featureKey, tier, cycle, currency, amountMinor, selectable,
-               upcoming: { amountMinor, effectiveFrom, announcedAt } | null }]
+  Response: { countryCode, currency,
+              items: [{ featureKey, tier, cycle, currency, amountMinor, selectable,
+                        upcoming: { amountMinor, effectiveFrom, announcedAt } | null }] }
 ```
 **Topbar badge:** the screens that act on one price (schedule, schedule preview, stop offering) show its situation in the topbar (`Oferecido`). The list, the bulk adjust and its preview, and create have none.
 
@@ -41,6 +42,7 @@ POST /v1/billing/operator/prices/adjust?dryRun=true
   Body: { countryCode, percent, roundToMinor, effectiveFrom, reason,
           cycles?: ['MONTHLY'], exclude?: [{ featureKey, tier }] }
   200: { batchPreview: [{ featureKey, tier, cycle, oldAmountMinor, newAmountMinor }],
+         unchanged: [{ featureKey, tier, cycle, amountMinor }],
          affectedTenants, sampleTenantTotals: [{ tenantId, oldTotalMinor, newTotalMinor }],
          minNoticeDays, effectiveFrom, previewHash }
   422 BILLING_PRICE_NOTICE_TOO_SHORT | 422 BILLING_PRICE_UNCHANGED

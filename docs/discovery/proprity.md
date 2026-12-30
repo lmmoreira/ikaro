@@ -20,7 +20,6 @@ Track these in parallel using the reserved sequence and prerequisites in [M26](.
 
 | Target | Discovery | Revisit when |
 |---|---|---|
-| M28 | [Stripe / US](stripe-us/stripe-us.md) | A Stripe account is available and US tax handling is decided. Verify fees and provider behavior. |
 | M29 | [Automatic collection](automatic-collection/automatic-collection.md) | Production Asaas PJ is live and M26-S39 evidence is available. Verify Pix Automático and the hosted card flow against the provider. |
 | M30 | [Annual billing](annual-billing/annual-billing.md) | Annual prices are decided. Check cycle changes and mid-year additions against the preceding collection work. |
 
@@ -31,6 +30,7 @@ Keep these as decision history. Follow their plans for delivery status and launc
 - [Multivertical booking](multivertical-booking/multivertical-booking.md) — M21–M24. Reuse the [onboarding presets](multivertical-booking/multivertical-booking_ONBOARDING_PRESETS.md).
 - [Tenant billing](tenant-billing/tenant-billing.md) — M25–M26. Continue existing launch verification separately.
 - [Tenant purge](tenant-purge/tenant-purge.md) — [M27](../../plan/M27-TENANT-PURGE.md). Preserve the existing M26 launch dependency.
+- [Stripe / US](stripe-us/stripe-us.md) — [M28](../../plan/M28-STRIPE-US.md), staging in Stripe test mode. Production activation waits for a live Stripe account and the US sales-tax decision; verify fees and provider behavior.
 
 ## Promotion
 

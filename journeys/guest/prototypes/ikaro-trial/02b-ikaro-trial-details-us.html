@@ -57,10 +57,10 @@ p.sub{font-size:.9375rem;opacity:.7;color:var(--ba-text);margin-bottom:1.5rem;li
 </head>
 <body>
 <!--
-DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only, not built.
+PROTOTYPE -- illustrative only. US variant: not offered and not built until M28.
 Grounds UC-127 / UC-128 (/ikaro-trial details page, before the Google step). State: US selecionado, preços em USD.
-COMPONENT (GAP): IkaroTrialDetailsPage + PriceTable + CountrySwitch (uses existing .card/.btn-primary look; switch is a prototype-local segmented control, check apps/web/shared/components/ui/ for a tabs/toggle-group before building).
-BFF CALL (GAP): GET /v1/public/billing/prices?country=BR|US  (public, @Public; Response: { countryCode, currency, taxBehavior, items:[{featureKey, tier, amountMinor}] }).
+COMPONENT: IkaroTrialDetails + TrialPriceTable (country switch not built until M28) (uses existing .card/.btn-primary look; switch is a prototype-local segmented control, check apps/web/shared/components/ui/ for a tabs/toggle-group before building).
+BFF CALL: GET /v1/public/billing/prices?country=BR|US  (public, @Public; Response: { countryCode, currency, taxBehavior, items:[{featureKey, tier, amountMinor}] }).
 DECISION (02d): prices are informational only; a price-load failure does NOT block signup (the trial is free). Button stays enabled, inline warning + retry link.
 -->
 <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:.375rem 1rem;font-size:.8125rem;text-align:center;color:#92400e;">Protótipo — UC-127 / UC-128 — /ikaro-trial: US selecionado, preços em USD</div>

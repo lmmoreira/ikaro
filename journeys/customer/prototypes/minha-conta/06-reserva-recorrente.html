@@ -69,11 +69,11 @@
 <body>
 
   <!--
-    COMPONENT: RecurringScheduleDetailPage  (GAP — M23-S12)
-    PAGE:       apps/web/app/[slug]/my-account/recurring-schedules/[id]/page.tsx  (GAP — M23-S12) — account shell, same pattern as my-account/bookings/[id] (02-agendamento-detail)
+    COMPONENT: RecurringScheduleDetail  (built, M23-S12)
+    PAGE:       apps/web/app/[slug]/my-account/recurring-schedules/[id]/page.tsx  (built, M23-S12) — account shell, same pattern as my-account/bookings/[id] (02-agendamento-detail)
     PATTERN:    central detail + action pane (detail-layout / detail-aside); back link in the topbar. "Encerrar recorrência" opens the confirm page 06g (same pattern as 07h / 03-cancel-confirm).
-                "Pular esta ocorrência" opens the ordinary one-off cancel confirmation 03-cancel-confirm for that occurrence's booking (it IS a booking — M23-S08); a refusal inside the window is the one-off 03b, drawn here with the schedule context as 06e.
-                "Reagendar esta ocorrência" opens the ordinary reschedule screen 15-reagendar (M23-S30); a refusal is 06f.
+                "Pular esta ocorrência" opens the ordinary one-off cancel confirmation 03-cancel-confirm for that occurrence's booking (it IS a booking — M23-S08); a refusal inside the window is the one-off 03b.
+                "Reagendar esta ocorrência" opens the ordinary reschedule screen 15-reagendar (M23-S30); a refusal is the ordinary reschedule deadline screen 15j.
     UC cobertos: UC-070 A2 (pular / reagendar uma ocorrência, encerrar) — não existe "pausar" (removido em 2026-09-29: com o prazo fixo todas as reservas já existem)
     DATA:
       GET   /recurring-booking-schedules/:id  (leitura por id — M23-S42)

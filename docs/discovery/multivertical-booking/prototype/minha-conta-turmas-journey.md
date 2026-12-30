@@ -12,12 +12,12 @@
 flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
-    MinhaConta["/{slug}/my-account<br/>Minha Conta (real, shipped)"] -->|"Tab 'Turmas' (nav)"| MinhasTurmas["❓ GAP: /{slug}/my-account/turmas<br/>Minhas Turmas (customer-minhasturmas-01-lista)"]
+    MinhaConta["/{slug}/my-account<br/>Minha Conta (real, shipped)"] -->|"Tab 'Turmas' (nav)"| MinhasTurmas["❓ GAP: /{slug}/my-account/classes<br/>Minhas Turmas (customer-minhasturmas-01-lista)"]
     MinhasTurmas -->|"Clica card ativo"| TurmaDetail
     MinhasTurmas -->|"Clica card em fila"| TurmaWaitlist["❓ GAP: mesma rota, status WAITLISTED/PROMOTION_PENDING<br/>Fila/oferta (customer-minhasturmas-02b-detail-waitlist)"]
-    MinhasTurmas -->|"'Ver agenda de turmas'"| Catalog["❓ GAP: /{slug}/aulas<br/>(journey: reservar-aula-journey.md)"]
+    MinhasTurmas -->|"'Ver agenda de turmas'"| Catalog["❓ GAP: /{slug}/classes<br/>(journey: reservar-aula-journey.md)"]
 
-    TurmaDetail["❓ GAP: /{slug}/my-account/turmas/[id]<br/>Detalhe (customer-minhasturmas-02-detail)"] -->|"tipo série"| TurmaSerieDetail["❓ GAP: mesma rota, variante série<br/>(customer-minhasturmas-02c-detail-serie)"]
+    TurmaDetail["❓ GAP: /{slug}/my-account/classes/[id]<br/>Detalhe (customer-minhasturmas-02-detail)"] -->|"tipo série"| TurmaSerieDetail["❓ GAP: mesma rota, variante série<br/>(customer-minhasturmas-02c-detail-serie)"]
     TurmaDetail -->|"'Pular' (sessão futura)"| PularSessao
     TurmaDetail -->|"'Cancelar matrícula'"| CancelarMatricula
 
@@ -37,10 +37,10 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/{slug}/my-account/turmas` | `MinhasTurmasPage` | — | ❓ GAP |
-| `/{slug}/my-account/turmas/[enrollmentId]` | `TurmaDetailPage` | — | ❓ GAP |
-| `/{slug}/my-account/turmas/[enrollmentId]/pular` | `PularSessaoPage` | — | ❓ GAP |
-| `/{slug}/my-account/turmas/[enrollmentId]/cancelar` | `CancelarMatriculaPage` | — | ❓ GAP |
+| `/{slug}/my-account/classes` | `MinhasTurmasPage` | — | ❓ GAP |
+| `/{slug}/my-account/classes/[enrollmentId]` | `TurmaDetailPage` | — | ❓ GAP |
+| `/{slug}/my-account/classes/[enrollmentId]/skip` | `PularSessaoPage` | — | ❓ GAP |
+| `/{slug}/my-account/classes/[enrollmentId]/cancel` | `CancelarMatriculaPage` | — | ❓ GAP |
 
 ## BFF calls in this flow
 

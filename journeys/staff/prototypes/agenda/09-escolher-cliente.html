@@ -123,7 +123,7 @@
 
   <!--
     COMPONENT: CustomerChooserStep  (✅ Criado — M23-S40; consumed by M23-S19 for "Recorrência")
-    ROUTE:      /dashboard/bookings/new?type=single|recorrencia  (proposta)
+    ROUTE:      /dashboard/bookings/new?type=single|recurring
     UC cobertos: UC-108 (agendamento avulso), UC-070 (recorrência, variante equipe)
     Primeiro passo único para tudo que a equipe cria em nome de um cliente (menu "+ Novo" da Agenda). Dois modos:
       • Cliente cadastrado — GET /customers?search=&limit=  (STAFF | MANAGER; nome, e-mail OU telefone; mínimo 5 caracteres;
@@ -132,7 +132,7 @@
         recorrência (UC-070 exige conta): com ?type=recurring este modo fica desabilitado com o motivo.
     "Continuar" → 10-novo-agendamento.html (agendamento) ou 09b-nova-recorrencia-padrao.html (recorrência).
     Mesma estrutura das telas de criação (servicos/02): conteúdo no centro, painel de ações à direita, barra fixa no mobile.
-    Estados (hash do protótipo; padrão #recentes): #recentes · #sem-resultado · #falha     Tipo: ?type=single (padrão) | recorrencia
+    Estados (hash do protótipo; padrão #recentes): #recentes · #sem-resultado · #falha     Tipo: ?type=single (padrão) | recurring
   -->
 
   <!-- Prototype banner -->

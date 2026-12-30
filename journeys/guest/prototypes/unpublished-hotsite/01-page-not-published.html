@@ -9,9 +9,9 @@
 <body>
 
   <!--
-    DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
+    PROTOTYPE (built, M25-S30) -- illustrative only: tenant names, prices and dates are invented.
     Grounds the SUSPENDED behaviour for the PUBLIC hotsite (UC-122). The tenant's hotsite is replaced by a reason-neutral "Página indisponível" page (never says suspended / unpaid / canceled). The top bar (HotsiteAuthBar) stays: the staff entry and the customer "Entrar" remain reachable so staff/managers and customers can still log in.
-    COMPONENT (CHANGED, M25-S30): apps/web/shells/hotsite/components/UnavailablePage.tsx (NEW) = HotsiteAuthBar (EXISTS, unchanged) + apps/web/shells/hotsite/components/Unavailable.tsx (the message only; today it renders "Em breve"). One neutral page for EVERY unavailable case: unpublished, never published, suspended tenant, and a published hotsite whose lead-form module is disabled (UC-039 A6). No copy variants, no "Em breve". No tenant branding beyond the existing --ba-* tokens.
+    COMPONENT (built, M25-S30): apps/web/shells/hotsite/components/UnavailablePage.tsx = HotsiteAuthBar (EXISTS, unchanged) + apps/web/shells/hotsite/components/Unavailable.tsx (the message only). One neutral page for EVERY unavailable case: unpublished, never published, suspended tenant, and a published hotsite whose lead-form module is disabled (UC-039 A6). No copy variants, no "Em breve". No tenant branding beyond the existing --ba-* tokens.
     BFF CALL: GET /v1/public/platform/manifest/:slug -> manifest unavailable (as for an unpublished hotsite); the shell decides the variant from the same response (no billing detail exposed publicly).
     Label note: the real HotsiteAuthBar entry reads "Área da Equipe" (shared/hotsite.html); the discovery brief calls it "Login da equipe" -- same link, real label kept here.
   -->

@@ -1,6 +1,6 @@
 # Tenant purge — per-context data map
 
-**Status:** promoted baseline plus planned M27 records, reviewed 2026-12-14. Source: the 57 `CREATE TABLE` statements in `apps/backend/src/**/migrations/` (every table is below or in the kept/residual lists) and the storage paths used in `apps/backend` / `apps/bff`. Tables created by other means are **not covered** (main doc §8 item 2).
+**Status:** promoted baseline plus the records M27 added (shipped), reviewed 2026-12-14. Source: the `CREATE TABLE` statements in `apps/backend/src/**/migrations/` (every table is below or in the kept/residual lists) and the storage paths used in `apps/backend` / `apps/bff`. Tables created by other means are **not covered** (main doc §8 item 2).
 **Owner:** M27. M17-S51 (LGPD lifecycle runbooks) reuses this table instead of building its own inventory.
 
 Legend: **Erase** = delete every row where `tenant_id = X`. **Keep** = retained after the purge. **Anonymise** = row kept, personal fields cleared. Delete children before parents; each participant works in bounded batches (N rows per short transaction), resumable and idempotent; completion is published only when a final count is zero.

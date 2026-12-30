@@ -60,6 +60,11 @@ flowchart TD
 | Cancel confirmation — full page, not a sheet | dedicated `.../bookings/[id]/cancel` page | M13-S28 | ✅ Existente |
 | Info submit form (UC-005 A2) | inline section on detail page (customer auth path) | M13-S28 | ✅ Existente |
 | `/{slug}/my-account/loyalty` | `LoyaltyPage` | M13-S29 | ✅ Existente |
+| `/{slug}/my-account/bookings/[id]/reschedule` | `CustomerReschedulePage` | M23-S30 | ✅ Existente |
+| `/{slug}/my-account/bookings/[id]/cancel/error` | `CancelErrorPage` | M13-S28 | ✅ Existente |
+| `/{slug}/my-account/recurring-schedules`, `/[id]`, `/[id]/end` | `RecurringScheduleList`, `RecurringScheduleDetail`, `RecurringScheduleEndConfirm` | M23-S12 | ✅ Existente |
+| `/{slug}/my-account/recurring-schedules/new` | `NewRecurringSchedulePage` | M23-S17 | ✅ Existente |
+| `/{slug}/my-account/alerts`, `/[id]`, `/[id]/cancel` | `AvailabilityAlertList`, `AvailabilityAlertDetail`, `AvailabilityAlertCancelConfirm` | M23-S43 | ✅ Existente |
 | Tenant switch modal/page (UC-023) | `SwitchTenantPage` (`app/switch-tenant/page.tsx`) + `SwitchTenantClient` — avatar dropdown trigger | M13-S30 | ✅ Existente |
 
 **Início extension (✅ built — `M23-S41`, drawn in `journeys/shared/customer-dashboard.html`):** all four tiles link (Pontos to Fidelidade, Agendamentos to the list) and two are new, "Recorrências · N ativa(s)" and "Avisos · N ativo(s)", each linking to its list, shown only when the count is above zero (no tenant flag — zero hides them), and one amber "Renovar" card for the active schedule that ends first ("N reservas terminando" with several, whose button opens the recurring list), placed after the points-expiry strip. A customer with neither sees today's page. Frontend only; the card reads the `renewable` flag that `M23-S21` adds to the list item (S21 owns the renewal lead time; S22 only shows the button).
@@ -267,28 +272,28 @@ flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
     classDef existing fill:#e6ffe6,stroke:#3a3
 
-    MinhaConta["/{slug}/my-account<br/>Minha Conta (real, shipped)"] -->|"Tab 'Turmas' (nav)"| MinhasTurmas["❓ GAP: /{slug}/my-account/turmas<br/>Minhas Turmas (08-turmas-lista)"]
+    MinhaConta["/{slug}/my-account<br/>Minha Conta (real, shipped)"] -->|"Tab 'Turmas' (nav)"| MinhasTurmas["❓ GAP: /{slug}/my-account/classes<br/>Minhas Turmas (08-turmas-lista)"]
     MinhasTurmas -->|"Clica card ativo"| TurmaDetail
     MinhasTurmas -->|"Clica card em fila"| TurmaWaitlist["❓ GAP: mesma rota, status WAITLISTED/PROMOTION_PENDING<br/>Fila/oferta (09b-turma-detail-waitlist)"]
-    MinhasTurmas -->|"'Ver agenda de turmas'"| Catalog["❓ GAP: /{slug}/aulas<br/>(journey: reservar-aula.md)"]
+    MinhasTurmas -->|"'Ver agenda de turmas'"| Catalog["❓ GAP: /{slug}/classes<br/>(journey: reservar-aula.md)"]
 
-    TurmaDetail["❓ GAP: /{slug}/my-account/turmas/[enrollmentId]<br/>Detalhe (09-turma-detail)"] -->|"tipo série"| TurmaSerieDetail["❓ GAP: mesma rota, variante série<br/>(09c-turma-detail-serie)"]
+    TurmaDetail["❓ GAP: /{slug}/my-account/classes/[enrollmentId]<br/>Detalhe (09-turma-detail)"] -->|"tipo série"| TurmaSerieDetail["❓ GAP: mesma rota, variante série<br/>(09c-turma-detail-serie)"]
     TurmaDetail -->|"'Pular' (sessão futura)"| PularSessao
     TurmaDetail -->|"'Cancelar matrícula'"| CancelarMatricula
 
     TurmaWaitlist -.->|"e-mail: oferta de vaga<br/>(aceite explícito)"| Promovida["❓ GAP: oferta com prazo no detalhe<br/>(09d-turma-detail-promovida / 12-waitlist-offer)"]
     Promovida --> TurmaDetail
 
-    PularSessao["❓ GAP: .../pular<br/>Pular sessão (10-pular-sessao)"] -->|"Confirma"| PularOk(("PATCH /v1/recurring-enrollments/:id/occurrences/:sessionId"))
+    PularSessao["❓ GAP: .../skip<br/>Pular sessão (10-pular-sessao)"] -->|"Confirma"| PularOk(("PATCH /v1/recurring-enrollments/:id/occurrences/:sessionId"))
     PularOk -->|"200"| PularConfirmado["❓ GAP: mesma rota, sucesso<br/>(10b-pular-sessao-confirmado)"]
     PularOk -->|"422 janela / erro rede/5xx"| PularErro["❓ GAP: mesma rota, erro<br/>(10c-pular-sessao-erro)"]
 
-    CancelarMatricula["❓ GAP: .../cancelar<br/>Cancelar matrícula (11-cancelar-matricula)"] -->|"Confirma"| CancelMatriculaCall(("POST /v1/recurring-enrollments/:id/cancel"))
+    CancelarMatricula["❓ GAP: .../cancel<br/>Cancelar matrícula (11-cancelar-matricula)"] -->|"Confirma"| CancelMatriculaCall(("POST /v1/recurring-enrollments/:id/cancel"))
     CancelMatriculaCall -->|"200"| MinhasTurmas
     CancelMatriculaCall -->|"erro rede/5xx"| CancelMatriculaErro["❓ GAP: mesma rota, erro<br/>(11b-cancelar-matricula-erro)"]
 ```
 
-**BFF calls (new endpoints — see `docs/API_CONTRACTS.md` § Classes & Sessions):**
+**BFF calls (new endpoints — see `docs/API_CONTRACTS.md` § Classes & Sessions; the two `GET /v1/enrollments` routes are not in that document, contract to confirm in M24-S18):**
 ```
 GET /v1/enrollments?status=CONFIRMED,WAITLISTED,PROMOTION_PENDING   -- Minhas Turmas list (composed from RecurringEnrollment + ClassSessionBooking)
 GET /v1/enrollments/:id                                              -- detail, ownership enforced (404 if customerId != JWT.sub)
@@ -308,7 +313,7 @@ POST /v1/class-session-bookings/:id/waitlist-offer/accept|decline     -- UC-091'
 
 ## M23 — Multi-Vertical Scheduling, Cluster 3 extension (recurring reservations ✅ built; availability alerts management ✅ built by M23-S43)
 
-> Promoted from `docs/discovery/multivertical-booking/`. "Minha Conta" gains two new sections: a standing recurring-reservation area (UC-070 — **creating** a schedule and **managing** it) and "Meus avisos" — the manager of the customer's availability alerts (UC-076, `M23-S12`). Alert **creation** is not here: it is a page of the booking flow (UC-072, `M23-S31`, `customer/book-a-service.md` § Availability alert page). Full implementation-handoff detail lives in `dev-notes.md`'s own built M23 sections — not duplicated here.
+> Promoted from `docs/discovery/multivertical-booking/`. "Minha Conta" gains two new sections: a standing recurring-reservation area (UC-070 — **creating** a schedule and **managing** it) and "Meus avisos" — the manager of the customer's availability alerts (UC-076, `M23-S43`). Alert **creation** is not here: it is a page of the booking flow (UC-072, `M23-S31`, `customer/book-a-service.md` § Availability alert page). Full implementation-handoff detail lives in `dev-notes.md`'s own built M23 sections — not duplicated here.
 >
 > The creation flow (`13`–`13e`, `14`, `14b`, and the re-shelled `06b`/`06c`, plus the proposed `06d`) was added on 2026-09-29 as a deliberately simple first pass, all inside the same account shell `08-turmas-lista.html` uses (Vitta Studio tenant, Agendamentos tab active). Before that, only the post-creation screens existed — nothing collected the pattern itself. Every choice below is a default to be rechecked at story discovery.
 
@@ -328,8 +333,8 @@ flowchart TD
     Lista -->|"Clica em uma reserva"| Gerenciar[".../recurring-schedules/[id]<br/>Detalhe + painel de ações (06-reserva-recorrente)"]
     Gerenciar -->|"'Encerrar recorrência'"| Encerrar[".../recurring-schedules/[id]/end<br/>Confirmação (06g-encerrar-recorrencia)"]
     Encerrar -->|"Confirma"| Lista
-    Gerenciar -->|"'Pular esta ocorrência'"| PularOcc["Cancelar a reserva da ocorrência<br/>(03-cancel-confirm; recusa fora do prazo = 03b / 06e)"]
-    Gerenciar -->|"'Reagendar esta ocorrência'"| ReagOcc["Reagendar a reserva da ocorrência<br/>(15-reagendar, M23-S30; recusa = 06f)"]
+    Gerenciar -->|"'Pular esta ocorrência'"| PularOcc["Cancelar a reserva da ocorrência<br/>(03-cancel-confirm; recusa fora do prazo = 03b)"]
+    Gerenciar -->|"'Reagendar esta ocorrência'"| ReagOcc["Reagendar a reserva da ocorrência<br/>(15-reagendar, M23-S30; recusa = 15j)"]
 
     Padrao -->|"'Revisar' (um pacote pede uma escolha por requisito: 13h)"| Revisar["mesma rota, passo 2<br/>Revisar (13b-nova-recorrencia-revisar; pacote: 13b#pacote)"]
     Padrao -.->|"Built TD72-S7: dois requisitos do mesmo tipo (13i)"| RevisarT["mesma rota, passo 2<br/>Revisar (13j-new-recurrence-review-two-equipment)"]:::existing

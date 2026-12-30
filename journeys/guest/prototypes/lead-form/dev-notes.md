@@ -81,8 +81,8 @@ Full contract: `docs/API_CONTRACTS.md` § Lead Form Widget (Public).
 | Field | Rule | Error message |
 |---|---|---|
 | `name` | min 1 char | "Informe seu nome." |
-| `email` | valid email (`Email` VO — reuses `EMAIL_FORMAT_INVALID`) | "Informe um e-mail válido." |
-| `phone` | valid phone (`PhoneNumber` VO — reuses `PHONE_FORMAT_INVALID`) | "Informe um telefone válido." |
+| `email` | valid email (client: `z.email()`; server: `Email` VO — reuses `EMAIL_FORMAT_INVALID`) | "Informe um e-mail válido." |
+| `phone` | required (client only checks non-empty); format validated server-side by the `PhoneNumber` VO (`PHONE_FORMAT_INVALID`) | "Informe um telefone válido." |
 | any `required: true` question | non-empty answer | "Selecione uma opção." / "Este campo é obrigatório." |
 | `turnstileToken` | valid per Cloudflare `siteverify` | "Verificação de segurança expirou, tente novamente." |
 

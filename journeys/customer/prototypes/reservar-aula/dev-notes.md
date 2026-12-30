@@ -7,17 +7,17 @@
 
 ## File map (❓ none exist yet)
 
-Story: `M24-S17` plans `app/[slug]/aulas/page.tsx` + `aulas/[serviceId]/page.tsx`, `ClassAgendaPage`, `ClassBookingConfirm` and `features/booking/api/class-session-bookings.ts` (booking slice). The page-component names below are the prototype's working labels; `/story-discovery` for M24-S17 settles the final tree (see `reservar-aula.md` § Pages referenced).
+Story: `M24-S17` plans `app/[slug]/classes/page.tsx` + `classes/[serviceId]/page.tsx`, `ClassAgendaPage`, `ClassBookingConfirm` and `features/booking/api/class-session-bookings.ts` (booking slice). The page-component names below are the prototype's working labels; `/story-discovery` for M24-S17 settles the final tree (see `reservar-aula.md` § Pages referenced).
 
 | Prototype file | Production route | Page component |
 |---|---|---|
-| `01-lista-aulas.html` | `/{slug}/aulas` | `ClassCatalogPage` |
-| `00-tipo-reserva.html` | `/{slug}/aulas/[serviceId]/reservar` | `ReservaTypePicker` |
-| `02-dropin.html` | `/{slug}/aulas/[serviceId]/reservar/avulsa` | `DropInSessionPicker` |
-| `03-dropin-confirmar.html` | `/{slug}/aulas/[serviceId]/reservar/avulsa/confirmar` | `DropInConfirmPage` |
-| `03b-serie-dias.html` | `/{slug}/aulas/[serviceId]/reservar/serie` | `SeriesBuilderPage` |
-| `04-serie-confirmar.html` | `/{slug}/aulas/[serviceId]/reservar/serie/confirmar` | `SeriesConfirmPage` |
-| `05-success-ativo.html` / `05b-success-waitlist.html` | `/{slug}/aulas/[serviceId]/reservar/sucesso` | `EnrollmentSuccessPage` |
+| `01-lista-aulas.html` | `/{slug}/classes` | `ClassCatalogPage` |
+| `00-tipo-reserva.html` | `/{slug}/classes/[serviceId]/book` | `ReservaTypePicker` |
+| `02-dropin.html` | `/{slug}/classes/[serviceId]/book/drop-in` | `DropInSessionPicker` |
+| `03-dropin-confirmar.html` | `/{slug}/classes/[serviceId]/book/drop-in/confirm` | `DropInConfirmPage` |
+| `03b-serie-dias.html` | `/{slug}/classes/[serviceId]/book/series` | `SeriesBuilderPage` |
+| `04-serie-confirmar.html` | `/{slug}/classes/[serviceId]/book/series/confirm` | `SeriesConfirmPage` |
+| `05-success-ativo.html` / `05b-success-waitlist.html` | `/{slug}/classes/[serviceId]/book/success` | `EnrollmentSuccessPage` |
 
 ## BFF calls (endpoints not yet implemented — authoritative contract: `docs/API_CONTRACTS.md` § Classes & Sessions; the discovery-era `/v1/class-types*` names are superseded or unconfirmed where marked)
 

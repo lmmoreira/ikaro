@@ -2,7 +2,7 @@
 
 **Actor(s):** CUSTOMER  
 **Goal:** Submit a booking request on a tenant's hotsite as an authenticated customer  
-**UCs covered:** UC-021, UC-002, UC-011, UC-061–068 (the multi-vertical steps and the intake step — ✅ built by `M23-S11a` and `M23-S11b` (duration step, journey confirmation, combined baskets); on top of `M23-S29`)  
+**UCs covered:** UC-021, UC-002, UC-011, UC-072, UC-061–068 (the multi-vertical steps and the intake step — ✅ built by `M23-S11a` and `M23-S11b` (duration step, journey confirmation, combined baskets); on top of `M23-S29`)  
 **Status:** Reviewed
 
 ## Flow

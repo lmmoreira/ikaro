@@ -12,18 +12,17 @@
     Used by: all journeys that require authentication (customer, future staff SSO, etc.)
     Do not duplicate per actor — link here via ../../../shared/login.html
 
-    PAGE (GAP): apps/web/app/auth/login/page.tsx — does not exist yet (M13-S02)
-    ROUTE:      /auth/login?redirect=/{slug}/booking
+    PAGE:       apps/web/app/[slug]/login/page.tsx
+    ROUTE:      /{slug}/login?returnTo=/{slug}/booking   (returnTo is optional)
 
     FULL FLOW:
-      1. User lands on /auth/login
+      1. User lands on /{slug}/login
       2. Clicks "Entrar com Google"
-      3. Browser → GET /api/auth/google?redirect=/{slug}/booking
+      3. Browser → the BFF OAuth URL built by buildGoogleOAuthUrl (tenantSlug, returnTo)
       4. BFF redirects to Google OAuth consent screen
-      5. Google → /api/auth/callback/google?code=...
-         → BFF exchanges code for JWT → sets httpOnly cookie
-      6a. 1 tenant  → redirect to /{slug}/booking  (customer step 1)
-      6b. >1 tenants → redirect to /select-tenant  (UC-021 A3 — GAP)
+      5. Google → BFF callback → sets the JWT httpOnly cookie
+      6. Redirect to returnTo, or /{slug} when absent
+         (there is no login-time tenant selection; tenant switch is /switch-tenant)
   -->
 
   <div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--ba-background);">
@@ -50,8 +49,8 @@
         <!--
         GOOGLE SIGN-IN BUTTON
         Real action varies by entry point:
-          • Via "Agendar" CTA  → GET /api/auth/google?redirect=/{slug}/booking   → step 1
-          • Via "Entrar" (top) → GET /api/auth/google?redirect=/{slug}/minha-conta → dashboard
+          • With returnTo (e.g. a login-required gate) → back to that page
+          • Via "Entrar" (top, no returnTo)           → /{slug}
         In prototype: choose destination below.
       -->
       <a

@@ -13,7 +13,7 @@ All use cases operate within a **tenant scope**. When a user (staff or customer)
 
 **"Admin" in this document** is shorthand for a dashboard user with the `STAFF` or `MANAGER` role (the role guard of each endpoint is stated in its UC; `MANAGER` is a superset). It is not a separate JWT role.
 
-**"Operator" in this document** is the Ikaro platform operator, not a tenant user: it has no JWT role and no `Staff` row. Its endpoints sit under `/internal/**` and are guarded by `InternalApiGuard` + `PlatformAdminGuard` (the `X-Platform-Admin-Key` header, `PLATFORM_ADMIN_KEY`). "Visitor" (UC-109) is a `GUEST` or `CUSTOMER` viewing a public page.
+**"Operator" in this document** is the Ikaro platform operator, not a tenant user: it has no JWT role and no `Staff` row. Its endpoints sit under `/internal/**` and are guarded by `InternalApiGuard` + `PlatformAdminGuard` (the `X-Platform-Admin-Key` header, `PLATFORM_ADMIN_KEY`). For tenant billing, the operator can also be a signed-in `MANAGER` of the platform-owner tenant, using `/dashboard/platform` and `/v1/billing/operator/**` (`PlatformOwnerGuard`; UC-111, UC-112, UC-147, UC-149). "Visitor" (UC-109) is a `GUEST` or `CUSTOMER` viewing a public page.
 
 ---
 
@@ -53,7 +53,7 @@ UC-XXX: [Use Case Name]
   5. System displays calendar with available slots, filtered by **total duration**.
   6. Guest selects preferred date/time.
   7. **If pickup address field is visible:** Guest fills in the address (street, number, complement, neighborhood, city, state, CEP). Required — cannot submit without it.
-  8. Guest optionally uploads one or more car photos (PNG/JPG).
+  8. Guest optionally uploads one or more car photos (JPEG/PNG/WebP).
   9. System validates: email format, phone format, slot availability, ≥ 1 service selected, file sizes, and — if any pickup service selected — pickup address is present and CEP is 8 digits.
   10. Guest clicks "Submit".
   11. System creates the `Booking` aggregate with status = PENDING (`APPROVED` when every selected service resolves to `AUTO_CONFIRM`: UC-055; the tenant default is `booking.autoApproveEnabled`) and one `BookingLine` per selected service. Each line snapshots `priceAtBooking`, `durationMinsAtBooking`, `pointsValueAtBooking`, and `requiresPickupAddressAtBooking`. `Booking.contactAddress` stored if provided. `Booking.pickupAddress` is set if any pickup service was selected. Photos stored. All rows scoped to tenant.
@@ -94,7 +94,7 @@ UC-XXX: [Use Case Name]
   8. System creates `Booking` with `status = PENDING` (`APPROVED` when every selected service resolves to `AUTO_CONFIRM`: UC-055), `type = CUSTOMER`, `customerId` linked. `contactEmail`, `contactName`, `contactPhone` set from Customer record. `Booking.contactAddress` set from `Customer.defaultAddress` (may be null). `Booking.pickupAddress` set from the resolved pickup address (request body takes precedence over profile default).
   9. System publishes `BookingRequested` event (envelope `tenantId`; `data.lines[]` ≥ 1; `data.pickupAddress` if applicable); a booking born `APPROVED` under auto-confirm publishes `BookingApproved` instead.
   10. System displays: "Solicitação enviada. Veja seus agendamentos no seu perfil." (when the booking is born `APPROVED` under auto-confirm, UC-055, the success screen reads "Agendamento confirmado!" / "Seu horário já está reservado." instead, and the details box is titled "Detalhes do seu agendamento")
-  11. System shows the customer's current active-points total (e.g., "47 pontos ativos").
+  11. System shows the customer's current active-points total (e.g., "47 pontos ativos"). **Not enforced today:** the public booking flow reads no loyalty balance and shows none (`apps/web/features/booking/components/public/`).
 
 - **Alternative Flows:**
   - Same A1–A8 as UC-001 (invalid services, slot unavailable, invalid pickup address, etc.).
@@ -261,14 +261,14 @@ UC-XXX: [Use Case Name]
 ### **UC-008: Admin Cancels or Reschedules Booking**
 
 - **Actor:** STAFF | MANAGER ("Admin" in the title and steps below means one of these two roles — there is no `ADMIN` JWT role)
-- **Preconditions:** Booking is APPROVED, PENDING, or INFO_REQUESTED
+- **Preconditions:** Cancel: booking is APPROVED, PENDING, or INFO_REQUESTED. Reschedule (A1): booking is APPROVED only.
 - **Trigger:** Admin clicks "Cancel" or "Reschedule" in dashboard
 - **Endpoint (cancel):** `PATCH /v1/bookings/:id/cancel` — this UC's admin path, but the guard is actually `@Roles('CUSTOMER', 'MANAGER', 'STAFF')` on the same shared endpoint (BFF dispatches to backend `/cancel-admin` for STAFF/MANAGER, `/cancel-customer` for CUSTOMER — see UC-007 for the customer-facing half of this same route)
 - **Endpoint (reschedule — A1):** `PATCH /v1/bookings/:id/reschedule` — this UC's admin path, but the guard is actually `@Roles('CUSTOMER', 'MANAGER', 'STAFF')` on the same shared endpoint (BFF dispatches to backend `/reschedule-admin` for STAFF/MANAGER, `/reschedule-customer` for CUSTOMER — see UC-069 for the customer path)
 - **Main Flow:**
   1. Admin selects booking
   2. Admin clicks "Cancel Booking"
-  3. Admin enters reason (e.g., "Emergency closure", "Staff unavailable")
+  3. Admin optionally enters a reason (e.g., "Emergency closure", "Staff unavailable")
   4. Admin clicks "Confirm"
   5. System transitions: APPROVED/PENDING/INFO_REQUESTED → CANCELLED (`Booking.cancel`)
   6. System records cancelledBy (staff UUID) and reason
@@ -294,7 +294,7 @@ UC-XXX: [Use Case Name]
 ### **UC-009: Admin Marks Booking Complete**
 
 - **Actor:** STAFF | MANAGER (after completing wash)
-- **Preconditions:** Booking is APPROVED. Scheduled time has passed (or is current).
+- **Preconditions:** Booking is APPROVED. Scheduled time has passed (or is current). **Not enforced today:** `Booking.complete()` checks only `status === APPROVED` (`booking.aggregate.ts`), so an `APPROVED` booking can be completed before its slot.
 - **Trigger:** Admin/Staff clicks "Mark Complete" or "Wash Done" in the dashboard
 - **Endpoint:** `PATCH /v1/bookings/:id/complete` (STAFF | MANAGER)
 - **Main Flow:**
@@ -307,7 +307,7 @@ UC-XXX: [Use Case Name]
      Pickup        — quoted R$  20,00 · charged [R$  0,00] ← staff waived (zero)
      ```
      Lines left unchanged keep their `priceAtBooking` as `actualPriceCharged`.
-  5. Staff/Admin optionally uploads one or more after-service photos (PNG/JPG).
+  5. Staff/Admin optionally uploads one or more after-service photos (JPEG/PNG/WebP).
   6. Staff/Admin clicks "Confirm".
   7. System transitions booking: `APPROVED → COMPLETED` (all lines complete together — no partial completion in MVP).
   8. System records `completedBy`, `completedAt`, `afterServicePhotoUrls`, `adminNotes`.
@@ -330,7 +330,7 @@ UC-XXX: [Use Case Name]
   - **A5: All lines charged at full price** → Staff leaves all fields unchanged. `actualPriceCharged = priceAtBooking` for every line. `totalActualPrice` = the gross line sum (= `totalPrice`, since no discount was applied).
   - **A6: Customer has loyalty points and `tenants.settings.loyalty.pointsPerCurrencyUnit > 0`** → Staff applies a points-based discount during completion:
     1. System shows a loyalty strip: customer's active balance + currency equivalent (e.g. "João tem 350 pontos = R$ 35,00", based on `pointsPerCurrencyUnit = 10`).
-    2. Staff enters how many points to use, or clicks "Usar todos". Points capped at `min(currentPoints, totalActualPrice × pointsPerCurrencyUnit)` so the discount never exceeds the booking total.
+    2. Staff enters how many points to use, or clicks "Usar todos". Points capped at `min(currentPoints, totalActualPrice × pointsPerCurrencyUnit)` so the discount never exceeds the booking total. **Not enforced today:** the balance cap is applied by the web only; `CompleteBookingUseCase.validateDiscount()` does not compare `pointsUsed` with the balance.
     3. System shows live discount: "Desconto (200 pts): − R$ 20,00 · Total a cobrar: R$ 40,00".
     4. Staff clicks "Confirmar conclusão". System calls a single `PATCH /bookings/:id/complete` (body includes `discountByPoints: { pointsUsed, amountDeducted }`) — the booking is saved as COMPLETED with the discount already applied to `totalActualPrice`; no second HTTP call is made by the client.
     5. The `BookingCompleted` event (carrying `discountByPoints`) triggers the Loyalty Context asynchronously: the customer's balance is decremented and a `LoyaltyRedemption` is recorded, linked to the booking. If the balance no longer covers the discount when the event is processed (for example the expiry sweep ran after the screen loaded it), the redemption records the points that were available, the earn is still recorded and the difference is logged; the customer keeps the discount.
@@ -374,10 +374,10 @@ UC-XXX: [Use Case Name]
   7. Admin sees confirmation: "Schedule closed [10:00–12:00] on [date]."
 
 - **Alternative Flows:**
-  - **A1: Date is in the past** → `422 Unprocessable` — "Não é possível fechar datas passadas."
-  - **A2: Overlapping closure already exists** → `409 Conflict` — "Já existe um bloqueio nesse período."
-  - **A3: Full-day closure conflicts with an existing partial closure (or vice versa)** → `409 Conflict` — "Conflito com bloqueio parcial existente na mesma data."
-  - **A4: Bookings already approved in the closed window** → System shows warning: "[X] agendamentos existem nesse período. Reagende ou cancele manualmente."
+  - **A1: Date is in the past** → `422 Unprocessable` — "Não é possível fechar a agenda para uma data no passado."
+  - **A2: Overlapping closure already exists** → `409 Conflict` — "A agenda já está fechada para esta data."
+  - **A3: Full-day closure conflicts with an existing partial closure (or vice versa)** → the same `409 Conflict` as A2.
+  - **A4: Bookings already approved in the closed window** → The closure is saved and the dashboard shows a count warning: "{count} agendamentos já estão dentro deste bloqueio." The bookings are left unchanged.
 
 - **Postconditions:** `ScheduleClosure` persisted. Availability recalculated for that date.
 - **Events Triggered:** None (availability is computed on read, not via events).
@@ -455,7 +455,7 @@ Used when `businessHours[dayOfWeek] = null` (e.g., Sunday is always closed) but 
 
 - **Actor:** MANAGER (when `resourceId` is set) — STAFF | MANAGER still applies to the unscoped, tenant-wide case (UC-010a) (the MANAGER requirement is enforced in the backend controller, which rejects a STAFF actor with a `resourceId` as `403`; the BFF `@Roles` on this route allows STAFF | MANAGER)
 - **Endpoint:** `POST /v1/schedule/closures` (existing endpoint, `resourceId` is a new optional body field)
-- **Preconditions:** Resource exists and belongs to the tenant, when `resourceId` is provided.
+- **Preconditions:** Resource exists, belongs to the tenant and is active, when `resourceId` is provided (an inactive one is refused, `ResourceNotActiveError`).
 - **Trigger:** Admin creates a closure and selects a specific resource instead of leaving "whole business" selected (e.g. "Maria — day off").
 - **Main Flow:**
   1. Admin selects date (+ optional time window) and reason, same as UC-010a.
@@ -476,7 +476,7 @@ Used when `businessHours[dayOfWeek] = null` (e.g., Sunday is always closed) but 
 
 - **Actor:** MANAGER (when `resourceId` is set) — STAFF | MANAGER still applies to the unscoped, tenant-wide case (UC-010c) (the MANAGER requirement is enforced in the backend controller, which rejects a STAFF actor with a `resourceId` as `403`; the BFF `@Roles` on this route allows STAFF | MANAGER)
 - **Endpoint:** `POST /v1/schedule/openings` (existing endpoint, `resourceId` is a new optional body field)
-- **Preconditions:** Resource exists and belongs to the tenant, when `resourceId` is provided. The target day is closed in the *effective* hours source for the scope being opened: the resource's own `workingHours[day]` when the resource has a non-null `workingHours`, falling back to the tenant's `businessHours[day]` when the resource inherits (`workingHours: null`) — see `docs/DATABASE_SCHEMA.md` § `booking.schedule_openings` Rules.
+- **Preconditions:** Resource exists, belongs to the tenant and is active, when `resourceId` is provided (an inactive one is refused, `ResourceNotActiveError`). The target day is closed in the *effective* hours source for the scope being opened: the resource's own `workingHours[day]` when the resource has a non-null `workingHours`, falling back to the tenant's `businessHours[day]` when the resource inherits (`workingHours: null`) — see `docs/DATABASE_SCHEMA.md` § `booking.schedule_openings` Rules.
 - **Trigger:** Admin opens a normally-closed day for one resource only (e.g. a stylist takes an extra Saturday).
 - **Main Flow:** Same as UC-010c, with `resourceId` set.
 - **Alternative Flows:**
@@ -539,6 +539,7 @@ else:
 
 // Within effectiveHours, remove any slots overlapping a partial ScheduleClosure:
 partialClosures = ScheduleClosures for (tenantId, date) where startTime IS NOT NULL
+    (only on the businessHours branch: a same-scope opening suppresses full and partial closures)
 for each candidate slot in effectiveHours at slotGranularityMinutes:
     blockedByPartialClosure = partialClosures.any(c => slot overlaps [c.startTime, c.endTime])
     blockedByBooking = HOLD or COMMITTED resource_occupancy rows.any(o => slot overlaps o window)
@@ -683,7 +684,7 @@ Returns:
   2. Admin changes any combination of `name`, `type`, `refId`, `workingHours`, `turnoverMinutes`, `maxCapacity`.
   3. System validates the fully-resolved (current + changed) state exactly as it would at creation — `STAFF`⟺`refId` pairing, `maxCapacity` rules (`>0` when set, never set for `STAFF`), working-hours subset of tenant hours — and saves.
 - **Alternative Flows:**
-  - **A1: Existing approved appointments now fall outside the new hours** → System warns before saving; does not auto-cancel existing bookings. **Not reachable in M21-S01** — no `Service`/`Booking` references a `Resource` yet (`Service.resourceRequirements` is Cluster 2 work), so no approved appointment can exist to fall outside anything; `PATCH` saves directly with no impact check until Cluster 2 makes an appointment-to-resource reference possible (mirrors UC-047 step 1's identical "empty for a Cluster-1-only tenant" deferral).
+  - **A1: Existing approved appointments now fall outside the new hours** → System warns before saving; does not auto-cancel existing bookings. **Not enforced today:** `PATCH` saves with no impact check (`update-resource.use-case.ts`), also for resources that future bookings occupy; existing bookings are untouched and no UC-073 entry is raised (only deactivation raises them).
   - **A2: Resource not found or belongs to another tenant** → `404 Not Found`.
   - **A3: `type` is changing to or from `LOCATION`** → `409 Conflict` — a tenant's `LOCATION` resource can never change type, and no other resource can become `LOCATION` (both are backfill-only, same invariant `DELETE` already enforces — UC-047).
   - **A4: `type` is changing to `STAFF`** → System re-runs UC-045's own staff-wrap validation (staff exists, active, not already wrapped by a *different* resource) against the new `refId`; re-saving the same `refId` this resource already holds is not a conflict.
@@ -701,12 +702,13 @@ Returns:
 - **Preconditions:** Resource exists, belongs to the tenant, and is active.
 - **Trigger:** Admin clicks "Deactivate" on a resource (e.g. a stylist leaves, equipment is retired).
 - **Main Flow:**
-  1. System shows future approved appointments and materialized sessions referencing this resource as explicit commitments (populated once Clusters 2–4 exist; empty for a Cluster-1-only tenant).
+  1. System shows future approved appointments and materialized sessions referencing this resource as explicit commitments (class sessions: once Cluster 4 ships). **Not enforced today:** the deactivation confirm screen lists no commitments (`ResourceDeactivateConfirm.tsx`); affected bookings appear in the UC-073 worklist after deactivation (step 3).
   2. System sets `isActive = false` immediately for new scheduling and stops future generation using the resource.
   3. System raises one UC-073 worklist entry per future booking (`PENDING`, `INFO_REQUESTED` or `APPROVED`) occupying the resource, in the same transaction, for the manager to resolve (UC-077); none is silently cancelled or demoted.
 - **Alternative Flows:**
   - **A1: Resource is part of an active class-schedule-template bundle** (Cluster 4) → System ends/deactivates that template for future generation and lists any materialized future sessions for resolution.
   - **A2: Resource not found or belongs to another tenant** → `404 Not Found`.
+  - **A3: Resource is the tenant's `LOCATION` resource** → refused; it can never be deactivated (`ResourceLocationCannotBeDeactivatedError`).
 - **Postconditions:** Resource no longer offered for new bookings; existing history intact. Returns `204 No Content`.
 - **Events Triggered:** `FutureCommitmentExceptionRaised` (once per affected booking; none when there are none) and one `ResourceDeactivationImpactRaised` for the deactivation as a whole (it drives the single manager email, M23-S23).
 
@@ -766,12 +768,12 @@ Returns:
      - **Requires pickup address** (toggle, default off) — enable for services that require the customer to provide a pickup location (e.g. "Coleta e Entrega", "Busca em domicílio")
      - `isActive` flag (default: `true`; set `false` to create as inactive) — backend supports this (`CreateServiceSchema`/`Service.create()` both accept it); the "new service" dashboard page has no UI toggle for it yet, so it's create-time-active-only from the browser today
   2. Admin clicks "Create"
-  3. System validates: name unique within tenant, price must be greater than zero (> 0), duration > 0
+  3. System validates: name unique within tenant, price must be greater than zero (> 0), duration > 0. **Not enforced today:** name uniqueness is not checked (`create-service.use-case.ts`; no unique constraint or error code), only the public-page slug is unique (UC-013 A5).
   4. System creates Service aggregate with `requiresPickupAddress` flag
   5. Admin sees confirmation: "Serviço criado" and is taken directly to the new service's edit page (not back to the service list) — landing there next to the M22 Cluster 2 resource-requirements/booking-policy/intake-schema config (UC-050–055), which only ever makes sense once the service exists (decided 2026-09-17, see `journeys/staff/prototypes/servicos/02c-service-create-success.html`)
 
 - **Alternative Flows:**
-  - **A1: Service name already exists** → System shows error, admin changes name
+  - **A1: Service name already exists** → System shows error, admin changes name. **Not enforced today:** duplicate names are saved (see step 3).
   - **A2: Price/duration invalid** → System shows validation error
 
 - **Postconditions:** Service available for booking. If `requiresPickupAddress = true`, the booking form will show the address field whenever this service is selected.
@@ -1004,7 +1006,7 @@ Returns:
 - **Preconditions:** Two different APPOINTMENT-style services share the same resource (e.g. one piece of equipment used by two different appointment types). Cross-family (an APPOINTMENT service and a SESSION `ClassScheduleTemplate` sharing a resource) is not testable until Cluster 4 ships.
 - **Trigger:** A booking attempt would overlap an already-committed window on the shared resource.
 - **Main Flow:**
-  1. Availability computation for the new request is scoped to `tenantId` + the shared `resourceId`, same as UC-058 step 1, and includes existing approved bookings against that shared resource via `booking.resource_occupancy` (see `docs/DATABASE_SCHEMA.md`).
+  1. Availability computation for the new request is scoped to `tenantId` + the shared `resourceId`, same as UC-058 step 1, and includes the `HOLD` and `COMMITTED` occupancy (pending holds as well as approved bookings) on that shared resource via `booking.resource_occupancy` (see `docs/DATABASE_SCHEMA.md`).
   2. Overlapping candidate slots are excluded or blocked at both the query layer and, for a genuine race, the DB's shared GIST exclusion constraint.
 - **Alternative Flows:**
   - **A1: The two windows are adjacent, not overlapping** (one ends exactly when the other starts, ignoring buffer/turnover which UC-059 already accounts for separately) → Not a conflict; both are allowed.
@@ -1297,7 +1299,7 @@ Returns:
   - **A1: Appointment has not ended** → `422 Unprocessable` (`BOOKING_NOT_YET_ENDED`). A booking still `PENDING`/`INFO_REQUESTED` is also `422` (`BOOKING_INVALID_TRANSITION`).
   - **A2: Booking is already terminal** → `409 Conflict` (`BOOKING_ALREADY_TERMINAL`) — a manager correction follows the correction flow instead.
   - **A3: Manager corrects a mistaken no-show** → Manager-only. The only accepted corrected status is `COMPLETED`; System appends a correction transition with actor, reason (required), and timestamp, completes the booking with each line's actual price defaulting to its booked price, and publishes `BookingCompleted` (not `BookingNoShow` again). Loyalty is awarded by that event.
-- **Postconditions:** No loyalty points are awarded for `NO_SHOW`; no completion event is emitted for the no-show outcome. **Changes CLAUDE.md §5's booking state machine** — see that file's own update alongside this promotion.
+- **Postconditions:** No loyalty points are awarded for `NO_SHOW`; no completion event is emitted for the no-show outcome. `NO_SHOW` is part of the booking state machine in `CLAUDE.md` §5.
 - **Events Triggered:** `BookingNoShow`, or the correction/resulting completion event.
 
 ---
@@ -2301,7 +2303,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 > **Cron scheduling note (applies to UC-018, UC-019, UC-020):** A single global cron fires every 30 minutes. On each fire it queries `tenants` for records whose current local time (UTC offset from `settings.businessHours.timezone`) equals 06:00. Only those tenants are processed. This ensures "6 AM tenant-local" without per-tenant scheduled jobs.
 
 - **Actor:** System (scheduled job) & `MANAGER`-role staff (the recipients — see A2)
-- **Preconditions:** The tenant has at least one active manager account and bookings for today
+- **Preconditions:** The tenant has at least one active manager account
 - **Trigger:** System cron job runs at 6 AM tenant-local time
 - **Main Flow:**
   1. System queries all APPROVED bookings for today
@@ -2320,13 +2322,13 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
   - **A2: Multiple recipients** → The email goes to the tenant's managers, one claim per `(template, recipient)` (`staffPort.getManagerEmails`, `send-admin-daily-schedule-reminder-notification.use-case.ts`); `STAFF`-role members do not receive it (future: per-staff scheduling). A tenant with no manager email sends nothing
 
 - **Postconditions:** Admin informed about today's bookings
-- **Events Triggered:** `AdminDailyScheduleReminder`
+- **Events Triggered:** None; `AdminDailyScheduleReminder` is a cron-published Command, not a domain event
 
 ---
 
 ### **UC-019: Customer Receives Booking Reminder (Day Before)**
 
-- **Actor:** System (scheduled job) & Customer
+- **Actor:** System (scheduled job) & Customer / Guest
 - **Preconditions:** Booking is APPROVED and appointment is tomorrow
 - **Trigger:** System cron job runs at 6 AM
 - **Main Flow:**
@@ -2346,13 +2348,13 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
   - **A2: Multiple reminders** → Only one reminder per booking (check history)
 
 - **Postconditions:** Customer reminded of upcoming appointment
-- **Events Triggered:** `BookingReminderDue` (emitted by cron; Notification Context sends the email)
+- **Events Triggered:** None; `BookingReminderDue` is a cron-published Command, not a domain event (Notification Context sends the email)
 
 ---
 
 ### **UC-020: Customer Receives Booking Reminder (Day Of)**
 
-- **Actor:** System (scheduled job) & Customer
+- **Actor:** System (scheduled job) & Customer / Guest
 - **Preconditions:** Booking is APPROVED and appointment is today
 - **Trigger:** System cron job runs at 6 AM
 - **Main Flow:**
@@ -2371,7 +2373,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
   - **A1: Customer cancelled** → Skip (booking not APPROVED)
 
 - **Postconditions:** Customer reminded of appointment today
-- **Events Triggered:** `BookingReminderDueToday` (emitted by cron; Notification Context sends the email)
+- **Events Triggered:** None; `BookingReminderDueToday` is a cron-published Command, not a domain event (Notification Context sends the email)
 
 ---
 
@@ -2523,7 +2525,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    5. System links the account: sets `google_oauth_id` on the row (`is_active` is already `true`, untouched).
    6. System creates a JWT session (`tenantId`, `tenantSlug`, `role`).
    7. System redirects to the dashboard.
-   8. Staff member sees: "Bem-vindo(a)! Sua conta está pronta."
+   8. Staff member sees: "Bem-vindo(a)! Sua conta está pronta." **Not enforced today:** no such message exists in the web app or the locale files.
 
 - **Alternative Flows:**
    - **A1: Google email does not match invited email** → System shows error: "Por favor, use o e-mail para o qual você foi convidado(a)."
@@ -2637,7 +2639,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    5. Admin clicks "Publish Changes"
    6. System updates `hotsite_configs.branding` and `hotsite_configs.layout`
    7. System sets `is_published = true`
-   8. System logs: "[admin] published hotsite on [date]"
+   8. System logs: "[admin] published hotsite on [date]". **Not enforced today:** `PublishHotsiteUseCase` writes no log or audit entry.
    9. Admin sees confirmation: "Hotsite updated and live"
 
 - **Alternative Flows:**
@@ -2671,8 +2673,8 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    6. Admin sees: "Convite enviado para [email]."
 
 - **Alternative Flows:**
-   - **A1: Email has ever linked a Google account for this tenant (active or deactivated)** → System shows: "Este e-mail já está cadastrado na sua equipe." No reactivation happens here — see UC-031.
-   - **A2: Email has a still-pending invite (`google_oauth_id IS NULL`, never linked)** → One-click "Reenviar convite" resends the same invitation email; no new row is created.
+   - **A1: Email has ever linked a Google account for this tenant (active or deactivated)** → System shows: "Já existe um membro da equipe com este e-mail neste estabelecimento." No reactivation happens here — see UC-031.
+   - **A2: Email has a still-pending invite (`google_oauth_id IS NULL`, never linked)** → One-click "Reenviar convite" resends the invitation email; no new row is created, and the submitted name and role overwrite the stored ones.
 
 - **Postconditions:** `staff` row created (`is_active = true`, `google_oauth_id = null`). Invitation email sent. Staff member links their Google account via UC-025.
 - **Events Triggered:** `StaffInvited`
@@ -2692,7 +2694,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    4. Admin confirms.
    5. System sets `staff.is_active = false`.
    6. System publishes `StaffDeactivated` event.
-   7. Any active JWT for this staff member will be rejected on next API call (JWT still valid until expiry; revocation is eventual via short TTL).
+   7. Any active JWT for this staff member is rejected with `403` on the next API call: the BFF's `ActiveStaffGuard` checks `is_active` on every non-public staff request. The token itself is not revoked and stays valid until expiry.
    8. Admin sees: "[Nome] foi desativado(a) com sucesso."
 
 - **Alternative Flows:**
@@ -2751,7 +2753,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ## Billing Use Cases (Tenant Billing)
 
-> **Partly built** (under `contexts/billing` the read side of the price list exists — M25-S04's `FeaturePrice` aggregate, seeded BR catalog and two in-process read use cases — and so do the `Subscription` and `BillingAccount` aggregates and repositories (M25-S08); the built HTTP surface is `POST /internal/billing/registrations` (M25-S09, the registration step of UC-110 and UC-127), `GET /internal/billing/tenants/{id}/access` and `GET /internal/billing/suspended-tenant-ids` (M25-S13), the BFF `GET /v1/billing/access` (M25-S13), the manager reads `GET /v1/billing/summary` and `GET /v1/billing/charges` (M26-S14; the backend routes are `GET /billing/summary` and `GET /billing/charges`), the plan reads `GET /v1/billing/plan` and `POST /v1/billing/plan/preview` (M26-S17; the backend routes are `GET /billing/plan` and `POST /billing/plan/preview`), the public price list `GET /v1/public/billing/prices` (M26-S23; the backend route is `GET /internal/billing/public-prices`) and the signup slug check `GET /v1/public/signup/slug-availability` (M26-S22; the backend route is `GET /internal/signup/slug-availability`), the signup session read `GET /v1/public/signup/session` and the signup `POST /v1/public/signup/tenant` with the internal routes behind them (M26-S24: `POST /internal/signup/validate`, `POST /internal/signup/tenant`, `GET /internal/billing/registrations/eligibility`, `POST /internal/billing/registrations/{id}/release`), the operator routes `POST …/billing/suspend`, `POST …/billing/unsuspend`, `POST …/billing/grace`, `PUT …/billing/exempt` and `GET /internal/billing/tenants` (M25-S15b, through `scripts/billing-operator.sh`) the non-production dev clock routes (M25-S12), the non-production provider simulate route `POST /internal/dev/billing/provider/simulate` (M26-S13), the provider webhook `POST /v1/public/billing/webhooks/asaas` with the internal `POST /internal/billing/webhooks/{provider}` behind it (M26-S04), the six cron routes `POST /cron/billing-issue-charges`, `…-status-sweep`, `…-reconcile`, `…-self-heal`, `…-reminders` and `…-provider-events-purge` (M26-S05 to S10), the plan save `PUT /v1/billing/plan` and the trial confirm `POST /v1/billing/plan/confirm` (M26-S19b; the backend routes are `PUT /billing/plan` and `POST /billing/plan/confirm`), the manager payment routes `POST /v1/billing/charges/{chargeId}/payment-link` and `POST /v1/billing/charges/{chargeId}/payment-return` (M26-S15; the backend routes are `POST /billing/charges/{chargeId}/payment-link` and `…/payment-return`) and the public `/ikaro-trial` pages (built, M26-S33, UC-127 and UC-128), the identity routes `GET /v1/billing/identity` and `PUT /v1/billing/identity` (M26-S16; the backend routes are `GET /billing/identity` and `PUT /billing/identity`), the cancel and reactivate routes `POST /v1/billing/cancel` and `POST /v1/billing/reactivate` (M26-S20; the backend routes are `POST /billing/cancel` and `POST /billing/reactivate`), and the tenant purge and discard surface (M27): `POST /v1/billing/discard` (backend `POST /billing/discard`, UC-141), the owner operator routes `POST /v1/billing/operator/accounts/{tenantId}/delete` and `…/purge/retry` (UC-147, UC-149) with their key-guarded internal twins `POST /internal/tenants/{tenantId}/billing/delete` and `…/purge/retry`, the seventh cron route `POST /cron/billing-tenant-purge` (UC-132) and the non-production `POST /internal/dev/billing/tenants/{tenantId}/evict-access`; UC-110's subscription start is event-driven with no HTTP surface (M25-S11, the `create-trial-subscription` consumer of `TenantProvisioned`); UC-112's operator price endpoints `PUT /internal/billing/feature-prices`, `POST …/adjust` and `POST …/{featureKey}/{countryCode}/{tier}/versions` are built (M26-S38); what is still planned has no HTTP surface yet: every other use case the Use Case Index marks *planned*). Ikaro charging its tenants. UC-110–UC-145 and UC-147–UC-150 form one family: the price list, the subscription and its access ladder, the provider integration, the manager's billing page, enforcement across the system, self-signup, and tenant clean-up. Aggregates and rules: `docs/DOMAIN_MODEL.md` § Context 7: Billing Context; tables: `docs/DATABASE_SCHEMA.md` § Schema: `billing`; events: `docs/DOMAIN_EVENTS.md` § Billing Context Events; the permanent *why* (research, decisions, operating model): `docs/discovery/tenant-billing/tenant-billing.md`. **"Operator"** = Ikaro staff acting through scripts / internal endpoints (no backoffice screen); every operator action records who, when and why (`billing.operator_audit`). Status names: `TRIALING`, `ACTIVE`, `PAST_DUE`, `SUSPENDED` (reason `NON_PAYMENT` | `CANCELED` | `PAYMENT_REVERSED` | `OPERATOR`). Items marked *slice E / F / H* are designed here but released after the BR launch (Stripe/US, automatic card collection, annual billing). *Slice G* (tenant purge and discard, UC-132, UC-141, UC-147, UC-149) is built (M27); its production scheduler job stays paused until M26-S39.
+> **Partly built** (under `contexts/billing` the read side of the price list exists — M25-S04's `FeaturePrice` aggregate, seeded BR catalog and two in-process read use cases — and so do the `Subscription` and `BillingAccount` aggregates and repositories (M25-S08); the built HTTP surface is `POST /internal/billing/registrations` (M25-S09, the registration step of UC-110 and UC-127), `GET /internal/billing/tenants/{id}/access` and `GET /internal/billing/suspended-tenant-ids` (M25-S13), the BFF `GET /v1/billing/access` (M25-S13), the manager reads `GET /v1/billing/summary` and `GET /v1/billing/charges` (M26-S14; the backend routes are `GET /billing/summary` and `GET /billing/charges`), the plan reads `GET /v1/billing/plan` and `POST /v1/billing/plan/preview` (M26-S17; the backend routes are `GET /billing/plan` and `POST /billing/plan/preview`), the public price list `GET /v1/public/billing/prices` (M26-S23; the backend route is `GET /internal/billing/public-prices`) and the signup slug check `GET /v1/public/signup/slug-availability` (M26-S22; the backend route is `GET /internal/signup/slug-availability`), the signup session read `GET /v1/public/signup/session`, the invitation resend `POST /v1/public/signup/resend` and the signup `POST /v1/public/signup/tenant` with the internal routes behind them (M26-S24: `POST /internal/signup/validate`, `POST /internal/signup/tenant`, `GET /internal/billing/registrations/eligibility`, `POST /internal/billing/registrations/{id}/release`), the operator routes `POST …/billing/suspend`, `POST …/billing/unsuspend`, `POST …/billing/grace`, `PUT …/billing/exempt` and `GET /internal/billing/tenants` (M25-S15b, through `scripts/billing-operator.sh`) the non-production dev clock routes (M25-S12), the non-production provider simulate route `POST /internal/dev/billing/provider/simulate` (M26-S13), the provider webhook `POST /v1/public/billing/webhooks/asaas` with the internal `POST /internal/billing/webhooks/{provider}` behind it (M26-S04), the six cron routes `POST /cron/billing-issue-charges`, `…-status-sweep`, `…-reconcile`, `…-self-heal`, `…-reminders` and `…-provider-events-purge` (M26-S05 to S10), the plan save `PUT /v1/billing/plan` and the trial confirm `POST /v1/billing/plan/confirm` (M26-S19b; the backend routes are `PUT /billing/plan` and `POST /billing/plan/confirm`), the manager payment routes `POST /v1/billing/charges/{chargeId}/payment-link` and `POST /v1/billing/charges/{chargeId}/payment-return` (M26-S15; the backend routes are `POST /billing/charges/{chargeId}/payment-link` and `…/payment-return`) and the public `/ikaro-trial` pages (built, M26-S33, UC-127 and UC-128), the identity routes `GET /v1/billing/identity` and `PUT /v1/billing/identity` (M26-S16; the backend routes are `GET /billing/identity` and `PUT /billing/identity`), the cancel and reactivate routes `POST /v1/billing/cancel` and `POST /v1/billing/reactivate` (M26-S20; the backend routes are `POST /billing/cancel` and `POST /billing/reactivate`), and the tenant purge and discard surface (M27): `POST /v1/billing/discard` (backend `POST /billing/discard`, UC-141), the owner operator routes `POST /v1/billing/operator/accounts/{tenantId}/delete` and `…/purge/retry` (UC-147, UC-149) and the other owner operator routes (`GET /v1/billing/operator/context`, `…/accounts` and `…/prices`; `POST …/accounts/{tenantId}/suspend`, `…/unsuspend` and `…/grace`; `PUT …/accounts/{tenantId}/exempt`; `PUT …/prices`; `POST …/prices/adjust` and `…/prices/{featureKey}/{countryCode}/{tier}/versions`), with their key-guarded internal twins `POST /internal/tenants/{tenantId}/billing/delete` and `…/purge/retry`, the seventh cron route `POST /cron/billing-tenant-purge` (UC-132) and the non-production `POST /internal/dev/billing/tenants/{tenantId}/evict-access`; UC-110's subscription start is event-driven with no HTTP surface (M25-S11, the `create-trial-subscription` consumer of `TenantProvisioned`); UC-112's operator price endpoints `PUT /internal/billing/feature-prices`, `POST …/adjust` and `POST …/{featureKey}/{countryCode}/{tier}/versions` are built (M26-S38); what is still planned has no HTTP surface yet: every other use case the Use Case Index marks *planned*). Ikaro charging its tenants. UC-110–UC-145 and UC-147–UC-150 form one family: the price list, the subscription and its access ladder, the provider integration, the manager's billing page, enforcement across the system, self-signup, and tenant clean-up. Aggregates and rules: `docs/DOMAIN_MODEL.md` § Context 7: Billing Context; tables: `docs/DATABASE_SCHEMA.md` § Schema: `billing`; events: `docs/DOMAIN_EVENTS.md` § Billing Context Events; the permanent *why* (research, decisions, operating model): `docs/discovery/tenant-billing/tenant-billing.md`. **"Operator"** = Ikaro staff acting through scripts / internal endpoints, or through the platform owner's `/dashboard/platform` screens; every operator action records who, when and why (`billing.operator_audit`). Status names: `TRIALING`, `ACTIVE`, `PAST_DUE`, `SUSPENDED` (reason `NON_PAYMENT` | `CANCELED` | `PAYMENT_REVERSED` | `OPERATOR`). Items marked *slice E / F / H* are designed here but released after the BR launch (Stripe/US, automatic card collection, annual billing). *Slice G* (tenant purge and discard, UC-132, UC-141, UC-147, UC-149) is built (M27); its production scheduler job stays paused until M26-S39.
 
 ### **UC-110: Billing Starts a Trial Subscription When a Tenant Is Provisioned**
 
@@ -3371,7 +3373,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ### **UC-138: Developer or Operator Simulates Billing in Non-Production**
 
 - **Actor:** Developer / operator (never a tenant user)
-- **Endpoints:** `POST /internal/dev/clock/advance`, `POST /internal/dev/clock/reset`, `GET /internal/dev/clock` (returns `{ offsetMs, instanceId }`, so a response from a second instance is visible), `POST /internal/dev/billing/provider/simulate` *(built in M26-S13)* (`InternalApiGuard` + `PlatformAdminGuard`, registered only when `APP_ENV` is `local` or `staging`). There is no backend `seed` endpoint. The clock routes carry both guards (`PlatformAdminGuard` lives in `src/shared/guards/` since M25-S15a), so a caller sends `X-Internal-Key` and `X-Platform-Admin-Key`. The advanceable clock's offset lives in the process, so while it is in use the staging backend is held to one instance (`docs/RUNBOOKS.md` § Billing)
+- **Endpoints:** `POST /internal/dev/clock/advance`, `POST /internal/dev/clock/reset`, `GET /internal/dev/clock` (returns `{ offsetMs, instanceId }`, so a response from a second instance is visible), `POST /internal/dev/billing/provider/simulate` *(built in M26-S13)*, `POST /internal/dev/billing/tenants/{tenantId}/evict-access` (`InternalApiGuard` + `PlatformAdminGuard`, registered only when `APP_ENV` is `local` or `staging`). There is no backend `seed` endpoint. The clock routes carry both guards (`PlatformAdminGuard` lives in `src/shared/guards/` since M25-S15a), so a caller sends `X-Internal-Key` and `X-Platform-Admin-Key`. The advanceable clock's offset lives in the process, so while it is in use the staging backend is held to one instance (`docs/RUNBOOKS.md` § Billing)
 - **Preconditions:** `APP_ENV` is `local` or `staging`; for provider events, the target subscription uses a `*_FAKE` merchant profile key (staging subscriptions on sandbox keys receive their events from the real sandbox).
 - **Trigger:** A call to one of the dev endpoints or their scripts.
 - **Main Flow:**
@@ -3526,8 +3528,8 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-146 | Admin manually redeems a customer's loyalty points *(API-only, no screen)* | STAFF \| MANAGER | `loyalty_balances.current_points` decremented and one `loyalty_redemptions` row inserted atomically; no event |
 | UC-017 | View analytics | Admin | Future feature |
 | UC-018 | Admin receives daily schedule | System & Manager | Scheduled reminder email at 6 AM |
-| UC-019 | Customer reminder (day before) | System & Customer | Cron emits `BookingReminderDue`; Notification sends email at 6 AM |
-| UC-020 | Customer reminder (day of) | System & Customer | Cron emits `BookingReminderDueToday`; Notification sends email at 6 AM |
+| UC-019 | Customer reminder (day before) | System & Customer / Guest | Cron emits `BookingReminderDue`; Notification sends email at 6 AM |
+| UC-020 | Customer reminder (day of) | System & Customer / Guest | Cron emits `BookingReminderDueToday`; Notification sends email at 6 AM |
 | UC-021 | Customer login | Customer | OAuth, tenant-scoped (login-time multi-tenant selection descoped — see UC-021 note) |
 | UC-022 | Staff login (single or multi-tenant) | Staff | OAuth, per-tenant from the OAuth state (`tenantSlug`); `/select-staff-tenant` is the post-login tenant switch |
 | UC-023 | Customer switches tenant | Customer | Switch session to different tenant |

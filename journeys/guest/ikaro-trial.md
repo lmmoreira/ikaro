@@ -15,23 +15,23 @@ flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
     Hotsite(["Visitor on Ikaro's hotsite"]) --> Cta["✅ Hotsite with the trial CTA<br/>(TRIAL_SIGNUP_CTA module) — 01-ikaro-hotsite-cta"]
-    Cta -->|"Testar grátis"| Details["❓ GAP: /ikaro-trial — features and price table<br/>BR / US switch — 02-ikaro-trial-details-br, 02b-…-us"]
-    Details -.->|"prices loading / failed"| PriceStates["❓ GAP: 02c-…-prices-loading, 02d-…-prices-error<br/>signup stays possible"]
-    Details -->|"Começar teste grátis"| Google["❓ GAP: Google sign-in — 03-signup-google-step"]
-    Form -.->|"Turnstile fails on submit"| TsFail["❓ GAP: 03b-signup-turnstile-failed (moves to the form step)"]
+    Cta -->|"Testar grátis"| Details["✅ /ikaro-trial — features and price table<br/>BR only (US switch not offered until M28) — 02-ikaro-trial-details-br, 02b-…-us"]
+    Details -.->|"prices loading / failed"| PriceStates["✅ 02c-…-prices-loading, 02d-…-prices-error<br/>signup stays possible"]
+    Details -->|"Começar teste grátis"| Google["✅ Google sign-in — 03-signup-google-step"]
+    Form -.->|"Turnstile fails on submit"| TsFail["✅ 03b-signup-turnstile-failed (moves to the form step)"]
     Google -.->|"earlier trial of this Google account never paid"| Used["03c-signup-trial-already-used<br/>(sign in to the existing account and discard from Assinatura — UC-141)"]
-    Google -.->|"Google email not verified"| Unverified["❓ GAP: /ikaro-trial/account-unverified — Google account unverified<br/>(built, M26-S33; no prototype screen)"]
-    Google -->|"identity verified"| Form["❓ GAP: Business data form — 04-signup-form<br/>name, slug (live check), country, CPF/CNPJ (BR), terms"]
-    Form -.->|"slug taken / invalid"| Slug["❓ GAP: 04b-signup-slug-taken, 04c-signup-validation-error"]
-    Form -->|"submit"| Submitting["❓ GAP: 04d-signup-submitting"]
-    Form -.->|"US selected"| US["❓ GAP: 04g-signup-us-selected<br/>(no CPF/CNPJ)"]
-    Submitting -.->|"429"| Rate["❓ GAP: 04e-signup-rate-limited"]
-    Submitting -.->|"creation fails"| Fail["❓ GAP: 04f-signup-provision-failed<br/>nothing was created"]
-    Submitting -->|"201"| Welcome["❓ GAP: Account created — check your email — 05-welcome-trial-started"]
+    Google -.->|"Google email not verified"| Unverified["✅ /ikaro-trial/account-unverified — Google account unverified<br/>(built, M26-S33; no prototype screen)"]
+    Google -->|"identity verified"| Form["✅ Business data form — 04-signup-form<br/>name, slug (live check), country, CPF/CNPJ (BR), terms"]
+    Form -.->|"slug taken / invalid"| Slug["✅ 04b-signup-slug-taken, 04c-signup-validation-error"]
+    Form -->|"submit"| Submitting["✅ 04d-signup-submitting"]
+    Form -.->|"US selected"| US["❓ GAP: 04g-signup-us-selected<br/>(no CPF/CNPJ; not offered until M28)"]
+    Submitting -.->|"429"| Rate["✅ 04e-signup-rate-limited"]
+    Submitting -.->|"creation fails"| Fail["✅ 04f-signup-provision-failed"]
+    Submitting -->|"201"| Welcome["✅ Account created — check your email — 05-welcome-trial-started"]
     Welcome -->|"invitation email → Google login"| Login["✅ /dashboard/login?tenantSlug=…<br/>(staff/login.md)"]
 
-    class Login,Cta existing
-    class Details,PriceStates,Google,TsFail,Used,Form,Slug,Submitting,US,Rate,Fail,Welcome gap
+    class Login,Cta,Details,PriceStates,Google,TsFail,Used,Unverified,Form,Slug,Submitting,Rate,Fail,Welcome existing
+    class US gap
 ```
 
 ## Pages referenced
@@ -68,27 +68,27 @@ flowchart TD
 
 ## Prototype
 
-Folder: `guest/prototypes/ikaro-trial/` — hub: `index.html`. The prototype was built inside the billing discovery and moved here as-is; the screens carry a "DRAFT PROTOTYPE" header.
+Folder: `guest/prototypes/ikaro-trial/` — hub: `index.html`. The prototype was built inside the billing discovery and moved here as-is; the screens carry a "PROTOTYPE" header.
 
 | File | Screen | UC | Status |
 |---|---|---|---|
-| `index.html` | Navigation hub + dry-run checklist | — | ❓ Draft |
-| `01-ikaro-hotsite-cta.html` | Ikaro's hotsite with the trial CTA | UC-131 / UC-127 | ❓ Draft |
-| `02-ikaro-trial-details-br.html` | Details and price table, Brazil | UC-127 / UC-128 | ❓ Draft |
-| `02b-ikaro-trial-details-us.html` | Details and price table, United States | UC-127 / UC-128 | ❓ Draft |
-| `02c-ikaro-trial-prices-loading.html` | Prices loading (skeleton) | UC-128 A1 | ❓ Draft |
-| `02d-ikaro-trial-prices-error.html` | Prices failed to load (signup still possible) | UC-128 A1 | ❓ Draft |
-| `03-signup-google-step.html` | Google sign-in (known limitation: the draft still shows a Turnstile widget; canonical placement is the form step, M26-S33 rule R9) | UC-127 | ❓ Draft |
-| `03b-signup-turnstile-failed.html` | Turnstile failed (drawn on the Google step; in the product this is the failure state of the form step's widget, `400 SIGNUP_TURNSTILE_FAILED`) | UC-127 A2 | ❓ Draft |
+| `index.html` | Navigation hub + dry-run checklist | — | ✅ Built |
+| `01-ikaro-hotsite-cta.html` | Ikaro's hotsite with the trial CTA | UC-131 / UC-127 | ✅ Built |
+| `02-ikaro-trial-details-br.html` | Details and price table, Brazil | UC-127 / UC-128 | ✅ Built |
+| `02b-ikaro-trial-details-us.html` | Details and price table, United States | UC-127 / UC-128 | ❓ Draft (not offered until M28) |
+| `02c-ikaro-trial-prices-loading.html` | Prices loading (skeleton) | UC-128 A1 | ✅ Built |
+| `02d-ikaro-trial-prices-error.html` | Prices failed to load (signup still possible) | UC-128 A1 | ✅ Built |
+| `03-signup-google-step.html` | Google sign-in (known limitation: the draft still shows a Turnstile widget; canonical placement is the form step, M26-S33 rule R9) | UC-127 | ✅ Built |
+| `03b-signup-turnstile-failed.html` | Turnstile failed (drawn on the Google step; in the product this is the failure state of the form step's widget, `400 SIGNUP_TURNSTILE_FAILED`) | UC-127 A2 | ✅ Built |
 | `03c-signup-trial-already-used.html` | Trial already used by this Google account | UC-127 A3 | ✅ Built (M26-S33; discard guidance M27-S20) |
-| `04-signup-form.html` | Business data form | UC-127 | ❓ Draft |
-| `04b-signup-slug-taken.html` | Slug taken, with suggestions | UC-127 A1 | ❓ Draft |
-| `04c-signup-validation-error.html` | Validation errors (whole form) | UC-127 A1 / A5 / A9 | ❓ Draft |
-| `04d-signup-submitting.html` | Creating the account | UC-127 | ❓ Draft |
-| `04e-signup-rate-limited.html` | Too many attempts | UC-127 A4 | ❓ Draft |
-| `04f-signup-provision-failed.html` | Tenant creation failed, nothing created | UC-127 A6 | ❓ Draft |
-| `04g-signup-us-selected.html` | Country United States selected (no CPF/CNPJ) | UC-127 A7 | ❓ Draft |
-| `05-welcome-trial-started.html` | Account created — check your email (resend, sign in with Google) | UC-127 A10 | ❓ Draft |
-| `dev-notes.md` | Implementation handoff (moved as-is from the billing discovery; reshape at story discovery) | — | ❓ Draft |
+| `04-signup-form.html` | Business data form | UC-127 | ✅ Built |
+| `04b-signup-slug-taken.html` | Slug taken, with suggestions | UC-127 A1 | ✅ Built |
+| `04c-signup-validation-error.html` | Validation errors (whole form) | UC-127 A1 / A5 / A9 | ✅ Built |
+| `04d-signup-submitting.html` | Creating the account | UC-127 | ✅ Built |
+| `04e-signup-rate-limited.html` | Too many attempts | UC-127 A4 | ✅ Built |
+| `04f-signup-provision-failed.html` | Tenant creation failed, nothing created | UC-127 A6 | ✅ Built |
+| `04g-signup-us-selected.html` | Country United States selected (no CPF/CNPJ) | UC-127 A7 | ❓ Draft (not offered until M28) |
+| `05-welcome-trial-started.html` | Account created — check your email (resend, sign in with Google) | UC-127 A10 | ✅ Built |
+| `dev-notes.md` | Implementation handoff (moved as-is from the billing discovery; reshape at story discovery) | — | ✅ Built |
 
 The hub links to `../book-a-service/01-service-selection.html` for the published hotsite look the owner tenant shares with every tenant.

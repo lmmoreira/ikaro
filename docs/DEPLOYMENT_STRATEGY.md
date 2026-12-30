@@ -19,7 +19,7 @@ Ikaro deploys immutable containers to Google Cloud Run in `southamerica-east1`. 
 
 There is no production observability VM and no self-hosted Grafana/Loki deployment. (An on-demand, IAP-only relay VM does exist for developer access to the private database; it is inert unless enabled — `infra/terraform/modules/relay-vm/`, `docs/RUNBOOKS.md` — and is not an observability VM.)
 
-**Production is not live yet (checked 2026-12-29).** The three `ikaro-prod` Cloud Run services run Google's `cloudrun/hello` placeholder image, `infra/terraform/envs/prod/terraform.tfvars` has `bootstrap_mode = true`, and no Cloud SQL instance is listed in that project (`enable_database` gates it). The table above describes the Terraform design; go-live is M17-S37. The project does already host the shared `ikaro-registry`.
+**Production is not live yet (checked 2026-12-29).** The three `ikaro-prod` Cloud Run services run Google's `cloudrun/hello` placeholder image, `infra/terraform/envs/prod/terraform.tfvars` has `bootstrap_mode = true`, and no Cloud SQL instance is listed in that project (`enable_database` gates it). The table above describes the Terraform design; go-live is M17-S37. The project does already host the shared `ikaro-registry`. Go-live blocker: the prod `cloudrun_web` configuration does not set `BFF_AUTH_MODE=iam`, so server-side BFF calls from web would throw; M17-S53 (production BFF/IAM lockdown) must land before M17-S37.
 
 ## Delivery model
 

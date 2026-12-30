@@ -108,6 +108,8 @@
 | `1748400000003` | `AddLoyaltyRedemptionPointsPerCurrencyUnit` | Snapshot field on `LoyaltyRedemption` (S08/S11) |
 | `1748400000004` | `AddBookingDiscountByPoints` | `discount_points_used`, `discount_amount` + CHECK (both-null-or-both-positive) (S11) |
 
+These migration files were later squashed: the booking columns are now in `1748000000014-CreateBookingBookings.ts`.
+
 **`1716600000002-CreateStaffStaff` was edited in place (S13), not superseded** — `UNIQUE(google_oauth_id)` → `UNIQUE(tenant_id, google_oauth_id)` partial index. Safe pre-production edit per this repo's migration-cleanup convention; do not treat as two migrations.
 
 ---
@@ -166,7 +168,7 @@ Action panel branches purely on `booking.status`: `PENDING`/`INFO_REQUESTED` →
 
 - **`ScheduleClosure`/`ScheduleOpening` are hard-deleted; `Service` is soft-deleted (`isActive` flip).** Two different lifecycle models in one milestone — don't assume uniform soft-delete.
 - **`Service.update()` is active-only** — throws `ServiceDeactivatedError` if `isActive=false`; BFF surfaces as `409`. `ServiceEditPage` swaps to a locked "Reativar" view instead of editable fields for inactive services.
-- **Service reactivation exists** (`PATCH /v1/services/:id/activate`, `useActivateService`) but is undocumented in `docs/USE_CASES.md` UC-013 (no alt-flow) — same gap pattern as staff (see below).
+- **Service reactivation exists** (`PATCH /v1/services/:id/activate`, `useActivateService`) but is documented in `docs/USE_CASES.md` UC-013 (A4).
 - **Deactivating a service does not touch existing bookings** — no cascade; only blocks *new* bookings against it (`BookingServiceNotActiveError`).
 - Time inputs in schedule sheets are constrained to the tenant's `slotGranularityMinutes` via a `<Select>` (`buildTimeOptions`), not free-form `<input type="time">`.
 - **Booking-overlap warning for a new closure is computed client-side against the *currently loaded* week's bookings** — a closure dated outside the visible week can under-report `overlapCount` (stale/empty data for that range). Verify before relying on this AC for far-future dates.

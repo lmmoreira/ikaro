@@ -87,16 +87,15 @@ flowchart TD
     classDef existing fill:#e6ffe6,stroke:#3a3
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
-    Done(["Staff completes Google login"]) --> Many{"2+ tenants?"}
-    Many -->|yes| Pick["✅ /select-staff-tenant<br/>'Suspensa' badge on a suspended tenant (M25-S31a)<br/>(03-select-tenant-suspended)"]
-    Many -->|no| Status
+    Done(["Staff completes Google login"]) --> Status
+    Switch(["Signed-in staff with 2+ tenants opens /select-staff-tenant<br/>(no in-app link today)"]) --> Pick["✅ /select-staff-tenant<br/>'Suspensa' badge on a suspended tenant (M25-S31a)<br/>(03-select-tenant-suspended)"]
     Pick -->|"UC-022 A1 — a suspended tenant stays listed and selectable"| Status{"Tenant status"}
     Status -->|"TRIALING / ACTIVE / PAST_DUE (or exempt)"| Queue["✅ /dashboard → /dashboard/bookings"]
     Status -->|"SUSPENDED + role STAFF"| Notice["StaffSuspendedNotice (M25-S31a)<br/>'Esta conta está suspensa. Fale com o gerente.'<br/>(02-suspended-notice)"]
     Status -->|"SUSPENDED + role MANAGER"| MgrNotice["✅ /dashboard/billing<br/>the redirect lands the manager on the billing page, every other nav entry disabled (M26-S32, manager/billing.md)<br/>/dashboard/suspended opened by its address still shows ManagerSuspendedNotice, now linking to the billing page"]
     Notice --> Exit(("Sair"))
 
-    class Done,Many,Queue,MgrNotice,Pick,Notice existing
+    class Done,Switch,Queue,MgrNotice,Pick,Notice existing
 ```
 
 | Page / Route | Component | Story | Status |

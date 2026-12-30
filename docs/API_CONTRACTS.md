@@ -106,7 +106,7 @@ Response:
 #### **Important Notes:**
 
 1. **Total Count**: Computing `total` requires a COUNT query. For performance-sensitive endpoints, consider caching or omitting `total` on subsequent pages.
-2. **Validation** (Patterns A/B): `limit` must be 1–100 (`400` if not); `offset` must be ≥ 0 (`400` if not).
+2. **Validation** (Patterns A/B): `limit` must be 1–100 (`400` if not); `offset` must be ≥ 0 (`400` if not). **Not enforced today:** `GET /staff` only parses integers; the backend caps `limit` at 100 and checks no lower bound on `limit` or `offset` (`apps/backend/src/contexts/staff/infrastructure/controllers/staff.controller.ts`).
 3. **Validation** (Pattern C): `page` must be ≥ 1; `limit` must be 1–100.
 4. **New endpoints:** pick whichever existing pattern is closest to the consuming module's other endpoints — do not introduce a fifth shape.
 
@@ -177,7 +177,7 @@ All BFF routes below are `MANAGER`-only (class-level `@Roles('MANAGER')` on `Sta
 | `STAFF` | Regular employee | All bookings, services, schedule |
 | `MANAGER` | Admin/owner (MANAGER role) | Everything STAFF can do + tenant settings, staff management, hotsite |
 
-> **Guest bookings** (UC-001) carry no JWT. The BFF identifies them by the absence of an `Authorization` header. Tenant context comes from the `X-Tenant-Slug` header.
+> **Guest bookings** (UC-001) carry no JWT. `POST /bookings` is always a guest booking (no actor is forwarded, even from a signed-in caller); a signed-in customer books with `POST /bookings/authenticated`. Tenant context comes from the `X-Tenant-Slug` header.
 
 ---
 
@@ -263,14 +263,14 @@ Used by `app/sitemap.ts` to enumerate every published tenant hotsite for search-
 ### **Chatbot Widget (Public — UC-033, UC-034)**
 The `CHATBOT` hotsite module's own endpoints — never part of the cached manifest (§ above), since availability and message content are visitor-specific/live, not static per-tenant data. Full design: `docs/USE_CASES.md` UC-033–UC-036.
 
-- `GET /public/platform/chatbot/status`
+- `GET /public/platform/chatbot/status` -> backend `GET /platform/chatbot/status`
   - **Public** — `X-Tenant-Slug` header required (same convention as `GET /public/services`, not a query param; `.public.controller.ts` routes always carry the `public/` prefix — `docs/BFF_ARCHITECTURE.md`)
   - Never cached — always evaluates live state, unlike the 5-minute-cached manifest
   - **Response:** `200 OK` — `{ "available": boolean }`
   - Evaluates, for the tenant resolved from the header (and that tenant's resolved LLM provider — `tenant override ?? platform default`): tenant daily cap already exhausted, tenant concurrency cap already exhausted, resolved provider failing a health check, platform-wide daily spend circuit breaker tripped, resolved provider's balance floor tripped (`platform.chatbot_provider_balance`, a local lookup — never a live external call here)
   - `404` — tenant slug not found
 
-- `POST /public/platform/chatbot/messages`
+- `POST /public/platform/chatbot/messages` -> backend `POST /platform/chatbot/messages`
   - **Public** — `X-Tenant-Slug` header required
   - **Request body:** `{ "sessionId"?: "uuid-v7", "message": "string, max 5000 chars" }` — `sessionId` omitted on the first message of a conversation
   - **Response `200 OK`:** `{ "sessionId": "uuid-v7", "reply": "string" }`
@@ -282,12 +282,12 @@ The `CHATBOT` hotsite module's own endpoints — never part of the cached manife
 ### **Lead Form Widget (Public — UC-038, UC-039, UC-040)**
 The `LEAD_FORM` hotsite module's own endpoints — extends the existing `platform.public.controller.ts` (`.public.controller.ts` under `public/`, `docs/BFF_ARCHITECTURE.md`), never part of the cached manifest, since the question catalog and submission are live/write data, not static per-tenant data. Full design: `docs/USE_CASES.md` UC-037–UC-043. Backend surface: a new bare, guest-reachable `platform/lead-form` controller (mirrors `platform/chatbot`'s `ChatbotController` shape exactly — no `/public/` prefix, that convention is BFF-only) — resolved during M20-S05's own story-discovery, 2026-08-25, since M20-S02 deferred all HTTP wiring to S05.
 
-- `GET /public/platform/lead-form/:slug`
+- `GET /public/platform/lead-form/:slug` -> backend `GET /platform/lead-form/config`
   - **Public** — `X-Tenant-Slug` header required (same convention as the Chatbot Widget above). The header is the authoritative tenant resolver; the `:slug` path segment must match it exactly (`400 GENERIC_VALUE_INVALID`, `field: slug`, if they disagree — a caller-side inconsistency, not "tenant doesn't exist," so `400` rather than `404`)
   - **Response:** `200 OK` — `{ "audienceMode": "GUEST_AND_CUSTOMER" | "CUSTOMER_ONLY", "questions": [{ "id", "label", "type", "required", "options"? }] }` — `options` present only for `SINGLE_CHOICE`/`MULTIPLE_CHOICE`
   - `404` — tenant slug not found (`withPublicTenant`), or the `LEAD_FORM` module isn't `enabled` in the tenant's layout (backend `LeadFormNotEnabledError`, `PLATFORM_LEAD_FORM_NOT_ENABLED`)
 
-- `POST /public/platform/lead-form/:slug/submissions`
+- `POST /public/platform/lead-form/:slug/submissions` -> backend `POST /platform/lead-form/submissions`
   - **Public** — `X-Tenant-Slug` header required. Route stays `@Public()` even for an authenticated customer — see the 401 row below for how customer identity is resolved without a guard
   - **Request body:** `{ "name": "string", "email": "string", "phone": "string", "answers": [{ "questionId": "uuid", "value": "string | string[]" }], "turnstileToken": "string" }`
   - **Response `200 OK`:** `{ "submissionId": "uuid-v7" }`
@@ -445,7 +445,7 @@ Lets the admin curate the GALLERY module's "before/after" showcase by selecting 
 
 - **Request body:**
   ```json
-  { "bookingId": "uuid", "photoUrl": "tenants/<tenantId>/bookings/<bookingId>/car-front.jpg" }
+  { "bookingId": "uuid", "filePath": "tenants/<tenantId>/bookings/<bookingId>/car-front.jpg", "photoType": "before" }
   ```
 
 - **Response (201 Created):**
@@ -458,15 +458,17 @@ Lets the admin curate the GALLERY module's "before/after" showcase by selecting 
   ```
 
 **What happens server-side:**
-1. Loads the `Booking` by `(tenantId, bookingId)` — `404` if it doesn't belong to the caller's tenant
-2. Derives `photoType` by checking whether `photoUrl` is present in `booking.beforeServicePhotoUrls` (→ `"before"`) or `booking.afterServicePhotoUrls` (→ `"after"`) — **never** trusts a client-supplied type. A `photoUrl` absent from both → `400` (this is also the integrity check confirming the photo genuinely belongs to that booking)
+1. The BFF requires `filePath` to contain `/bookings/<bookingId>/` (`400 PLATFORM_FEATURED_PHOTO_PATH_MISMATCH`)
+2. The backend requires `filePath` to be under the caller's tenant and the object to exist (`400 PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED`), and returns the request's `photoType`
 3. Copies the object from the private booking-photos path to `tenants/<tenantId>/hotsite/gallery/<uuid>/<fileName>` in the **public** hotsite bucket via `IStorageService.copy()` — a copy, not a live reference, so the featured image survives independently of whatever later happens to the source booking (archival, an LGPD erasure request, a dispute, etc.)
+
+**Intended rule:** the server loads the `Booking` by `(tenantId, bookingId)` (`404` if it doesn't belong to the caller's tenant) and derives `photoType` by checking whether the photo is present in `booking.beforeServicePhotoUrls` (→ `"before"`) or `booking.afterServicePhotoUrls` (→ `"after"`) — **never** trusts a client-supplied type; a photo absent from both → `400` (the integrity check confirming the photo genuinely belongs to that booking). **Not enforced today:** `FeatureBookingPhotoUseCase` (`apps/backend/src/contexts/platform/application/use-cases/feature-booking-photo.use-case.ts`) loads no booking and uses the client's `photoType`.
 
 The frontend then includes the returned `{ url, photoType }` (plus `bookingId` and an optional `caption`) as a `GalleryImage` entry in the next `PATCH /v1/tenants/hotsite` call — see `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` §4.
 
 **Error responses:**
-- `400` — `photoUrl` not found in either of the booking's photo lists
-- `404` — booking not found for the caller's tenant
+- `400 PLATFORM_FEATURED_PHOTO_PATH_MISMATCH` — `filePath` is not under the given `bookingId`
+- `400 PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED` — `filePath` is another tenant's or no object exists there
 - `403` — caller is `STAFF`, not `MANAGER`
 
 ### **Service Management (Admin - UC-012, UC-013)**
@@ -495,7 +497,7 @@ The frontend then includes the returned `{ url, photoType }` (plus `bookingId` a
 - `GET /services` -> List **all** services for the tenant, including `isActive: false` (STAFF|MANAGER). Returns `{ items: [...], total: number }` (`StaffServiceListResponse`) — each item uses `serviceId` (not `id`) and `price: { amount, currency }` (no `formatted`); see `StaffServiceResponse` in `service.dto.ts`. Lives on the bare `/services` path — see `docs/BFF_ARCHITECTURE.md` for why the public list moved to `/public/services` (`M13-S05`).
 - `GET /services/:id` -> Single service by id, active or inactive (STAFF|MANAGER). `StaffServiceResponse`. `404` if not found or wrong tenant.
 - `GET /services/:id/edit-view` -> The Serviços edit page's composite read (STAFF|MANAGER; added M22-S04): `{ service: StaffServiceResponse, intakeSchema: ServiceIntakeSchemaResponse }` (`StaffServiceEditViewResponse`). BFF-only — it fans out to backend `GET /services/:id` and `GET /services/:id/intake-schema` so `apps/web` consumes one contract (`docs/BFF_ARCHITECTURE.md` § composite views). `404` if the service is not found or belongs to another tenant.
-- `POST /services` -> Create service (STAFF|MANAGER). Body includes `requiresPickupAddress: boolean` (default `false`), and, from M22 Cluster 2, `bookingModel: 'APPOINTMENT'|'SESSION'` (UC-056, default `APPOINTMENT`) and, when `bookingModel: 'SESSION'`, `classResourceSlots` (UC-056 step 3 — inert until M24).
+- `POST /services` -> Create service (STAFF|MANAGER). Body: `name`, `priceAmount` (> 0; the response carries `price: { amount, currency }`), `durationMinutes`, `loyaltyPointsValue` (≥ 0), optional `description` and `isActive`. Body includes `requiresPickupAddress: boolean` (default `false`), and, from M22 Cluster 2, `bookingModel: 'APPOINTMENT'|'SESSION'` (UC-056, default `APPOINTMENT`) and, when `bookingModel: 'SESSION'`, `classResourceSlots` (UC-056 step 3 — inert until M24).
 - `PATCH /services/:id` -> Update service details/price/duration/`requiresPickupAddress` (STAFF|MANAGER). From M22 Cluster 2, also accepts `bufferAfterMinutes: number | null` (UC-053; `null` clears the override so the service inherits the tenant's current `serviceBufferMinutes`; TD51-S00) and `bookingModel` (UC-056, immutable once the service has booking history).
 - `DELETE /services/:id` -> Deactivate service (STAFF|MANAGER). The BFF returns `204 No Content`; the backend itself answers `200`.
 - `PATCH /services/:id/activate` -> Reactivate a deactivated service (STAFF|MANAGER).
@@ -845,6 +847,7 @@ Requires JWT with `role: CUSTOMER`. Tenant resolved from JWT `tenantId` — no `
   - Guest fields (`contactEmail`, `contactName`, `contactPhone`, `contactAddress`) are **not accepted** — the backend reads them from the Customer record identified by the JWT `sub`.
   - `pickupAddress` **required** when any service has `requiresPickupAddress = true`. If omitted, falls back to `Customer.defaultAddress` when set; if that is also absent, returns `400 BOOKING_PICKUP_ADDRESS_REQUIRED`.
   - `beforeServicePhotoUrls` optional, defaults to `[]`.
+  - `notes` optional (1–1000 characters).
   - `resourceSelections`, `durationMinutes`, `participantCount`, `intakeSchemaVersion`, `intakeAnswers`, `consentAccepted`, `attendees` — identical shape, semantics, and validation rules (including the single-variable-service-per-basket restriction) as the guest endpoint above.
 
 - **Approval mode (TD65):** resolved exactly as for `POST /bookings` above: `APPROVED` directly when every service resolves to `AUTO_CONFIRM`, `PENDING` otherwise.

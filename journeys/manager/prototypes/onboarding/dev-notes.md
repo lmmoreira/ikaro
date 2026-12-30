@@ -43,7 +43,7 @@ Whole bootstrap rolls back atomically on any mid-transaction failure (UC-075 A3)
 | E — Box/Academia | 5 + 6 + 10 | M24-S05 |
 | F — Estúdio Misto | 2 + 5 + 13 | M24-S05 (mixed preset) |
 
-**Important for the implementing story:** the prototype's own worked example (Preset D) is a SESSION preset — genuinely not actionable until Cluster 4 ships `ClassScheduleTemplate` (UC-075 step 4). This cluster delivers Presets A/B/C/G. Build/verify the story against an appointment-only preset (e.g. re-derive Preset A's own review-step content from `ONBOARDING_PRESETS.md` §4), not by assuming the prototype's own example is representative of what ships now.
+**Important for the implementing story:** the prototype's own worked example (Preset D) is a SESSION preset (needs `ClassScheduleTemplate`, UC-075 step 4, delivered by M24-S05); the wizard (M24-S22) covers all seven presets, but no appointment preset has a worked screen. Also build/verify the story against an appointment-only preset (e.g. re-derive Preset A's own review-step content from `ONBOARDING_PRESETS.md` §4), not by assuming the prototype's own example is representative of every preset.
 
 ## Known limitations
 
@@ -52,4 +52,4 @@ Whole bootstrap rolls back atomically on any mid-transaction failure (UC-075 A3)
 ## Open questions / gaps
 
 - [ ] Stories exist (M24-S21, M24-S05, M24-S22) — each needs `/story-discovery` first.
-- [ ] The worked example needs to be re-targeted to an appointment-only preset before this is implementation-ready (see table above).
+- [ ] An appointment-only preset still has no worked screen (see table above).

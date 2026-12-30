@@ -4,7 +4,7 @@
 
 New guest-facing journey for M24 — Multi-Vertical Classes/Sessions, Cluster 4. Nothing here is built yet; relocated from `docs/discovery/multivertical-booking/prototype/public-{02b,06,06b,06c,10,10b,16}*.html`. See `docs/DOMAIN_MODEL.md` § `ClassSessionBooking`.
 
-## File map (❓ none exist yet — names and folder follow `M24-S19` in `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md`; routes `app/[slug]/aulas/agenda/page.tsx`, `[sessionId]/acesso/page.tsx`, `[sessionId]/fila/page.tsx`)
+## File map (❓ none exist yet — names and folder follow `M24-S19` in `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md`; routes `app/[slug]/classes/agenda/page.tsx`, `classes/agenda/[sessionId]/access/page.tsx`, `classes/agenda/[sessionId]/waitlist/page.tsx`)
 
 | File | Status |
 |---|---|

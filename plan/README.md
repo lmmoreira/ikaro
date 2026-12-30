@@ -47,7 +47,7 @@ GCP infrastructure is provisioned, CI/CD deploy pipelines are activated, and the
 | [M23](M23-MULTIVERTICAL-APPOINTMENT-BOOKING.md) | Multi-Vertical Scheduling: Appointment Booking & Extensions | Local | 51 (49 shipped; S10 and S15 moved to M24-S21/S22) | M21, M22 |
 | [M24](M24-MULTIVERTICAL-CLASSES-SESSIONS.md) | Multi-Vertical Scheduling: Classes & Sessions | Local | 22 | M21, M22, M23 |
 | [M25](M25-TENANT-BILLING-FOUNDATION.md) | Tenant Billing: Foundation & Dark Enforcement | Local | 38 (36 shipped; S21b merged into S21a, S23 dropped) | — (does not depend on M24) |
-| [M26](M26-TENANT-BILLING-COLLECTION-LAUNCH.md) | Tenant Billing: BR Collection, Self-Signup & Launch | Local | 41 (S01–S39; S18 and S19 each split a/b) | M25 |
+| [M26](M26-TENANT-BILLING-COLLECTION-LAUNCH.md) | Tenant Billing: BR Collection, Self-Signup & Launch | Local | 45 (S01–S43; S18 and S19 each split a/b; S43 deferred) | M25 |
 | [M27](M27-TENANT-PURGE.md) | Tenant Purge and Discard | Local | 32 (29 shipped; S03c, S13b and S16 dropped) | M26 |
 | [M28](M28-STRIPE-US.md) | Tenant Billing: Stripe / US (staging, Stripe test mode) | Local | 11 (S01–S11; S04 and S07 deferred) | M26, M27 |
 | [M115](M115-PRODUCTION-READINESS.md) | Production Readiness | Local | 4 | M10, M03, M00 |
@@ -127,7 +127,7 @@ Additional docs are listed per story. Quick map:
 2. Every domain event includes `tenantId`, `eventId`, `occurredAt`, `correlationId`.
 3. No `any`, no `@ts-ignore`, no `eslint-disable`.
 4. No hardcoded config values — read from `tenants.settings`.
-5. All customer-facing text in pt-BR. Money displayed as `R$ 1.234,56`.
+5. All UI copy goes through i18n keys, in both `pt-BR` and `en`. Money is formatted per the tenant's currency and locale (BR default: `R$ 1.234,56`).
 6. Functions ≤ 40 lines (`.ts`) / ≤ 200 lines (`.tsx`), files ≤ 300 lines.
 7. Migrations run separately — never `synchronize: true` in TypeORM.
 8. Coverage ≥ 80% on changed code (differential, not global).

@@ -118,8 +118,8 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds UC-136 (plan) + UC-117 (TRIALING) + UC-130 (Trial Banner and First Charge). See docs/USE_CASES.md and docs/discovery/tenant-billing/tenant-billing.md.
     Now a TAB of the single "Assinatura" page (Plano tab pre-selected): one page, 5 tabs (Resumo | Plano | Cobranças | Dados de cobrança | Cobrança automática), switched with showTab() like servicos/03-service-edit.html.
-    COMPONENT: BillingPage (GAP) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is GAP)
-               -> ResumoTab (GAP), PlanoTab (GAP: FeatureToggleCard, ChatbotTierPicker, PlanChangePreview), CobrancasTab (GAP), DadosCobrancaTab (GAP), CobrancaAutomaticaTab (GAP)
+    COMPONENT: BillingPage (built) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is built)
+               -> BillingSummaryTab, BillingPlanTab (PlanFeatureRow, PlanTierSelect, PlanChangePreview), BillingChargesTab, BillingIdentityTab (BillingIdentityForm), AutoBillingComingSoon (Cobrança automática, deferred)
     FOCUS:     PlanoTab (confirmação obrigatória do plano no teste)
     BFF CALL:  GET /v1/billing/summary ; GET /v1/billing/charges?limit=5&offset=0 (tab Cobranças, lazy) ; GET /v1/billing/identity (tab Dados, lazy) ; POST /v1/billing/charges/:id/payment-link (Pagar agora)
     Estado: TRIALING, 14 dias, todos os recursos, sem cartão. Chatbot no plano BASIC durante o teste. A primeira cobrança ainda NÃO foi gerada (o gerente não confirmou o plano): o botão primário é "Confirmar plano" (leva à aba Plano); aba Cobranças mostra o vazio "Nenhuma cobrança ainda".

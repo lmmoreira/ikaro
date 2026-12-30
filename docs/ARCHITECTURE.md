@@ -50,6 +50,7 @@ graph TD
     BFF -->|Validates JWT · injects tenantId| BC6
     BFF -->|Validates JWT · injects tenantId| BC7
     BC1 -->|publishes events| EB
+    BC5 -->|publishes events| EB
     BC6 -->|publishes events| EB
     BC7 -->|publishes events| EB
     EB -->|BookingCompleted| BC3
@@ -59,6 +60,7 @@ graph TD
     BC1 & BC2 & BC3 & BC4 & BC5 & BC6 & BC7 -->|queries| DB
     BFF -->|Google OAuth callback| OAuth
     BC1 -->|photo upload/download| Storage
+    BC6 -->|hotsite images| Storage
 ```
 
 ---
@@ -88,13 +90,13 @@ Each Bounded Context (e.g., Booking) follows the same internal structure to ensu
 
 ### 1. **The Core (Domain Layer)**
 - **Entities:** Business objects with identity (e.g., `Booking`).
-- **Value Objects:** Objects defined by attributes (e.g., `Money`, `Slot`).
+- **Value Objects:** Objects defined by attributes (e.g., `Money`, `TimeOfDay`).
 - **Domain Events:** Significant business occurrences (e.g., `BookingApproved`).
 - **Domain Services:** Logic that doesn't fit in a single entity.
 - **Rules:** NO dependencies on any external libraries or frameworks.
 
 ### 2. **The Ports (Application Layer)**
-- **Input Ports (Use Cases):** Interfaces defining what the system can do (e.g., `ICreateBookingUseCase`).
+- **Input Ports (Use Cases):** Concrete classes defining what the system can do (e.g., `RequestBookingUseCase`); only output ports are interfaces.
 - **Output Ports (Gateways):** Interfaces defining what the system needs from the outside (e.g., `IBookingRepository`, `IEmailSender`).
 - **Use Case Handlers:** Orchestrate the domain entities to fulfill a request.
 

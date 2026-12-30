@@ -20,6 +20,8 @@ Detailed mandatory rules for all TypeScript code. CLAUDE.md §7 holds the conden
 
 Every repository port exposes `findById(id, tenantId)`, `findAllByTenant(tenantId, filters?)` and `save(entity)`. → the full port skeleton and its exact signatures: `docs/AGENT_PATTERNS.md` § 1. Repository Port.
 
+**Not enforced today:** most ports declare only the methods a caller needs (e.g. `customer-repository.port.ts` has no `findAllByTenant`). Every tenant-scoped method still takes `tenantId`.
+
 ---
 
 ## Controller rules
@@ -79,7 +81,7 @@ Both `{ClassName}Input` and `{ClassName}Result` (`ClassName` is the full class n
 
 - **Aggregate-driven events:** Aggregates record events via `this.addDomainEvent()` inside their domain methods — including system-initiated factory methods. A use case never flushes them: the aggregate's TypeORM repository drains `clearDomainEvents()` into the outbox as the last step of `save()`, inside the same transaction (`docs/ENGINEERING_RULES_BACKEND.md` "Aggregate domain events → outbox (repo auto-flush)"). A use case whose aggregate method changes no state and has nothing to write calls `IDomainEventPublisher.publishPending(aggregate)` inside its `txManager.run()` instead of a `save()` (`docs/ENGINEERING_RULES_BACKEND.md`, the event-only paragraph of that section). Non-aggregate events (cron jobs, consumer re-emits) call `outboxPublisher.publish()` inside their own `txManager.run()`.
 - **Never** construct or publish events directly from a use case.
-- **`correlationId`** — the **controller** reads it from `RequestContext.correlationId` and passes it as `dto.correlationId`. Use cases receive it via the input DTO and must never inject `RequestContext` or call `uuidv7()` to generate it. For `/internal` routes (no RequestContext), the controller generates one `uuidv7()` and includes it in the DTO.
+- **`correlationId`** — the **controller** reads it from `RequestContext.correlationId` and passes it as `dto.correlationId`. Use cases receive it via the input DTO and must never inject `RequestContext` or call `uuidv7()` to generate it. For `/internal` routes (no RequestContext), the controller reads the `x-correlation-id` header that `CorrelationMiddleware` set (`@Headers('x-correlation-id')`) and includes it in the DTO.
 - **Domain events belong in the publishing context.** `StaffInvited` in `staff/domain/events/`, not in `platform/`. Duplicate class definitions cause SonarCloud failures.
 - **Thin vs fat events:** if data is persistently stored on the entity, the event carries only the ID. If data is transient (not stored, or represents point-in-time state), it must be in the payload.
 
@@ -135,8 +137,8 @@ HTTP request bodies (`contactPhone`, customer `phone`) must send strict E.164 fo
 
 ## Locale and display
 
-- Email templates in pt-BR
-- Money display as `R$ 1.234,56`
+- Customer-facing copy (emails included) lives in `packages/i18n/locales/{pt-BR,en}` and follows the tenant language
+- Money and date display follow the tenant's localization (e.g. `R$ 1.234,56` for BR)
 - Domain error messages are **English only** — pt-BR copy from UC specs is frontend UI copy, never in domain error constructors.
 
 ---

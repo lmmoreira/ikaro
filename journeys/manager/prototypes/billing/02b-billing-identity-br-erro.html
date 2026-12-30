@@ -123,9 +123,9 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds UC-118 (Manager edita dados de cobrança) (validação). See docs/USE_CASES.md and docs/discovery/tenant-billing/tenant-billing.md.
     Now a TAB of the single "Assinatura" page (Dados de cobrança tab pre-selected): one page, 5 tabs (Resumo | Plano | Cobranças | Dados de cobrança | Cobrança automática), switched with showTab() like servicos/03-service-edit.html.
-    COMPONENT: BillingPage (GAP) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is GAP)
-               -> ResumoTab (GAP), PlanoTab (GAP: FeatureToggleCard, ChatbotTierPicker, PlanChangePreview), CobrancasTab (GAP), DadosCobrancaTab (GAP), CobrancaAutomaticaTab (GAP)
-    FOCUS:     DadosCobrancaTab -> BillingIdentityForm (GAP; reaproveita Input/Label de apps/web/shared/components/ui)
+    COMPONENT: BillingPage (built) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is built)
+               -> BillingSummaryTab, BillingPlanTab (PlanFeatureRow, PlanTierSelect, PlanChangePreview), BillingChargesTab, BillingIdentityTab (BillingIdentityForm), AutoBillingComingSoon (Cobrança automática, deferred)
+    FOCUS:     BillingIdentityTab -> BillingIdentityForm (reaproveita Input/Label de apps/web/shared/components/ui)
     BFF CALL:  GET /v1/billing/identity (pré-preenche ao abrir a aba) ; PUT /v1/billing/identity (Salvar alterações)
     Estado: Variante de validação: formulário COMPLETO, só os campos inválidos destacados: CNPJ, e-mail, CEP (00000-000) e UF (^[A-Z]{2}$); sem autopreenchimento (422 do backend re-renderiza a mesma aba); ponto âmbar de alterações pendentes na aba. Campos vazios continuam válidos, exceto o CPF/CNPJ (obrigatório, BR).
     ACTION PANE: like ServiceEditPage — desktop (>=1024px) sticky .detail-aside card (22rem) with the current tab's single primary button (label/href swap in showTab via updateAside), secondary button ("Falar com a gente"), hint and the outlined red button "Cancelar assinatura" (no arrows); below 1024px the aside is hidden and the bottom .form-actions row is the single primary.

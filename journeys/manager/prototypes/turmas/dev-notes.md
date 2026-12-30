@@ -8,11 +8,11 @@ New STAFF|MANAGER-shared class-configuration journey for M24 — Multi-Vertical 
 
 | File | Status |
 |---|---|
-| `apps/web/features/booking/components/dashboard/turmas/ClassTemplateListPage.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/dashboard/turmas/ClassTemplateCreateWizard.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/dashboard/turmas/ClassAccessContractForm.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/dashboard/turmas/EnrollmentListPage.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/dashboard/turmas/AdminEnrollmentForm.tsx` | ❓ Gap |
+| `apps/web/features/booking/components/dashboard/classes/ClassTemplateListPage.tsx` | ❓ Gap |
+| `apps/web/features/booking/components/dashboard/classes/ClassTemplateCreateWizard.tsx` | ❓ Gap |
+| `apps/web/features/booking/components/dashboard/classes/ClassAccessContractForm.tsx` | ❓ Gap |
+| `apps/web/features/booking/components/dashboard/classes/EnrollmentListPage.tsx` | ❓ Gap |
+| `apps/web/features/booking/components/dashboard/classes/AdminEnrollmentForm.tsx` | ❓ Gap |
 
 ## BFF calls (endpoints not yet implemented — contract per `docs/API_CONTRACTS.md` § Classes & Sessions)
 

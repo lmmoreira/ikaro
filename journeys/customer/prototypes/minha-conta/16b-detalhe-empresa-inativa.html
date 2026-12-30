@@ -76,7 +76,7 @@
   </style>
 </head>
 <!--
-    UC-121 VARIANT (M25-S31a, GAP): the booking detail of a SUSPENDED tenant. Same page as 02-agendamento-detail.html with a neutral "Empresa inativa" notice above the detail (customer.inactiveTenant.badge / .detailNotice).
+    UC-121 VARIANT (M25-S31a, built): the booking detail of a SUSPENDED tenant. Same page as 02-agendamento-detail.html with a neutral "Empresa inativa" notice above the detail (customer.inactiveTenant.badge / .detailNotice).
     Omitted: "Reagendar" (and, on an INFO_REQUESTED booking, the information form). Kept: "Cancelar agendamento" -> 03-cancel-confirm.html, the same cancel page an operational tenant uses.
     Reading the detail is allowed while suspended (GET /bookings/:id is CUSTOMER_HISTORY, M25-S31a); every action stays refused server-side, so the pane omits it.
 -->

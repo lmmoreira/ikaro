@@ -44,7 +44,7 @@
     STATE:     enrollment.status = WAITLISTED ou PROMOTION_PENDING
     ENTRY:     POST /v1/enrollments retornou 201 com estado de fila
                (sessão estava lotada, ou ficou lotada entre a tela de confirmação e o submit)
-    EXIT:      "Ver minhas turmas" → /{slug}/my-account/turmas (tela 06-minhas-turmas → 07b-turma-waitlist)
+    EXIT:      "Ver minhas turmas" → /{slug}/my-account/classes (tela 06-minhas-turmas → 07b-turma-waitlist)
     NOTE:      O campo enrollment.waitlistPosition vem na response do POST.
   -->
 

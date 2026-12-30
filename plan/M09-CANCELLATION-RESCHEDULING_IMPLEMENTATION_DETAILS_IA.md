@@ -89,7 +89,7 @@ Survives partial failure: if customer email sent but admin crashed, retry sends 
 | `CancellationWindowExpiredError` | 422 | Customer cancels APPROVED booking within window |
 | `BookingScheduledInPastError` | 422 | Reschedule `newScheduledAt` ≤ now |
 | `InvalidBookingTransitionError` | 422 | Cancelling terminal status / rescheduling non-APPROVED |
-| `BookingSlotConflictError` | 409 | New slot overlaps existing booking |
+| `BookingSlotUnavailableError` | 409 | New slot overlaps existing booking |
 
 Both `CancellationWindowExpiredError` and `BookingScheduledInPastError` map to 422 via the same branch in `booking-error.mapper.ts`.
 

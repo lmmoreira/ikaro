@@ -109,7 +109,7 @@ Pass extra fields through the `LogContext` argument. They are spread first, so t
 
 ## 6. Collector sidecar
 
-One image, `infra/docker/otel-collector/`, deployed unmodified to staging and production next to the backend and the BFF (no `project:` field; the exporters detect the project through Application Default Credentials). Pipelines, both with `memory_limiter → resource_detection → batch`:
+One image, `infra/docker/otel-collector/`, deployed unmodified next to the backend and the BFF in staging and production (no `project:` field; the exporters detect the project through Application Default Credentials). Production is not live yet: it still runs the upstream collector bootstrap image, not this one (`docs/DEPLOYMENT_STRATEGY.md` § Runtime topology). Pipelines, both with `memory_limiter → resource_detection → batch`:
 
 - traces: `otlp` receiver → `googlecloud` exporter (Cloud Trace)
 - metrics: `otlp` receiver → `googlemanagedprometheus` exporter
@@ -191,7 +191,7 @@ To debug telemetry locally, run a collector with `infra/docker/otel-collector/co
 |---|---|---|
 | add a span attribute | `ITracingPort.setActiveSpanAttributes()` at the point the value is known | never read `RequestContext` from shared infrastructure; interceptors do not run for guard-rejected requests, so use middleware for anything that must exist there |
 | add a log line a monitor depends on | `AppLogger` call | add the metric or alert in `modules/monitoring`, and record the exact message in §5's table |
-| add an alert or dashboard tile | `infra/terraform/modules/monitoring/main.tf` | test it live (§7); update the §7 table |
+| add an alert or dashboard tile | `infra/terraform/modules/monitoring/main.tf` (billing: `billing_alerts.tf`) | test it live (§7); update the §7 table |
 | add an application metric | an OTel instrument, which needs a collector metrics pipeline (already present) | check cumulative temporality and `concurrencyLimit`; do not add `tenant_id` as a label |
 | change the sampling ratio | `OTEL_TRACES_SAMPLER_ARG` in the environment root | keep the explicit parent-not-sampled overrides |
 | change backend vendor | the exporter block in `config.yaml`, and `gcp-log-vendor-formatter.ts` | no application change |

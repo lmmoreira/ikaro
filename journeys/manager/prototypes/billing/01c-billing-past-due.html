@@ -118,9 +118,9 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds UC-117 (Manager Views the Billing Page) (PAST_DUE) + UC-119. See docs/USE_CASES.md and docs/discovery/tenant-billing/tenant-billing.md.
     Now a TAB of the single "Assinatura" page (Resumo tab pre-selected): one page, 5 tabs (Resumo | Plano | Cobranças | Dados de cobrança | Cobrança automática), switched with showTab() like servicos/03-service-edit.html.
-    COMPONENT: BillingPage (GAP) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is GAP)
-               -> ResumoTab (GAP), PlanoTab (GAP: FeatureToggleCard, ChatbotTierPicker, PlanChangePreview), CobrancasTab (GAP), DadosCobrancaTab (GAP), CobrancaAutomaticaTab (GAP)
-    FOCUS:     ResumoTab + BillingStatusBanner (GAP, em todas as páginas enquanto PAST_DUE)
+    COMPONENT: BillingPage (built) with BillingTabs (reuses the existing tab pattern .editor-tabs/.editor-tab/.editor-panel — EXISTS in ServiceEditPage and the hotsite editor; the billing content is built)
+               -> BillingSummaryTab, BillingPlanTab (PlanFeatureRow, PlanTierSelect, PlanChangePreview), BillingChargesTab, BillingIdentityTab (BillingIdentityForm), AutoBillingComingSoon (Cobrança automática, deferred)
+    FOCUS:     BillingSummaryTab + SubscriptionBanner (em todas as páginas enquanto PAST_DUE)
     BFF CALL:  GET /v1/billing/summary ; GET /v1/billing/charges?limit=5&offset=0 (tab Cobranças, lazy) ; GET /v1/billing/identity (tab Dados, lazy) ; POST /v1/billing/charges/:id/payment-link (Pagar agora)
     Estado: PAST_DUE, carência de 14 dias com acesso COMPLETO. Vencimento 20/10/2026, hoje 26/10 -> restam 9 dias (suspensão em 04/11/2026: past_due_since 21/10 + 14 dias). O banner global PastDue aparece em todas as páginas do dashboard (ver 04b).
     ACTION PANE: like ServiceEditPage — desktop (>=1024px) sticky .detail-aside card (22rem) with the current tab's single primary button (label/href swap in showTab via updateAside), secondary button ("Falar com a gente"), hint and the outlined red button "Cancelar assinatura" (no arrows); below 1024px the aside is hidden and the bottom .form-actions row is the single primary.

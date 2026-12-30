@@ -14,11 +14,12 @@
 - **A family-account/dependent hierarchy for minors** — UC-068's "a responsible authenticated adult may be the booker" note applies unchanged; no separate minor-account model.
 - **Dynamic per-day session duration ("span to closing time")** — a `ClassScheduleTemplate`'s occurrence duration always comes from the one `Service.durationMinutes` value, uniform across every day in its `recurrence` (see `docs/DOMAIN_MODEL.md` § `ClassScheduleTemplate`). A business whose hours vary by weekday and wants a full-day session on each (e.g. a coworking-style day pass, shorter Saturday) creates one template per distinct-hours weekday group instead — zero new machinery, reuses the existing "two independent instances" pattern. A `durationMode: FIXED | SPAN_TO_CLOSE`-style field is deliberately deferred until a real discovery pass validates a vertical that actually needs it — raised 2026-09-02 while reasoning through a hypothetical coworking/hot-desk vertical (not a discovered one; no such vertical is in scope for this milestone).
 
-## Billing interaction (tenant billing is a separate, earlier milestone — M25 is built, M26 is in progress)
+## Billing interaction (tenant billing is a separate, earlier milestone — M25 is built; M26 is built apart from M26-S39 and M26-S43; M27 has shipped)
 
-Ikaro billing its tenants (`docs/USE_CASES.md` UC-110–145, `docs/discovery/tenant-billing/tenant-billing.md`) is independent of this milestone and was sequenced to deploy **before** it: M25 (Foundation & Dark Enforcement) is built and its enforcement ships dark, and M26 (BR Collection, Self-Signup & Launch) is in progress. The Non-Goal above (no payment gateway for classes) is about customers paying a tenant for classes; the tenant's own subscription to Ikaro is a different thing. Nothing in M24 depends on Billing, but because Billing's enforcement machinery already exists (M25), these M24 stories must account for it:
+Ikaro billing its tenants (`docs/USE_CASES.md` UC-110–145, `docs/discovery/tenant-billing/tenant-billing.md`) is independent of this milestone and was sequenced to deploy **before** it: M25 (Foundation & Dark Enforcement) is built and its enforcement ships dark, and M26 (BR Collection, Self-Signup & Launch) is built apart from its launch gate (M26-S39) and staging live verification (M26-S43). M27 (tenant purge) has shipped. The Non-Goal above (no payment gateway for classes) is about customers paying a tenant for classes; the tenant's own subscription to Ikaro is a different thing. Nothing in M24 depends on Billing, but because Billing's enforcement machinery already exists (M25), these M24 stories must account for it:
 
 - **Route and job annotation.** Every new M24 **backend** route needs an entitlement declaration (`@RequiresFeature`, or `@NoFeatureGate` for a route no feature owns) **and** `@SuspensionAccess`; a BFF route needs none, since the BFF carries no gate (M25-S33), every new event subscription the `requires` / `skipWhenSuspended` options, and every new cron the shared tenant-job helper — `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement — the declarative choke points. The route detector fails CI on a missing annotation on a backend route (M25-S24), so an unannotated M24 backend route fails CI.
+- **Tenant purge, audit, locks and test harness (M27).** A story that adds a booking table lists it in `apps/backend/src/contexts/booking/domain/booking-purge-tables.ts` (FK delete order; the completeness spec fails otherwise) and registers it in `apps/backend/src/test/integration-global-setup.ts`; a new domain event gets its line in `BookingAuditLogHandler` (CI `domain-event-audit-coverage`); a new lock goes in `docs/LOCK_CATALOG.md` (CI `lock-catalog-coverage`); a new subscription that writes tenant data or sends an e-mail decides `skipWhenPurging`, and a new cron skips tenants with a purge requested. Add these files to the story's file list.
 - **BOOKING removal guard.** A tenant cannot remove the BOOKING feature while it still has live bookings (UC-136 A11, `docs/BUSINESS_LOGIC_REFERENCE.md` Booking Window `bookableUntil` subsection). The Booking use case behind the single cross-context port that Billing calls for this check (`docs/BOUNDED_CONTEXTS.md` § 7, "Billing → Booking") must also count **class-session bookings, enrollments and waitlist entries**; whichever M24 story introduces each of those records must extend that use case's queries in the same story, never with a cross-context SQL join.
 - **Onboarding checklist (optional, last).** UC-129 adds the trial banner and "Confirmar plano" step to the onboarding wizard (UC-075, S21/S22) only if that wizard ships; it is not a prerequisite for either milestone.
 
@@ -102,7 +103,7 @@ graph TD
 
 **Wave note (corrected during `/docs-audit`):** S15 (Manager Turmas frontend) originally depended on S06/S08 (session list/override, cancel/waitlist) — but `journeys/manager/turmas.md`'s own header scopes that journey to configuration only and explicitly delegates session-level daily operations to `staff/turmas.md`'s shared STAFF|MANAGER surface (S16); no manager-only session-management screen was ever promoted or prototyped. Removed S06/S08 from S15's dependencies and the mermaid graph — S15's wave stays 8 regardless (its remaining dependencies, S11 at wave 6 and S13 at wave 7, already put its floor at 8).
 
-**Likely-independent stories (preview — not authoritative):** S01, S02, and S03 touch disjoint aggregates/tables (`class_schedule_templates`+slots+exceptions vs. `class_access_contracts` vs. two new columns on the existing `services` table) with no `Dependencies:` edge between them — a candidate 3-way `/run-batch` group once M21/M22/M23 land. `/run-batch` re-derives this live at run time; this is a courtesy preview, not a green light.
+**Likely-independent stories (preview — not authoritative):** S01, S02, and S03 touch disjoint aggregates/tables (`class_schedule_templates`+slots+exceptions vs. `class_access_contracts` vs. two new columns on the existing `services` table) with no `Dependencies:` edge between them — a candidate 3-way `/run-batch` group once M21/M22/M23 land. S01 and S02 both add tables, so they still share files (`booking-purge-tables.ts`, `integration-global-setup.ts`, `booking.module.ts`, the error codes and both `errors.json`); see § Billing interaction. `/run-batch` re-derives this live at run time; this is a courtesy preview, not a green light.
 
 ---
 
@@ -313,7 +314,7 @@ Create the `ClassSession` aggregate (root, event-emitting) with its `ClassSessio
 
 **New migration:** `<timestamp>-CreateClassSessions.ts` — `class_sessions`, `class_session_resources` exactly per `docs/DATABASE_SCHEMA.md`.
 
-**Cross-story completion item:** S01's `CancelTemplateRangeUseCase` (UC-096 step 4, "cancels every already-materialized affected future session") has a placeholder no-op for the `ClassSession.cancel()` call until this story lands — wire the real call here.
+**Cross-story note:** S01 deliberately does not expose range cancellation (UC-096) and has no placeholder for it; the whole operation, including cancelling already-materialized sessions, is built in M24-S08.
 
 **Files to create/modify:**
 - `apps/backend/src/contexts/booking/domain/class-session.aggregate.ts` (+ `.spec.ts`) (new)
@@ -367,6 +368,7 @@ Extend the tenant-onboarding bootstrap use case (built in M24-S21 for Presets A/
 **Files to create/modify:**
 - `apps/backend/src/contexts/booking/application/use-cases/bootstrap-tenant-scheduling.use-case.ts` (modify — path set by M24-S21)
 - `apps/backend/src/contexts/booking/application/use-cases/bootstrap-tenant-scheduling.use-case.spec.ts` (modify — add D/E/F cases)
+- the `POST /onboarding/bootstrap` integration spec (add the SESSION-preset case)
 
 **Acceptance criteria — product:**
 - [ ] Selecting a SESSION or mixed preset during onboarding produces a working `ClassScheduleTemplate`, immediately visible in the generated-configuration review.
@@ -378,7 +380,7 @@ Extend the tenant-onboarding bootstrap use case (built in M24-S21 for Presets A/
 - Integration:
   - [ ] `POST /onboarding/bootstrap` with a SESSION preset creates a real, queryable template
 - Tenant isolation: standard
-- E2E: none — covered by the existing onboarding E2E extended in this story
+- E2E: none — covered by M24-S22 (no onboarding E2E exists at this story's wave)
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 
@@ -814,25 +816,25 @@ Staff closes a session's roster after `endTime`, marks individual attendance, an
 Build the manager admin surface: template CRUD, contracts, and matrículas (enrollments) view — following `journeys/manager/prototypes/turmas/` exactly. **Session list/override/cancel is deliberately out of scope here** — `journeys/manager/turmas.md`'s own header scopes this journey to configuration only (UC-079/080/096/099/103/104) and explicitly says session-level daily operations belong to `staff/turmas.md`'s shared STAFF|MANAGER surface (S16); no manager-only session-management screen was ever promoted or prototyped (`docs-audit` found `01-turmas-list.html`'s "Ver sessões"/"Editar" links were dead `#` placeholders with no destination screen — this correction removes that dangling scope rather than treating it as a gap to fill). A manager wanting to manage sessions day-to-day uses S16 directly, same as a staff member. New MANAGER-only sidebar item "Turmas" (one manager entry in the `dashboard-nav.ts` registry that M25-S34 introduces; `Sidebar.tsx`, `BottomNav.tsx` and `MoreSheet.tsx` read it).
 
 **Files to create/modify:**
-- `apps/web/app/dashboard/turmas/page.tsx`, `new/page.tsx`, `[id]/page.tsx`, `[id]/matriculas/page.tsx` (new)
-- `apps/web/features/booking/components/dashboard/turmas/TurmasListPage.tsx` (+ `.spec.tsx`) (new)
-- `apps/web/features/booking/components/dashboard/turmas/TemplateCreateForm.tsx` (+ `.spec.tsx`) (new)
-- `apps/web/features/booking/components/dashboard/turmas/StaffPickerPerSlot.tsx` (+ `.spec.tsx`) (new)
-- `apps/web/features/booking/components/dashboard/turmas/ContractCreateForm.tsx` (+ `.spec.tsx`) (new)
-- `apps/web/features/booking/components/dashboard/turmas/EnrollmentsPage.tsx` (+ `.spec.tsx`) (new)
+- `apps/web/app/dashboard/classes/page.tsx`, `new/page.tsx`, `[id]/page.tsx`, `[id]/enrollments/page.tsx` (new)
+- `apps/web/features/booking/components/dashboard/classes/ClassesListPage.tsx` (+ `.spec.tsx`) (new)
+- `apps/web/features/booking/components/dashboard/classes/TemplateCreateForm.tsx` (+ `.spec.tsx`) (new)
+- `apps/web/features/booking/components/dashboard/classes/StaffPickerPerSlot.tsx` (+ `.spec.tsx`) (new)
+- `apps/web/features/booking/components/dashboard/classes/ContractCreateForm.tsx` (+ `.spec.tsx`) (new)
+- `apps/web/features/booking/components/dashboard/classes/EnrollmentsPage.tsx` (+ `.spec.tsx`) (new)
 - `apps/web/features/booking/api/class-schedule-templates.ts`, `class-access-contracts.ts`, `class-sessions.ts`, `recurring-enrollments.ts` (new — React Query hooks)
 - `apps/web/shells/dashboard/model/dashboard-nav.ts` (modify — add the "Turmas" manager entry to the registry M25-S34 introduced, with its `ROUTE_FEATURES` row in `apps/web/shared/lib/billing/feature-registry.ts` if the route is feature-gated; the three nav components do not change)
-- `packages/i18n/locales/{pt-BR,en}/web.json` (modify — `dashboard.nav.turmas`, `dashboard.turmasPage` namespace)
+- `packages/i18n/locales/{pt-BR,en}/web.json` (modify — `dashboard.nav.classes`, `dashboard.classesPage` namespace)
 
 **Acceptance criteria — product:**
-- [ ] Manager sees "Turmas" in the sidebar and can create/edit templates, manage contracts, view/manage sessions and matrículas end to end, matching the prototype.
+- [ ] Manager sees "Turmas" in the sidebar and can create/edit templates, manage contracts and view matrículas end to end, matching the prototype.
 - [ ] All new UI copy localized pt-BR/en in the same commit.
 
 **Acceptance criteria — technical:**
 - Unit: [ ] template form validates slot/capacity rules client-side, mirrors backend errors inline
 - Integration: n/a (Vitest jsdom/node only)
 - Tenant isolation: n/a
-- E2E: [ ] Playwright: manager creates a template, sees generated sessions, overrides one, cancels one with a booking on it
+- E2E: [ ] Playwright: manager creates a template, grants a contract, views matrículas
 - [ ] Coverage ≥80%, `tsc --noEmit`/lint clean
 
 ---
@@ -850,10 +852,10 @@ Build the manager admin surface: template CRUD, contracts, and matrículas (enro
 Staff's own "Turmas" view — upcoming sessions (scoped to their own resource), roster, guest-approval queue, close-out with attendance/payment.
 
 **Files to create/modify:**
-- `apps/web/app/dashboard/turmas/staff/page.tsx` (new — or a role-adaptive branch of S15's list page; verify against `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`'s role-adaptive precedent, mirroring UC-057's own STAFF-vs-MANAGER split)
-- `apps/web/features/booking/components/dashboard/turmas/SessionRoster.tsx` (+ `.spec.tsx`) (new)
-- `apps/web/features/booking/components/dashboard/turmas/GuestApprovalQueue.tsx` (+ `.spec.tsx`) (new)
-- `apps/web/features/booking/components/dashboard/turmas/CloseSessionSheet.tsx` (+ `.spec.tsx`) (new)
+- `apps/web/app/dashboard/classes/staff/page.tsx` (new — or a role-adaptive branch of S15's list page; verify against `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`'s role-adaptive precedent, mirroring UC-057's own STAFF-vs-MANAGER split)
+- `apps/web/features/booking/components/dashboard/classes/SessionRoster.tsx` (+ `.spec.tsx`) (new)
+- `apps/web/features/booking/components/dashboard/classes/GuestApprovalQueue.tsx` (+ `.spec.tsx`) (new)
+- `apps/web/features/booking/components/dashboard/classes/CloseSessionSheet.tsx` (+ `.spec.tsx`) (new)
 - `packages/i18n/locales/{pt-BR,en}/web.json` (modify)
 
 **Acceptance criteria — product:**
@@ -879,7 +881,7 @@ Staff's own "Turmas" view — upcoming sessions (scoped to their own resource), 
 Authenticated customer browses upcoming sessions for a SESSION service, books drop-in (contract or pay-per-class) or a recurring series, following the prototype's exact flow.
 
 **Files to create/modify:**
-- `apps/web/app/[slug]/aulas/page.tsx`, `[serviceId]/page.tsx` (new — hotsite route, verify exact segment naming against `journeys/guest/book-a-class.md`'s already-documented `/{slug}/aulas/agenda` route shape for consistency between the guest and customer paths)
+- `apps/web/app/[slug]/classes/page.tsx`, `[serviceId]/page.tsx` (new — hotsite route, verify exact segment naming against `journeys/guest/book-a-class.md`'s already-documented `/{slug}/classes/agenda` route shape for consistency between the guest and customer paths)
 - `apps/web/features/booking/components/public/ClassAgendaPage.tsx` (+ `.spec.tsx`) (new — lives in `public/` alongside the existing guest booking components per the actor-scoped-view rule, since an authenticated customer reaches this via the same hotsite route tree)
 - `apps/web/features/booking/components/public/ClassBookingConfirm.tsx` (+ `.spec.tsx`) (new)
 - `apps/web/features/booking/api/class-session-bookings.ts` (new)
@@ -937,7 +939,7 @@ Extend the existing `apps/web/features/customer/components/my-account/` surface 
 Anonymous visitor browses a tenant's class agenda, verifies email, and requests a trial/drop-in seat (solo or named group) without an account — exactly per `journeys/guest/book-a-class.md`'s already-drafted flow.
 
 **Files to create/modify:**
-- `apps/web/app/[slug]/aulas/agenda/page.tsx`, `[sessionId]/acesso/page.tsx`, `[sessionId]/fila/page.tsx` (new, per the journey's already-documented routes)
+- `apps/web/app/[slug]/classes/agenda/page.tsx`, `[sessionId]/access/page.tsx`, `[sessionId]/waitlist/page.tsx` (new, the journey's routes with English segments)
 - `apps/web/features/booking/components/public/GuestClassAgendaPage.tsx` (+ `.spec.tsx`) (new)
 - `apps/web/features/booking/components/public/GuestClassAccessFlow.tsx` (+ `.spec.tsx`) (new)
 - `apps/web/features/booking/components/public/GuestClassVerificationPending.tsx` (+ `.spec.tsx`) (new)
@@ -964,9 +966,9 @@ Anonymous visitor browses a tenant's class agenda, verifies email, and requests 
 **Prototype references:** `journeys/guest/prototypes/book-a-service/` is unchanged by this story; the destination screens are `journeys/guest/prototypes/book-a-class/01-class-agenda.html` and `journeys/customer/prototypes/reservar-aula/`. This story needs one new prototype variant of the booking-page Step 1 showing a class card (drafted at its own `/story-discovery`, per `journeys/README.md`).
 
 **Description:**
-`POST /bookings` rejects any service whose `bookingModel` is not `APPOINTMENT` (`request-booking.use-case.ts:153`), so the appointment flow's Step 1 (M23-S11a) lists only `APPOINTMENT` services — a `SESSION` (class) service must never be selectable there. Without this story a tenant that offers classes has no way to reach them from the booking page: the class agenda routes (`/[slug]/aulas`, M24-S17 for customers; `/[slug]/aulas/agenda`, M24-S19 for guests) exist but nothing links to them. This story adds the entry point: the Step 1 list shows each `SESSION` service as a non-selectable "Ver turmas" card, below the appointment services, that routes to the class agenda for that service (`serviceId` retained). It replaces the type-selector screen (16) that was removed from M23 — a class is just another service in the same list, rendered differently by `bookingModel`.
+`POST /bookings` rejects any service whose `bookingModel` is not `APPOINTMENT` (`booking-request-subject.helpers.ts`), so the appointment flow's Step 1 (M23-S11a) lists only `APPOINTMENT` services — a `SESSION` (class) service must never be selectable there. Without this story a tenant that offers classes has no way to reach them from the booking page: the class agenda routes (`/[slug]/classes`, M24-S17 for customers; `/[slug]/classes/agenda`, M24-S19 for guests) exist but nothing links to them. This story adds the entry point: the Step 1 list shows each `SESSION` service as a non-selectable "Ver turmas" card, below the appointment services, that routes to the class agenda for that service (`serviceId` retained). It replaces the type-selector screen (16) that was removed from M23 — a class is just another service in the same list, rendered differently by `bookingModel`.
 
-**Open items carried into `/story-discovery M24-S20`:** (1) one link or two — the customer (`/aulas`) and guest (`/aulas/agenda`) routes differ, so the card either detects authentication (as `BookingForm` already does with `getHotsiteCustomerProfile`) or the two routes are unified; (2) whether the `BOOKING_CTA` hotsite module should route straight to the agenda when the tenant has only `SESSION` services; (3) whether a basket mixing an appointment service and a class is simply impossible (the class card is not selectable) or needs an explanation; (4) `guestAccessEnabled = false` services — hidden from guests, shown to customers only.
+**Open items carried into `/story-discovery M24-S20`:** (1) one link or two — the customer (`/classes`) and guest (`/classes/agenda`) routes differ, so the card either detects authentication (as `BookingForm` already does with `getHotsiteCustomerProfile`) or the two routes are unified; (2) whether the `BOOKING_CTA` hotsite module should route straight to the agenda when the tenant has only `SESSION` services; (3) whether a basket mixing an appointment service and a class is simply impossible (the class card is not selectable) or needs an explanation; (4) `guestAccessEnabled = false` services — hidden from guests, shown to customers only.
 
 **Backend/BFF:** none — `bookingModel` and `guestAccessEnabled` come from the public service list M23-S29 whitelists (add `guestAccessEnabled` to that whitelist if M24-S03 exposes it there — verify at discovery).
 

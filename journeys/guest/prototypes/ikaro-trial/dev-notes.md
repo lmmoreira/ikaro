@@ -19,7 +19,7 @@
 | `apps/web/features/billing/hooks/useSignupSession.ts`, `useSlugAvailability.ts`, `useResendInvitation.ts`, `usePublicPrices.ts`, `useCreateTenantSignup.ts`, `useTrialSignupForm.ts`, `useCountdown.ts` | ✅ Built | M26-S33 |
 | `apps/web/features/billing/model/slug-suggestions.ts`, `trial-signup-form.ts`, `tax-id-mask.ts`, `ikaro-trial-page.ts`, `features/billing/legal/terms-texts.ts` | ✅ Built | M26-S33 |
 | `apps/web/features/platform/api/signup.ts` | ✅ Built | M26-S33 — client-only `bffClient` calls: the slug check, the session read, the resend and the final signup `POST` (through the `/v1` gateway, which allows that one path a 40 s timeout; no server action) |
-| `apps/web/proxy.ts` | ✅ EXISTS | Modify — runtime rewrite `/ikaro-trial/*` to the owner slug (M26-S33) |
+| `apps/web/proxy.ts` | ✅ Built | M26-S33 — runtime rewrite `/ikaro-trial/*` to the owner slug |
 | Prototype screens: `01-ikaro-hotsite-cta`, `02-ikaro-trial-details-br`, `02b-ikaro-trial-details-us`, `02c-ikaro-trial-prices-loading`, `02d-ikaro-trial-prices-error`, `03-signup-google-step`, `03b-signup-turnstile-failed`, `03c-signup-trial-already-used`, `04-signup-form`, `04b-signup-slug-taken`, `04c-signup-validation-error`, `04d-signup-submitting`, `04e-signup-rate-limited`, `04f-signup-provision-failed`, `04g-signup-us-selected`, `05-welcome-trial-started` (all `.html`) | ❓ Draft | Reference only |
 
 ## BFF as built (M26-S22–S24; `apps/bff/src/features/platform/signup.public.controller.ts`, `features/billing/billing.public.controller.ts`)
@@ -93,10 +93,10 @@ POST /v1/public/signup/tenant
 | Field | Rule | Error message |
 |---|---|---|
 | businessName | required, trimmed, max 120 | "Informe o nome do negócio." |
-| slug | 3-30 chars, a-z 0-9 hyphen, no leading/trailing hyphen | "Use de 3 a 30 letras minúsculas, números e hífens, sem hífen no início ou fim." |
+| slug | 3-30 chars, a-z 0-9 hyphen, no leading/trailing hyphen | one message per reason: `hotsite.ikaroTrial.form.slug.invalid.{TOO_SHORT,TOO_LONG,INVALID_CHARACTERS,INVALID_HYPHEN}` |
 | slug | reserved word (admin, api, www...) | "Este endereço é reservado. Escolha outro." |
-| slug | taken | "Este endereço já está em uso. Tente outro, por exemplo lavacar-beloauto-sp." |
-| countryCode | required, BR only until M28 (`422 SIGNUP_COUNTRY_NOT_SUPPORTED` for any other) | "Selecione o país." |
+| slug | taken | "Este endereço já está em uso. Escolha outro." (`form.slug.taken`; suggestions listed below) |
+| countryCode | required, BR only until M28 (`422 SIGNUP_COUNTRY_NOT_SUPPORTED` for any other) | none (the selector offers only Brasil) |
 | terms | must be checked; version recorded | "Aceite os Termos de Uso e a Política de Privacidade para continuar." |
 **States:** idle -> checking slug -> ok/taken (04b); submit -> submitting (04d) -> account-created/check-email page (05) / validation error 422 (04c, whole form, worst case: reserved slug "admin", empty name, no country, terms unchecked) / 429 (04e) / tenant-creation failure 5xx (04f). Server errors on submit (`docs/ERROR_CATALOG.md`):
 | Status | Code | Rendering |
@@ -107,7 +107,7 @@ POST /v1/public/signup/tenant
 | 422 | `SIGNUP_TERMS_NOT_ACCEPTED`, `SIGNUP_SLUG_INVALID`, `SIGNUP_SLUG_RESERVED` (plus `SIGNUP_TAX_ID_INVALID` / `SIGNUP_TAX_ID_REQUIRED`; `SIGNUP_COUNTRY_NOT_SUPPORTED` only for a crafted non-BR request) | `04c` whole-form validation errors |
 | 429 | `SIGNUP_RATE_LIMITED` | `04e`, wait time from `Retry-After` |
 | 5xx / timeout | provisioning failed or its outcome is unknown | `04f`. The copy says nothing was created, which holds only for a definite failure: after a timeout the tenant may exist and the reservation is kept, so a retry can answer `409 SIGNUP_TRIAL_NOT_AVAILABLE` with `existingTenantSlug` (the page offers sign-in) until the one-hour sweep clears it; M26-S33 words it without claiming nothing was created |
-**Error copy:** 04e "Muitas tentativas. Por segurança, aguarde alguns minutos antes de tentar de novo." ; 04f "Não conseguimos criar sua conta. Nada foi criado, então você pode tentar de novo com segurança." This applies only when the tenant-creation transaction fails. Post-commit manager/Billing setup is durable asynchronous work; its handoff is the account-created page and existing invitation/login email, not a dashboard redirect.
+**Error copy** (`packages/i18n/locales/{pt-BR,en}/web.json`): 04e `hotsite.ikaroTrial.form.rateLimited.*`; 04f `hotsite.ikaroTrial.form.failed.*` ("Não conseguimos concluir o seu cadastro." / "Tente de novo em instantes. Se você já recebeu o e-mail de convite, entre com a sua conta Google."), which does not claim that nothing was created. Post-commit manager/Billing setup is durable asynchronous work; its handoff is the account-created page and existing invitation/login email, not a dashboard redirect.
 **Notes:** slug and country are immutable after creation (hint shown). URL preview uses `ikaro.app/{slug}` (illustrative domain). Desktop buttons are inline, not stretched. Bot Turnstile token is single-use; after a failed submit the page must re-request a token.
 
 ## Conventions and decisions added in the review pass
@@ -131,7 +131,7 @@ POST /v1/public/signup/resend   (@Public, no body)
   401 without a valid credential (generic, no enumeration); 429 SIGNUP_RATE_LIMITED + Retry-After
 ```
 Enforced limit: a plain burst throttle (best-effort per BFF instance, 10 per minute per IP, M26-S25). `{ sent: false, ready: false }` means the first-manager row does not exist yet (the page keeps waiting); `{ sent: false, ready: true }` means the manager already linked Google (no email sent). `sent: true` means the invitation was raised again, not that an email left the system (Notification skips it while the tenant has no invitation template). The BFF does not clear the resend credential when the manager has signed in (it expires with its 30 minutes); a further call answers `{ sent: false, ready: true }` and sends nothing.
-**Copy:** "Sua conta foi criada" / "Enviamos as instruções de acesso para {email}. Abra o e-mail para entrar e começar seu teste de 14 dias." / "Não encontrou o e-mail? Verifique a caixa de spam ou fale com a gente."
+**Copy** (`hotsite.ikaroTrial.created.*`): "Sua conta foi criada" / "Enviamos as instruções de acesso para o e-mail da sua conta Google. Abra o e-mail para entrar e começar seu teste de 14 dias." / "Não recebeu o e-mail?" "Confira a caixa de spam. Se ainda não chegou, peça um novo envio."
 **Mobile:** single column; primary login link not full width on desktop.
 
 ---

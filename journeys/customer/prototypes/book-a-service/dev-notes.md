@@ -116,7 +116,7 @@ POST /bookings/authenticated
 
 ## Auth header bar
 
-A small bar showing `"{name} · {email}"` at the top of steps 1–4 for the customer path. **Shipped** as `HotsiteAuthBar` (`apps/web/shells/hotsite/components/HotsiteAuthBar.tsx`), rendered by `apps/web/app/[slug]/booking/page.tsx`.
+A small bar showing the customer's initials, name and tenant slug (no email) at the top of steps 1–4 for the customer path. **Shipped** as `HotsiteAuthBar` (`apps/web/shells/hotsite/components/HotsiteAuthBar.tsx`), rendered by `apps/web/app/[slug]/booking/page.tsx`.
 
 ---
 

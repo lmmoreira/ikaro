@@ -15,32 +15,32 @@ flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
     Dashboard(["customer-dashboard<br/>'Novo → Reservar aula'"]) --> AuthGuard{"Logado como CUSTOMER?"}
-    AuthGuard -- "não" --> Login["/{slug}/login?returnTo=/{slug}/aulas"]
-    AuthGuard -- "sim" --> Catalog["❓ GAP: /{slug}/aulas<br/>Catálogo de aulas (01-lista-aulas)"]
+    AuthGuard -- "não" --> Login["/{slug}/login?returnTo=/{slug}/classes"]
+    AuthGuard -- "sim" --> Catalog["❓ GAP: /{slug}/classes<br/>Catálogo de aulas (01-lista-aulas)"]
 
     Catalog -->|"Clica numa aula"| TypeCheck{"allowsDropIn E allowsSeries?"}
-    TypeCheck -- "ambos" --> TipoReserva["❓ GAP: .../reservar<br/>Escolher tipo (00-tipo-reserva)"]
+    TypeCheck -- "ambos" --> TipoReserva["❓ GAP: .../book<br/>Escolher tipo (00-tipo-reserva)"]
     TypeCheck -- "só avulsa" --> DropIn
     TypeCheck -- "só série" --> SerieDias
 
-    TipoReserva -->|"Avulsa"| DropIn["❓ GAP: .../reservar/avulsa<br/>Sessões disponíveis (02-dropin)"]
-    TipoReserva -->|"Série"| SerieDias["❓ GAP: .../reservar/serie<br/>Montar série (03b-serie-dias)"]
+    TipoReserva -->|"Avulsa"| DropIn["❓ GAP: .../book/drop-in<br/>Sessões disponíveis (02-dropin)"]
+    TipoReserva -->|"Série"| SerieDias["❓ GAP: .../book/series<br/>Montar série (03b-serie-dias)"]
 
-    DropIn -->|"Sessão com vaga"| DropConfirm["❓ GAP: .../reservar/avulsa/confirmar<br/>Confirmar (03-dropin-confirmar)"]
+    DropIn -->|"Sessão com vaga"| DropConfirm["❓ GAP: .../book/drop-in/confirm<br/>Confirmar (03-dropin-confirmar)"]
     DropIn -->|"Sessão lotada"| DropLotada["❓ GAP: mesma rota, estado lotada<br/>Entrar na fila (02b-dropin-lotada)"]
     DropLotada -->|"Confirma entrada na fila"| DropConfirm
 
-    SerieDias -->|"Slots + data de início escolhidos"| SerieConfirm["❓ GAP: .../reservar/serie/confirmar<br/>Confirmar série (04-serie-confirmar)"]
+    SerieDias -->|"Slots + data de início escolhidos"| SerieConfirm["❓ GAP: .../book/series/confirm<br/>Confirmar série (04-serie-confirmar)"]
 
     DropConfirm --> PostBooking(("POST /v1/class-session-bookings<br/>UC-086/087"))
     SerieConfirm --> PostEnrollSerie(("POST /v1/recurring-enrollments<br/>UC-093"))
 
-    PostBooking -->|"status: CONFIRMED"| Success["❓ GAP: .../reservar/sucesso<br/>Vaga confirmada (05-success-ativo)"]
+    PostBooking -->|"status: CONFIRMED"| Success["❓ GAP: .../book/success<br/>Vaga confirmada (05-success-ativo)"]
     PostBooking -->|"status: WAITLISTED / PROMOTION_PENDING"| Waitlist["❓ GAP: mesma rota<br/>Na fila/oferta (05b-success-waitlist)"]
     PostEnrollSerie -->|"status: ACTIVE"| Success
     PostEnrollSerie -->|"status: WAITLISTED / PROMOTION_PENDING"| Waitlist
 
-    Success -->|"'Ver minhas turmas'"| MinhasTurmas["❓ GAP: /{slug}/my-account/turmas<br/>Minhas Turmas (journey: minha-conta.md)"]
+    Success -->|"'Ver minhas turmas'"| MinhasTurmas["❓ GAP: /{slug}/my-account/classes<br/>Minhas Turmas (journey: minha-conta.md)"]
     Waitlist -->|"'Ver minhas turmas'"| MinhasTurmas
 
     class Login existing
@@ -50,16 +50,16 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/{slug}/login?returnTo=/{slug}/aulas` | existing login page (reads the optional `returnTo` param, added by M20-S09 — `app/[slug]/login/page.tsx`) | M03 | ✅ Existente |
-| `/{slug}/aulas` | `ClassCatalogPage` | M24-S17 | ❓ GAP |
-| `/{slug}/aulas/[serviceId]/reservar` | `ReservaTypePicker` | M24-S17 | ❓ GAP |
-| `/{slug}/aulas/[serviceId]/reservar/avulsa` | `DropInSessionPicker` | M24-S17 | ❓ GAP |
-| `/{slug}/aulas/[serviceId]/reservar/avulsa/confirmar` | `DropInConfirmPage` | M24-S17 | ❓ GAP |
-| `/{slug}/aulas/[serviceId]/reservar/serie` | `SeriesBuilderPage` | M24-S17 | ❓ GAP |
-| `/{slug}/aulas/[serviceId]/reservar/serie/confirmar` | `SeriesConfirmPage` | M24-S17 | ❓ GAP |
-| `/{slug}/aulas/[serviceId]/reservar/sucesso` | `EnrollmentSuccessPage` | M24-S17 | ❓ GAP |
+| `/{slug}/login?returnTo=/{slug}/classes` | existing login page (reads the optional `returnTo` param, added by M20-S09 — `app/[slug]/login/page.tsx`) | M03 | ✅ Existente |
+| `/{slug}/classes` | `ClassCatalogPage` | M24-S17 | ❓ GAP |
+| `/{slug}/classes/[serviceId]/book` | `ReservaTypePicker` | M24-S17 | ❓ GAP |
+| `/{slug}/classes/[serviceId]/book/drop-in` | `DropInSessionPicker` | M24-S17 | ❓ GAP |
+| `/{slug}/classes/[serviceId]/book/drop-in/confirm` | `DropInConfirmPage` | M24-S17 | ❓ GAP |
+| `/{slug}/classes/[serviceId]/book/series` | `SeriesBuilderPage` | M24-S17 | ❓ GAP |
+| `/{slug}/classes/[serviceId]/book/series/confirm` | `SeriesConfirmPage` | M24-S17 | ❓ GAP |
+| `/{slug}/classes/[serviceId]/book/success` | `EnrollmentSuccessPage` | M24-S17 | ❓ GAP |
 
-**Story alignment (`M24-S17`, `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md`):** the story plans `apps/web/app/[slug]/aulas/page.tsx` and `aulas/[serviceId]/page.tsx` (the route segment is the SESSION service's `serviceId`, not a `classTypeId`), `features/booking/components/public/ClassAgendaPage.tsx` and `ClassBookingConfirm.tsx`, and `features/booking/api/class-session-bookings.ts` — in the `booking` slice, not `customer`. The page-level component names in the table above are the prototype's working labels; the story itself says to verify the exact segment naming against `guest/book-a-class.md` (`/{slug}/aulas/agenda`) and the implementing story's `/story-discovery` settles the final tree (including whether `ReservaTypePicker` is a page or a client-side branch).
+**Story alignment (`M24-S17`, `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md`):** the story plans `apps/web/app/[slug]/classes/page.tsx` and `classes/[serviceId]/page.tsx` (the route segment is the SESSION service's `serviceId`, not a `classTypeId`), `features/booking/components/public/ClassAgendaPage.tsx` and `ClassBookingConfirm.tsx`, and `features/booking/api/class-session-bookings.ts` — in the `booking` slice, not `customer`. The page-level component names in the table above are the prototype's working labels; the story itself says to verify the exact segment naming against `guest/book-a-class.md` (`/{slug}/classes/agenda`) and the implementing story's `/story-discovery` settles the final tree (including whether `ReservaTypePicker` is a page or a client-side branch).
 
 ## BFF calls in this flow
 

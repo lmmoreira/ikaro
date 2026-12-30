@@ -35,6 +35,7 @@ Never commit credentials or service-account keys. CI authenticates to GCP throug
 | `.github/workflows/pr-tests.yml` | PR test and security gates (unit, integration, E2E, Gitleaks, Trivy, Checkov, Sonar) |
 | `.github/workflows/weekly-jobs.yml` | Weekly security and quality baseline — three jobs: `trivy-unfixed` (full Trivy scan), `sonarcloud` (branch scan with `-Dsonar.qualitygate.wait=false`) and `snyk-sca` |
 | `.github/workflows/build-otel-collector.yml` | Collector sidecar image build |
+| `.github/workflows/weekly-billing-contract.yml` | Weekly billing-provider contract suite against the Asaas sandbox (not a required check) |
 
 ## Provisioning order
 

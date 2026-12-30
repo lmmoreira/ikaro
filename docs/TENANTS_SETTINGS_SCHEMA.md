@@ -252,7 +252,7 @@ Country, currency, language, and regional preferences.
 ```
 
 **Validation Rules:**
-- `countryCode` must be a 2-letter alpha code (case-insensitive)
+- `countryCode` must be a 2-letter alpha code (case-insensitive) of a supported country (the `CountrySpec` registry; checked by the backend, the BFF schema checks the format only)
 - `currency` must be a non-empty string (an ISO 4217 code by convention — the validator does not check the code against the ISO list)
 - `currencySymbol` must be 1–3 characters
 - `language` must be a non-empty string (the backend validates nothing more; the shipped values are `pt-BR` and `en`)
@@ -574,21 +574,21 @@ const currency = this.tenantContext.settings.localization.currency; // "BRL"
 ### **Example: Validating Cancellation Window (UC-007)**
 
 ```typescript
-async canCancelBooking(booking: Booking, now: DateTime, tenantId: string): Promise<boolean> {
-  const tenant = await this.tenantsRepository.findById(tenantId);
-  const tenantWindowHours = tenant.settings.booking.cancellationWindowHours;
-  
-  // The window gates only an APPROVED booking cancelled by its customer
-  // (cancel-booking-as-customer.use-case.ts); a PENDING / INFO_REQUESTED one is always cancellable.
-  if (booking.status !== BookingStatus.APPROVED) return true;
-
+// Booking never reads the tenants table: the controller takes the value from RequestContext
+// (settings.booking.cancellationWindowHours) and passes it in as tenantCancellationWindowHours.
+// The window gates only an APPROVED booking cancelled by its customer
+// (cancel-booking-as-customer.use-case.ts); a PENDING / INFO_REQUESTED one is always cancellable.
+if (booking.status === BookingStatus.APPROVED) {
   // Effective window (UC-007): per line the service's cancellationWindowHoursOverride ?? the tenant
-  // window, largest across the lines (resolveEffectiveCancellationWindowHours).
-  const windows = booking.lines.map((line) => overrides.get(line.serviceId) ?? tenantWindowHours);
-  // `overrides`: ReadonlyMap<serviceId, number | null> of the services' cancellationWindowHoursOverride
-  const windowHours = windows.length > 0 ? Math.max(...windows) : tenantWindowHours;
-  const cutoffTime = booking.scheduledAt.minus({ hours: windowHours });
-  return now < cutoffTime; // true = can still cancel (strict: the cutoff instant itself is not cancellable)
+  // window, largest across the lines.
+  const overrides = await loadCancellationWindowOverrides(this.serviceRepo, tenantId, [booking]);
+  const windowHours = resolveEffectiveCancellationWindowHours(
+    booking,
+    overrides,
+    input.tenantCancellationWindowHours,
+  );
+  // Strict: the cutoff instant itself is not cancellable.
+  if (!booking.isEligibleForCancellation(windowHours)) throw new CancellationWindowExpiredError();
 }
 ```
 
@@ -648,7 +648,7 @@ When implementing any feature that reads tenant configuration:
 
 1. ✅ Always read from `tenant.settings`, never hardcode
 2. ✅ Use the key path from this schema
-3. ✅ Provide a sensible fallback (the "Default" value from the table above)
+3. ✅ Do not add your own fallback; a key that needs one gets it in `TenantSettings.reconstitute()`
 4. ✅ On UC-026 (settings edit), re-validate the entire settings object against this schema
 5. ✅ Do NOT update or delete existing bookings when settings change; decide per key whether it is read live or captured at write time (see "Important" under Updating Settings)
 
