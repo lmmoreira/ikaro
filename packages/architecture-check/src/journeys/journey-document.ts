@@ -78,11 +78,12 @@ export function readHtml(html: string): HtmlDocument {
   return found;
 }
 
-/** Inline links, images and reference definitions of a markdown file; code is never a link. */
+// Inline links, images, reference definitions and raw HTML of a markdown file; code is never a link.
 export function markdownTargets(markdown: string): string[] {
   const tokens = new Lexer().lex(markdown);
   const targets: string[] = [];
   walkTokens(tokens, (token: Token) => {
+    if (token.type === 'html') targets.push(...readHtml(token.raw).links);
     if ((token.type === 'link' || token.type === 'image') && 'href' in token) {
       targets.push(token.href as string);
     }

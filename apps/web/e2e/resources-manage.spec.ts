@@ -10,10 +10,15 @@ test.describe('manager resource management flow', () => {
     // from the caller's own JWT, not a body param) — login must happen first.
     await loginAsStaff(page, 'admin@lavacar.com.br', 'lavacar-beloauto');
 
+    // Names are unique per attempt: a retry must not match rows an earlier attempt left behind.
+    const runId = Date.now();
+    const staffName = `Recurso Teste ${runId}`;
+    const editedName = `Recurso Editado ${runId}`;
+
     const staff = await inviteStaff(page, {
       email: uniqueTestEmail('e2e-resource'),
       firstName: 'Recurso',
-      lastName: 'Teste',
+      lastName: `Teste ${runId}`,
       role: 'STAFF',
     });
 
@@ -26,7 +31,7 @@ test.describe('manager resource management flow', () => {
     await page.getByTestId('resource-create-save-desktop').click();
 
     await expect(page).toHaveURL('/dashboard/resources');
-    const row = getResourceRow(page, 'Recurso Teste');
+    const row = getResourceRow(page, staffName);
     await expect(row).toBeVisible();
     await expect(row).toContainText('Ativo');
 
@@ -38,20 +43,21 @@ test.describe('manager resource management flow', () => {
       'Profissional',
     );
     const nameInput = page.getByTestId('resource-identity-name-input');
-    await nameInput.fill('Recurso Editado');
+    await nameInput.fill(editedName);
     await page.getByTestId('resource-edit-save-desktop').click();
 
     await expect(page).toHaveURL('/dashboard/resources');
-    const editedRow = getResourceRow(page, 'Recurso Editado');
+    const editedRow = getResourceRow(page, editedName);
     await expect(editedRow).toBeVisible();
     await expect(editedRow).toContainText('Ativo');
 
     await editedRow.getByTestId('resource-row-deactivate-link').click();
-    await expect(page).toHaveURL(/\/dashboard\/resources\/.+\/deactivate/);
+    // The route's first visit compiles it on the dev server the suite runs against.
+    await expect(page).toHaveURL(/\/dashboard\/resources\/.+\/deactivate/, { timeout: 20_000 });
     await page.getByTestId('resource-deactivate-confirm-desktop').click();
 
     await expect(page).toHaveURL('/dashboard/resources');
-    const inactiveRow = getResourceRow(page, 'Recurso Editado');
+    const inactiveRow = getResourceRow(page, editedName);
     await expect(inactiveRow).toContainText('Inativo');
 
     // Reactivation is a one-click row action, no navigation — mirrors TeamListPage's own
@@ -59,7 +65,7 @@ test.describe('manager resource management flow', () => {
     await inactiveRow.getByTestId('resource-row-reactivate-button').click();
     await expect(page).toHaveURL('/dashboard/resources');
 
-    const reactivatedRow = getResourceRow(page, 'Recurso Editado');
+    const reactivatedRow = getResourceRow(page, editedName);
     await expect(reactivatedRow).toContainText('Ativo');
 
     await test.step('creates a ROOM and an EQUIPMENT resource and sees both in the list', async () => {

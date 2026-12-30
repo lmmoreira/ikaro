@@ -38,6 +38,11 @@ describe('markdownTargets', () => {
     );
   });
 
+  it('reads links written as raw HTML, inline or as a block', () => {
+    const text = 'Go <a href="a.md">here</a>.\n\n<div>\n  <img src="b.png">\n</div>\n';
+    expect(markdownTargets(text).sort()).toEqual(['a.md', 'b.png']);
+  });
+
   it('ignores code blocks of any fence length, inline code, comments and external targets', () => {
     const text = [
       '````md',

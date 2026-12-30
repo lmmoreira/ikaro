@@ -25,7 +25,7 @@ journeys/
 │   ├── login.html                   ← Google OAuth login screen (customer)
 │   ├── staff-login.html             ← Google OAuth login screen (staff/manager)
 │   ├── customer-dashboard.html      ← "Início" tab of /{slug}/my-account
-│   ├── dashboard-shell.html         ← staff/manager dashboard master template (copy-me, not a page)
+│   ├── dashboard-shell.html         ← older hand-written dashboard shell (not a page, not to be copied into new screens)
 │   ├── feedback-pane.css            ← TD57 inline feedback: message card under the action buttons (.fb*, .fb-pane*, .fb-ba*)
 │   ├── customer-shell.css           ← customer-account shell skin (SaaS tokens via the generated ik-tokens.css, never --ba-*); link instead of tokens.css from customer-account prototypes
 │   ├── reschedule-picker.css        ← date strip + slot grid + alerts as the real picker renders them
@@ -207,7 +207,7 @@ Currently shared:
 | `shared/login.html` | Google OAuth login screen (customer) — referenced by both guest ("Entrar" bar) and customer (auth bar link) |
 | `shared/staff-login.html` | Google OAuth login screen (staff/manager) — referenced by all staff-side journeys; links out to the canonical error states in `staff/prototypes/login/` rather than duplicating their copy |
 | `shared/customer-dashboard.html` | "Início" tab of `/{slug}/my-account` (the prototype folder keeps the pt-BR name "minha-conta") — overview stats + upcoming/history preview; cross-links to the Agendamentos (`customer/prototypes/minha-conta/01-minha-conta.html`) and Fidelidade tabs |
-| `shared/dashboard-shell.html` | Generic staff/manager dashboard master template (sidebar + bottom-nav + bottom-sheet). NOT a finished page — copy the shell when building a new staff page; `staff/prototypes/agenda/00-agenda.html` is the validated reference implementation, not this file |
+| `shared/dashboard-shell.html` | Older hand-written staff/manager shell. Do not copy it: a new screen draws its shell with a `ds:include dashboard` directive (`design-system/README.md`), and the `journey-integrity` check rejects pasted shell markup |
 | `shared/customer-shell.css` | The look of `CustomerShell` / `CustomerTopbar` / `CustomerBottomNav` and the cards, buttons and badges of the logged-in customer account (SaaS skin — never reads `--ba-*`; it imports the generated `design-system/tokens/ik-tokens.css` first); link it instead of `tokens.css` from a customer-account prototype |
 | `shared/reschedule-picker.css` *(reads `--ik-radius` / `--ik-text` with fallbacks — the `--ik-*` tokens come from the generated `design-system/tokens/ik-tokens.css`, imported by `shared/customer-shell.css`, not `tokens.css`; never `--ba-*`)* | The date strip + slot grid + loading/empty/error alerts exactly as `AvailabilityCarousel`/`SlotPicker`/`PickerLoadError` render with `variant="dashboard"` — link it from any dashboard/account-shell prototype that picks a date and time (staff reschedule, customer reschedule) |
 | `shared/feedback-pane.css` | The TD57 inline-feedback pattern as a prototype look-alike of the real components (the real `FeedbackMessage`/`ActionPane` use Tailwind utilities, so the `fb-*` class names exist only in prototypes): `.fb*` (`FeedbackMessage`, SaaS skin), `.fb-pane*` / `.fb-mobile-bar` (`ActionPane`), `.fb-ba*` (branded hotsite counterpart) — link it after `tokens.css` from any prototype that shows a form error or success |
@@ -746,7 +746,7 @@ A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its S
 
 - **a new screen no manifest lists:** add it to the journey's manifest; a journey without one needs its manifest first (a `built` or `retired` journey is exempt);
 - **a stale or hand-edited generated file:** change the manifest and run `journey-manifest`;
-- **a broken relative link**, or a new path with a Portuguese word;
+- **a broken relative link** (an HTML `href` or `src`, a markdown link, image or reference definition; `srcset` and CSS `url()` are not checked), or a new path with a Portuguese word;
 - **a hand-written colour or a pasted shell** in a new file (anything under `prototypes/`, or added here): use the design tokens and `ds:include` (`design-system/README.md`);
 - **a baseline row that no longer applies:** remove it from `packages/architecture-check/journey-integrity-baseline.json`. Never add a row.
 
