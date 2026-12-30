@@ -79,6 +79,14 @@ describe('stripShells', () => {
     expect(stripShells(page, source).problems).toEqual([]);
   });
 
+  it.each([
+    ["<script>const s = '<!-- ds:include header --><!-- /ds:include -->';</script>"],
+    ['<p data-sample="<!-- ds:include header --><!-- /ds:include -->">x</p>'],
+    ["<script>const s = '<!-- ds:include header -->';</script>"],
+  ])('leaves include markers written as text alone: %s', (page) => {
+    expect(stripShells(page, source)).toEqual({ authored: page, problems: [] });
+  });
+
   it.each(['<!-- ds:include header -->', chrome('loose'), '<!--ds:include header-->'])(
     'reports the stray marker %s',
     (page) => {

@@ -192,7 +192,11 @@ function englishPathFindings(input: JourneyIntegrityInput): Finding[] {
   const arrived = [...change.added, ...change.renames.keys()];
   const fresh = new Set(arrived);
   const existing = new Set<string>();
-  for (const file of files.filter((candidate) => !fresh.has(candidate))) {
+  const before = [
+    ...files.filter((candidate) => !fresh.has(candidate)),
+    ...change.renames.values(),
+  ];
+  for (const file of before) {
     for (let dir = posix.dirname(file); dir !== '.'; dir = posix.dirname(dir)) existing.add(dir);
   }
   return arrived

@@ -178,6 +178,17 @@ describe('checkJourneyIntegrity: links and paths', () => {
     expect(found.filter((item) => item.includes('Portuguese'))).toHaveLength(expected);
   });
 
+  it('passes a rename of the only file in a folder with a Portuguese name', () => {
+    const dir = 'journeys/staff/prototypes/equipe';
+    const renamed = `${dir}/new.html`;
+    const files = cleanTree(manifest(), { [renamed]: '' });
+    const found = messages(files, {
+      change: change({ renames: new Map([[renamed, `${dir}/old.html`]]) }),
+      baseline: [renamed],
+    });
+    expect(found.filter((item) => item.includes('Portuguese'))).toEqual([]);
+  });
+
   const portuguese = 'prototypes/equipe/01.html';
 
   it.each([

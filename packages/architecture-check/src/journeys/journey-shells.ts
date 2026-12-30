@@ -2,7 +2,7 @@
 // names (the contract of `apps/web/design-system/pages/expand-shells.ts`, read as text so this
 // package does not import the web app).
 
-import { readHtml } from './journey-document';
+import { maskTextMarkers, readHtml } from './journey-document';
 
 export interface ShellVariant {
   file: string;
@@ -50,15 +50,23 @@ export function stripShells(
   source: ShellSource,
 ): { authored: string; problems: string[] } {
   const problems: string[] = [];
-  const authored = page.replace(INCLUDE, (_match, directive: string, region: string) => {
+  let authored = '';
+  let copied = 0;
+  for (const match of maskTextMarkers(page).matchAll(INCLUDE)) {
+    const [whole, directive] = match;
+    const original = page.slice(match.index, match.index + whole.length);
+    const region = original.slice(original.indexOf('-->') + 3, original.lastIndexOf('<!--'));
     const variant = variantFor(directive, source);
     const content = variant ? contentOf(region, variant, source) : undefined;
-    if (content !== undefined) return content;
-    problems.push(
-      `\`ds:include ${directive}\` does not hold the generated shell; run \`pnpm design-system:pages <page>\``,
-    );
-    return region;
-  });
+    if (content === undefined) {
+      problems.push(
+        `\`ds:include ${directive}\` does not hold the generated shell; run \`pnpm design-system:pages <page>\``,
+      );
+    }
+    authored += page.slice(copied, match.index) + (content ?? region);
+    copied = match.index + whole.length;
+  }
+  authored += page.slice(copied);
   if (problems.length === 0 && readHtml(authored).comments.some((text) => MARKER.test(text))) {
     problems.push('a `ds:include` or `ds:chrome` marker is malformed or outside its include');
   }

@@ -78,6 +78,27 @@ export function readHtml(html: string): HtmlDocument {
   return found;
 }
 
+/**
+ * The page with every `<!--` that does not open a real comment defused, at the same offsets: what a
+ * script string, a `<style>` block or an attribute holds is text, not a marker.
+ */
+export function maskTextMarkers(html: string): string {
+  const starts = new Set<number>();
+  const pending: Node[] = [parse(html, { sourceCodeLocationInfo: true })];
+  while (pending.length > 0) {
+    const node = pending.pop() as Node;
+    if (node.nodeName === '#comment') {
+      const { sourceCodeLocation } = node as DefaultTreeAdapterMap['commentNode'];
+      if (sourceCodeLocation) starts.add(sourceCodeLocation.startOffset);
+    }
+    if ('content' in node) pending.push(node.content);
+    if ('childNodes' in node) pending.push(...node.childNodes);
+  }
+  return html.replace(/<!--/g, (opening, offset: number) =>
+    starts.has(offset) ? opening : '<!~~',
+  );
+}
+
 // Inline links, images, reference definitions and raw HTML of a markdown file; code is never a link.
 export function markdownTargets(markdown: string): string[] {
   const tokens = new Lexer().lex(markdown);
