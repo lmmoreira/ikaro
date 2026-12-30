@@ -6,7 +6,7 @@
 - **Context**: `scripts/`, `.githooks/`, `docker/`, backend and BFF Jest setup, Playwright config, `.claude/commands/`, `docs/`
 - **Created**: 2026-12-29
 - **Discovered**: request to make local e2e wait for other sessions; picks up what `archive/td/TD72-PRE-PUSH-HOOK-MEMORY-CONTENTION.md` left out of scope
-- **Decision status**: story by story, in order 1, 2, 3; TD82-S01 done (PR #1011), 2 and 3 still need `/story-discovery`
+- **Decision status**: story by story, in order 1, 2, 3; TD82-S01 done (PR #1011), TD82-S02 discovery done, 3 still needs `/story-discovery`
 - **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (suite memory and CI time, not local locking)
 
 ## Problem
@@ -122,15 +122,34 @@ New migration / i18n keys / feature flags: none. Env vars: `IKARO_LOCK_DIR`, `IK
 **Dependencies:** Story 1
 **Pattern:** process-scoped resources owned by one detached supervisor
 
-**Description:** `pnpm local:e2e [spec args]` (`--all` for the full suite, nothing without arguments) starts a detached supervisor that does the whole run. Ports and container names are fixed, so only one e2e run can exist whatever the slot count: the supervisor first takes an exclusive `e2e.lock` and only then a slot, so a waiting e2e holds no slot. It owns both; the foreground command streams its output and returns its exit code. **Isolation:** the supervisor exports `COMPOSE_PROJECT_NAME=ikaro-e2e` and an e2e subnet, so every compose call, including the one inside `pnpm infra:up`, uses the e2e project; `docker-compose.yml` takes the subnet from a variable whose default is today's. Teardown can therefore never remove the dev volume, and a stopped dev network cannot block the run. Container names and ports stay fixed, so a dev container (running or stopped) or a taken port (3000, 3001, 3002, 5432, 8085, 4443, 1025, 8025) makes the command refuse, and `infra:up` during a run fails on the name conflict. **Run:** remove leftovers of an earlier e2e run, start infra, migrate, seed, start `pnpm dev` in its own process group (without the lock descriptor), run Playwright with `--workers=1`, tear down. `apps/web/AGENTS.md` and `CLAUDE.md` are deleted only if this run created them. `--exec <command>` runs a script or visual comparison inside the same lifecycle. **Cleanup:** the supervisor tears down on pass, failure, signal, the time limit, or when the calling command dies (end-of-file on a pipe only the caller writes to). Before releasing it checks that no `ikaro-e2e` container, network or volume and no app process is left. It records the app process group in the lock file. If the supervisor itself dies, or teardown fails, the lock frees and the next run first removes those leftovers, and refuses to start, listing them, if it cannot: no run ever overlaps leftovers, and nobody waits forever. **Guard:** a Playwright `globalSetup` refuses a run outside CI that does not own the lock (the design-system catalog config is separate). `infra:e2e`, `infra:e2e:down` and the worktree-only restriction go. **First task, a spike:** show the supervisor survives the end of a Claude Code and a Codex session long enough to tear down; if it cannot, stop and redesign.
+**Description:** `pnpm local:e2e [playwright args]` (`--all` for the full suite, nothing without arguments) does the whole run: infra, migrate, seed, apps, Playwright with `--workers=1`, teardown.
 
-New migration / i18n keys / feature flags: none. Env vars: `IKARO_E2E_SUBNET`, `IKARO_LOCK_TIMEOUT`.
+**Processes:** the foreground command starts a supervisor with `setsid -f` (a double fork; plain `setsid` was killed by a Claude Code task stop), streams its output and returns its exit code. The supervisor detects a dead caller by end-of-file on a pipe only the caller writes to, so no child may inherit the write end. It takes an exclusive `e2e.lock` first and only then a slot, so a waiting e2e holds no slot. It runs the job under `heavy-lock.sh`, with `IKARO_LOCK_TIMEOUT` 3600 when unset. The foreground refuses when `heavy-lock.sh --owns` is true: the detached supervisor cannot inherit ownership and would wait for its own caller's slot.
+
+**Teardown:** a new cleanup phase in the lock holder of `heavy-lock.sh`, run after the command group ends and before the slot is released, on every exit path the holder controls (pass, failure, signal, time limit, dead caller). It is not a trap inside the job, which is killed after 5 seconds. The holder's own watchdog (not `timeout`) caps the whole cleanup at 120 seconds, then reports what is left and releases the slot. A failed cleanup turns a green run into a non-zero exit and never turns a failed run into success. It runs `docker compose down -v -t 10 --remove-orphans` on the `ikaro-e2e` project, stops the app processes, and checks that no `ikaro-e2e` container, network or volume and no marked process is left.
+
+**Finding app processes:** the run sets the environment variable `IKARO_E2E_RUN`, whose value is its lock directory, so every process it starts inherits it, including ones `--exec` restarts. Cleanup, at the start and end of a run, stops only the user's own processes whose value equals its own lock directory, excluding itself and its ancestors, then scans again. A run with another lock directory (the specs) is never touched. No state is recorded. A marked process that survives, or a port still busy, refuses the run.
+
+**Isolation:** the supervisor sets `COMPOSE_PROJECT_NAME=ikaro-e2e`, so every compose call, including the one in `pnpm infra:up`, uses the e2e project. `docker-compose.yml` takes the subnet from `IKARO_COMPOSE_SUBNET`, default `192.168.240.0/24` (today's); the supervisor sets it from `IKARO_E2E_SUBNET`, default `192.168.241.0/24`. Container names and ports stay fixed, so a running or stopped dev container, or a taken port (3000, 3001, 3002, 5432, 8085, 4443, 1025, 8025), refuses the run. Agents ask before stopping a dev stack. If cleanup fails or the supervisor dies, the lock frees and the next run removes the leftovers first, and refuses, listing them, if it cannot. Order: `e2e.lock`, leftover cleanup, dev-container and port checks, slot, start.
+
+**Playwright:** the supervisor sets `PLAYWRIGHT_HTML_OPEN=never` and passes `--timeout=90000` (a caller's `--timeout` wins), retries stay 0. Measure the first compile of a cold run and adjust the number. `apps/web/AGENTS.md` and `apps/web/CLAUDE.md` are deleted only if this run created them. `--exec <command>` runs a script or visual comparison inside the same lifecycle.
+
+**Guard:** `apps/web/e2e/global-setup.cjs` refuses a run outside GitHub Actions that does not own the lock, using `scripts/heavy-lock-guard.cjs` with its own message (the design-system catalog config is separate). It is `.cjs` because the web image does not copy `scripts/` and `next build` type-checks every `.ts` file. The config names it by absolute path, so an override config outside the repo still loads it.
+
+**Removed:** `scripts/infra-e2e.sh`, `infra:e2e`, `infra:e2e:down`, the root `test:e2e`, the web `e2e` and `e2e:ui` scripts (`e2e:ci` stays for CI; `--ui` goes through `local:e2e`) and the worktree-only restriction. `pnpm lock:status` also shows the `e2e.lock` holder.
+
+**Rollout and limits:** a worktree that has not merged `main` keeps the old `infra:e2e`, which deletes the dev database volume, and unguarded Playwright; merge `main` into it before any E2E run. A logout or systemd scope stop kills the supervisor, and a sandboxed Codex is untested; in both cases the next run cleans up.
+
+New migration / i18n keys / feature flags: none. Env vars: `IKARO_E2E_SUBNET`, `IKARO_LOCK_TIMEOUT`; internal: `IKARO_E2E_RUN`, `IKARO_COMPOSE_SUBNET`. One PR, no infrastructure.
 
 **Files to create/modify:**
-- `scripts/local-e2e.sh`, `scripts/local-e2e.spec.cjs`, `scripts/infra-e2e.sh`, `docker/docker-compose.yml`, `package.json`, `.github/workflows/pr-quality.yml`
-- `apps/web/playwright.config.ts`, a new `apps/web/e2e/global-setup.ts`
-- `.claude/commands/implement-story.md`, `pre-pr.md`, `pr-land.md`, `mark-done.md` (step 8a), their mirrors
-- `docs/TESTING_STRATEGY.md`, `docs/INFRASTRUCTURE_SETUP.md`, `docs/INFRASTRUCTURE_TOOLING_MAP.md`, `.copilot/context.md` §0
+- Create: `scripts/local-e2e.sh`, `scripts/local-e2e.spec.cjs`, `apps/web/e2e/global-setup.cjs`
+- Delete: `scripts/infra-e2e.sh`
+- Scripts: `scripts/heavy-lock.sh`, `heavy-lock.spec.cjs`, `heavy-lock-guard.cjs`, `heavy-lock-guard.d.cts`, `heavy-lock-guard.spec.cjs`, `local-int.spec.cjs`, `package.json` (also adds the new spec to `heavy-lock:test`), `apps/web/package.json`
+- Config: `docker/docker-compose.yml`, `apps/web/playwright.config.ts` (also its local-run comment)
+- Instructions: `.claude/commands/implement-story.md` (both the screen check and the E2E paragraph), `mark-done.md` (step 8a), their `.agents` mirrors, `.copilot/context.md` §0
+- Docs: `docs/TESTING_STRATEGY.md` (every local-run mention, the override-config and screenshot recipes, local parallelism), `docs/INFRASTRUCTURE_SETUP.md`, `docs/INFRASTRUCTURE_TOOLING_MAP.md`, `docs/REPOSITORY_STRUCTURE.md`, `docs/ENGINEERING_RULES_BACKEND.md` (the migration-file rule names `infra:e2e`)
+- Verify only: `.github/workflows/pr-quality.yml`, `pre-pr.md`, `pr-land.md`, `docs/CI_TRAPS.md`. Records of done stories keep their text.
 
 **Acceptance criteria — product:**
 - [ ] One command runs one spec, a group or everything, and leaves nothing running.
@@ -140,16 +159,43 @@ New migration / i18n keys / feature flags: none. Env vars: `IKARO_E2E_SUBNET`, `
 - [ ] A direct Playwright run outside CI is refused; CI is unaffected.
 
 **Acceptance criteria — technical:**
-- Unit (`node --test`, stubbed `docker` and `pnpm`):
-  - [ ] teardown after success, failure at each startup stage, SIGTERM, SIGKILL of the caller and the time limit
-  - [ ] leftovers are removed by the next run after a killed supervisor or a failed teardown; it refuses if it cannot
-  - [ ] busy port and running or stopped dev container refuse before anything starts
-  - [ ] with 2 slots, a second e2e waits without taking a slot, and an integration run proceeds beside the first
-  - [ ] `--exec` failure returns its exit code; a pre-existing `AGENTS.md` is kept
-- E2E: one existing spec through `local:e2e`; a direct `npx playwright test` is refused before any test runs
+- Unit (`node --test`, real processes, stubbed `docker`, `pnpm` and `ss`, temporary `IKARO_LOCK_DIR`), `scripts/local-e2e.spec.cjs`:
+  - [ ] no arguments prints usage and starts nothing; spec paths, `--all`, `-g`, `--config`, `--ui` and quoted arguments reach Playwright with `--workers=1`
+  - [ ] the 90 s timeout and `PLAYWRIGHT_HTML_OPEN=never` are set; a caller's `--timeout` wins
+  - [ ] teardown after success, a test failure (its exit code returned) and a failure at each startup stage
+  - [ ] TERM and SIGKILL of the caller's whole process tree, also while waiting for `e2e.lock`, for a slot and in each stage; a waiter never starts
+  - [ ] no child keeps the caller pipe open
+  - [ ] the time limit ends the run with exit 124 and tears down
+  - [ ] after a killed supervisor the next run first removes containers, the volume and marked processes, restarted and detached ones included; it refuses and lists them if it cannot, or if a process's environment cannot be read and its port stays busy
+  - [ ] a process marked with another lock directory, and an unrelated process, survive cleanup
+  - [ ] running dev container, stopped dev container and busy port each refuse before anything starts; no `down` runs outside project `ikaro-e2e`, and it carries `-v`
+  - [ ] with 2 slots a second e2e waits without a slot while another locked job runs; `IKARO_LOCK_NO_WAIT=1` exits 75; a bad slot count or time limit errors
+  - [ ] refused under a held slot
+  - [ ] `--exec` returns its exit code; `AGENTS.md` and `CLAUDE.md` are kept when they existed and removed when the run created them
+- `scripts/heavy-lock.spec.cjs`:
+  - [ ] cleanup runs after success, failure, signal and time limit, with the slot held until it ends
+  - [ ] a hung cleanup is ended at its deadline, reports leftovers and releases the slot
+  - [ ] a failed cleanup makes a green run non-zero and keeps a failed run's status
+  - [ ] `lock:status` shows the `e2e.lock` holder
+- `scripts/heavy-lock-guard.spec.cjs`:
+  - [ ] refused when unowned and unset, with `CI=true` alone or `GITHUB_ACTIONS=false`; passes when owned or exactly `true`; the message names `local:e2e`
+  - [ ] real Playwright: a direct run is refused before any test, also through a config outside the repo
+- `scripts/local-int.spec.cjs`:
+  - [ ] the removed scripts and `infra-e2e.sh` are absent, and no command file or current doc asks for them or for a direct `playwright test`
+- Manual, recorded in the PR: one existing spec through `local:e2e`; a direct `npx playwright test` is refused; the web Docker image builds
+- Tenant isolation / E2E: no new spec (no query, endpoint or UI)
 - [ ] Checkov / Tfsec clean
 
-**Live-verification check:** with a stopped dev stack holding data, run one spec: it passes and the dev data is intact afterwards. `kill -9` the command mid-run, then repeat by closing the agent session: within a minute `docker ps -a`, `docker volume ls`, `docker network ls` and `ss -ltn` show nothing of the run. Record the startup time. CI green.
+**Live-verification check:** with a stopped dev stack holding known rows, run one spec: it passes and those rows are intact afterwards. `kill -9` the command mid-run, then repeat by closing the agent session: within three minutes `docker ps -a`, `docker volume ls`, `docker network ls` and `ss -ltn` show nothing of the run. Record the startup and first-compile times. CI green.
+
+**Resolved during story-discovery (2026-12-30):**
+- **Pattern:** a detached supervisor owning process-scoped resources, on the existing lock holder. Force: a killed agent session must not leak a stack.
+- **Decisions:** 1. Detach → `setsid -f` (evidence: session check below). 2. Teardown → in the lock holder, slot held (reviewer-accepted; releasing first let another heavy job overlap). 3. Cold start → 90 s timeout, no retries, measure (user). 4. Leftover processes → marker variable, not a recorded process group (user); its value is the lock directory, so specs cannot kill a real run (found by a user question). 5. Cleanup deadline 120 s, `down -v`, rescan after kill (reviewer-accepted). 6. `lock:status` shows the e2e holder in this story, not Story 3 (author).
+- **Session check (the former first task, done):** the `setsid -f` supervisor finished its teardown after a Claude Code task stop, a tool timeout, an interactive Claude Code `/exit` with "Exit and stop tasks", and the end of a `codex exec` session.
+- **Design review:** `local-e2e.sh` supervisor → cleanup phase in `heavy-lock.sh` · shared guard with a per-caller message. Likely next changes: a new compose service or app touches `docker-compose.yml` or the port list in `local-e2e.sh`.
+- **Out of scope / Non-goals:** the lock doc (Story 3), the design-system catalog Playwright config, two OS users, guarding old checkouts.
+- **Independent review:** Codex · 2 rounds · round 1 BLOCKED_NEEDS_DECISION (answered by the user and the session check), round 2 CHANGES_REQUESTED, both findings accepted into this text · no open disagreement.
+- **Not verified:** the web image build with the guard (the import risk is inferred from the Dockerfile); startup and first-compile times; marker inheritance through the real `pnpm` and Next process tree; a logout or scope stop; a sandboxed Codex.
 
 ### Story 3 - The lock doc and pointers
 
