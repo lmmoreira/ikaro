@@ -27,7 +27,7 @@ case "$1" in
     ;;
   compose)
     if [ -e "$STATE/e2e_containers" ]; then
-      if [ -n "\${HANG_DOWN:-}" ]; then echo $$ > "$STATE/down.pid"; exec sleep 60; fi
+      if [ -n "\${HANG_DOWN:-}" ]; then trap '' TERM; echo $$ > "$STATE/down.pid"; exec sleep 60; fi
       [ -z "\${FAIL_DOWN:-}" ] || exit 1
     fi
     rm -f "$STATE/e2e_containers"

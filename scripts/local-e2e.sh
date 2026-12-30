@@ -120,12 +120,15 @@ e2e_resources() {
 }
 
 # Every docker call is bounded, so a wedged daemon cannot keep e2e.lock forever, and a hung `down` still leaves
-# time to list what is left before the lock script's own deadline for the whole cleanup. --foreground keeps it
-# in the cleanup's process group, which that deadline kills.
+# time to list what is left before the lock script's own deadline for the whole cleanup. KILL, because the
+# cleanup ignores TERM and not every `timeout` (uutils) restores it in the program it starts. --foreground keeps
+# it in the cleanup's process group, which that deadline kills. Exit 124 on the limit, whatever `timeout` says.
 docker_call() {
-  local whole=${IKARO_LOCK_CLEANUP_TIMEOUT:-120}
+  local whole=${IKARO_LOCK_CLEANUP_TIMEOUT:-120} status=0
   [[ "$whole" =~ ^[1-9][0-9]*$ ]] || whole=120
-  timeout --foreground -k 5 $(((whole * 3 + 3) / 4)) docker "$@"
+  timeout --foreground -s KILL $(((whole * 3 + 3) / 4)) docker "$@" || status=$?
+  [ "$status" -ne 137 ] || status=124
+  return "$status"
 }
 
 # Ends the run's processes and removes its containers, network and volume, then checks nothing is left.
