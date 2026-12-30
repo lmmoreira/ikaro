@@ -955,6 +955,8 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Carried from Story 13 (2026-12-29):** the skills must work with journey manifests (generated hub, Status line, tables and README row). `/prototype`, `/docs-audit` and `docs/DEFINITION_OF_DONE.md` already carry a short rule; keep it through the rewrite and check `/discovery-to-milestone` too.
 
+**Carried from Story 14 (2026-12-30):** `/prototype` Step 3 still takes content classes from `journeys/shared/tokens.css`, while a new screen's shell links `design-system/css/prototype.css`, which lacks some of them (`filter-tabs`, `list-avatar`). Decide how a new screen styles its content and say so in the skills.
+
 **Prototype references:** none.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
