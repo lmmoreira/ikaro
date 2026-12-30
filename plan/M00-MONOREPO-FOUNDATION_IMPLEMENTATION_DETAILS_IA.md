@@ -1,6 +1,6 @@
 # M00 — Implementation Details for AI Agents
 
-> **Removed by TD82 (2026-12-29):** `pnpm ci:local`, `scripts/ci-local.sh`, `ci:integration` and `ci:full` no longer exist. The text below records what this milestone built. Local integration specs run through `pnpm local:int`.
+> **Removed by TD82 (2026-12-29):** `pnpm ci:local`, `scripts/ci-local.sh`, `ci:integration`, `ci:full` and the backend's `test:integration` no longer exist. The text below records what this milestone built. Local integration specs run through `pnpm local:int`.
 
 > ⚠️ **Stale paths:** this doc predates TD-21's BFF domain-slice migration — any `apps/bff/src/<flat-name>/` path here is now `apps/bff/src/features/<domain>/`. See `docs/REPOSITORY_STRUCTURE.md` for the current layout.
 

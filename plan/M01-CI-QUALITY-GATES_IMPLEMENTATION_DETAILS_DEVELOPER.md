@@ -1,6 +1,6 @@
 # M01 — Developer Guide (for Leonardo)
 
-> **Removed by TD82 (2026-12-29):** `pnpm ci:local`, `scripts/ci-local.sh`, `ci:integration` and `ci:full` no longer exist. The text below records what this milestone built. Local integration specs run through `pnpm local:int`.
+> **Removed by TD82 (2026-12-29):** `pnpm ci:local`, `scripts/ci-local.sh`, `ci:integration`, `ci:full` and the backend's `test:integration` no longer exist. The text below records what this milestone built. Local integration specs run through `pnpm local:int`.
 
 **Audience:** You — learning the DevOps and security tooling built in M01.  
 **Style:** Concepts explained with rationale. Why each tool exists, what it catches, how it fits together.  

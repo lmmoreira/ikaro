@@ -1,6 +1,6 @@
 # M01 — Implementation Details for AI Agents
 
-> **Removed by TD82 (2026-12-29):** `pnpm ci:local`, `scripts/ci-local.sh`, `ci:integration` and `ci:full` no longer exist. The text below records what this milestone built. Local integration specs run through `pnpm local:int`.
+> **Removed by TD82 (2026-12-29):** `pnpm ci:local`, `scripts/ci-local.sh`, `ci:integration`, `ci:full` and the backend's `test:integration` no longer exist. The text below records what this milestone built. Local integration specs run through `pnpm local:int`.
 
 **Audience:** AI coding agents working on M02 and beyond.  
 **Purpose:** Avoid re-learning what M01 already solved. Read when touching CI workflows, Dockerfiles, or local dev scripts.  
