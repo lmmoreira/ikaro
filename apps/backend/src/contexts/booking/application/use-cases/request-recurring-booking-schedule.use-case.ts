@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DEFAULT_RECURRING_HORIZON_DAYS } from '@ikaro/types';
+import { DEFAULT_RECURRING_HORIZON_DAYS } from '@ikaro/types/protocol/service-limits';
 import {
   ITransactionManager,
   TRANSACTION_MANAGER,

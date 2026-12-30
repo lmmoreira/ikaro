@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { NAVIGATION_CTA_REQUIRED_MODULE, type NavigationCtaTarget } from '@ikaro/types';
+import {
+  NAVIGATION_CTA_REQUIRED_MODULE,
+  type NavigationCtaTarget,
+} from '@ikaro/types/protocol/hotsite';
 import {
   HotsiteBranding,
   HotsiteModule,

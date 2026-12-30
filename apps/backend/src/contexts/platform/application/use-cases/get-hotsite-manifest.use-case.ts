@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { HOTSITE_MODULE_FEATURE, type FeatureKey } from '@ikaro/types';
+import { HOTSITE_MODULE_FEATURE } from '@ikaro/types/protocol/hotsite';
+import { type FeatureKey } from '@ikaro/validation';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { clampAdvanceDaysToBookableUntil } from '../../../../shared/utils/bookable-until-days';
 import {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { buildBookingDeepLinkUrl } from '@ikaro/types';
+import { buildBookingDeepLinkUrl } from '@ikaro/types/protocol/links';
 import { utcDateToLocalDate } from '../../../../shared/utils/calendar-date';
 import { escapeHtml } from '../../../../shared/utils/escape-html';
 import { NotificationTemplateKey } from '../../domain/notification-template-key.enum';

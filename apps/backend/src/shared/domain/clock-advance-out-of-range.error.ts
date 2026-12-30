@@ -1,4 +1,4 @@
-import { GenericErrorCode } from '@ikaro/types';
+import { GenericErrorCode } from '@ikaro/types/protocol/errors';
 
 /** The dev clock may run at most this far ahead of real time (100 years), so `now()` stays a valid Date. */
 export const MAX_CLOCK_OFFSET_MS = 100 * 365 * 24 * 60 * 60 * 1000;

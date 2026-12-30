@@ -1,7 +1,8 @@
 import { CanActivate, ExecutionContext, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { readTenantAccessRequirement, throwProblemDetail } from '@ikaro/nestjs-http';
-import { BillingErrorCode, evaluateTenantAccess } from '@ikaro/types';
+import { BillingErrorCode } from '@ikaro/types/protocol/errors';
+import { evaluateTenantAccess } from '@ikaro/types/protocol/tenant-access';
 import { isActorRole } from '../request/request-context';
 import { AppLogger } from '../observability/app-logger';
 import { TENANT_ACCESS_PORT, type TenantAccessPort } from '../ports/tenant-access.port';

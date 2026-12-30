@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CURRENT_TERMS_VERSION } from '@ikaro/types';
+import { CURRENT_TERMS_VERSION } from '@ikaro/types/protocol/signup';
 import { countrySpec } from '@ikaro/i18n';
 import { CLOCK, IClock } from '../../../../shared/ports/clock.port';
 import {

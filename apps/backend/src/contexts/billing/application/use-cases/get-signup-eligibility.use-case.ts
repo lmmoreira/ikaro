@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CURRENT_TERMS_VERSION } from '@ikaro/types';
+import { CURRENT_TERMS_VERSION } from '@ikaro/types/protocol/signup';
 import { BILLING_PLATFORM_PORT, type IBillingPlatformPort } from '../ports/billing-platform.port';
 import {
   ISignupRegistrationRepository,

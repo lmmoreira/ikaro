@@ -1,4 +1,4 @@
-import { GenericErrorCode } from '@ikaro/types';
+import { GenericErrorCode } from '@ikaro/types/protocol/errors';
 import type { DomainErrorShape } from '../../../../shared/domain/domain-error-shape';
 import { BillingDomainError } from './billing-domain.error';
 

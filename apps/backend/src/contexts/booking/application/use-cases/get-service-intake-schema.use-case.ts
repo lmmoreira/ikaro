@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { SERVICE_INTAKE_HISTORY_LIMIT } from '@ikaro/types';
+import { SERVICE_INTAKE_HISTORY_LIMIT } from '@ikaro/types/protocol/service-limits';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
 import {
   ServiceBookingIntakeSchema,

@@ -1,5 +1,9 @@
-import { GenericErrorCode } from '@ikaro/types';
-import { BillingErrorCode, PlatformErrorCode, SignupErrorCode } from '@ikaro/types/protocol/errors';
+import {
+  BillingErrorCode,
+  GenericErrorCode,
+  PlatformErrorCode,
+  SignupErrorCode,
+} from '@ikaro/types/protocol/errors';
 import type { DomainErrorShape } from '../../../../shared/domain/domain-error-shape';
 
 // Billing domain errors (M25-S04). Plain typed classes: the Billing HTTP error mapper and the

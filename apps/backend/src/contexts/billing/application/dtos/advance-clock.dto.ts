@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GenericErrorCode } from '@ikaro/types';
+import { GenericErrorCode } from '@ikaro/types/protocol/errors';
 
 // Non-negative integers: `multipleOf(1)` (not `.int()`) so a fractional value derives
 // GENERIC_VALUE_OUT_OF_RANGE like a negative one, instead of GENERIC_VALUE_INVALID.

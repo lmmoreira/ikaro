@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SlugInvalidReason } from '@ikaro/types';
+import type { SlugInvalidReason } from '@ikaro/types/protocol/signup';
 import { SLUG_POLICY, SlugPolicy } from '../../domain/slug-policy';
 import { ITenantRepository, TENANT_REPOSITORY } from '../ports/tenant-repository.port';
 

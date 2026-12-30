@@ -1,4 +1,4 @@
-import type { SlugInvalidReason } from '@ikaro/types';
+import type { SlugInvalidReason } from '@ikaro/types/protocol/signup';
 import { Slug } from '../../../shared/value-objects/slug.vo';
 
 export const SLUG_MIN_LENGTH = 3;

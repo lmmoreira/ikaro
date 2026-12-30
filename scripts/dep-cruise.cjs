@@ -4,6 +4,7 @@ const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const projects = require('./dependency-cruiser-projects.cjs');
+const exclude = require('./dependency-cruiser-exclude.cjs');
 const policy = JSON.parse(
   fs.readFileSync(path.join(root, 'packages/architecture-check/architecture-policy.json'), 'utf8'),
 );
@@ -52,7 +53,7 @@ function runProject(project) {
       '--progress',
       'none',
       '--exclude',
-      '(^|/)(node_modules|dist|[.]next|storybook-static)(/|$)|(^|/)(vitest|playwright|eslint)[.]config[.][cm]?[jt]s$|(^|/)design-system/(run-ts[.]mjs|tokens/generate-tokens[.]mjs|css/compile-css[.]mjs|css/build-prototype-css[.]ts|pages/expand-pages[.]mjs|catalog/config/main[.]ts|catalog/stories[.]ts)$|(^|/)next-env[.]d[.]ts$',
+      exclude,
       source,
     ],
     {
