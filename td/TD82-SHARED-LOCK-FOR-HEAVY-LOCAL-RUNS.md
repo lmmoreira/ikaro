@@ -6,7 +6,7 @@
 - **Context**: `scripts/`, `.githooks/`, `docker/`, backend and BFF Jest setup, Playwright config, `.claude/commands/`, `docs/`
 - **Created**: 2026-12-29
 - **Discovered**: request to make local e2e wait for other sessions; picks up what `archive/td/TD72-PRE-PUSH-HOOK-MEMORY-CONTENTION.md` left out of scope
-- **Decision status**: story by story, in order 1, 2, 3; TD82-S01 done (PR #1011), TD82-S02 done (PR #1015), 3 still needs `/story-discovery`
+- **Decision status**: story by story, in order 1, 2, 3; TD82-S01 done (PR #1011), TD82-S02 done (PR #1015), 3 discovery done
 - **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (suite memory and CI time, not local locking)
 
 ## Problem
@@ -225,20 +225,38 @@ New migration / i18n keys / feature flags: none. Env vars: `IKARO_E2E_SUBNET`, `
 **Dependencies:** Stories 1 and 2
 **Pattern:** plain composition - no named pattern applies
 
-**Description:** A new `LOCAL_RUN_LOCK.md` doc records what takes the lock, what does not (`infra:up`, `pnpm dev`, unit runs of one file), how to read a wait and what to do when stuck (`pnpm lock:status`; never kill another session's holder; never `--no-verify`). The waiting message of `heavy-lock.sh` names this doc. The doc needs `When to load` and `Tags` header lines and a `docs/README.md` listing. Pointers go in `.copilot/context.md` §10, `/run-batch` and `/pr-land`. `.copilot/context.md` is almost at its size budget, so the pointer replaces existing text. `docs/LOCK_CATALOG.md` stays about database locks. Record what killing a run does: stopping only `pnpm` leaves the job running and the slot held; stop the whole process tree. If every wrapper is killed and Jest survives, the slot reads free while Jest still runs.
+**Description:** A new `LOCAL_RUN_LOCK.md` doc records what takes the lock, what does not (`infra:up`, `pnpm dev`, unit runs of one file), how to read a wait and what to do when stuck (`pnpm lock:status`; never kill another session's holder; never `--no-verify`). The waiting message of `heavy-lock.sh` names this doc. The doc needs `When to load` and `Tags` header lines and a `docs/README.md` listing. Pointers go in `.copilot/context.md` §10, `/run-batch` and `/pr-land`. `.copilot/context.md` is almost at its size budget, so the pointer replaces existing text. `docs/LOCK_CATALOG.md` stays about database locks. It also covers the lock files: where they live (`~/.cache/ikaro/heavy-<n>.lock` and `e2e.lock`, `IKARO_LOCK_DIR` moves only the slots), what a holder records in a slot file, and that nobody deletes one, since a new file under the same name would let a second heavy run start beside the first. Record what stopping a run does, per command: a `local:int` run is stopped by ending its whole process tree (stopping only `pnpm` leaves the job running and the slot held; if every wrapper is killed and Jest survives, the slot reads free while Jest runs); a `local:e2e` run is stopped by ending the command, and its holder tears down (after `kill -9` of the holder the next run cleans up).
 
 New migration / i18n keys / env vars / feature flags: none.
 
 **Files to create/modify:**
-- `LOCAL_RUN_LOCK.md` (new, in the docs folder), `docs/README.md`, `.copilot/context.md`, `scripts/heavy-lock.sh`, `scripts/heavy-lock.spec.cjs`, `.claude/commands/run-batch.md`, `pr-land.md`, their mirrors
+- Create: `LOCAL_RUN_LOCK.md` in the docs folder
+- Modify: `docs/README.md`, `.copilot/context.md`, `scripts/heavy-lock.sh`, `scripts/heavy-lock.spec.cjs`, `scripts/local-e2e.sh`, `scripts/local-e2e.spec.cjs`, `docs/CI_CD_PIPELINE.md`, `docs/TESTING_STRATEGY.md`
+- Modify: `.claude/commands/run-batch.md`, `.claude/commands/pr-land.md`, `.claude/commands/implement-story.md` and their `.agents` mirrors
+- Verify only: `.claude/commands/pre-pr.md`, `.github/workflows/pr-quality.yml` (runs `heavy-lock:test`)
 
 **Acceptance criteria — product:**
 - [ ] An agent that sees a wait can find who holds the lock and what to do.
 
 **Acceptance criteria — technical:**
-- Unit: [ ] the waiting message names the doc
-- [ ] A fresh agent given only the waiting line reaches the doc and its recovery steps
+- Unit (`node --test`), `scripts/heavy-lock.spec.cjs`:
+  - [ ] the waiting output names the lock doc by a path that exists
+  - [ ] the `IKARO_LOCK_NO_WAIT=1` refusal names it too
+  - [ ] the printed path opens when the script is run directly, from the push hook, from a worktree without the doc and from a checkout path with spaces
+- Unit, `scripts/local-e2e.spec.cjs`:
+  - [ ] the `e2e.lock` waiting output names the doc
+  - [ ] the `e2e.lock` no-wait refusal names it
+- Manual, recorded in the PR, run by the implementing agent:
+  - [ ] a fresh sub-agent given only the waiting output, once for a slot wait and once for an `e2e.lock` wait, opens the doc and names the holder, what to do and what never to do
 - [ ] `pnpm architecture-check` clean and `/docs-audit` clean on changed paths
-- [ ] Checkov / Tfsec clean
+- [ ] Checkov / Tfsec: not applicable, no Terraform
 
 **Live-verification check:** none beyond the checks above.
+
+**Resolved during story-discovery (2026-12-30):**
+- **Pattern:** none: plain docs and message strings.
+- **Decisions:** 1. Both `e2e.lock` messages (waiting and no-wait) name the doc too, because a second e2e run meets that lock before any slot (user). 2. The message prints the full path to the running script's own copy of the doc, resolved before any trap is set, since `$(...)` is not allowed under one (reviewer-accepted). 3. The new doc is the home of waiting and recovery guidance: `implement-story` keeps one sentence and a pointer, `CI_CD_PIPELINE.md` and `TESTING_STRATEGY.md` keep their own facts and add a pointer (evidence: the same guidance in three places today). 4. `.copilot/context.md` is at its budget, so in the §10 row about database locks the words "(every lock, its order, its business case)" give way to "; heavy-run wait:" and the doc path (evidence: file 57798 of 57800 characters, §10 8435 of 8435). 5. The doc states time limits as defaults that `IKARO_LOCK_TIMEOUT` overrides, with cleanup's own 120 s limit (reviewer-accepted). 6. Doc tags `agent-process, infra`, listed under Delivery in `docs/README.md` (author).
+- **Design review:** n/a, no new component.
+- **Out of scope / Non-goals:** any change to how the lock behaves; database locks (`docs/LOCK_CATALOG.md`); two OS users.
+- **Independent review:** Codex · 1 round · BLOCKED_NEEDS_DECISION, critical 0, important 5, minor 1, all accepted into this text; the one decision answered by the user. The rework is not reviewed again.
+- **Not verified:** how a fresh agent behaves with only the waiting output (the manual check above shows it).
