@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "marked": "^9.1.6",
-    "parse5": "^7.3.0",
+    "parse5": "^8.1.1",
     "picomatch": "^4.0.7",
     "postcss": "^8.5.35",
     "postcss-value-parser": "^4.2.0",

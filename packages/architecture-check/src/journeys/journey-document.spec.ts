@@ -12,6 +12,12 @@ describe('readHtml', () => {
     expect(readHtml(html).links).toEqual(['a.html', 'b.html', 'c.png', 'in-template.html']);
   });
 
+  it('keeps a relative path with spaces or a plus sign', () => {
+    const html = '<a href="missing page.html">a</a><img src="missing+image.png">';
+    expect(readHtml(html).links).toEqual(['missing page.html', 'missing+image.png']);
+    expect(markdownTargets('[a](<missing page.md>)')).toEqual(['missing page.md']);
+  });
+
   it('reads styles, paint attributes, classed elements and comments', () => {
     const document = readHtml(
       '<style>.a{}</style><p style=color:red class="x y">p</p><svg><path fill="#112233"/></svg><!--c-->',

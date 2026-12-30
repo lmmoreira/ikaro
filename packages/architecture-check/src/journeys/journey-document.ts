@@ -3,7 +3,6 @@
 // renderer reads them.
 import { Lexer, walkTokens, type Token } from 'marked';
 import { parse, type DefaultTreeAdapterMap } from 'parse5';
-import { relativeTargets } from '../journey-inventory-scan';
 
 type Node = DefaultTreeAdapterMap['node'];
 
@@ -53,6 +52,16 @@ function readElement(node: DefaultTreeAdapterMap['element'], found: HtmlDocument
   return targets;
 }
 
+// A scheme, a root-absolute app route or a fragment is not a file of the repository. Anything else is
+// a relative path, spaces and `+` included: a parser never reads a target out of a script.
+function relativePaths(targets: string[]): string[] {
+  return targets
+    .map((target) => target.trim())
+    .filter((target) => !/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(target))
+    .map((target) => target.split('#')[0].split('?')[0])
+    .filter(Boolean);
+}
+
 export function readHtml(html: string): HtmlDocument {
   const found: HtmlDocument = { links: [], styles: [], paints: [], classed: [], comments: [] };
   const targets: string[] = [];
@@ -65,7 +74,7 @@ export function readHtml(html: string): HtmlDocument {
     // Pushed in reverse so elements are read in document order.
     if ('childNodes' in node) pending.push(...[...node.childNodes].reverse());
   }
-  found.links = relativeTargets(targets);
+  found.links = relativePaths(targets);
   return found;
 }
 
@@ -79,5 +88,5 @@ export function markdownTargets(markdown: string): string[] {
     }
   });
   targets.push(...Object.values(tokens.links).map((link) => link.href ?? ''));
-  return [...new Set(relativeTargets(targets))];
+  return [...new Set(relativePaths(targets))];
 }

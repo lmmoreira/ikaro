@@ -69,7 +69,7 @@ function stripFragment(target: string): string {
 }
 
 // Relative targets only, fragment and query removed, empty results dropped.
-export function relativeTargets(targets: string[]): string[] {
+function relativeTargets(targets: string[]): string[] {
   return targets
     .map((target) => target.trim())
     .filter((target) => target !== '' && !isExternal(target))
