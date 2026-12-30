@@ -37,7 +37,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 ## Step 3 — Reuse, do not invent
 
 - Use the classes that already exist in `journeys/shared/tokens.css`, `feedback-pane.css` and the sibling (`filter-tabs`/`filter-tab`, `member-row`, `list-avatar`, `pagination`/`page-btn`, `fb-layout`, `fb-pane`, `fb-mobile-bar`, `role-badge`, `status-badge`). A new class needs a reason you can state.
-- Copy the dashboard shell (sidebar, bottom nav, "Mais" sheet) from a sibling; never retype it. Real nav links, never `href="#"` or a self-loop.
+- Draw the dashboard shell (sidebar, bottom nav, "Mais" sheet) with a `<!-- ds:include dashboard … -->` directive (`design-system/README.md`); never retype or paste it, `journey-integrity` rejects pasted shell markup in a new screen. Real nav links, never `href="#"` or a self-loop.
 - `--ba-*` is hotsite-only; a dashboard screen uses the fixed platform blue and the shared tokens.
 - Never invent a token value; read it from `tokens.css` or the generated `design-system/tokens/*.css` (`pnpm design-system:tokens`); never hand-copy it.
 

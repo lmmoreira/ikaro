@@ -41,6 +41,7 @@ export { checkIkaroTypesDrift } from './detectors/ikaro-types-drift';
 export type { IkaroTypesDriftException } from './detectors/ikaro-types-drift';
 export { checkJestCacheDirectory } from './detectors/jest-cache-directory';
 export type { JestCacheDirectoryException } from './detectors/jest-cache-directory';
+export { checkJourneyIntegrity } from './detectors/journey-integrity';
 export { checkLockCatalogCoverage } from './detectors/lock-catalog-coverage';
 export { checkNoJestFnForRepositoryOrPortMocks } from './detectors/jest-fn-port-mock';
 export { checkOccupancyReleaseChokePoint } from './detectors/occupancy-release-choke-point';

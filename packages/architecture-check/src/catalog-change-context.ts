@@ -25,6 +25,15 @@ function baselineAt(git: GitRunner, base: string): string[] | null {
   return parsed.uncataloguedComponents ?? [];
 }
 
+/** The commit this branch is compared with, or undefined when git cannot resolve one. */
+export function mergeBaseWithMain(git: GitRunner): string | undefined {
+  try {
+    return git(['merge-base', 'HEAD', BASE_BRANCH]).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // What this branch changed against `main`, derived from git alone: no environment variable and no
 // hook has to pass a base in. The base is the merge-base with `origin/main`: on a pull request's
 // merge ref that is the tip of `main`, so the diff is the pull request's own change; on `main` itself
@@ -32,13 +41,8 @@ function baselineAt(git: GitRunner, base: string): string[] | null {
 // not committed yet is judged too. A base git cannot resolve (a shallow clone has no history) is
 // reported, never read as "nothing changed".
 export function resolveCatalogChangeContext(git: GitRunner, ci: boolean): CatalogChangeContext {
-  let base: string;
-  try {
-    base = git(['merge-base', 'HEAD', BASE_BRANCH]).trim();
-    if (!base) return { status: 'unresolved', ci };
-  } catch {
-    return { status: 'unresolved', ci };
-  }
+  const base = mergeBaseWithMain(git);
+  if (!base) return { status: 'unresolved', ci };
   const changedFiles = [
     ...paths(git(['diff', '--name-only', '-z', base])),
     ...paths(git(['ls-files', '--others', '--exclude-standard', '-z'])),

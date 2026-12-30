@@ -9,6 +9,7 @@
 //   --json                       machine-readable output
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { listRepositoryFiles } from './repository-files';
 import { resolve } from 'node:path';
 import {
   docsForFiles,
@@ -87,7 +88,7 @@ export function runDocsFor(argv: string[], rootDir: string, io: DocsForIo): numb
   try {
     const { mode, values, json } = parse(argv);
     const policy = loadPolicy(rootDir);
-    const files = git(rootDir, ['ls-files', '--cached', '--others', '--exclude-standard']);
+    const files = listRepositoryFiles(rootDir);
     const index = buildIndex(rootDir, policy, files);
 
     let result: DocsForResult;
