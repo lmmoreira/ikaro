@@ -922,11 +922,11 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ### Story 15a — TSX spec-screen authoring path (tier b), piloted on one built journey
 **Agent:** frontend-ts
-**Complexity:** M
+**Complexity:** L
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; Stories 11–12 patterns and shells; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
 **Dependencies:** TD78-S02, TD78-S12, TD78-S13
 **Pattern:** composition of real components with fixtures, exported to static review output.
-**Carried from Story 12 (discovery 2026-12-28):** the generated shell partials link to production routes (`/dashboard/bookings`), not to prototype pages; mapping each generated nav href to its journey's prototype entry page (the old `#`/self-loop gotcha, `journeys/README.md` Part 4) is applied by the authoring path's expansion step using the Story 13 manifest.
+**Carried from Story 12 (discovery 2026-12-28):** the generated shell partials link to production routes (`/dashboard/bookings`), not to prototype pages; mapping each generated nav href to its journey's prototype entry page (the old `#`/self-loop gotcha, `journeys/README.md` Part 4) is applied by the authoring path using the Story 13 manifest (changed at discovery, 2026-12-30: by a generated script in each exported page, not by rewriting at expansion).
 
 **Also carried from Story 13 (discovery 2026-12-29):** the page expander reads a generated route → prototype-page file under `design-system/`, written from the manifests; `apps/web` does not import `packages/architecture-check`.
 
@@ -934,19 +934,49 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Prototype references:** `journeys/manager/prototypes/equipe/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated; copy lives in locale values in both locales.
-**Files to create/modify:**
-- TSX screens, fixtures, the provider wrapper and the export script — in the catalog folder inside `apps/web` that Story 3 names (TSX stays in `apps/web`, where `@/`, lint and type-check apply; Story 2 record, D6); `prototypes/<actor>/<journey>/` — the exported static HTML only (the pilot journey's manifest sits beside its journey `.md` in `journeys/<actor>/`, per Story 13 and Story 3's decision).
+**Files to create/modify (locked at discovery, 2026-12-30):**
+- Create: `apps/web/design-system/spec-screens/` (screen definitions, typed fixtures, renderer, export writer, specs, and a `file://` browser check with its own Playwright config).
+- Modify: `apps/web/design-system/shells/variants.ts`, `render-shells.tsx`, `page-topbar-state.tsx`, `shells.spec.tsx`; `design-system/shells/**` and `design-system/css/prototype.css` (regenerated).
+- Modify: `packages/architecture-check/src/journeys/journey-manifest.ts`, `journey-manifest-render.ts`, `journey-manifest-outputs.ts`, `journey-manifest-cli.ts` and their specs (route map written under `design-system/`; a `prototypes/` folder in the README row; hub handoff links, stylesheet and banner).
+- Modify: `journeys/manager/equipe.manifest.json`, `journeys/manager/equipe.md`, `journeys/README.md` (index row), `journeys/manager/prototypes/equipe/dev-notes.md`.
+- Create (generated): `prototypes/manager/team/`, the route map under `design-system/`.
+- Modify: `apps/web/package.json`, `package.json` (screen scripts); `.github/workflows/pr-tests.yml` (`prototypes/**` in the `app` filter).
+- Modify or create: `docs/DESIGN_SYSTEM.md`, `design-system/README.md`, `prototypes/README.md`, a new comparison note for this story in `docs/design-system/`.
+- Verify-only: `apps/web/design-system/catalog/patterns/` (`bff-stub`, `fixtures`), `apps/web/design-system/pages/expand-shells.ts`, `apps/web/vitest.config.ts`, `sonar-project.properties`.
 
 **Acceptance criteria — product:**
 - [ ] `manager/equipe` is clickable from its generated index, shows every state of its manifest, and a missing component is labelled `GAP` instead of imitated.
 - [ ] A reviewer can open the static export without running the app.
 - [ ] Each exported screen matches the running app at desktop and mobile widths, and every remaining difference is listed with its cause.
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] Harness spec: provider wrapper renders a fixture screen; export produces the expected files.
-- E2E: a Playwright smoke that clicks through the pilot's index and one flow, with axe on each screen.
-- [ ] `journey-integrity` (Story 14) passes on the pilot.
+- Unit (`apps/web/design-system/spec-screens/render-screens.spec.tsx`):
+  - [ ] Renders a fixture screen inside the providers in pt-BR.
+  - [ ] `02b` shows the duplicate-e-mail field error; `03b` and `03c` show their page feedback.
+  - [ ] Typed field values and the selected role, with its topbar badge, survive serialisation.
+  - [ ] A synthetic `GAP` screen is labelled, with no look-alike.
+  - [ ] Every `href` resolves to an exported page through the route map or is marked unavailable; a control that is not simulated is marked.
+- Unit (`apps/web/design-system/spec-screens/generate-screen-files.spec.tsx`):
+  - [ ] Committed files equal a fresh render, and three runs are byte-identical.
+  - [ ] One exported page per manifest screen; a missing, extra or stale file fails.
+- Unit (`apps/web/design-system/shells/shells.spec.tsx`):
+  - [ ] The deactivate variant has the back link and title and no bottom bar; the team list has the invite action; invite and detail have the role badge.
+- Unit (`packages/architecture-check/src/journeys/journey-manifest*.spec.ts`):
+  - [ ] The route map is written from the manifests; a retired journey is left out.
+  - [ ] For a `prototypes/` folder the README row, both handoff links and the stylesheet are correct, and this export gets no "do not copy" banner.
+- Integration / tenant isolation: none (no backend).
+- E2E (local script, no CI job):
+  - [ ] Over `file://`, all seven screens are reached from the generated index, invite → back and deactivate → cancel work, and axe passes on each screen.
+- [ ] `journey-integrity` and `pnpm architecture-check` pass.
 - [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+**Resolved during story-discovery (2026-12-30):**
+- **Pattern:** composition of real components with typed fixtures, rendered to static HTML with a drift spec (the catalog-HTML and shell-partial precedent). Force: a prototype screen cannot drift from the component it shows.
+- **Decisions:** 1. Chrome → the page content inside a `ds:include` directive, expanded from the generated partials (evidence: Story 2 record D2; `journey-integrity` compares chrome byte for byte). 2. The `equipe` manifest is repointed to the export; the old HTML stays as history (user). 3. Navigation → a generated script in each page; each screen declares the production route it stands for, and a destination with no page is marked unavailable, never mapped elsewhere (user; per-screen routes reviewer-accepted). 4. Only the journey's flows are simulated (invite, deactivate, edit, back); filters, activate, resend and the rest are marked as not simulated (user). 5. One story, size L (user). 6. Export folder `prototypes/manager/team/`, because `equipe` is on the Portuguese-word list (author). 7. The new hub links the generated CSS and has no banner (Story 17 exception; reviewer-accepted). 8. The browser check is local with its own config, because the catalog config starts a Storybook server (reviewer-accepted). 9. `prototypes/**` joins the `app` filter so a hand edit runs the drift spec (author).
+- **Tooling gaps to fix:** no partial for `/dashboard/team/[id]/deactivate`; the partials pass no topbar action; the invite and detail role badge is missing; the detail title fixture differs from `STAFF_MEMBER`.
+- **Design review:** screen renderer → reuses the shell harness, `serialise`, `expandPage` and `bff-stub`; rejected alternative: Storybook stories as the screen source (no shell, no routing). Next changes: a new journey is one screen-definition file plus its manifest; a new drill-down route is `BottomNav` plus `DRILL_DOWN_ROWS`. Not a hot path.
+- **Out of scope / Non-goals:** the planned journey (15b); skills and README split (16); freezing other journeys (17); renames (18); a CI job for browser or visual checks.
+- **Independent review:** Codex, 1 round, `VERDICT: BLOCKED_NEEDS_DECISION` (0 critical, 4 important, 1 minor); all findings accepted, the open decisions settled by the user.
+- **Not verified:** that serialisation keeps controlled input values and checked state; that the four screens render with only the navigation mock and BFF stub; topbar actions of other sections; no export or app comparison has been run; the standards docs were not read in full.
 
 ### Story 15b — Pilot the authoring path on one planned journey
 **Agent:** frontend-ts
