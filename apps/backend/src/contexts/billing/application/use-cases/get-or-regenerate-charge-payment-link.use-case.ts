@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingPaymentLinkResponse } from '@ikaro/types';
+import type { BillingPaymentLinkResult } from '../dtos/billing-results.dto';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import {
@@ -41,9 +41,9 @@ export interface GetOrRegenerateChargePaymentLinkUseCaseInput {
   chargeId: string;
 }
 
-export type GetOrRegenerateChargePaymentLinkUseCaseResult = BillingPaymentLinkResponse;
+export type GetOrRegenerateChargePaymentLinkUseCaseResult = BillingPaymentLinkResult;
 
-const PAID_RESPONSE: BillingPaymentLinkResponse = {
+const PAID_RESPONSE: BillingPaymentLinkResult = {
   status: 'PAID',
   paymentUrl: null,
   expiresAt: null,
@@ -54,7 +54,7 @@ function toResponse(
   status: ChargeStatus,
   paymentUrl: string,
   expiresAt: Date | null,
-): BillingPaymentLinkResponse {
+): BillingPaymentLinkResult {
   if (status === 'PAID') return PAID_RESPONSE;
   return { status, paymentUrl, expiresAt: expiresAt?.toISOString() ?? null };
 }
@@ -123,7 +123,7 @@ export class GetOrRegenerateChargePaymentLinkUseCase {
   }
 
   // The same rule the summary's `hasPaymentLink` applies: no expiry means the provider gave none.
-  private usableLink(charge: Charge): BillingPaymentLinkResponse | null {
+  private usableLink(charge: Charge): BillingPaymentLinkResult | null {
     const { paymentUrl, paymentUrlExpiresAt } = charge;
     if (paymentUrl === null) return null;
     if (
@@ -168,7 +168,7 @@ export class GetOrRegenerateChargePaymentLinkUseCase {
   private async store(
     input: GetOrRegenerateChargePaymentLinkUseCaseInput,
     link: ProviderPaymentLink,
-  ): Promise<BillingPaymentLinkResponse> {
+  ): Promise<BillingPaymentLinkResult> {
     const fresh = await this.txManager.run(async () => {
       const locked = await this.charges.findByIdForUpdate(input.tenantId, input.chargeId);
       if (locked === null) return null;

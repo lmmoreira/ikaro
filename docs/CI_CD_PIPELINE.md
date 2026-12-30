@@ -42,7 +42,7 @@ Before the migration, both `migrate-and-deploy` jobs sync the hotsite template c
 ## Production promotion and rollback
 
 - `.github/workflows/deploy-production.yml` promotes reviewed artifacts to production through the protected production workflow; its `migrate-and-deploy` job runs the same catalogue asset sync and `--verify` before the migration (it has no overwrite-attempt check; that proof is staging's).
-- `.github/workflows/rollback-production.yml` performs the explicit production traffic rollback procedure. It moves traffic with `update-traffic --to-revisions=<revision>=100`, which pins the service to that revision, and `deploy-production.yml` runs no `update-traffic`: once a fixed revision is ready, run `gcloud run services update-traffic <service> --to-latest`, or later promotions report success while traffic stays on the old revision (`infra/terraform/README.md` § Gotchas, traffic-pin precedent).
+- `.github/workflows/rollback-production.yml` performs the explicit production traffic rollback procedure. It moves traffic with `update-traffic --to-revisions=<revision>=100`, which pins the service to that revision. The next `deploy-production.yml` run unpins it (`update-traffic --to-latest`, after its deploys); to serve a fixed revision without promoting, run that command by hand (`infra/terraform/README.md` § Gotchas, traffic-pin precedent).
 
 Production is a promotion of known artifacts, not an independent rebuild. After a manual Cloud Run diagnostic deployment, verify that traffic points to the latest revision; see `infra/terraform/README.md` § Gotchas.
 

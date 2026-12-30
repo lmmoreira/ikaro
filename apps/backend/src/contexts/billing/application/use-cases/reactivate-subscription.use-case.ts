@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingReactivateResponse } from '@ikaro/types';
+import type { BillingReactivateResult } from '../dtos/billing-results.dto';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import {
@@ -41,7 +41,7 @@ export interface ReactivateSubscriptionUseCaseInput {
   correlationId: string;
 }
 
-export type ReactivateSubscriptionUseCaseResult = BillingReactivateResponse;
+export type ReactivateSubscriptionUseCaseResult = BillingReactivateResult;
 
 /** What the transaction left for after commit. */
 interface Reactivation {

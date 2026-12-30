@@ -167,6 +167,18 @@ describe('PurgeTenantRootUseCase (integration — real Postgres and purge kit)',
   const run = (tenantId: string, jobId: string) =>
     useCase.execute({ tenantId, purgeJobId: jobId, correlationId: 'corr-purge-root' });
 
+  it('covers every platform table, so a new one cannot be left out of the purge', async () => {
+    const rows = (await ds.query(
+      `SELECT "table_name" AS "name" FROM "information_schema"."tables"
+       WHERE "table_schema" = 'platform' AND "table_type" = 'BASE TABLE'`,
+    )) as Array<{ name: string }>;
+
+    // chatbot_provider_balance is platform-wide, not tenant data.
+    expect(rows.map((row) => row.name).sort()).toEqual(
+      [...PLATFORM_TABLES, 'chatbot_provider_balance'].sort(),
+    );
+  });
+
   it('removes the tenant with its chatbot, lead-form and hotsite data, keeps the global balance, and leaves tenant B untouched', async () => {
     const a = await seedTenant();
     const b = await seedTenant();

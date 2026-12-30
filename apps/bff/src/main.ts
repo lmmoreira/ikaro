@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
 import { AppLogger } from './shared/observability/app-logger';
 import { applyBodyLimits } from './shared/http/body-limits';
+import { buildCorsOptions } from './shared/http/cors';
 import { applySecurityHeaders } from './shared/http/security-headers';
 
 async function bootstrap(): Promise<void> {
@@ -17,12 +18,7 @@ async function bootstrap(): Promise<void> {
 
   applyBodyLimits(app);
 
-  app.enableCors({
-    origin: config.getOrThrow<string>('ALLOWED_ORIGINS').split(','),
-    credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug', 'X-Correlation-ID'],
-  });
+  app.enableCors(buildCorsOptions(config.getOrThrow<string>('ALLOWED_ORIGINS')));
 
   app.setGlobalPrefix('v1');
 

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SlugAvailabilityResponse } from '@ikaro/types';
+import type { SlugInvalidReason } from '@ikaro/types';
 import { SLUG_POLICY, SlugPolicy } from '../../domain/slug-policy';
 import { ITenantRepository, TENANT_REPOSITORY } from '../ports/tenant-repository.port';
 
@@ -7,7 +7,11 @@ export interface CheckSlugAvailabilityUseCaseInput {
   slug: string;
 }
 
-export type CheckSlugAvailabilityUseCaseResult = SlugAvailabilityResponse;
+export type CheckSlugAvailabilityUseCaseResult =
+  | { status: 'available' }
+  | { status: 'taken' }
+  | { status: 'reserved' }
+  | { status: 'invalid'; reason: SlugInvalidReason };
 
 /**
  * The public slug check (UC-128). Returns a status and throws nothing: `invalid` and `reserved`

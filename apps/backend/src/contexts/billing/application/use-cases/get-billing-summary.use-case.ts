@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BillingSummaryResponse, BillingUpcomingPriceChangeDto } from '@ikaro/types';
+import type { BillingSummaryResult, BillingUpcomingPriceChange } from '../dtos/billing-results.dto';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import { todayInTimezone } from '../../../../shared/utils/calendar-date';
@@ -32,7 +32,7 @@ export interface GetBillingSummaryUseCaseInput {
   tenantId: string;
 }
 
-export type GetBillingSummaryUseCaseResult = BillingSummaryResponse;
+export type GetBillingSummaryUseCaseResult = BillingSummaryResult;
 
 /**
  * UC-117: the billing page's one read. It reads the committed subscription row (never the cached
@@ -123,7 +123,7 @@ export class GetBillingSummaryUseCase {
     subscription: Subscription,
     now: Date,
     today: string,
-  ): Promise<{ entries: PricedEntry[]; upcoming: BillingUpcomingPriceChangeDto[] }> {
+  ): Promise<{ entries: PricedEntry[]; upcoming: BillingUpcomingPriceChange[] }> {
     const { entries, pricedOn } = this.planFor(subscription, now, today);
     const date = CalendarDate.create(pricedOn);
     const priced = await priceSelection(
