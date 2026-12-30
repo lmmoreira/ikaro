@@ -56,4 +56,22 @@ Stop it with Ctrl-C, or with `kill -TERM` on the holder PID that `lock:status` s
 - E2E: `~/.cache/ikaro/e2e.lock`, the same whatever `IKARO_LOCK_DIR` says.
 - Two OS users on one machine are not covered.
 
+## Changing the lock scripts
+
+Run `pnpm heavy-lock:test` (CI runs it too). The specs use temporary lock directories, so they never touch a real run, but they fake `docker` and most of `pnpm`. A change to waiting, stopping or teardown is also tried live, on the scenarios it can affect:
+
+| Scenario | Expected |
+|---|---|
+| `kill -9` of the whole `local:e2e` command | Torn down, `e2e.lock` free |
+| `kill -9` of the e2e holder while a second run waits | The second run removes the leftovers and runs |
+| `kill -9` of the e2e watcher, or cancelling a waiting run | The running one is not affected |
+| `kill -9` of both holder and watcher | Containers stay and the slot stays held while the orphaned job lives; the next run recovers |
+| Ctrl-C, or a short `IKARO_LOCK_TIMEOUT` | Torn down, exit 130 or 124 |
+| One app exits at startup | The run fails at once, names the app and tears down |
+| A dev stack is running or stopped | Refused, and its data is untouched |
+| `local:int`: `TERM` to `pnpm` only, or `kill -9` of the holder only | The job goes on and the slot stays held |
+| `local:int`: `kill -9` of the whole tree | Slot free |
+| `local:int`: `kill -9` of everything but Jest | Slot free while Jest runs (known limit) |
+| Two runs at once, with 1 slot and with 2 | They take turns, or run together; `pnpm lock:status` shows every holder |
+
 The scripts are `scripts/heavy-lock.sh`, `scripts/local-int.sh` and `scripts/local-e2e.sh`. Running E2E itself: `docs/TESTING_STRATEGY.md` § Running Playwright locally.
