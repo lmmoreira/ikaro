@@ -632,3 +632,20 @@ test('--exec returns its status; AGENTS.md and CLAUDE.md go only if the run made
   assert.ok(fs.existsSync(agents));
   assert.ok(!fs.existsSync(claude));
 });
+
+test('a process the run detached is ended by the teardown', async () => {
+  const tree = makeTree();
+  const script = 'setsid -f bash -c \'echo $$ > "$STATE/detached.pid"; exec sleep 300\'; sleep 0.5';
+  const result = await run(tree, ['--exec', 'bash', '-c', script]);
+  assert.equal(result.code, 0, result.output);
+  assert.ok(!alive(tree.pid('detached.pid')));
+});
+
+test('a bad slot count or time limit fails the run before anything starts', async () => {
+  for (const extra of [{ IKARO_LOCK_SLOTS: '0' }, { IKARO_LOCK_TIMEOUT: 'soon' }]) {
+    const tree = makeTree();
+    const result = await run(tree, ['a'], extra);
+    assert.equal(result.code, 1, result.output);
+    assert.deepEqual(tree.lines('pnpm.log'), []);
+  }
+});
