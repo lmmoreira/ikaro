@@ -6,7 +6,7 @@
 - **Context**: `scripts/`, `.githooks/`, `docker/`, backend and BFF Jest setup, Playwright config, `.claude/commands/`, `docs/`
 - **Created**: 2026-12-29
 - **Discovered**: request to make local e2e wait for other sessions; picks up what `archive/td/TD72-PRE-PUSH-HOOK-MEMORY-CONTENTION.md` left out of scope
-- **Decision status**: story by story, in order 1, 2, 3; TD82-S01 done (PR #1011), TD82-S02 done (PR #1015), 3 discovery done
+- **Decision status**: story by story, in order 1, 2, 3; complete: TD82-S01 (PR #1011), TD82-S02 (PR #1015), TD82-S03 (PR #1016)
 - **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (suite memory and CI time, not local locking)
 
 ## Problem
@@ -217,7 +217,7 @@ New migration / i18n keys / feature flags: none. Env vars: `IKARO_E2E_SUBNET`, `
 - **Independent review:** Codex · 3 rounds · round 1 BLOCKED_NEEDS_DECISION (answered by the user and the session check), round 2 CHANGES_REQUESTED, both findings accepted into this text · round 3 (lock design) CHANGES_REQUESTED, critical 2, important 4, minor 1, all resolved in this text · no open disagreement. The resolutions of round 3 are not reviewed again.
 - **Not verified:** the `exec` plus watcher design (stop and come back to the user if it does not work); that the watcher can find and end an in-flight cleanup after the holder dies; the web image build with the guard (the import risk is inferred from the Dockerfile); startup and first-compile times; marker inheritance through the real `pnpm` and Next process tree; a logout or scope stop; a sandboxed Codex.
 
-### Story 3 - The lock doc and pointers
+### Story 3 - The lock doc and pointers ✅ Done
 
 **Agent:** devops
 **Complexity:** S
