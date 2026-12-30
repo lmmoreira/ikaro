@@ -571,6 +571,24 @@ test('--status shows every slot, held or free', async () => {
   await first.done;
 });
 
+test('--status shows a held slot past the configured count, and no free one', async () => {
+  const { repo } = makeRepo();
+  const two = withEnv({ IKARO_LOCK_SLOTS: '2' });
+  const one = gate();
+  const other = gate();
+  const first = run(['first-label', ...HOLD, one], { cwd: repo, env: two });
+  await waitFor(held(one), 'the first holder to run');
+  const second = run(['second-label', ...HOLD, other], { cwd: repo, env: two });
+  await waitFor(held(other), 'the second holder to run');
+  const status = () => run(['--status'], { cwd: repo, env: withEnv({}) }).done;
+  assert.match((await status()).stdout, /slot 2: held by pid \d+, second-label/);
+  release(other);
+  await second.done;
+  assert.doesNotMatch((await status()).stdout, /slot 2/);
+  release(one);
+  await first.done;
+});
+
 // --- what a caller adds around the command -------------------------------------------------------------
 
 // A cleanup that records whether the slot was still held while it ran.

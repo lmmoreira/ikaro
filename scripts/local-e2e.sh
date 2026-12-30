@@ -32,12 +32,9 @@ project=ikaro-e2e
 e2e_dir="${IKARO_E2E_LOCK_DIR:-${HOME:?}/.cache/ikaro}"
 startup_limit="${IKARO_E2E_STARTUP_TIMEOUT:-180}"
 app_ports="3000 3001 3002"
+apps="backend bff web"
 ports="$app_ports 5432 8085 4443 1025 8025"
 containers="ikaro-postgres ikaro-pubsub ikaro-gcs ikaro-mailhog"
-generated="apps/web/AGENTS.md apps/web/CLAUDE.md"
-# The ones a run is about to create, by absolute path. Kept beside e2e.lock, not in the run's directory, so that
-# the run after a killed holder removes them too, from whichever checkout it starts.
-generated_record="$e2e_dir/e2e-generated"
 
 export COMPOSE_PROJECT_NAME=$project
 
@@ -200,6 +197,7 @@ front() {
     for arg in "$@"; do
       case "$arg" in
         --workers | --workers=* | -j*) fail "local:e2e runs one worker, remove $arg; nothing was run" 2 ;;
+        --retries | --retries=*) fail "local:e2e never retries, remove $arg; nothing was run" 2 ;;
       esac
     done
   fi
@@ -318,45 +316,57 @@ watch() {
   stop_marked IKARO_E2E_CLEANUP
 }
 
+# One `pnpm` per app, not `pnpm dev`: its parallel run goes on when one app exits with status 0.
 start_apps() {
-  local run=$1 waited=0 port up apps
-  # Its own process group, so that the lock script does not report it when the job ends; no slot file.
+  local run=$1 waited=0 port up app i exited=""
+  local -a pids=()
+  pnpm build:libs || {
+    say "the shared packages did not build"
+    return 1
+  }
+  # Each in its own process group, so that the lock script does not report it when the job ends; no slot file.
   set -m
-  pnpm dev 9>&- </dev/null >"$run/apps.log" 2>&1 &
-  apps=$!
+  for app in $apps; do
+    pnpm --filter "@ikaro/$app" run dev 9>&- </dev/null >"$run/app-$app.log" 2>&1 &
+    pids+=($!)
+  done
   set +m
   while :; do
     up=true
     for port in $app_ports; do
       listening "$port" || up=false
     done
+    i=0
+    for app in $apps; do
+      kill -0 "${pids[i]}" 2>/dev/null || exited=$app
+      i=$((i + 1))
+    done
+    if [ -n "$exited" ]; then
+      say "the $exited app exited during startup:"
+      tail -n 60 "$run/app-$exited.log" >&2
+      return 1
+    fi
     [ "$up" = false ] || return 0
-    if ! kill -0 "$apps" 2>/dev/null; then
-      say "the apps exited before they listened:"
-      break
-    fi
-    if [ "$waited" -ge $((startup_limit * 2)) ]; then
-      say "the apps did not listen on $app_ports within ${startup_limit}s:"
-      break
-    fi
+    [ "$waited" -lt $((startup_limit * 2)) ] || break
     waited=$((waited + 1))
     sleep 0.5
   done
-  tail -n 60 "$run/apps.log" >&2
+  say "the apps did not listen on $app_ports within ${startup_limit}s:"
+  for app in $apps; do
+    echo "--- $app" >&2
+    tail -n 30 "$run/app-$app.log" >&2
+  done
   return 1
 }
 
 job() {
-  local run=$1 file arg timeout=true retries=true
+  local run=$1 arg timeout=true
   shift
   export IKARO_COMPOSE_SUBNET="${IKARO_E2E_SUBNET:-192.168.241.0/24}"
   export PLAYWRIGHT_HTML_OPEN=never
   cd "$root" || exit 1
   # Again: a dev stack may have started while this run waited for its slot.
   check_free
-  for file in $generated; do
-    [ -e "$file" ] || echo "$root/$file" >>"$generated_record"
-  done
   pnpm infra:up || fail "the infrastructure did not start"
   pnpm db:migrate || fail "the migrations failed"
   pnpm db:seed || fail "the seed failed"
@@ -375,29 +385,21 @@ job() {
     [ "$arg" != "--all" ] || continue
     case "$arg" in
       --timeout | --timeout=*) timeout=false ;;
-      --retries | --retries=*) retries=false ;;
     esac
     args+=("$arg")
   done
   # A cold `next dev` compiles each route on its first visit, which the default 30 s does not cover.
   [ "$timeout" = false ] || args=("--timeout=90000" "${args[@]}")
   # A local failure shows on the first try, also with CI=1, which turns the configuration's retries on.
-  [ "$retries" = false ] || args=("--retries=0" "${args[@]}")
+  args=("--retries=0" "${args[@]}")
   cd apps/web || exit 1
   pnpm exec playwright test --workers=1 "${args[@]}"
 }
 
 cleanup() {
-  local status=0 file
   cd "$root" || exit 1
-  remove_stack || status=$?
-  if [ -f "$generated_record" ]; then
-    while IFS= read -r file; do
-      rm -f "$file"
-    done <"$generated_record"
-    rm -f "$generated_record"
-  fi
-  exit "$status"
+  remove_stack
+  exit
 }
 
 case "${1:-}" in

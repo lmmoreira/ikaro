@@ -52,10 +52,10 @@ case "$1" in
     [ "\${FAIL_STAGE:-}" != migrate ] || exit 1
     ;;
   db:seed) [ "\${FAIL_STAGE:-}" != seed ] || exit 1 ;;
-  dev)
-    [ -z "\${MAKE_GENERATED:-}" ] || { echo x > apps/web/AGENTS.md; echo x > apps/web/CLAUDE.md; }
+  --filter)
     [ "\${FAIL_STAGE:-}" != apps ] || exit 1
-    echo $$ > "$STATE/app.pid"
+    [ "\${EXIT_APP:-}" != "$2" ] || exit 0
+    [ "$2" != @ikaro/web ] || echo $$ > "$STATE/app.pid"
     exec sleep 300
     ;;
   exec)
@@ -240,7 +240,16 @@ test('a run starts the stack, passes the arguments to Playwright and removes eve
   const args = ['e2e/a.spec.ts', '-g', "UC 'one' $HOME", '--config', 'x.config.ts'];
   const result = await run(tree, args);
   assert.equal(result.code, 0, result.output);
-  assert.deepEqual(tree.stages(), ['infra:up', 'db:migrate', 'db:seed', 'dev', 'exec']);
+  assert.deepEqual(tree.stages(), [
+    'infra:up',
+    'db:migrate',
+    'db:seed',
+    'build:libs',
+    '--filter',
+    '--filter',
+    '--filter',
+    'exec',
+  ]);
   assert.deepEqual(tree.lines('playwright.args'), [
     '--workers=1',
     '--retries=0',
@@ -275,13 +284,6 @@ test('--all adds no filter, a timeout of the caller wins, --ui and --debug get 9
     '--timeout=5',
     'a',
   ]);
-  assert.equal((await run(tree, ['--retries=2', 'a'], { CI: '1' })).code, 0);
-  assert.deepEqual(tree.lines('playwright.args'), [
-    '--workers=1',
-    '--timeout=90000',
-    '--retries=2',
-    'a',
-  ]);
   for (const flag of ['--ui', '--debug']) {
     assert.equal((await run(tree, [flag])).code, 0);
     assert.equal(tree.pid('limit'), 900, flag);
@@ -303,6 +305,26 @@ test('a failure at each startup stage fails the run and tears down', async () =>
     assert.ok(!tree.stages().includes('exec'), stage);
     assert.ok(!tree.containersLeft(), stage);
   }
+});
+
+test('one app that exits, even with status 0, ends the startup at once', async () => {
+  const tree = makeTree();
+  const extra = { EXIT_APP: '@ikaro/bff', NEVER_LISTEN: '1' };
+  const result = await run(tree, ['a'], extra);
+  assert.equal(result.code, 1, result.output);
+  assert.match(result.output, /the bff app exited during startup/);
+  assert.ok(!tree.stages().includes('exec'));
+  assert.ok(!tree.containersLeft());
+});
+
+test('a caller cannot ask for retries', async () => {
+  const tree = makeTree();
+  for (const args of [['--retries=2'], ['a', '--retries', '1']]) {
+    const result = await run(tree, args, { CI: '1' });
+    assert.equal(result.code, 2, result.output);
+    assert.match(result.output, /never retries/);
+  }
+  assert.deepEqual(tree.lines('pnpm.log'), []);
 });
 
 test('apps that never listen fail the run within the startup limit and tear down', async () => {
@@ -647,16 +669,13 @@ test('the watcher never signals another process that got the PID of the holder',
   assert.ok(alive(bystander.pid));
 });
 
-test('--exec returns its status; AGENTS.md and CLAUDE.md go only if the run made them', async () => {
+test('--exec returns its status, and the run deletes no file of the checkout', async () => {
   const tree = makeTree();
-  const agents = path.join(tree.root, 'apps/web/AGENTS.md');
-  const claude = path.join(tree.root, 'apps/web/CLAUDE.md');
-  fs.writeFileSync(agents, 'mine\n');
-  const script = 'echo x >> apps/web/AGENTS.md; echo x > apps/web/CLAUDE.md; exit 9';
+  const files = ['AGENTS.md', 'CLAUDE.md'].map((name) => path.join(tree.root, 'apps/web', name));
+  const script = 'echo mine > apps/web/AGENTS.md; echo mine > apps/web/CLAUDE.md; exit 9';
   const result = await run(tree, ['--exec', 'bash', '-c', script]);
   assert.equal(result.code, 9, result.output);
-  assert.ok(fs.existsSync(agents));
-  assert.ok(!fs.existsSync(claude));
+  assert.ok(files.every((file) => fs.existsSync(file)));
 });
 
 test('a process the run detached is ended by the teardown', async () => {
@@ -694,19 +713,6 @@ test('a port probe that fails refuses the run', async () => {
   assert.equal(result.code, 1, result.output);
   assert.match(result.output, /cannot list the listening ports/);
   assert.deepEqual(tree.lines('pnpm.log'), []);
-});
-
-test('the run after a killed holder removes the files that run generated', async () => {
-  const tree = makeTree();
-  const files = ['AGENTS.md', 'CLAUDE.md'].map((name) => path.join(tree.root, 'apps/web', name));
-  const started = await held(tree, { MAKE_GENERATED: '1' });
-  process.kill(holderPid(tree), 'SIGKILL');
-  await started.done;
-  await waitFor(() => bothFree(tree), 'both locks to be free');
-  assert.ok(files.every((file) => fs.existsSync(file)));
-  const next = await run(tree, ['a']);
-  assert.equal(next.code, 0, next.output);
-  assert.ok(!files.some((file) => fs.existsSync(file)));
 });
 
 test('a removal of leftovers that lost its holder and watcher is ended by the next run', async () => {

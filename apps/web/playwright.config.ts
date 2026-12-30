@@ -16,6 +16,9 @@ export default defineConfig({
   fullyParallel: !process.env.CI,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // A local run shares the machine with other work and compiles each route on its first visit, so an
+  // assertion waits longer than Playwright's 5 s. CI keeps the default.
+  expect: { timeout: process.env.GITHUB_ACTIONS === 'true' ? 5_000 : 15_000 },
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {

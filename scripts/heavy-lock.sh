@@ -6,7 +6,7 @@
 # Usage:
 #   bash scripts/heavy-lock.sh <label> <command> [args...]
 #   bash scripts/heavy-lock.sh --owns     exit 0 when this process runs under a held slot
-#   bash scripts/heavy-lock.sh --status   print every slot
+#   bash scripts/heavy-lock.sh --status   print every slot, held ones past IKARO_LOCK_SLOTS included
 #
 # Settings (environment):
 #   IKARO_LOCK_DIR      lock directory (default ~/.cache/ikaro); specs use it to stay off the real locks
@@ -138,10 +138,18 @@ describe_lock() {
   echo "  $1: held by pid $record_pid, $record_label in $record_worktree, since $record_since"
 }
 
+# The configured slots, then any held one past them: a job started with more slots is still shown.
 describe_slots() {
-  local n
+  local n file
   for ((n = 1; n <= slots; n++)); do
     describe_lock "slot $n" "$lock_dir/heavy-$n.lock"
+  done
+  for file in "$lock_dir"/heavy-*.lock; do
+    n=${file##*/heavy-}
+    n=${n%.lock}
+    if is_positive_integer "$n" && [ "$n" -gt "$slots" ] && is_held "$file"; then
+      describe_lock "slot $n" "$file"
+    fi
   done
 }
 
