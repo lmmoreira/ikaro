@@ -12,7 +12,7 @@ name: App — Staging Deploy Pipeline
 #
 # Images build ONCE, generically, for all three services (TD29 removed
 # every NEXT_PUBLIC_* build-time dependency from web's client bundle — see
-# td/TD29-WEB-RUNTIME-PUBLIC-CONFIG.md). ikaro-web:<sha> here is
+# archive/td/TD29-WEB-RUNTIME-PUBLIC-CONFIG.md). ikaro-web:<sha> here is
 # byte-identical to what M17-S26 later promotes to prod; no build step in
 # this workflow injects NEXT_PUBLIC_* anywhere.
 #
@@ -88,12 +88,11 @@ name: App — Staging Deploy Pipeline
 # M17-S15) — non-fatal per service on failure, since a GC hiccup shouldn't
 # fail an otherwise-successful deploy.
 #
-# Rollback (staging): re-run this workflow for a previous commit's SHA
-# (Actions -> "Re-run jobs"), or push a revert commit to main — both are
-# "fix forward" in spirit, since staging has no approval gate to pause on.
-# Cloud Run also keeps prior revisions, so `gcloud run services
+# Rollback (staging): push a revert commit to main. Re-running an older run
+# does not work, because check-current stops a run whose commit is no longer
+# main's tip. Cloud Run also keeps prior revisions, so `gcloud run services
 # update-traffic ikaro-<service> --to-revisions=<prev>=100` is an instant
-# manual fallback if a re-run isn't fast enough.
+# manual fallback.
 
 on:
   push:
@@ -378,7 +377,7 @@ jobs:
             echo "is_current=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_current=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::A newer commit ($LATEST_SHA) has landed on main since this run started ($GITHUB_SHA) — a newer run will handle deploying it; stopping here to avoid an out-of-order stale deploy."
+            echo "::notice::A newer commit ($LATEST_SHA) has landed on main since this run started ($GITHUB_SHA) — stopping here to avoid an out-of-order stale deploy. A newer run deploys it only if that commit matches this workflow's path filter; otherwise dispatch this workflow on main by hand."
           fi
 
       # M17-S55, cross-tool PR review finding (2026-08-12): this checkout

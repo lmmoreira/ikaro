@@ -21,6 +21,8 @@ interface LeadFormSubmissionsListProps {
   readonly total: number;
   readonly searchQuery: LeadFormSearchQuery;
   readonly filterOptionLabels: readonly string[];
+  // The empty state's button leads to the hotsite editor, a manager-only route.
+  readonly canConfigureForm: boolean;
 }
 
 function hasActiveQuery(query: LeadFormSearchQuery): boolean {
@@ -76,6 +78,7 @@ export function LeadFormSubmissionsList({
   total,
   searchQuery,
   filterOptionLabels,
+  canConfigureForm,
 }: LeadFormSubmissionsListProps): React.JSX.Element {
   const t = useTranslations('dashboard.leadsPage');
   const { formatDate, formatTime } = useFormatting();
@@ -91,9 +94,11 @@ export function LeadFormSubmissionsList({
           title={t('emptyTitle')}
           body={t('emptyBody')}
           action={
-            <Button asChild>
-              <Link href="/dashboard/hotsite">{t('emptyCta')}</Link>
-            </Button>
+            canConfigureForm ? (
+              <Button asChild>
+                <Link href="/dashboard/hotsite">{t('emptyCta')}</Link>
+              </Button>
+            ) : undefined
           }
         />
       </ListCard>

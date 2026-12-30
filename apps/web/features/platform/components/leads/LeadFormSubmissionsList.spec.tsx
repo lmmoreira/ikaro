@@ -33,6 +33,7 @@ describe('LeadFormSubmissionsList', () => {
         total={0}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -44,6 +45,23 @@ describe('LeadFormSubmissionsList', () => {
     const cta = screen.getByText('Configurar o Lead Form').closest('a');
     expect(cta).toHaveAttribute('href', '/dashboard/hotsite');
     expect(screen.queryByTestId('leads-search-panel')).not.toBeInTheDocument();
+  });
+
+  it('offers no configure button to a viewer who cannot open the hotsite editor', () => {
+    renderWithIntl(
+      <LeadFormSubmissionsList
+        items={[]}
+        page={1}
+        pageSize={20}
+        total={0}
+        searchQuery={NO_QUERY}
+        filterOptionLabels={[]}
+        canConfigureForm={false}
+      />,
+    );
+
+    expect(screen.getByText('Nenhum envio ainda')).toBeInTheDocument();
+    expect(screen.queryByText('Configurar o Lead Form')).not.toBeInTheDocument();
   });
 
   it('renders one row per submission with name, email, phone, and a link to the detail page', () => {
@@ -59,6 +77,7 @@ describe('LeadFormSubmissionsList', () => {
         total={2}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -77,6 +96,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -92,6 +112,7 @@ describe('LeadFormSubmissionsList', () => {
         total={42}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -107,6 +128,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -122,6 +144,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -138,6 +161,7 @@ describe('LeadFormSubmissionsList', () => {
         total={45}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -159,6 +183,7 @@ describe('LeadFormSubmissionsList', () => {
         total={45}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -176,6 +201,7 @@ describe('LeadFormSubmissionsList', () => {
         total={45}
         searchQuery={{ search: 'carlos' }}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -192,6 +218,7 @@ describe('LeadFormSubmissionsList', () => {
         total={30}
         searchQuery={{ search: 'carlos' }}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -211,6 +238,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -232,6 +260,7 @@ describe('LeadFormSubmissionsList', () => {
         total={900}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -257,6 +286,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
+        canConfigureForm
       />,
     );
 
@@ -274,6 +304,7 @@ describe('LeadFormSubmissionsList', () => {
           total={0}
           searchQuery={{ search: 'joao@gmail' }}
           filterOptionLabels={[]}
+          canConfigureForm
         />,
       );
 
@@ -296,6 +327,7 @@ describe('LeadFormSubmissionsList', () => {
             mode: 'advanced',
           }}
           filterOptionLabels={['Estado civil']}
+          canConfigureForm
         />,
       );
 
@@ -313,6 +345,7 @@ describe('LeadFormSubmissionsList', () => {
           total={0}
           searchQuery={{ submittedFrom: '2026-08-01', submittedTo: '2026-08-15' }}
           filterOptionLabels={[]}
+          canConfigureForm
         />,
       );
 
@@ -330,6 +363,7 @@ describe('LeadFormSubmissionsList', () => {
           total={0}
           searchQuery={{ search: 'joao@gmail' }}
           filterOptionLabels={[]}
+          canConfigureForm
         />,
       );
 
@@ -352,6 +386,7 @@ describe('LeadFormSubmissionsList', () => {
             mode: 'advanced',
           }}
           filterOptionLabels={['Estado civil']}
+          canConfigureForm
         />,
       );
 
@@ -378,6 +413,7 @@ describe('LeadFormSubmissionsList', () => {
           total={0}
           searchQuery={{ search: 'joao@gmail' }}
           filterOptionLabels={[]}
+          canConfigureForm
         />,
       );
       expect(screen.getByTestId('leads-search-input')).toHaveValue('joao@gmail');
@@ -390,6 +426,7 @@ describe('LeadFormSubmissionsList', () => {
           total={1}
           searchQuery={NO_QUERY}
           filterOptionLabels={[]}
+          canConfigureForm
         />,
       );
 

@@ -1,3 +1,4 @@
+import { decodeJwtPayload } from '@/features/auth/decode-jwt';
 import { getAccessToken } from '@/features/auth/get-access-token';
 import {
   getLeadFormFilterOptions,
@@ -88,6 +89,7 @@ export default async function LeadsPage({
       total={total}
       searchQuery={{ search: resolvedSearch, filters, submittedFrom, submittedTo, mode }}
       filterOptionLabels={filterOptions.questionLabels}
+      canConfigureForm={decodeJwtPayload(token).role === 'MANAGER'}
     />
   );
 }
