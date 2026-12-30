@@ -6,7 +6,7 @@
 - **Context**: `scripts/`, `.githooks/`, `docker/`, backend and BFF Jest setup, Playwright config, `.claude/commands/`, `docs/`
 - **Created**: 2026-12-29
 - **Discovered**: request to make local e2e wait for other sessions; picks up what `archive/td/TD72-PRE-PUSH-HOOK-MEMORY-CONTENTION.md` left out of scope
-- **Decision status**: story by story, in order 1, 2, 3; TD82-S01 discovered (READY), 2 and 3 still need `/story-discovery`
+- **Decision status**: story by story, in order 1, 2, 3; TD82-S01 done (PR #1011), 2 and 3 still need `/story-discovery`
 - **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (suite memory and CI time, not local locking)
 
 ## Problem
@@ -30,7 +30,7 @@ graph TD
 ```
 Each story updates the instructions its own guard would otherwise break, with the stale-reference sweep of `docs/DEFINITION_OF_DONE.md`.
 
-### TD82-S01 — Shared lock, push hook and `local:int`
+### TD82-S01 — Shared lock, push hook and `local:int` ✅ Done
 
 **Agent:** devops
 **Complexity:** M
