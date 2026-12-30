@@ -50,6 +50,7 @@ case "$1" in
   db:migrate) [ "\${FAIL_STAGE:-}" != migrate ] || exit 1 ;;
   db:seed) [ "\${FAIL_STAGE:-}" != seed ] || exit 1 ;;
   dev)
+    [ -z "\${MAKE_GENERATED:-}" ] || { echo x > apps/web/AGENTS.md; echo x > apps/web/CLAUDE.md; }
     [ "\${FAIL_STAGE:-}" != apps ] || exit 1
     echo $$ > "$STATE/app.pid"
     exec sleep 300
@@ -67,6 +68,7 @@ exit 0
 
 // The apps "listen" while the fake dev server lives; anything else in $STATE/ports is busy too.
 const SS = `#!/usr/bin/env bash
+[ -z "\${FAIL_SS:-}" ] || exit 1
 if [ -z "\${NEVER_LISTEN:-}" ] && kill -0 "$(cat "$STATE/app.pid" 2>/dev/null)" 2>/dev/null; then
   for port in 3000 3001 3002; do echo "LISTEN 0 511 0.0.0.0:$port 0.0.0.0:*"; done
 fi
@@ -440,7 +442,7 @@ test('a failed cleanup turns a green run red, a hung one ends it with 124', asyn
   assert.match(result.output, /still there after teardown/);
 
   const hung = makeTree();
-  const late = await run(hung, ['a'], { HANG_DOWN: '1', IKARO_LOCK_CLEANUP_TIMEOUT: '4' });
+  const late = await run(hung, ['a'], { HANG_DOWN: '1', IKARO_LOCK_CLEANUP_TIMEOUT: '12' });
   assert.equal(late.code, 124, late.output);
   assert.match(late.output, /still there after teardown:\s+ps: c1/);
   await waitFor(() => bothFree(hung), 'both locks to be free');
@@ -635,9 +637,11 @@ test('--exec returns its status; AGENTS.md and CLAUDE.md go only if the run made
 
 test('a process the run detached is ended by the teardown', async () => {
   const tree = makeTree();
-  const script = 'setsid -f bash -c \'echo $$ > "$STATE/detached.pid"; exec sleep 300\'; sleep 0.5';
+  const detached = 'setsid -f bash -c \'echo $$ > "$STATE/detached.pid"; exec sleep 300\'';
+  const script = `${detached}; while [ ! -s "$STATE/detached.pid" ]; do sleep 0.02; done`;
   const result = await run(tree, ['--exec', 'bash', '-c', script]);
   assert.equal(result.code, 0, result.output);
+  assert.ok(tree.pid('detached.pid') > 0);
   assert.ok(!alive(tree.pid('detached.pid')));
 });
 
@@ -648,4 +652,51 @@ test('a bad slot count or time limit fails the run before anything starts', asyn
     assert.equal(result.code, 1, result.output);
     assert.deepEqual(tree.lines('pnpm.log'), []);
   }
+});
+
+test('a caller cannot ask for more than one worker', async () => {
+  const tree = makeTree();
+  for (const args of [['--workers=4'], ['--workers', '4'], ['-j4'], ['a', '-j', '4']]) {
+    const result = await run(tree, args);
+    assert.equal(result.code, 2, result.output);
+    assert.match(result.output, /runs one worker/);
+  }
+  assert.deepEqual(tree.lines('pnpm.log'), []);
+});
+
+test('a port probe that fails refuses the run', async () => {
+  const tree = makeTree();
+  const result = await run(tree, ['a'], { FAIL_SS: '1' });
+  assert.equal(result.code, 1, result.output);
+  assert.match(result.output, /cannot list the listening ports/);
+  assert.deepEqual(tree.lines('pnpm.log'), []);
+});
+
+test('the run after a killed holder removes the files that run generated', async () => {
+  const tree = makeTree();
+  const files = ['AGENTS.md', 'CLAUDE.md'].map((name) => path.join(tree.root, 'apps/web', name));
+  const started = await held(tree, { MAKE_GENERATED: '1' });
+  process.kill(holderPid(tree), 'SIGKILL');
+  await started.done;
+  await waitFor(() => bothFree(tree), 'both locks to be free');
+  assert.ok(files.every((file) => fs.existsSync(file)));
+  const next = await run(tree, ['a']);
+  assert.equal(next.code, 0, next.output);
+  assert.ok(!files.some((file) => fs.existsSync(file)));
+});
+
+test('a removal of leftovers that lost its holder and watcher is ended by the next run', async () => {
+  const tree = makeTree();
+  tree.write('e2e_containers', 'c1\n');
+  const first = launch(tree, ['a'], { HANG_DOWN: '1' });
+  await waitFor(() => tree.read('down.pid').endsWith('\n'), 'the removal');
+  const orphan = tree.pid('down.pid');
+  const [dir] = fs.readdirSync(tree.env.IKARO_E2E_LOCK_DIR).filter((n) => n.startsWith('e2e-run-'));
+  const holder = Number(fs.readFileSync(path.join(tree.env.IKARO_E2E_LOCK_DIR, dir, 'holder')));
+  for (const pid of [...running(tree, '--watch'), holder]) process.kill(pid, 'SIGKILL');
+  await first.done;
+  assert.ok(alive(orphan));
+  const next = await run(tree, ['a']);
+  assert.equal(next.code, 0, next.output);
+  assert.ok(!alive(orphan));
 });

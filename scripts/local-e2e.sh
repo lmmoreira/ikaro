@@ -35,6 +35,9 @@ app_ports="3000 3001 3002"
 ports="$app_ports 5432 8085 4443 1025 8025"
 containers="ikaro-postgres ikaro-pubsub ikaro-gcs ikaro-mailhog"
 generated="apps/web/AGENTS.md apps/web/CLAUDE.md"
+# The ones a run is about to create, by absolute path. Kept beside e2e.lock, not in the run's directory, so that
+# the run after a killed holder removes them too, from whichever checkout it starts.
+generated_record="$e2e_dir/e2e-generated"
 
 export COMPOSE_PROJECT_NAME=$project
 
@@ -148,21 +151,28 @@ remove_stack() {
   return "$status"
 }
 
+# Whether the `ss -ltnH` listing in <sockets> has a listener on <port>.
+listed() {
+  awk '{print $4}' <<<"$1" | grep -qE ":$2\$"
+}
+
 listening() {
-  ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE ":$1\$"
+  listed "$(ss -ltnH 2>/dev/null)" "$1"
 }
 
 # Refuses when a dev stack, running or stopped, or anything else holds what the run needs.
 check_free() {
-  local all name owner port
+  local all name owner port sockets
   all=$(docker_call ps -a --format '{{.Names}} {{.Label "com.docker.compose.project"}}') ||
     fail "docker is not answering; nothing was started"
   while read -r name owner; do
     [[ " $containers " != *" $name "* ]] || [ "$owner" = "$project" ] ||
-      fail "the dev container $name exists. Stop the dev stack with \`pnpm infra:down\` (its data is kept); nothing was started"
+      fail "the dev container $name exists. Stop the dev stack with \`pnpm infra:down\` (the database is kept, files in the storage emulator are lost); nothing was started"
   done <<<"$all"
+  # A probe that failed says nothing about the ports, so it must not read as "all free".
+  sockets=$(ss -ltnH) || fail "cannot list the listening ports with ss; nothing was started"
   for port in $ports; do
-    ! listening "$port" || fail "port $port is in use (a \`pnpm dev\` or another service); nothing was started"
+    ! listed "$sockets" "$port" || fail "port $port is in use (a \`pnpm dev\` or another service); nothing was started"
   done
 }
 
@@ -173,6 +183,14 @@ front() {
   [ "$#" -gt 0 ] || usage
   if [ "$1" = "--exec" ]; then
     [ "$#" -gt 1 ] || usage
+  else
+    # The specs share one tenant and one stack, and the last --workers wins in Playwright.
+    local arg
+    for arg in "$@"; do
+      case "$arg" in
+        --workers | --workers=* | -j*) fail "local:e2e runs one worker, remove $arg; nothing was run" 2 ;;
+      esac
+    done
   fi
   command -v setsid >/dev/null 2>&1 || fail "setsid is required; nothing was run"
   command -v flock >/dev/null 2>&1 || fail "flock is required; nothing was run"
@@ -240,6 +258,11 @@ holder() {
   printf 'pid=%s\nstart=%s\nlabel=local:e2e\nworktree=%s\nsince=%s\n' \
     "$$" "$started" "$root" "$(date '+%Y-%m-%d %H:%M:%S')" >"$e2e_dir/e2e.lock"
 
+  # A cleanup whose holder and watcher both died is under no lock: end it, so two teardowns never overlap.
+  stop_marked IKARO_E2E_CLEANUP || {
+    say "these processes of an earlier cleanup would not end: $(marked IKARO_E2E_CLEANUP | tr '\n' ' ')"
+    holder_exit 1
+  }
   # Leftovers of a run whose holder died. A failure here refuses the run.
   (
     exec {lock_fd}>&-
@@ -257,7 +280,7 @@ holder() {
   done
   export IKARO_LOCK_TIMEOUT="${IKARO_LOCK_TIMEOUT:-$limit}"
   export IKARO_LOCK_STATUS_FILE="$run/status" IKARO_LOCK_EXTRA_FD="$lock_fd"
-  printf -v cleanup 'exec env IKARO_E2E_CLEANUP=%q bash %q --cleanup %q' "$e2e_dir" "$self" "$run"
+  printf -v cleanup 'exec env IKARO_E2E_CLEANUP=%q bash %q --cleanup' "$e2e_dir" "$self"
   export IKARO_LOCK_CLEANUP="$cleanup"
   exec bash "$lock_script" local:e2e env "IKARO_E2E_RUN=$e2e_dir" bash "$self" --job "$run" "$@"
 }
@@ -321,7 +344,7 @@ job() {
   # Again: a dev stack may have started while this run waited for its slot.
   check_free
   for file in $generated; do
-    [ -e "$file" ] || echo "$file" >>"$run/generated"
+    [ -e "$file" ] || echo "$root/$file" >>"$generated_record"
   done
   pnpm infra:up || fail "the infrastructure did not start"
   pnpm db:migrate || fail "the migrations failed"
@@ -348,13 +371,14 @@ job() {
 }
 
 cleanup() {
-  local run=${1:-} status=0 file
+  local status=0 file
   cd "$root" || exit 1
   remove_stack || status=$?
-  if [ -n "$run" ] && [ -f "$run/generated" ]; then
+  if [ -f "$generated_record" ]; then
     while IFS= read -r file; do
       rm -f "$file"
-    done <"$run/generated"
+    done <"$generated_record"
+    rm -f "$generated_record"
   fi
   exit "$status"
 }

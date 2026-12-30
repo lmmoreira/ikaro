@@ -75,7 +75,7 @@ The per-layer checks above are the early signal; this is the final pass. Run the
 
 **For a story sized L, get one independent read before committing.** Spawn a fresh `general-purpose` agent with the diff range, the story block and the docs it is judged against, but not your own conclusions. Ask for Critical/Important defects with a concrete failing scenario, gaps against the ACs and UC alternative flows, tests that would still pass with the production line removed, and comments that no longer match the code (read-only). Re-read each finding yourself before acting. Optional for S and M stories.
 
-Setting up the local stack needs no ask (CLAUDE.md §0). Playwright runs only as `pnpm local:e2e <spec>`, which starts and removes its own stack; if a dev stack blocks it, `pnpm infra:down` first (data kept) and say so (`docs/TESTING_STRATEGY.md` § Running Playwright locally).
+Setting up the local stack needs no ask (CLAUDE.md §0). Playwright runs only as `pnpm local:e2e <spec>`, which starts and removes its own stack; if a dev stack blocks it, `pnpm infra:down` first (the database is kept, files in the storage emulator are lost) and say so (`docs/TESTING_STRATEGY.md` § Running Playwright locally).
 
 ---
 
