@@ -108,6 +108,8 @@ If any story comes back ❌ NOT READY, drop it from this batch — run it solo l
 
 For each READY story, in one message, spawn one `Agent` call with `isolation: "worktree"`, instructing it to run `/implement-story` for that story (CLAUDE.md §9 Steps 1–2 plus the commit and push; the isolated worktree supplies the branch, so it only verifies it), then the rest of the autonomous chain (`/pre-pr` → PR → `/pr-land` CI-fix and bot-fix loops → infra live-verification if applicable) through to "PR ready for merge" or a defined stuck condition. Give each agent that story's full discovery output (decisions, doc updates already committed) so it isn't rediscovering anything already settled.
 
+Parallel worktrees share the machine's heavy-run lock, so one agent's push or specs wait while another's run: that wait is expected. A holder far past its time limit is reported to the user (`docs/LOCAL_RUN_LOCK.md`).
+
 Report once dispatched:
 ```
 Batch running — 2 worktrees:

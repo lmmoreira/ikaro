@@ -19,6 +19,14 @@ const test = require('node:test');
 const script = path.resolve(__dirname, 'heavy-lock.sh');
 const hookSource = path.resolve(__dirname, '..', '.githooks', 'pre-push');
 const WAITING = /no free slot, waiting/;
+const DOC_LINE = /^heavy-lock: what to do: read (.+)$/m;
+const docOf = (checkout) => path.join(fs.realpathSync(checkout), 'docs', 'LOCAL_RUN_LOCK.md');
+// A fixture checkout gets its own doc, so a test can open the path a message names.
+const writeDoc = (checkout) => {
+  fs.mkdirSync(path.join(checkout, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(checkout, 'docs', 'LOCAL_RUN_LOCK.md'), `doc of ${checkout}\n`);
+};
+const openNamedDoc = (output) => fs.readFileSync(DOC_LINE.exec(output)[1], 'utf8');
 
 for (const name of Object.keys(process.env)) {
   if (name.startsWith('IKARO_')) delete process.env[name];
@@ -391,6 +399,48 @@ test('no-wait exits 75 without running the command', async () => {
   await first.done;
 });
 
+test('a wait and a no-wait refusal name the lock doc, by a path that exists', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const first = lock([...HOLD, dir], { cwd: repo });
+  await waitFor(held(dir), 'the holder to run');
+  const env = withEnv({ IKARO_LOCK_NO_WAIT: '1' });
+  const refused = await lock([BASH, '-c', 'true'], { cwd: repo, env }).done;
+  const waiting = lock([BASH, '-c', 'true'], { cwd: repo });
+  await waitFor(() => DOC_LINE.test(waiting.err()), 'the doc line of the waiter');
+  release(dir);
+  await Promise.all([first.done, waiting.done]);
+  for (const output of [refused.stderr, waiting.err()]) {
+    const named = DOC_LINE.exec(output)[1];
+    assert.equal(named, docOf(path.resolve(__dirname, '..')));
+    assert.ok(fs.existsSync(named), `${named} does not exist`);
+  }
+});
+
+test('the doc path is full and right for a relative call from a subfolder, with spaces in it', async () => {
+  const { root, repo } = makeRepo();
+  const checkout = path.join(root, 'a checkout');
+  fs.mkdirSync(path.join(checkout, 'scripts'), { recursive: true });
+  fs.mkdirSync(path.join(checkout, 'apps', 'web'), { recursive: true });
+  fs.copyFileSync(script, path.join(checkout, 'scripts', 'heavy-lock.sh'));
+  writeDoc(checkout);
+  const dir = gate();
+  const first = lock([...HOLD, dir], { cwd: repo });
+  await waitFor(held(dir), 'the holder to run');
+  const env = withEnv({ IKARO_LOCK_NO_WAIT: '1' });
+  for (const [cwd, relative] of [
+    [checkout, 'scripts/heavy-lock.sh'],
+    [path.join(checkout, 'apps', 'web'), '../../scripts/heavy-lock.sh'],
+    [path.join(checkout, 'scripts'), 'heavy-lock.sh'],
+  ]) {
+    const result = await launch(BASH, [relative, 'spec', BASH, '-c', 'true'], { cwd, env }).done;
+    assert.equal(DOC_LINE.exec(result.stderr)[1], docOf(checkout), `${relative} from ${cwd}`);
+    assert.equal(openNamedDoc(result.stderr), `doc of ${checkout}\n`);
+  }
+  release(dir);
+  await first.done;
+});
+
 test('with 2 slots two run together and a third waits for whichever frees first', async () => {
   const { repo } = makeRepo();
   const env = withEnv({ IKARO_LOCK_SLOTS: '2' });
@@ -758,7 +808,9 @@ function makeHookTree() {
       '#!/usr/bin/env bash',
       'echo "pnpm $*" >> "$PNPM_STATE/log"',
       'mkdir "$PNPM_STATE/busy" 2>/dev/null || echo OVERLAP >> "$PNPM_STATE/log"',
-      'sleep "${PNPM_SLEEP:-0.3}"',
+      // A test that needs a run to stay inside sets PNPM_HOLD and releases it itself: no timed overlap.
+      'sleep 0.3',
+      'while [ -n "${PNPM_HOLD:-}" ] && [ -d "$PNPM_STATE" ] && [ ! -e "$PNPM_STATE/release" ]; do sleep 0.05; done',
       'rmdir "$PNPM_STATE/busy" 2>/dev/null',
       'exit "${PNPM_EXIT:-0}"',
       '',
@@ -777,7 +829,7 @@ function makeHookTree() {
   git(repoSet.repo, 'commit', '-q', '-m', 'docs change');
   const c2 = git(repoSet.repo, 'rev-parse', 'HEAD');
 
-  const runHook = (kind, { cwd = repoSet.repo, sleep = '0.3', exit = '0' } = {}) => {
+  const runHook = (kind, { cwd = repoSet.repo, hold = false, exit = '0' } = {}) => {
     const input =
       kind === 'app'
         ? `refs/heads/b ${c1} refs/heads/b ${c0}\n`
@@ -789,7 +841,7 @@ function makeHookTree() {
         ...process.env,
         PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         PNPM_STATE: state,
-        PNPM_SLEEP: sleep,
+        PNPM_HOLD: hold ? '1' : '',
         PNPM_EXIT: exit,
       },
     });
@@ -798,15 +850,16 @@ function makeHookTree() {
     const file = path.join(state, 'log');
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
   };
-  return { ...repoSet, runHook, pnpmLog };
+  return { ...repoSet, runHook, pnpmLog, releaseHooks: () => release(state) };
 }
 
 test('hook: an app change runs pnpm ci:fast, and two hooks at once run it one after the other', async () => {
   const tree = makeHookTree();
-  const first = tree.runHook('app', { sleep: '0.8' });
+  const first = tree.runHook('app', { hold: true });
   await waitFor(() => tree.pnpmLog().length === 1, 'the first pnpm to start');
-  const second = tree.runHook('app', { sleep: '0.8' });
+  const second = tree.runHook('app', { hold: true });
   await waitFor(() => WAITING.test(second.err()), 'the second hook to wait');
+  tree.releaseHooks();
   const results = await Promise.all([first.done, second.done]);
   assert.deepEqual(
     results.map((result) => result.code),
@@ -818,10 +871,11 @@ test('hook: an app change runs pnpm ci:fast, and two hooks at once run it one af
 
 test('hook: a docs-only change runs pnpm architecture-check under the lock and prints the skip line', async () => {
   const tree = makeHookTree();
-  const first = tree.runHook('docs', { sleep: '0.8' });
+  const first = tree.runHook('docs', { hold: true });
   await waitFor(() => tree.pnpmLog().length === 1, 'the first pnpm to start');
-  const second = tree.runHook('docs', { sleep: '0.8' });
+  const second = tree.runHook('docs', { hold: true });
   await waitFor(() => WAITING.test(second.err()), 'the second hook to wait');
+  tree.releaseHooks();
   const results = await Promise.all([first.done, second.done]);
   assert.deepEqual(tree.pnpmLog(), ['pnpm architecture-check', 'pnpm architecture-check']);
   assert.match(results[0].stdout, /only docs\/tooling changed/);
@@ -829,10 +883,11 @@ test('hook: a docs-only change runs pnpm architecture-check under the lock and p
 
 test('hook: a docs-only hook and an app hook started together share one lock', async () => {
   const tree = makeHookTree();
-  const docs = tree.runHook('docs', { sleep: '0.8' });
+  const docs = tree.runHook('docs', { hold: true });
   await waitFor(() => tree.pnpmLog().length === 1, 'the docs hook to start');
-  const app = tree.runHook('app', { sleep: '0.8' });
+  const app = tree.runHook('app', { hold: true });
   await waitFor(() => WAITING.test(app.err()), 'the app hook to wait behind the docs hook');
+  tree.releaseHooks();
   await Promise.all([docs.done, app.done]);
   assert.deepEqual(tree.pnpmLog(), ['pnpm architecture-check', 'pnpm ci:fast']);
 });
@@ -851,6 +906,21 @@ test('hook: invoked by absolute path from a worktree that has no scripts folder,
   const result = await tree.runHook('app', { cwd: tree.worktree }).done;
   assert.equal(result.code, 0);
   assert.deepEqual(tree.pnpmLog(), ['pnpm ci:fast']);
+});
+
+test('hook: a wait from a worktree without the doc names the doc of the hook checkout', async () => {
+  const tree = makeHookTree();
+  const checkout = path.join(tree.root, 'hooks');
+  writeDoc(checkout);
+  assert.ok(!fs.existsSync(path.join(tree.worktree, 'docs')));
+  const first = tree.runHook('app', { hold: true });
+  await waitFor(() => tree.pnpmLog().length === 1, 'the first pnpm to start');
+  const second = tree.runHook('app', { cwd: tree.worktree });
+  await waitFor(() => DOC_LINE.test(second.err()), 'the doc line of the second hook');
+  tree.releaseHooks();
+  assert.equal(DOC_LINE.exec(second.err())[1], docOf(checkout));
+  assert.equal(openNamedDoc(second.err()), `doc of ${checkout}\n`);
+  await Promise.all([first.done, second.done]);
 });
 
 test('hook: the real `pnpm ci:fast` chain nests inside the hook lock without waiting', async () => {

@@ -27,6 +27,7 @@ set -u
 self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/local-e2e.sh"
 root="$(cd "$(dirname "$self")/.." && pwd)"
 lock_script="$root/scripts/heavy-lock.sh"
+lock_doc="$root/docs/LOCAL_RUN_LOCK.md"
 compose_file="$root/docker/docker-compose.yml"
 project=ikaro-e2e
 e2e_dir="${IKARO_E2E_LOCK_DIR:-${HOME:?}/.cache/ikaro}"
@@ -253,11 +254,13 @@ holder() {
     if [ "${IKARO_LOCK_NO_WAIT:-}" = "1" ]; then
       say "another e2e run holds e2e.lock"
       bash "$lock_script" --status >&2
+      say "what to do: read $lock_doc"
       holder_exit 75
     fi
     if [ "$announced" = false ]; then
       say "another e2e run holds e2e.lock, waiting (Ctrl-C cancels)"
       bash "$lock_script" --status >&2
+      say "what to do: read $lock_doc"
       announced=true
     fi
     sleep 1 &

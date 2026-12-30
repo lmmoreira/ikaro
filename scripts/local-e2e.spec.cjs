@@ -165,6 +165,8 @@ function alive(pid) {
 
 const isFree = (file) =>
   !fs.existsSync(file) || spawnSync('flock', ['-n', file, 'true']).status === 0;
+const docLine = (tree) =>
+  `local:e2e: what to do: read ${path.join(fs.realpathSync(tree.root), 'docs', 'LOCAL_RUN_LOCK.md')}\n`;
 const e2eLock = (tree) => path.join(tree.env.IKARO_E2E_LOCK_DIR, 'e2e.lock');
 const slot = (tree) => path.join(tree.env.IKARO_LOCK_DIR, 'heavy-1.lock');
 const bothFree = (tree) => isFree(e2eLock(tree)) && isFree(slot(tree));
@@ -387,6 +389,7 @@ test('a second run waits for e2e.lock without a slot, and killing it changes not
   const first = await held(tree, extra);
   const second = launch(tree, ['b'], extra);
   await waitFor(() => /holds e2e\.lock, waiting/.test(second.output()), 'the waiting line');
+  await waitFor(() => second.output().includes(docLine(tree)), 'the doc line of the waiter');
   assert.ok(isFree(path.join(tree.env.IKARO_LOCK_DIR, 'heavy-2.lock')), 'no slot while waiting');
   const downs = tree.downs().length;
   process.kill(-second.child.pid, 'SIGKILL');
@@ -405,6 +408,7 @@ test('runs with different IKARO_LOCK_DIR share one e2e.lock', async () => {
   const result = await run(tree, ['b'], other);
   assert.equal(result.code, 75, result.output);
   assert.match(result.output, /e2e: held by pid \d+, local:e2e/);
+  assert.ok(result.output.includes(docLine(tree)), result.output);
   assert.ok(tree.containersLeft());
   tree.write('release', '');
   assert.equal((await first.done).code, 0);

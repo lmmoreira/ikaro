@@ -106,7 +106,7 @@ git ls-remote origin refs/heads/<branch>                               # must eq
 ```
 
 - Wait in the same turn, on the exact PID. Never end a turn to wait for the push (nothing wakes the session) and never wait with a `pgrep -f <pattern>` loop (it matches its own shell). Never `pkill -f`: list PIDs and kill those.
-- **A push with no output for minutes may be queued, not hung.** The hook's heavy command runs under a lock slot shared by every worktree and clone (`scripts/heavy-lock.sh`), as do `ci:fast` and `local:int`, so behind another run the log shows `heavy-lock: no free slot, waiting` and who holds it (`pnpm lock:status` shows it at any time). There is no wait limit and that is normal: keep waiting on your PID. Never kill the holder or your own waiting push to "unstick" it, and never `--no-verify`.
+- **A push with no output for minutes may be queued, not hung:** its log shows `heavy-lock: no free slot, waiting`. Keep waiting on your PID, never kill the holder or your own push, never `--no-verify` → `docs/LOCAL_RUN_LOCK.md`.
 - Done only when the remote head equals the noted commit and the log shows no rejected ref or hook failure. An exit status alone is not proof; an older commit already on the remote looks like success.
 - Rejected means the hook failed: read the log (`grep -E '^\S+:[0-9]+ \[' <log>` lists `architecture-check` violations), fix, re-stage, `git commit --amend --no-edit` the unpushed commit, push again. Do not edit tracked files while the hook runs. Known traps: `docs/CI_TRAPS.md` (the `nohup git push` "exit code 0" row and the edited-meanwhile row).
 - If the session detached mid-hook, the result is unknown: read the log and wait for the real exit status.
