@@ -8,7 +8,7 @@
 - **Created**: 2026-11-28
 - **Discovered**: M26-S16, PR #852, round 1: the `Backend Integration Tests` job died with `FATAL ERROR: Ineffective mark-compacts near heap limit` (exit 134) at the 6144 MB ceiling, about 7 minutes into one Jest worker (169 suites). The fix at the time was a third bump, 6144 to 8192.
 - **Decision status**: Stories 0, 1 and 3 are done; Story 2 (sharding) is deferred and reopens only when Story 3's budget warning fires (see Story 2). Any story still begins with `/story-discovery`.
-- **Related**: `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` (AUD-044, the first heap-ceiling fix), `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit, `docs/CI_TRAPS.md` (the local four-shard workaround), `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` (the Playwright shard and time budget)
+- **Related**: `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` (AUD-044, the first heap-ceiling fix), `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit, `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` (the Playwright shard and time budget)
 
 ---
 
@@ -235,7 +235,7 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 > - Shard legs run through the orchestrator, not the two scripts directly: extend `scripts/integration-run.cjs` with `--shard=i/N` and `--only=gcs` (so the report flags stay in one tested place) and rewrite `scripts/integration-run.spec.cjs:70`, which asserts `--shard=1/4` is rejected (keep rejecting paths). A new `test:integration:shard` script at 4096 MB is chosen by `--shard`, while the whole-suite scripts keep their ceiling (the local single process peaks at 3.3 to 3.7 GB).
 > - The test-count floor is a constant at the top of the union script (suites and tests recomputed from `main` then), lowered only in a reviewed diff.
 > - The throwaway "drop a suite" check uses `--testPathIgnorePatterns=<suite>` in one leg's arguments; deleting the spec would also remove it from the disk set.
-> - Files the story missed: `scripts/integration-run.cjs` and its spec, `scripts/integration-report.cjs` (export `readInvocations`), root `package.json` (`integration-tooling:test` must list the new spec), `docs/CI_TRAPS.md:381` and `.claude/commands/pre-pr.md:203` (the local four-shard recipe, then `bash scripts/codex-skill.sh`), and the `detect-changes` filter in `pr-tests.yml` (add `scripts/integration-*.cjs`).
+> - Files the story missed: `scripts/integration-run.cjs` and its spec, `scripts/integration-report.cjs` (export `readInvocations`), root `package.json` (`integration-tooling:test` must list the new spec), and the `detect-changes` filter in `pr-tests.yml` (add `scripts/integration-*.cjs`).
 > - Stale-reference sweep: the artifact is renamed per leg (`backend-integration-report-<leg>`), so grep `docs/ENGINEERING_RULES_TESTING.md`, `docs/CI_TRAPS.md`, `.claude/commands/`, `.agents/skills/` for the old name and for the single-job wording. Jest shards by path hash, so a suite's shard changes when files are added; a per-shard budget must not compare shard 2 across PRs.
 > - `actionlint` and `zizmor` are not installed locally; the PR's CI is their proof.
 
@@ -246,14 +246,14 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 **Pattern:** Matrix fan-out with an aggregator job (a fan-out/fan-in of the same command over disjoint slices); the force it resolves is that one worker's heap grows with the whole suite while a shard's grows with its slice.
 
 **Description:**
-Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own runner with its own Postgres and fake-GCS container (so the fixed host port 14443 never collides), with `N` chosen from Story 0's timings so the shards finish close together and each fits the heap ceiling with headroom (the ceiling goes back down from 8192 to a value Story 0's numbers justify; `docs/ENGINEERING_RULES_TESTING.md` is updated to say why). Pre-decided design points:
+Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own runner with its own Postgres and fake-GCS container (so their containers never collide), with `N` chosen from Story 0's timings so the shards finish close together and each fits the heap ceiling with headroom (the ceiling goes back down from 8192 to a value Story 0's numbers justify; `docs/ENGINEERING_RULES_TESTING.md` is updated to say why). Pre-decided design points:
 
 - **The required check name stays `Backend Integration Tests`.** The branch ruleset requires that check by name, and a matrix renames its jobs to `Backend Integration Tests (1/4)`. A final aggregator job named exactly `Backend Integration Tests` (`needs: <the matrix>`, `if: always()`, passing only when every shard succeeded) keeps the required context unchanged, so the ruleset needs no manual edit and no PR is ever blocked by a missing check. `test-suite-passed` keeps depending on it.
 - **The union of the shards must equal the whole suite.** Each shard writes its JSON report (Story 0) as an artifact; the aggregator downloads them and a script, `scripts/integration-shard-union-check.cjs` (with a `.spec.cjs`), fails the job unless the set of suite paths executed across all shards equals the set of `*.integration.spec.ts` files on disk and the summed test count is at least the baseline's. A lost or double-run suite, or a shard that silently ran nothing, turns the check red.
 - **Both Jest projects are covered, not only the sharded one.** Since TD62-S1 the suite is two projects: `integration` (sharded here) and `integration-gcs` (the real-storage specs, which need `--experimental-vm-modules`). The matrix shards `test:integration:main`, and the real-storage specs run once, through `test:integration:gcs`, in their own job or one extra matrix leg; the union check reads the report of every shard and of that run, so the two specs cannot drop out when only the main project is sharded. `scripts/integration-run.cjs` runs both invocations today; the shard jobs call the two scripts directly.
 - **`fail-fast: false`** on the matrix, so one failing shard does not hide the others' results, and `timeout-minutes` is set (the job has none today).
 - Each shard keeps `--maxWorkers=1`, and `TESTCONTAINERS_REUSE_ENABLE` is dropped from the job unless Story 1 made it real.
-- Local `pnpm ci:integration` and `scripts/ci-local.sh` keep working unsharded (they stay the single-process path, with the documented four-shard option from `docs/CI_TRAPS.md` kept for low-memory hosts).
+- Sharding is CI-only. TD82 removed the local full-run commands: locally, integration specs run through `pnpm local:int` on the specs a change touches, and the full suite is left to CI.
 
 **Backend use case steps:** none.
 **Backend HTTP surface:** none.
@@ -265,7 +265,7 @@ Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own run
 **Files to create/modify:**
 - `.github/workflows/pr-tests.yml` (modify: the matrix, the aggregator job named `Backend Integration Tests`, `fail-fast: false`, `timeout-minutes`, artifact upload and download)
 - `scripts/integration-shard-union-check.cjs`, `scripts/integration-shard-union-check.spec.cjs` (new)
-- `apps/backend/package.json` (modify only if a shard-aware script is needed; `test:integration` stays the whole-suite command)
+- `apps/backend/package.json` (modify only if a shard-aware script is needed)
 - `docs/CI_TRAPS.md`, `docs/ENGINEERING_RULES_TESTING.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (modify: the shard layout, the aggregator's name and why, the new ceiling)
 - `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`)
 

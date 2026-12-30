@@ -114,7 +114,7 @@ public bucket if it is missing and is safe to repeat.
 
 ## What the tests enforce
 
-They are the only gate on the catalogue, so they run everywhere a change can land: `ci:fast` (the pre-push hook), `scripts/ci-local.sh`, and, with coverage, the PR's SonarCloud job. Run them by hand with `pnpm --filter @ikaro/hotsite-templates test`.
+They are the only gate on the catalogue, so they run everywhere a change can land: `ci:fast` (the pre-push hook) and, with coverage, the PR's SonarCloud job. Run them by hand with `pnpm --filter @ikaro/hotsite-templates test`.
 
 | Failing test | What it means |
 |---|---|

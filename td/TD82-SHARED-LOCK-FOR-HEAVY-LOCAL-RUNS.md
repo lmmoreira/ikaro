@@ -40,9 +40,9 @@ Each story updates the instructions its own guard would otherwise break, with th
 
 **Description:** `scripts/pre-push-lock.sh` becomes `scripts/heavy-lock.sh <label> <command...>`. There are `IKARO_LOCK_SLOTS` lock files, `$IKARO_LOCK_DIR/heavy-<n>.lock` (default 1 slot, default directory `~/.cache/ikaro`; the directory override keeps specs off the real locks). A run takes the first free slot; with none free it retries every few seconds, so waiting is not first-come first-served. A value that is not a positive integer is an error, for the slot count and for the time limit (seconds, default 1800). Raise the slots only after trying it on the machine: slots count jobs, not memory. Wherever this text says "the lock", it means the run's slot. The holder writes its PID, process start time, worktree, label and start time into the file; a waiter prints the holders of all busy slots, and `pnpm lock:status` shows every slot. `IKARO_LOCK_NO_WAIT=1` exits 75 at once. Cancelling a waiting run never starts its command.
 
-**Supervision:** the script stays alive as the holder. It runs the command in its own process group (`set -m`), forwards INT and TERM to the group, and runs its own watchdog: TERM, then KILL. The command cannot read a terminal. The limit belongs to each locked command, so a script that chains several is not locked as a whole. Accepted limits: a process that detaches itself (`setsid`) escapes the group, and a `kill -9` of the supervisor loses the watchdog; in both cases the leftover keeps the inherited descriptor, so the slot stays held until it exits. Signalling only the `pnpm` PID does not reach the script.
+**Supervision:** the script stays alive as the holder. It runs the command in its own process group (`set -m`), forwards INT and TERM to the group, and runs its own watchdog: TERM, then KILL. The command cannot read a terminal. The limit belongs to each locked command, so a script that chains several is not locked as a whole. When the command exits, the supervisor ends whatever is left in the group before releasing the slot, because Node closes the lock descriptor in its children (found in PR review, decided by the user 2026-12-29). Accepted limits: a process that detaches itself (`setsid`) escapes the group; after a `kill -9` of the supervisor the watchdog is lost and the slot stays held only while a process that still has the descriptor lives, so a Node child that survives a kill of the supervisor and of `pnpm` does not hold it. Signalling only the `pnpm` PID does not reach the script.
 
-**Ownership:** a run owns the lock when the lock is held and the recorded holder (PID and start time) is its own ancestor process. Nested calls and the Jest guards use that one test (`heavy-lock.sh --owns`). The lock stays held until the last process that inherited it exits.
+**Ownership:** a run owns the lock when the lock is held and the recorded holder (PID and start time) is its own ancestor process. Nested calls and the Jest guards use that one test (`heavy-lock.sh --owns`).
 
 **Entry points:** the root `ci:fast` script takes the lock itself, and the hook's call nests. `pnpm local:int backend [jest args]` runs `test:integration:main` and `:gcs` with those args (each keeps its Node options). It lists the matching specs first, so a Jest failure is never read as "no match"; it tolerates no match in one project, fails if neither matches and returns the first non-zero exit. `pnpm local:int bff [jest args]` runs component specs. With no arguments it prints usage and runs nothing; `--all` runs the whole suite.
 
@@ -51,6 +51,8 @@ Each story updates the instructions its own guard would otherwise break, with th
 **Removal of what becomes stale:** the root scripts `ci:integration`, `ci:full` and `ci:local`, `scripts/ci-local.sh` and the backend script `test:integration` are deleted (CI keeps `test:integration:report`; `local:int` uses `:main` and `:gcs`). The backend and BFF `test` scripts become the unit run, so `pnpm test` keeps working. Every comment, message and doc that names a removed command is updated. The finished-milestone records (M00, M01) keep their text and gain a note that the commands were removed.
 
 **Agent instructions:** `/pre-pr` Step 4 loses its run-all rule and four-shard recipe: it runs related specs through `local:int`, BFF included; when "related" is about 60% or more of the suite it runs the specs the story's test plan names and leaves the rest to CI; the PR body says what ran. `/implement-story` drops `ci:local`, its direct integration `npx jest` command and its old per-clone lock text (Dockerfile changes: build and scan that image; `infra/`: Terraform and Checkov checks).
+
+**Parallel backend runs:** the integration setup started the storage emulator on the fixed port 14443, so with 2 slots the second backend run failed. It now picks a free port (found in a live test with 2 slots, fixed in this story on the user's request, 2026-12-29).
 
 **Rollout:** every worktree runs the main checkout's hook, so all switch once `main` is pulled. A separate clone that has not pulled keeps the old per-clone lock.
 
@@ -81,7 +83,8 @@ New migration / i18n keys / feature flags: none. Env vars: `IKARO_LOCK_DIR`, `IK
   - [ ] a slot count or time limit of 0, -1 or text errors without running the command
   - [ ] a nested call does not block and takes no second slot
   - [ ] `--owns` is true for a descendant; false with the lock free, under another holder, and for a stale record with a reused PID
-  - [ ] a surviving child keeps the lock; after it dies the waiter starts
+  - [ ] a surviving child keeps the lock of a killed supervisor; after it dies the waiter starts
+  - [ ] a child left behind by a command that exited, shell or Node, is ended before the slot is released
   - [ ] the time limit ends a command and grandchild that ignore SIGTERM, and no unrelated process
   - [ ] group TERM and group INT through `pnpm run` end the whole tree and free the lock
   - [ ] a killed supervisor leaves the slot held while its command lives (no survivor left by the spec)

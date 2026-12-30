@@ -1,7 +1,7 @@
 #!/bin/bash
 # pre-push hook: lint + prettier + type-check + architecture-check + backend/BFF unit tests.
 # A docs/tooling-only push runs architecture-check alone (see the skip branch below).
-# Web Vitest runs in CI via ci:integration.
+# Integration, component and web Vitest specs run in CI.
 # The full set is skipped (architecture-check still runs) when every changed file relative to the diff base is docs/tooling-only
 # (*.md anywhere, or any file under td/, plan/, scripts/, infra/terraform/,
 # .agents/, .claude/, .copilot/, .github/, .githooks/, journeys/ (prototypes), docs/, archive/) — no app code changed.
@@ -20,14 +20,14 @@
 # never the reverse (silently skipping when it shouldn't).
 #
 # Serialized: the heavy command of either branch (ci:fast, or architecture-check on a docs-only push) runs
-# under one lock shared by every worktree of the clone (scripts/pre-push-lock.sh, TD72), because two of them
-# at once exhaust the host's memory and earlyoom kills a Jest worker. The script is found from this hook's
+# under a lock slot shared by every worktree and clone of this developer (scripts/heavy-lock.sh, TD82),
+# because two of them at once exhaust the host's memory and earlyoom kills a Jest worker. The script is found from this hook's
 # own path, never from the cwd: every worktree runs the main checkout's hook file (core.hooksPath), and a
 # worktree created before the script existed has no copy of it.
 set -e
 
 run_locked() {
-  bash "$(dirname "$0")/../scripts/pre-push-lock.sh" "$@"
+  bash "$(dirname "$0")/../scripts/heavy-lock.sh" pre-push "$@"
 }
 
 zero=$(git hash-object --stdin </dev/null | tr '[0-9a-f]' '0')

@@ -30,7 +30,7 @@
 │   ├── terraform/        # GCP resources (Cloud Run, Cloud SQL, Pub/Sub, Secret Manager) — modules/, envs/{staging,prod}/, foundation/; see infra/terraform/README.md
 │   └── docker/           # otel-collector image (infra/docker/otel-collector/)
 ├── .github/workflows/    # CI/CD pipeline YAML files
-├── scripts/              # repo tooling: pre-pr.sh, ci-local.sh, infra-e2e.sh, provision-tenant.sh, relay-vm-up/down.sh, billing-operator/simulate/clock-advance.sh, external-review.sh, pr-round-status.sh, pre-push-lock.sh, integration-run.cjs, dep-cruise, attw and knip helpers
+├── scripts/              # repo tooling: pre-pr.sh, infra-e2e.sh, provision-tenant.sh, relay-vm-up/down.sh, billing-operator/simulate/clock-advance.sh, external-review.sh, pr-round-status.sh, heavy-lock.sh, local-int.sh, integration-run.cjs, dep-cruise, attw and knip helpers
 ├── knip.config.ts · sonar-project.properties  # unused-code and SonarCloud configuration
 ├── docker/               # docker-compose.yml, init-db.sh (local dev); each app owns its Dockerfile
 ├── .githooks/            # pre-push hook

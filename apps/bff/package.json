@@ -10,7 +10,7 @@
     "lint": "eslint \"src/**/*.ts\" --no-error-on-unmatched-pattern --cache --cache-location .eslintcache --cache-strategy content",
     "type-check": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\"",
-    "test": "jest",
+    "test": "pnpm run test:unit",
     "test:unit": "NODE_OPTIONS=\"--max-old-space-size=1536\" jest --testPathIgnorePatterns='component\\.spec\\.ts' --maxWorkers=1",
     "test:component": "jest --testPathPatterns='component\\.spec\\.ts'",
     "test:cov": "jest --coverage --testPathIgnorePatterns='component\\.spec\\.ts'"

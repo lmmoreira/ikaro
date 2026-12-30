@@ -96,7 +96,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 - `no-infra-app-mix` — a PR touching Terraform and application code fails unless it carries the `infra-app-mix-ok` label. The label must already be on the PR **when CI first starts**: the check does not re-run on the `labeled` event. Details: `infra/terraform/README.md`.
 - `no-foundation-plus-other-infra-mix` — a PR may not change `foundation` together with any other Terraform root (hard fail, no label escape; the TD39 apply-order deadlock guard).
 
-**`architecture-check`** runs the detector suite's own tests (`pnpm --filter @ikaro/architecture-check test`) before the detectors themselves, and the same job also runs the integration-tooling checks (`pnpm integration-tooling:test`, `pnpm integration-projects:check`) and `pnpm pr-round-status:test`, `pnpm external-review:test`, `pnpm jest-cache-directory:test` and `pnpm pre-push-lock:test`; the detectors are listed below (run `pnpm architecture-check` locally; rule ids are what the failure message prints; their policy lives in `packages/architecture-check/architecture-policy.json`).
+**`architecture-check`** runs the detector suite's own tests (`pnpm --filter @ikaro/architecture-check test`) before the detectors themselves, and the same job also runs the integration-tooling checks (`pnpm integration-tooling:test`, `pnpm integration-projects:check`) and `pnpm pr-round-status:test`, `pnpm external-review:test`, `pnpm jest-cache-directory:test` and `pnpm heavy-lock:test`; the detectors are listed below (run `pnpm architecture-check` locally; rule ids are what the failure message prints; their policy lives in `packages/architecture-check/architecture-policy.json`).
 
 | Rule id | What it enforces |
 |---|---|
