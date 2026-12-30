@@ -77,11 +77,6 @@ export function relativeTargets(targets: string[]): string[] {
     .filter(Boolean);
 }
 
-// The CSS a page carries itself: every `style` attribute value and `<style>` block body.
-export function inlineCss(html: string): string[] {
-  return [...matchAll(html, STYLE_ATTRIBUTE, 2), ...matchAll(html, STYLE_BLOCK, 1)];
-}
-
 export function htmlLinkTargets(html: string): string[] {
   return relativeTargets(matchAll(html, LINK_ATTRIBUTE, 2));
 }

@@ -744,7 +744,7 @@ A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its S
 
 `pnpm architecture-check` (the `journey-integrity` check) fails on:
 
-- **a new screen no manifest lists:** add it to the journey's manifest; a journey without one needs its manifest first;
+- **a new screen no manifest lists:** add it to the journey's manifest; a journey without one needs its manifest first (a `built` or `retired` journey is exempt);
 - **a stale or hand-edited generated file:** change the manifest and run `journey-manifest`;
 - **a broken relative link**, or a new path with a Portuguese word;
 - **a hand-written colour or a pasted shell** in a new file (anything under `prototypes/`, or added here): use the design tokens and `ds:include` (`design-system/README.md`);

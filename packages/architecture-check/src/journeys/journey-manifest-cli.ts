@@ -5,6 +5,7 @@
 //   journey-manifest --check    write nothing; exit 1 when a generated file is out of date
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { JOURNEY_BASELINE_FILE, parseBaseline } from './journey-change-context';
 import { fileSystemManifestReader, generateOutputs } from './journey-manifest-outputs';
 
 export interface JourneyManifestIo {
@@ -20,7 +21,10 @@ export function runJourneyManifest(argv: string[], rootDir: string, io: JourneyM
   try {
     if (argv.length > 1 || (argv.length === 1 && argv[0] !== '--check')) throw new Error(USAGE);
     const reader = fileSystemManifestReader(rootDir);
-    const stale = [...generateOutputs(reader)].filter(
+    const tolerated = new Set(
+      reader.exists(JOURNEY_BASELINE_FILE) ? parseBaseline(reader.read(JOURNEY_BASELINE_FILE)) : [],
+    );
+    const stale = [...generateOutputs(reader, tolerated)].filter(
       ([file, content]) => !reader.exists(file) || reader.read(file) !== content,
     );
     if (argv[0] === '--check') {

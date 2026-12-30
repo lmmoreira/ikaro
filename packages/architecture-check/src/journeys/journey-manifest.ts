@@ -131,7 +131,11 @@ function componentProblems(item: ManifestScreen, reader: ManifestReader): string
     .map((component) => `"${item.file}": ${component.name} needs a path that exists`);
 }
 
-function fileProblems(manifest: JourneyManifest, reader: ManifestReader): string[] {
+function fileProblems(
+  manifest: JourneyManifest,
+  reader: ManifestReader,
+  tolerated: ReadonlySet<string>,
+): string[] {
   const listed = new Set(manifest.screens.map((item) => `${manifest.prototypeDir}/${item.file}`));
   const hub = `${manifest.prototypeDir}/index.html`;
   // A built (frozen) or retired journey is history: a page nobody listed is not a mistake there.
@@ -139,7 +143,10 @@ function fileProblems(manifest: JourneyManifest, reader: ManifestReader): string
     ? []
     : reader
         .list(manifest.prototypeDir)
-        .filter((file) => file.endsWith('.html') && file !== hub && !listed.has(file));
+        .filter(
+          (file) =>
+            file.endsWith('.html') && file !== hub && !listed.has(file) && !tolerated.has(file),
+        );
   return [
     ...[...listed].filter((file) => !reader.exists(file)).map((file) => `missing ${file}`),
     ...unlisted.map((file) => `${posix.basename(file)} is not listed in the manifest`),
@@ -148,8 +155,12 @@ function fileProblems(manifest: JourneyManifest, reader: ManifestReader): string
 }
 
 // Parses and checks one manifest against the repository, or throws a ManifestError naming every
-// problem found.
-export function loadManifest(path: string, reader: ManifestReader): JourneyManifest {
+// problem found. `tolerated` holds the unlisted pages the `journey-integrity` baseline still allows.
+export function loadManifest(
+  path: string,
+  reader: ManifestReader,
+  tolerated: ReadonlySet<string> = new Set(),
+): JourneyManifest {
   let raw: unknown;
   try {
     raw = JSON.parse(reader.read(path));
@@ -166,7 +177,7 @@ export function loadManifest(path: string, reader: ManifestReader): JourneyManif
   const problems = [
     ...identityProblems(parsed.data, path),
     ...referenceProblems(parsed.data),
-    ...fileProblems(parsed.data, reader),
+    ...fileProblems(parsed.data, reader, tolerated),
   ];
   if (problems.length > 0) throw new ManifestError(path, problems);
   return parsed.data;

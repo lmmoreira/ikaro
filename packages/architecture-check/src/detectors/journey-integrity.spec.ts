@@ -1,6 +1,13 @@
 import type { JourneyChangeContext } from '../journeys/journey-change-context';
 import { generateOutputs } from '../journeys/journey-manifest-outputs';
-import { DIR, MANIFEST_PATH, manifest, readerOf, tree } from '../journeys/journey-manifest.fixture';
+import {
+  DIR,
+  DOC,
+  MANIFEST_PATH,
+  manifest,
+  readerOf,
+  tree,
+} from '../journeys/journey-manifest.fixture';
 import { checkJourneyIntegrity, type JourneyIntegrityInput } from './journey-integrity';
 
 type Files = Record<string, string>;
@@ -59,6 +66,7 @@ describe('checkJourneyIntegrity: manifests and generated files', () => {
       'missing',
     ],
     ['a hand-edited hub', { [`${DIR}/index.html`]: 'edited' }, 'edited by hand'],
+    ['a hand-edited journey table', { 'journeys/manager/team.md': DOC }, 'edited'],
     ['a hand-edited README row', { 'journeys/README.md': '| x | `manager/team.md` |\n' }, 'edited'],
   ])('fails on %s', (_case, edit, expected) => {
     expect(messages({ ...cleanTree(), ...edit }).join('\n')).toContain(expected);
@@ -91,6 +99,13 @@ describe('checkJourneyIntegrity: listing and baseline', () => {
     expect(messages(withLegacy(), { baseline: [LEGACY] })).toEqual([]);
   });
 
+  it('passes a baselined screen inside a journey that has an open manifest', () => {
+    const extra = `${DIR}/99-legacy.html`;
+    const files = { ...cleanTree(exploring()), [extra]: '<html></html>' };
+    expect(messages(files, { baseline: [extra] })).toEqual([]);
+    expect(messages(files).join('\n')).toContain('not listed in the manifest');
+  });
+
   it('passes a hub that no manifest lists', () => {
     const hub = 'journeys/staff/prototypes/agenda/index.html';
     expect(messages(cleanTree(exploring(), { [hub]: '<html></html>' }))).toEqual([]);
@@ -115,6 +130,7 @@ describe('checkJourneyIntegrity: listing and baseline', () => {
       change({ baseBaseline: ['old'], renames: new Map([[LEGACY, 'old']]) }),
       0,
     ],
+    ['fails on a row recreated after it was removed', change({ baseBaseline: ['other'] }), 1],
     ['passes the change that introduces the baseline', change({ baseBaseline: null }), 0],
   ])('%s', (_case, context, expected) => {
     const found = messages(withLegacy(), { baseline: [LEGACY], change: context });
@@ -143,6 +159,25 @@ describe('checkJourneyIntegrity: links and paths', () => {
     expect(messages(files)).toEqual([]);
   });
 
+  it('passes a link to the repository root', () => {
+    const files = cleanTree(manifest(), { 'journeys/staff/agenda.md': '[root](../../)' });
+    expect(messages(files)).toEqual([]);
+  });
+
+  it.each([
+    ['passes an English file in a folder that already had a Portuguese name', 'new.html', 0],
+    ['fails on a Portuguese file name in that folder', 'nova-equipe.html', 1],
+  ])('%s', (_case, name, expected) => {
+    const dir = 'journeys/staff/prototypes/equipe';
+    const added = `${dir}/${name}`;
+    const files = cleanTree(manifest(), { [`${dir}/old.html`]: '', [added]: '' });
+    const found = messages(files, {
+      change: change({ added: new Set([added]) }),
+      baseline: [`${dir}/old.html`, added],
+    });
+    expect(found.filter((item) => item.includes('Portuguese'))).toHaveLength(expected);
+  });
+
   const portuguese = 'prototypes/equipe/01.html';
 
   it.each([
@@ -167,7 +202,6 @@ describe('checkJourneyIntegrity: colour and shell', () => {
   ])('fails on %s', (_case, file, context) => {
     const found = styled(file, context).join('\n');
     expect(found).toContain('Hand-written colour #dc2626');
-    expect(found).toContain('Literal colour');
     expect(found).toContain('Pasted shell markup');
   });
 
@@ -181,6 +215,8 @@ describe('checkJourneyIntegrity: colour and shell', () => {
   it('fails on hex in a stylesheet under prototypes/', () => {
     const files = cleanTree(manifest(), { 'prototypes/a/a.css': '.a { color: #fff; }' });
     expect(messages(files)).toEqual([expect.stringContaining('#fff')]);
+    files['prototypes/a/a.css'] = '.a { color: white; }';
+    expect(messages(files)).toEqual([expect.stringContaining('Hand-written colour white')]);
   });
 
   it('passes a page that uses an intact generated shell, and fails on an edited one', () => {

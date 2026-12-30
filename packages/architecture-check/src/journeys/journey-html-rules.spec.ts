@@ -1,59 +1,9 @@
-import {
-  cssHexColours,
-  literalStyleColour,
-  markdownTargets,
-  pastedShell,
-  shellLandmarks,
-} from './journey-html-rules';
+import { readHtml } from './journey-document';
+import { pastedShell, shellLandmarks } from './journey-html-rules';
 import { stripShells, type ShellSource } from './journey-shells';
 
 const PARTIAL =
   '<div><aside class="sticky top-0 w-60"><nav class="mt-2 flex">x</nav></aside><!-- ds:slot --></div>';
-
-describe('markdownTargets', () => {
-  it('reads inline links and reference definitions', () => {
-    const text = 'See [a](a.md) and [b][ref].\n\n[ref]: <../b.md>\n';
-    expect(markdownTargets(text)).toEqual(['a.md', '../b.md']);
-  });
-
-  it('ignores code blocks, inline code, external and fragment targets', () => {
-    const text = [
-      '```md',
-      '[x](in-fence.md)',
-      '[y]: in-fence-too.md',
-      '```',
-      '`[z](in-code.md)`',
-      '[w](https://example.com) [v](#top) [u](/dashboard)',
-    ].join('\n');
-    expect(markdownTargets(text)).toEqual([]);
-  });
-});
-
-describe('literalStyleColour', () => {
-  it.each([
-    '<p style="color: white">x</p>',
-    '<p style="margin:0; background:rgba(0,0,0,.5)">x</p>',
-    '<style>.a { border: 1px solid red; }</style>',
-  ])('finds a literal colour in %s', (html) => {
-    expect(literalStyleColour(html)).toBeDefined();
-  });
-
-  it.each([
-    '<p style="color: var(--ba-text); background: var(--ba-primary)">x</p>',
-    '<p style="border-color: var(--a, rgba(17,24,39,0.12))">x</p>',
-    '<p style="white-space: nowrap; color: inherit; background: transparent">x</p>',
-    '<p style="animation: fade-in 1s">x</p>',
-    '<a href="#top">white red</a>',
-  ])('passes %s', (html) => {
-    expect(literalStyleColour(html)).toBeUndefined();
-  });
-});
-
-describe('cssHexColours', () => {
-  it('reads a declared colour and not an id selector', () => {
-    expect(cssHexColours('#add { color: #dc2626; }')).toEqual(['#dc2626']);
-  });
-});
 
 describe('pastedShell', () => {
   const landmarks = shellLandmarks([PARTIAL]);
@@ -65,7 +15,7 @@ describe('pastedShell', () => {
     '<div class="dashboard-topbar">',
     '<aside class="sticky top-0 w-60">',
   ])('finds %s', (html) => {
-    expect(pastedShell(html, landmarks)).toBe(html);
+    expect(pastedShell(readHtml(html).classed, landmarks)).toBe(html);
   });
 
   it.each([
@@ -75,7 +25,7 @@ describe('pastedShell', () => {
     '<div class="sticky top-0 w-60">',
     '<!-- <aside class="sidebar"> -->',
   ])('passes %s', (html) => {
-    expect(pastedShell(html, landmarks)).toBeUndefined();
+    expect(pastedShell(readHtml(html).classed, landmarks)).toBeUndefined();
   });
 });
 
@@ -122,6 +72,11 @@ describe('stripShells', () => {
     ['an include that was never expanded', '<!-- ds:include header -->\n<!-- /ds:include -->'],
   ])('reports %s', (_case, page) => {
     expect(stripShells(page, source).problems).toHaveLength(1);
+  });
+
+  it('passes a marker written inside a script string', () => {
+    const page = `<script>const s = '${chrome('x')}';</script>`;
+    expect(stripShells(page, source).problems).toEqual([]);
   });
 
   it.each(['<!-- ds:include header -->', chrome('loose'), '<!--ds:include header-->'])(

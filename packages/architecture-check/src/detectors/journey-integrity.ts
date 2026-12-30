@@ -5,7 +5,7 @@
 // Known limits: CSS files outside new work are not scanned; a file added and merged clean is not
 // judged again when it is edited later; see also `journeys/journey-html-rules.ts`.
 import { posix } from 'node:path';
-import { countInlineStyles, hexColours, htmlLinkTargets } from '../journey-inventory-scan';
+import { countInlineStyles, hexColours } from '../journey-inventory-scan';
 import {
   JOURNEY_BASELINE_FILE,
   type JourneyChangeContext,
@@ -18,12 +18,12 @@ import {
   type ManifestReader,
 } from '../journeys/journey-manifest';
 import {
-  cssHexColours,
-  literalStyleColour,
-  markdownTargets,
-  pastedShell,
-  shellLandmarks,
-} from '../journeys/journey-html-rules';
+  literalCssColour,
+  literalHtmlColour,
+  type ColourFinding,
+} from '../journeys/journey-colours';
+import { markdownTargets, readHtml } from '../journeys/journey-document';
+import { pastedShell, shellLandmarks } from '../journeys/journey-html-rules';
 import { generateOutputs, manifestPaths } from '../journeys/journey-manifest-outputs';
 import { stripShells, type ShellSource } from '../journeys/journey-shells';
 import type { Finding, ScanResult } from '../model';
@@ -65,7 +65,10 @@ function finding(file: string, message: string): Finding {
   return { rule: RULE, file, line: 1, message };
 }
 
-function loadAll(reader: ManifestReader): {
+function loadAll(
+  reader: ManifestReader,
+  tolerated: ReadonlySet<string>,
+): {
   manifests: JourneyManifest[];
   findings: Finding[];
 } {
@@ -73,7 +76,7 @@ function loadAll(reader: ManifestReader): {
   const findings: Finding[] = [];
   for (const path of manifestPaths(reader)) {
     try {
-      manifests.push(loadManifest(path, reader));
+      manifests.push(loadManifest(path, reader, tolerated));
     } catch (error) {
       if (!(error instanceof ManifestError)) throw error;
       findings.push(finding(path, error.problems.join('; ')));
@@ -82,9 +85,9 @@ function loadAll(reader: ManifestReader): {
   return { manifests, findings };
 }
 
-function generatedFindings(reader: ManifestReader): Finding[] {
+function generatedFindings(reader: ManifestReader, tolerated: ReadonlySet<string>): Finding[] {
   try {
-    return [...generateOutputs(reader)]
+    return [...generateOutputs(reader, tolerated)]
       .filter(([file, content]) => !reader.exists(file) || reader.read(file) !== content)
       .map(([file]) =>
         finding(
@@ -148,7 +151,7 @@ function baselineFindings(input: JourneyIntegrityInput, unlisted: string[]): Fin
 }
 
 function linkFindings({ files, reader }: JourneyIntegrityInput): Finding[] {
-  const known = new Set(files);
+  const known = new Set([...files, '.']);
   for (const file of files) {
     for (let dir = posix.dirname(file); dir !== '.'; dir = posix.dirname(dir)) known.add(dir);
   }
@@ -156,7 +159,7 @@ function linkFindings({ files, reader }: JourneyIntegrityInput): Finding[] {
     .filter((file) => LINKED_DOC.test(file))
     .flatMap((file) => {
       const text = reader.read(file);
-      const targets = file.endsWith('.md') ? markdownTargets(text) : htmlLinkTargets(text);
+      const targets = file.endsWith('.md') ? markdownTargets(text) : readHtml(text).links;
       return [...new Set(targets)]
         .filter((target) => {
           const path = posix.join(posix.dirname(file), safeDecode(target)).replace(/\/$/, '');
@@ -174,14 +177,28 @@ function safeDecode(target: string): string {
   }
 }
 
+// The part of a new path that is new: a folder that already held files keeps its old name.
+function newPart(path: string, existing: Set<string>): string {
+  for (let dir = posix.dirname(path); dir !== '.'; dir = posix.dirname(dir)) {
+    if (existing.has(dir)) return path.slice(dir.length + 1);
+  }
+  return path;
+}
+
 function englishPathFindings(input: JourneyIntegrityInput): Finding[] {
-  const { change } = input;
+  const { change, files } = input;
   if (change.status !== 'resolved') return [];
   const words = new Set(input.portugueseWords);
-  return [...change.added, ...change.renames.keys()]
+  const arrived = [...change.added, ...change.renames.keys()];
+  const fresh = new Set(arrived);
+  const existing = new Set<string>();
+  for (const file of files.filter((candidate) => !fresh.has(candidate))) {
+    for (let dir = posix.dirname(file); dir !== '.'; dir = posix.dirname(dir)) existing.add(dir);
+  }
+  return arrived
     .filter((path) => PROTOTYPE_PATH.test(path))
     .flatMap((path) => {
-      const word = wordsOf(path).find((candidate) => words.has(candidate));
+      const word = wordsOf(newPart(path, existing)).find((candidate) => words.has(candidate));
       return word
         ? [finding(path, `This path has the Portuguese word "${word}": name it in English.`)]
         : [];
@@ -214,12 +231,13 @@ function styleFindings(input: JourneyIntegrityInput): Finding[] {
     .filter((file) => isNewWork(file, input.change))
     .flatMap((file) => {
       const text = input.reader.read(file);
-      if (file.endsWith('.css')) return colourFindings(file, cssHexColours(text)[0], undefined);
+      if (file.endsWith('.css')) return colourFindings(file, literalCssColour(text));
       const { authored, problems } = stripShells(text, source);
-      const pasted = pastedShell(authored, landmarks);
+      const document = readHtml(authored);
+      const pasted = pastedShell(document.classed, landmarks);
       return [
         ...problems.map((problem) => finding(file, problem)),
-        ...colourFindings(file, hexColours(authored)[0], literalStyleColour(authored)),
+        ...colourFindings(file, literalHtmlColour(document)),
         ...(pasted
           ? [
               finding(
@@ -232,12 +250,12 @@ function styleFindings(input: JourneyIntegrityInput): Finding[] {
     });
 }
 
-function colourFindings(file: string, hex?: string, literal?: string): Finding[] {
-  const advice = 'use a design token (design-system/tokens/).';
-  return [
-    ...(hex ? [finding(file, `Hand-written colour ${hex}: ${advice}`)] : []),
-    ...(literal ? [finding(file, `Literal colour in "${literal}": ${advice}`)] : []),
-  ];
+function colourFindings(file: string, found: ColourFinding | undefined): Finding[] {
+  if (!found) return [];
+  const message = found.colour
+    ? `Hand-written colour ${found.colour} in "${found.declaration}": use a design token (design-system/tokens/).`
+    : `This CSS cannot be read, so its colours cannot be checked: "${found.declaration}".`;
+  return [finding(file, message)];
 }
 
 function totalsOf(files: string[], reader: ManifestReader): ColourTotals {
@@ -271,8 +289,11 @@ function applyExceptions(findings: Finding[], exceptions: JourneyIntegrityExcept
 
 export function checkJourneyIntegrity(input: JourneyIntegrityInput): JourneyIntegrityResult {
   const { files, reader, change } = input;
-  const { manifests, findings } = loadAll(reader);
-  if (findings.length === 0 && manifests.length > 0) findings.push(...generatedFindings(reader));
+  const tolerated = new Set(input.baseline);
+  const { manifests, findings } = loadAll(reader, tolerated);
+  if (findings.length === 0 && manifests.length > 0) {
+    findings.push(...generatedFindings(reader, tolerated));
+  }
   findings.push(
     ...baselineFindings(input, unlistedScreens(files, manifests)),
     ...linkFindings(input),

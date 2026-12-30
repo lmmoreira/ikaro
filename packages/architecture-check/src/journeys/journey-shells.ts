@@ -2,6 +2,8 @@
 // names (the contract of `apps/web/design-system/pages/expand-shells.ts`, read as text so this
 // package does not import the web app).
 
+import { readHtml } from './journey-document';
+
 export interface ShellVariant {
   file: string;
   name: string;
@@ -15,7 +17,7 @@ export interface ShellSource {
 }
 
 const INCLUDE = /<!-- ds:include ([^>]*?) -->([\s\S]*?)<!-- \/ds:include -->/g;
-const MARKER = /<!--\s*\/?ds:(?:include|chrome)\b/;
+const MARKER = /^\s*\/?ds:(?:include|chrome)\b/;
 
 const chrome = (html: string): string => `<!-- ds:chrome -->${html}<!-- /ds:chrome -->`;
 
@@ -57,7 +59,7 @@ export function stripShells(
     );
     return region;
   });
-  if (problems.length === 0 && MARKER.test(authored)) {
+  if (problems.length === 0 && readHtml(authored).comments.some((text) => MARKER.test(text))) {
     problems.push('a `ds:include` or `ds:chrome` marker is malformed or outside its include');
   }
   return { authored, problems };

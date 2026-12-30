@@ -37,14 +37,17 @@ export function manifestPaths(reader: ManifestReader): string[] {
 
 // Every file the manifests generate, with the content it should have. Throws on an invalid manifest,
 // a route or output two journeys claim, or a missing marker.
-export function generateOutputs(reader: ManifestReader): Map<string, string> {
+export function generateOutputs(
+  reader: ManifestReader,
+  tolerated: ReadonlySet<string> = new Set(),
+): Map<string, string> {
   const paths = manifestPaths(reader);
   if (paths.length === 0) throw new Error('No journey manifest found under journeys/.');
   const outputs = new Map<string, string>();
   let readme = reader.read(README);
   const routes = new Set<string>();
   for (const path of paths) {
-    const manifest = loadManifest(path, reader);
+    const manifest = loadManifest(path, reader, tolerated);
     claimRoute(manifest, path, routes);
     readme = replaceIndexRow(readme, manifest);
     for (const [file, content] of journeyOutputs(manifest, path, reader)) {
