@@ -20,7 +20,7 @@
 
 **Workspace ownership gate:** Never run root-owned or containerized installs against the mounted workspace, and never use privileged cleanup on repo files unless the user explicitly approves it. If `node_modules` ownership is broken, stop and ask before repairing it.
 
-**Local verification gate:** Never start a dev server or the compose stack to look at the app without asking first. Local Playwright E2E needs no ask: story worktree only, `pnpm infra:e2e` (ask first if a stack is already up), then `pnpm infra:e2e:down` → `docs/TESTING_STRATEGY.md` § Running Playwright locally
+**Local verification gate:** setting up the local stack and dev servers needs no ask. Playwright runs only as `pnpm local:e2e <spec>`; if a dev stack blocks it, `pnpm infra:down` (data kept) and say so. Never stop a `pnpm dev` you did not start → `docs/TESTING_STRATEGY.md` § Running Playwright locally
 
 ---
 

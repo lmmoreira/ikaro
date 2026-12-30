@@ -1,7 +1,8 @@
 'use strict';
 
-// Specs of scripts/heavy-lock-guard.cjs and of the two Jest setups that call it (TD82). The Jest cases
-// start the real runner of each app, so they need the workspace packages built (`pnpm build:test-deps`).
+// Specs of scripts/heavy-lock-guard.cjs, of the two Jest setups and of the Playwright global setup that
+// call it (TD82). These cases start the real runner of each app, so they need the workspace packages built
+// (`pnpm build:test-deps`).
 
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
@@ -76,4 +77,50 @@ test('Jest: BFF component specs are refused, app.module included; unit specs run
   }
   const unit = jest('bff', ['src/features/.*mapper\\.spec\\.ts']);
   assert.equal(unit.status, 0, unit.output);
+});
+
+const playwright = (args) => {
+  const result = spawnSync('pnpm', ['exec', 'playwright', 'test', ...args], {
+    cwd: path.join(repo, 'apps', 'web'),
+    env: local,
+    encoding: 'utf8',
+    timeout: 240000,
+  });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+};
+
+test('the Playwright global setup refuses with its own message and passes on GitHub Actions', () => {
+  const setup = require('../apps/web/e2e/global-setup.cjs');
+  const saved = { ...process.env };
+  try {
+    delete process.env.GITHUB_ACTIONS;
+    process.env.IKARO_LOCK_DIR = lockDir;
+    assert.throws(() => setup(), /pnpm local:e2e/);
+    process.env.GITHUB_ACTIONS = 'true';
+    assert.doesNotThrow(() => setup());
+  } finally {
+    process.env = saved;
+  }
+});
+
+test('Playwright: a direct run is refused before any test, also through a config outside the repo', () => {
+  const config = path.join(lockDir, 'override.config.ts');
+  const web = path.join(repo, 'apps', 'web');
+  fs.writeFileSync(
+    config,
+    [
+      `import base from ${JSON.stringify(path.join(web, 'playwright.config'))};`,
+      `export default { ...base, testDir: ${JSON.stringify(path.join(web, 'e2e'))} };`,
+      '',
+    ].join('\n'),
+  );
+  for (const args of [
+    ['e2e/not-found.spec.ts', '--reporter=list'],
+    ['--config', config, 'not-found', '--reporter=list'],
+  ]) {
+    const result = playwright(args);
+    assert.notEqual(result.status, 0, args.join(' '));
+    assert.match(result.output, /does not run directly/, args.join(' '));
+    assert.doesNotMatch(result.output, /\d+ (passed|failed)/);
+  }
 });

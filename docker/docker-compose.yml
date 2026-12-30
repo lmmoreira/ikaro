@@ -66,4 +66,5 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 192.168.240.0/24
+        # scripts/local-e2e.sh gives its own project another one, so a stopped dev network cannot block it.
+        - subnet: ${IKARO_COMPOSE_SUBNET:-192.168.240.0/24}
