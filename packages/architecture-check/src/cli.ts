@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Project } from 'ts-morph';
 import {
@@ -61,6 +61,7 @@ import {
   resolveJourneyChangeContext,
 } from './journeys/journey-change-context';
 import { loadProject } from './project';
+import { listRepositoryFiles } from './repository-files';
 
 const root = resolve(__dirname, '../../..');
 const agentContextPolicy = JSON.parse(
@@ -218,15 +219,7 @@ const docOrientation = policy.docOrientation;
 if (!docOrientation) {
   throw new Error('The architecture policy must define docOrientation.');
 }
-// Every file that exists in the working tree and is not ignored: tracked plus new-but-unstaged,
-// minus files staged for deletion, so a citation is judged against the live tree.
-const repositoryFiles = execFileSync(
-  'git',
-  ['ls-files', '--cached', '--others', '--exclude-standard'],
-  { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-)
-  .split('\n')
-  .filter((file) => file && existsSync(resolve(root, file)));
+const repositoryFiles = listRepositoryFiles(root);
 
 const git = (args: string[]): string =>
   execFileSync('git', args, {
