@@ -1,5 +1,7 @@
 # M08 — Booking Approval Workflow: Developer Reference
 
+> **Superseded:** "events are published after the transaction commits, no outbox", described below, no longer holds: events go through the transactional outbox.
+
 **Milestone:** M08-BOOKING-APPROVAL  
 **Goal:** Admin can approve, reject, or request more information for a PENDING booking. Customer can respond to an info request. Notification emails sent at each transition. Booking list and detail APIs for both staff and customer views.
 

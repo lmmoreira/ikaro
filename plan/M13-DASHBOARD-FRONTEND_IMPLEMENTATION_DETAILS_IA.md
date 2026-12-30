@@ -34,7 +34,7 @@
 | Module | Artifact | Path |
 |---|---|---|
 | `auth/` | `auth.controller.ts`, `auth-controller-flow.service.ts` (all business logic — controller is thin), `jwt-issuer.service.ts`, `cookie-options.ts` (`JWT_COOKIE_OPTIONS`), `dtos/switch-tenant.dto.ts` (`{ targetTenantId: uuid }`) | `features/auth/` |
-| `booking/` | `bookings.controller.ts`, `bookings.mapper.ts` (`toStaffBookingCard/Detail`, `toCustomerBookingListItem/Detail`, `toGuestBookingRead`), `guest-token.util.ts` (`verifyGuestToken`, `tryDecodeRawJwt`) | `features/booking/` |
+| `booking/` | `bookings.controller.ts`, `bookings.mapper.ts` (`toStaffBookingCard/Detail`, `toCustomerBookingListItem/Detail`, `toGuestBookingRead`), `guest-token.util.ts` (`verifyGuestToken`; `tryDecodeRawJwt` now lives in `shared/auth/decode-user-jwt.ts`) | `features/booking/` |
 | `booking/` (services) | `services.controller.ts`, `services.mapper.ts`, `services.public.controller.ts` (moved under `public/services` in S05) | `features/booking/` |
 | `booking/` (schedule) | `schedule.controller.ts`, `schedule-opening.controller.ts`, `schedule-availability{,-summary}.controller.ts` | `features/booking/` |
 | `loyalty/` | `loyalty.controller.ts` (customer + admin routes in one controller), `loyalty.mapper.ts` (`computeAmountDeducted`, `formatBRL` via `Intl.NumberFormat`) | `features/loyalty/` |
@@ -50,7 +50,7 @@
 |---|---|---|
 | Transport | `bff-client.ts` (axios, `withCredentials: true`), `bff-server.ts` (`bffServerFetch(token, path)`), `errors.ts` (`AuthError`/`ForbiddenError`/`ApiError`) | `shared/lib/api/` |
 | Transport | `QueryProvider` (`staleTime: 30_000`, `retry: 1`), `TenantProvider` (`useTenant()`) | `providers/` |
-| Middleware | `proxy.ts` (Next 16's rename of `middleware.ts`) — JWT decode (Edge-safe `atob`), STAFF/MANAGER guard on `/dashboard/**`, MANAGER-only on `/dashboard/{settings,team,hotsite}`, CUSTOMER+slug-match guard on `/{slug}/my-account/**`, CSP headers | `apps/web/proxy.ts` |
+| Middleware | `proxy.ts` (Next 16's rename of `middleware.ts`) — JWT decode (Edge-safe `atob`), STAFF/MANAGER guard on `/dashboard/**`, MANAGER-only on `MANAGER_ONLY_ROUTES` (settings, team, hotsite, resources, scheduling-exceptions, billing, platform), CUSTOMER+slug-match guard on `/{slug}/my-account/**`, CSP headers | `apps/web/proxy.ts` |
 | Dashboard shell | `DashboardShell`, `Sidebar`, `Topbar`, `BottomNav`, `ManagerSheet` (renamed `MoreSheet` in `M20-S10`) | `shells/dashboard/components/` |
 | Dashboard shell | `DashboardLayoutShell`, `DashboardSectionShell` (shared layout-composition helpers — **not used by every section**, see Gotchas) | `shells/dashboard/components/` |
 | Dashboard shell | `topbar-status-context.tsx` (`DashboardTopbarStatusProvider` — route-scoped chrome state: booking/service/staff-role status badge, back-href/back-label/onBack overrides) | `shells/dashboard/components/` |

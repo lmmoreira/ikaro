@@ -60,8 +60,8 @@
     Resource schedule configuration remains MANAGER-only. Staff absence self-service
     is separate future scope, not an implicit exception to resource administration.
 
-    COMPONENT (GAP): ManagerResourceScheduleGrid, extended with a resourceId prop
-    BFF CALL (GAP): GET /bookings?resourceId=res_staff_camila&from=2026-08-03&to=2026-08-09
+    SHIPPED DIFFERENTLY: ResourceFilterMenu on /dashboard/schedule; there is no ManagerResourceScheduleGrid
+    and no resourceId query on GET /bookings — see ../../horarios.md (M21 section).
   -->
 
   <div style="background: #fef3c7; border-bottom: 1px solid #d97706; padding: 0.375rem 1rem; font-size: 0.8125rem; text-align: center; color: #92400e;">

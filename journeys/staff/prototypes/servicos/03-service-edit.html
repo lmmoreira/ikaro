@@ -132,7 +132,7 @@
     FILE:       apps/web/features/booking/components/dashboard/services/ServiceEditPage.tsx
     UC-013 (Detalhes tab) — Admin edits service details — EXISTS
     UC-050/051/052/053 (Recursos tab), UC-055 (Políticas de reserva tab), UC-054 (Formulário
-    de reserva tab) — ❓ Gap, M22-S04, see plan/M22-MULTIVERTICAL-SERVICE-AVAILABILITY.md
+    de reserva tab) — ✅ built (M22-S04), see plan/M22-MULTIVERTICAL-SERVICE-AVAILABILITY.md
 
     Redesigned 2026-09-17 (story-discovery groundwork for M22-S04): the previous structure
     had 04-service-resource-config.html as its own full page with an aside link
@@ -169,12 +169,8 @@
       Formulário de reserva→ POST  /services/:id/intake-schema  (publish — a NEW version, not
                               a PATCH; see this tab's own "Publicar nova versão" note below)
 
-    READ GAP (found via /docs-audit, 2026-09-17): there is currently no GET endpoint to fetch a
-    service's active intake schema or its version history — GET /services/:id doesn't include
-    it, and IServiceIntakeSchemaRepository.findAllByServiceId() has zero controller callers.
-    The "Formulário de reserva" tab below (and its version-history list) can't actually be
-    populated on page load until a read path is added — tracked in docs/DOMAIN_MODEL.md
-    § Aggregate: ServiceBookingIntakeSchema and docs/API_CONTRACTS.md.
+    READ PATH: GET /services/:id/intake-schema returns the active intake schema and its previous versions
+    (GET /services/:id does not include them) — see docs/API_CONTRACTS.md.
   -->
 
   <!-- Prototype banner -->

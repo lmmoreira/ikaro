@@ -11,7 +11,7 @@ This is the narrow middle case between `/create-td` (new TD, from scratch) and `
 
 > **HARD RULE — NO CODE CHANGES:** This skill only reads code (to verify claims about "today's behavior") and appends to one `.md` file under `td/` or `plan/`. It never writes or modifies any `.ts`, `.js`, or source/test/config file, and it never runs `/story-discovery` itself — same boundary as `/create-td` and `/discovery-to-milestone`.
 
-Argument: `$ARGUMENTS` — an existing container ID plus a description of the new story, e.g. `M20: fix Turnstile widget stuck on soft navigation` or `TD37: add a story enforcing Y`.
+Argument: `$ARGUMENTS` — an existing container ID plus a description of the new story, e.g. `M20: fix Turnstile widget stuck on soft navigation` or `TD51: add a story enforcing Y`.
 
 ---
 
@@ -23,7 +23,7 @@ Determine container type from the ID shape:
   - Determine the next story number: `N+1` after the highest existing `M<milestone>-S<NN>` heading in the file.
   - **If the milestone is already fully `✅ Done`** (per `CLAUDE.md` §9 Step 12, its own `_IMPLEMENTATION_DETAILS_IA.md`/`_DEVELOPER.md` may already exist): note this explicitly to the user — appending a story here means those wrap-up docs go stale again and will need `mark-done`'s milestone-complete stale-doc sweep once this new story lands. This is informational, not a blocker.
 
-- **`TD<N>`** → TD. Locate `td/TD<N>-*.md`. Read the file in full. Confirm it's a multi-story TD (has `Story N —` headings — check which level this specific file actually uses: existing TDs mix `###` (TD01, TD-18-19-20, TD-21, TD31, TD37) and `####` (TD23, TD30); match the file's own existing level, never force three `#` onto a TD that already uses four). A single-scope TD (one `## Status` block, no story subdivision, e.g. TD27) can't receive an appended story; if the user wants to add scope to one of those, ask whether to convert it to multi-story first (rename the existing single scope as "Story 0", renumber) rather than silently restructuring it.
+- **`TD<N>`** → TD. Locate `td/TD<N>-*.md`. Read the file in full. Confirm it's a multi-story TD (has `Story N —` headings — check which level this specific file actually uses: existing TDs mix `###` (TD51; TD-18-19-20, TD-21 and TD37 in `archive/td/`) and `####` (TD23, TD30, in `archive/td/`); match the file's own existing level, never force three `#` onto a TD that already uses four). A single-scope TD (one `## Status` block, no story subdivision, e.g. TD80) can't receive an appended story; if the user wants to add scope to one of those, ask whether to convert it to multi-story first (rename the existing single scope as "Story 0", renumber) rather than silently restructuring it.
   - Determine the next story number (`N+1` after the highest existing `Story N —` heading, at whatever level this file uses).
 
 If the ID matches neither shape, or no file is found, stop and ask the user to confirm the target — this skill never creates a new container (that's `/create-td` or `/discovery-to-milestone`'s job).

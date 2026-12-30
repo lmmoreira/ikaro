@@ -1,5 +1,7 @@
 # M06 — Calendar & Schedule Availability — Developer Learning Guide
 
+> **Superseded:** `UNIQUE(tenant_id, date)` on `schedule_openings`, described below, was replaced by two partial unique indexes (tenant-wide and per resource).
+
 Detailed explanation of every concept implemented in M06. Use this to understand NestJS patterns, DDD structures, and design decisions. Written for a developer who may be new to hexagonal architecture or the Ikaro codebase.
 
 ---

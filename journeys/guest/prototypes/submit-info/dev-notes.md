@@ -75,14 +75,16 @@ PATCH /v1/bookings/:id/submit-info/guest?token=<JWT>
 
 **States:**
 - `idle` → form shown, button enabled
-- `submitting` → button disabled, spinner inline
+- `submitting` → button disabled with the label "Enviando…" (no spinner), textarea disabled
 - `success` → replace form with success banner (same page, no navigation)
-- `error` → show red alert above button, preserve form values, show retry button
+- `error` → show the error box below the form (under the submit button), preserve form values; there is no separate retry button, the visitor presses "Enviar resposta" again
 - `invalid-link` → show error state (rendered by server component before form mounts)
 
 **Error messages (pt-BR):**
 - Network/5xx: "Não foi possível enviar sua resposta. Verifique sua conexão e tente novamente." See `01e-submit-error.html`.
-- Token invalid/expired/mismatched at submit (code `GUEST_TOKEN_INVALID`, `GUEST_TOKEN_MISSING` or `GUEST_TOKEN_BOOKING_MISMATCH` — `EXPIRED_LINK_CODES` in `SubmitInfoForm.tsx`): the form enters `error` with `kind: 'expired'`; the message comes from `resolveErrorMessage(code)` (not a bespoke "Seu link expirou…" string) and the retry button is replaced by an `<a href="?">` CTA labelled `t('tokenExpiredCta')` ("Voltar", pt-BR `web.json`) — retrying with an already-invalid token would just fail again. There is no `?error=expired` redirect. No separate prototype screen was built for this variant; it is documented inline as a comment in `01e-submit-error.html`.
+- Token invalid/expired/mismatched at submit (code `GUEST_TOKEN_INVALID`, `GUEST_TOKEN_MISSING` or `GUEST_TOKEN_BOOKING_MISMATCH` — `EXPIRED_LINK_CODES` in `SubmitInfoForm.tsx`): the form enters `error` with `kind: 'expired'`; the message comes from `resolveErrorMessage(code)` (not a bespoke "Seu link expirou…" string) and the whole form is replaced by an `<a href="?">` CTA labelled `t('tokenExpiredCta')` ("Voltar", pt-BR `web.json`) — retrying with an already-invalid token would just fail again. There is no `?error=expired` redirect. No separate prototype screen was built for this variant; it is documented inline as a comment in `01e-submit-error.html`.
+
+**Prototype vs current code:** `01-submit-form.html` draws an "Aguardando info" badge, the "Seu agendamento" / "O que precisamos saber" headings and the contact e-mail; the form draws none of them. `01e-submit-error.html` draws a "Tentar novamente" button and `01c-submitting.html` a spinner; the code has neither.
 
 ## Photo upload flow (✅ shipped, different design than originally proposed)
 
@@ -131,7 +133,7 @@ The public hotsite uses the branded feedback pattern (`manager/prototypes/feedba
 | Screen | State | Rule |
 |---|---|---|
 | `01d` | Empty response | Field `.fb-field-invalid` + `.fb-field-msg` (`aria-describedby`); focused on submit. |
-| `01e` | Submit failed | Branded error under "Tentar novamente"; the typed response and photos are kept. |
+| `01e` | Submit failed | Branded error under the submit button ("Enviar resposta"); the typed response and photos are kept. |
 
 `01b` (invalid link) is a page state, not feedback, and is unchanged.
 

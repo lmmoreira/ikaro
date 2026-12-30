@@ -34,14 +34,14 @@ The prototype uses plain HTML + `tokens.css`. Production uses shadcn/ui componen
 
 | Prototype pattern | shadcn/ui component | Notes |
 |---|---|---|
-| Bottom sheet (rejeitar / pedir info) | `Sheet` with `side="bottom"` | Use `side="right"` on desktop (`md:` breakpoint) |
+| Bottom sheet (rejeitar / pedir info) | `BookingActionSheetShell` on `ui/dialog` | Bottom sheet on mobile, centred card from `sm`; there is no `Sheet` component |
 | Status badge (`.status-badge.status-approved`) | `Badge` with custom `variant` | Map: `PENDING` → yellow, `APPROVED` → green, `REJECTED` → red, `INFO_REQUESTED` → blue, `CANCELLED` → gray, `COMPLETED` → slate, `NO_SHOW` → violet (`BOOKING_STATUS_TONE`, `booking-status.ts`) |
 | Card sections (`.card`) | `Card`, `CardContent` | |
 | Primary/secondary buttons (`.btn-primary`, `.btn-secondary`) | `Button variant="default"` / `variant="outline"` | |
 | Sidebar nav items (`.sidebar-nav-item`) | custom — no direct shadcn equivalent | Use `cn()` for active state |
 | Avatar initials (`.auth-avatar`) | `Avatar`, `AvatarFallback` | |
-| Inline alert banners (green/red/blue) | `Alert`, `AlertDescription` with `variant` | |
-| Slot conflict error | custom `Alert` + slot picker pills | shadcn `Alert variant="destructive"` + `Button variant="outline"` pills |
+| Inline alert banners (green/red/blue) | page banners (`BookingDetailMainBanner`, `BookingStatusBannerIcon`); failures use `FeedbackMessage` | There is no `Alert` component |
+| Slot conflict error | `SlotConflictAlert` (`Card` + `CardContent`) with slot buttons | |
 | Reschedule date strip + slot grid | `AvailabilityCarousel` + `SlotPicker` (the UC-011 booking flow's components) with `variant="dashboard"` — no new shadcn mapping needed; the prototype draws them with `shared/reschedule-picker.css`, not the hotsite `.day-pill`/`.slot-btn` | Already shipped in `RescheduleBookingPage` (duration frozen at `totalDurationMins`) |
 | Per-line price editor (`.price-line` / `.price-input`) | shadcn `Input type="number"` per row, pre-filled with `priceAtBooking` | Client-side recompute of the displayed total on every keystroke (no BFF round-trip) |
 
@@ -111,6 +111,7 @@ type ActionState =
 |---|---|---|---|---|---|---|
 | Marcar concluído | ✅ | disabled | hidden | hidden | ✅ | ✅ |
 | Reagendar | ✅ | disabled | hidden | hidden | ✅ | ✅ |
+| Marcar não compareceu (disabled with a hint until the appointment ends) | ✅ | disabled | hidden | hidden | ✅ | ✅ |
 | Cancelar | ✅ | disabled | hidden | hidden | ✅ | ✅ |
 
 ---
@@ -327,9 +328,9 @@ These `tokens.css` classes do not exist in production — map them as follows:
 
 | Prototype class | Tailwind equivalent |
 |---|---|
-| `.dashboard-topbar` | the shell `Topbar` (`shells/dashboard/components/Topbar.tsx:77`): `sticky top-0 z-10 flex h-[3.375rem] items-center gap-3 border-b border-gray-100 bg-white px-4 lg:px-6` |
-| `.sidebar` | the shell `Sidebar` (`shells/dashboard/components/Sidebar.tsx:55`): `sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto bg-sidebar lg:flex` |
-| `.main-content` | `DashboardShell`'s `<main className="flex-1 bg-surface-app p-4 pb-24 lg:p-6 lg:pb-6">` (`shells/dashboard/components/DashboardShell.tsx:51`) |
+| `.dashboard-topbar` | the shell `Topbar` (`shells/dashboard/components/Topbar.tsx`): `sticky top-0 z-10 flex h-[3.375rem] items-center gap-3 border-b border-gray-100 bg-white px-4 lg:px-6` |
+| `.sidebar` | the shell `Sidebar` (`shells/dashboard/components/Sidebar.tsx`): `sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto bg-sidebar lg:flex` |
+| `.main-content` | `DashboardShell`'s `<main className="flex-1 bg-surface-app p-4 pb-24 lg:p-6 lg:pb-6">` (`shells/dashboard/components/DashboardShell.tsx`) |
 | `.dashboard-body` | no wrapper of its own — the shell `<main>` padding above; pages do not apply `max-w-5xl` |
 | `.card` | shadcn `<Card><CardContent className="p-4">` |
 | `.btn-primary` | shadcn `<Button>` |
@@ -390,7 +391,7 @@ Not copied here, so they cannot drift: read the real definitions.
 
 **Rules the screen shows:** the booking is created `APPROVED` (no waiting state, no manager alert, the customer or guest gets the confirmation e-mail); slots inside the tenant's minimum notice are offered (marked with a dot) because the backend skips that one rule for staff, while past dates and dates beyond the maximum advance stay blocked; the guest option is disabled for a recurrence because a recurrence needs an account.
 
-**Reuse and the styling boundary (revised 2026-10-13, M23-S40 discovery):** the staff shell has its own design system and takes no tenant branding. **Share logic, never markup**: the model, the flow/selection/form-data/quote hooks and an extracted controller core are the public flow's own; every step view is the dashboard's, built on `shared/components/ui/`. `variant="dashboard"` stays only on `PickerLoadError`, `SlotPicker` and `AvailabilityCarousel` (the staff-reschedule precedent); no new variant is added. Wrapping the staff page to define `--ba-*` is rejected. The full per-component table is in `plan/M23-MULTIVERTICAL-APPOINTMENT-BOOKING.md` § M23-S40.
+**Reuse and the styling boundary (revised 2026-10-13, M23-S40 discovery):** the staff shell has its own design system and takes no tenant branding. **Share logic, never markup**: the model, the flow/selection/form-data/quote hooks and an extracted controller core are the public flow's own; every step view is the dashboard's, built on `shared/components/ui/`. `variant="dashboard"` stays only on `SlotPicker` and `AvailabilityCarousel` (the staff-reschedule precedent; each view draws its own error message); no new variant is added. Wrapping the staff page to define `--ba-*` is rejected. The full per-component table is in `plan/M23-MULTIVERTICAL-APPOINTMENT-BOOKING.md` § M23-S40.
 
 **The steps are not fixed at three.** `resolveStaffBookingSteps()` is the public `resolveBookingSteps()` minus the `personal` step: services (with the pickup address when a service needs it), then one resource-picker step per requirement that needs a choice (one per leg for a legged service), a duration step for a customer-selected duration, date and time, intake (skippable for staff), and the confirmation (a legged service lists its itinerary). `10` draws the simplest basket; the other steps are the dashboard skin of the public prototypes' states (`customer/prototypes/book-a-service/`) and are not drawn here. A pickup address for a new contact is typed on the Services step; for a registered customer it is pre-filled from `GET /v1/customers/:id` (`defaultAddress`) and editable.
 
@@ -475,7 +476,7 @@ All the `BOOKING_RECURRING_SCHEDULE_*`, `BOOKING_CUSTOMER_NOT_FOUND`, `BOOKING_C
 - ⚠ **Fixed term (2026-09-29):** `09b` has a required end-date field capped at the service's maximum term, `09c #criada` says all the term's reservations exist at once, and `08` shows the requested term and says approving creates every occurrence at once (after the checks re-run; if a future occurrence no longer passes, approval is refused with `409` and nothing is created or changed; occurrences already in the past are dropped).
 - ✅ **Entry point and route — shipped (M23-S19).** The entry is the "Recorrência" item of the Agenda's single "+ Novo" menu; the chooser reads `?type=recurring`; the pattern route is `/dashboard/bookings/recurring/new?customerId=` (two segments after `/dashboard/bookings/`), registered in the topbar title resolver (before the `/dashboard/bookings` prefix entry) and the `BottomNav` drill-down matcher. `matchRecurringScheduleRoute` excludes `new`, so it is never read as the approval screen of a schedule with id `new`.
 - ⚠ **Out of scope, as in the customer flow:** variable-duration services, services with `legs`, a pickup address or a requirement of quantity above 1.
-- ✅ **Bundles are drawn for the staff screens (redraw of 2026-10-15).** `09b` follows the customer prototype `customer/prototypes/minha-conta/13h-nova-recorrencia-pacote.html`: one pick group per `CUSTOMER_CHOICE` requirement, the automatic requirement as a read-only line, titles by resource type; `09c`'s recap lists one row per requirement (`?forma=pacote`). `08` was redrawn the same day: the "Recurso" row is one row per requirement, labelled by resource type — the picked resource by name (the real page resolves names from `resourceAssignments`, which carries ids only) and "Resolvido a cada ocorrência" for an automatic requirement. Shapes switch by hash: `#simples` (no resource row), `#um` (default), `#pacote`. See the "Bundles" bullet of `M23-S13` in `plan/M23-MULTIVERTICAL-APPOINTMENT-BOOKING.md`.
+- ✅ **Bundles are drawn for the staff screens (redraw of 2026-10-15).** `09b` follows the customer prototype `customer/prototypes/minha-conta/13h-nova-recorrencia-pacote.html`: one pick group per `CUSTOMER_CHOICE` requirement, the automatic requirement as a read-only line, titles by resource type; `09c`'s recap lists one row per requirement (`?forma=pacote`). `08` was redrawn the same day: the "Recurso" row is one row per requirement, labelled by resource type — the picked resource by name (names come from `resourceAssignments[].resourceName`, on staff reads only) and "Resolvido a cada ocorrência" for an automatic requirement. Shapes switch by hash: `#simples` (no resource row), `#um` (default), `#pacote`. See the "Bundles" bullet of `M23-S13` in `plan/M23-MULTIVERTICAL-APPOINTMENT-BOOKING.md`.
 - ⚠ **Prototype palette.** `09b`/`09c` use the `--ba-*` tokens like every prototype in this folder; the implementation is Tailwind + shadcn in the dashboard shell and must never read `--ba-*` (CLAUDE.md §8).
 - ⚠ **`08`'s sidebar and bottom-nav links** pointed at the wrong prototypes (and one missing file) when it was relocated from discovery; corrected on 2026-09-29.
 
@@ -537,7 +538,7 @@ Built by M23-S47 (the "Cobrança" and "Duração escolhida" rows excluded, see t
 
 - ⚠ **Prototype mechanics:** `?forma=` is a query parameter (not a hash) because `03f` already uses the hash for its role switch. The service name on the line changes per shape for illustration only.
 - ⚠ **Photos label** in `01`/`03` is now "Fotos enviadas pelo cliente" (was "do veículo", a car-wash leftover).
-- ⚠ **`08` data sources:** customer name from `GET /customers/:customerId`; resource names resolved from the tenant resource list using `resourceAssignments` (ids only); which rows to draw from the service's `resourceRequirements`; "Até N" computed from the pattern; the real count comes from the approve response's `occurrenceCount` (`08b #aprovada-parcial`).
+- ⚠ **`08` data sources:** customer name from `GET /customers/:customerId`; resource names come from `resourceAssignments[].resourceName` (staff reads only; the screen never reads the MANAGER-only resource list); which rows to draw from the service's `resourceRequirements`; "Até N" computed from the pattern; the real count comes from the approve response's `occurrenceCount` (`08b #aprovada-parcial`).
 
 ### UC-073 / UC-077 — A booking that needs a decision is marked — `00d`, `03j`, `03k` (M23-S46)
 
@@ -611,7 +612,7 @@ Differences from the code: the prototype draws native date and time inputs and c
 
 ## Locked-feature gate (billing, UC-125 — built, `M25-S29`) — not drawn in this journey
 
-When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/bookings/**` do not render the screens above: `FeatureGate` renders `LockedFeaturePage` instead (`features/billing/components/FeatureGate.tsx`), the sidebar/bottom-nav item shows `NavLockMark`, and a layout that would read a record for its topbar skips that read (`isShellRouteLocked`, `shells/dashboard/model/dashboard-shell-context.ts:96`). The route-to-feature registry is `shared/lib/billing/feature-registry.ts` (`ROUTE_FEATURES`); the backend (`@RequiresFeature`) is the real enforcement. The locked screens are drawn in `manager/prototypes/billing/` (`03`, `03b`), not here.
+When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/bookings/**` do not render the screens above: `FeatureGate` renders `LockedFeaturePage` instead (`features/billing/components/FeatureGate.tsx`), the sidebar/bottom-nav item shows `NavLockMark`, and a layout that would read a record for its topbar skips that read (`isShellRouteLocked`, `shells/dashboard/model/dashboard-shell-context.ts`). The route-to-feature registry is `shared/lib/billing/feature-registry.ts` (`ROUTE_FEATURES`); the backend (`@RequiresFeature`) is the real enforcement. The locked screens are drawn in `manager/prototypes/billing/` (`03`, `03b`), not here.
 
 ---
 

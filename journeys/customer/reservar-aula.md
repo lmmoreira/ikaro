@@ -80,7 +80,7 @@ Full request/response shapes: `docs/API_CONTRACTS.md` § Classes & Sessions.
 - [x] **`trialSlots`/`reservedNonMemberCount` are part of the availability/access contract** for authenticated pay-per-class customers (UC-087) as well as guests (UC-097).
 - [ ] Reposição/`classSkipWindowHours` (UC-102, UC-094) belong to `minha-conta.md`'s Turmas section (managing an *existing* enrollment), not here — this journey only covers creating a new one.
 - [x] **`ClassType` is explicitly a BFF read model, not an aggregate.** Mapped from `Service`, `ClassScheduleTemplate`, the next-session projection, and resolved resource display data; must not become a literal persistence endpoint or aggregate.
-- [x] **Catalog fields are documented in the schema companion.** `class_catalog_color`/`class_catalog_allows_drop_in`/`class_catalog_allows_series` belong to the SESSION service catalog contract (`docs/DATABASE_SCHEMA.md`, `services` table, M22 Cluster 2's `class_catalog_*` columns).
+- [x] **Catalog fields are documented in the discovery data model only.** `class_catalog_color`/`class_catalog_allows_drop_in`/`class_catalog_allows_series` belong to the SESSION service catalog contract. They are not yet in the schema (`docs/DATABASE_SCHEMA.md` has no such columns); only `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` draws them.
 - [x] **Contract-less authenticated customers use UC-087.** The BFF contract branches between contract-backed access and pay-per-class access; no payment is processed by Ikaro.
 - [x] **Series responses expose separate recurring intent and occurrence state.** The read model represents one `RecurringEnrollment` plus its generated `ClassSessionBooking` occurrences; it does not persist a generic `Enrollment` aggregate.
 

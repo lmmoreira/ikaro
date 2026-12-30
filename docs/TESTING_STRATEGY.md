@@ -1217,7 +1217,7 @@ await waitFor(async () => {
 
 ### Controller integration spec — event bus override
 
-Override `EVENT_BUS` and `EVENT_BUS_TRANSPORT` with `new InMemoryEventBus()` in all controller integration specs that don't need end-to-end Pub/Sub routing. Without this override, `GcpPubSubEventBusAdapter` connects to the emulator — gRPC timeouts fail every test if the emulator is unreachable.
+Override `EVENT_BUS` and `EVENT_BUS_TRANSPORT` with `new InMemoryEventBus()` in all controller integration specs. Without this override, `GcpPubSubEventBusAdapter` connects to the emulator — gRPC timeouts fail every test if the emulator is unreachable.
 
 ---
 

@@ -101,7 +101,7 @@ Alpine does not include `curl`. Use `wget -qO-` for HTTP health checks. Backend 
 
 ## 5. Checkov Conditional Execution
 
-Checkov must only run when `infrastructure/terraform/**` files change. Native GitHub `paths:` filtering at the workflow level would skip the entire job (which is fine), but the story required the job to always appear in the PR check list and be skipped at the step level. Solution: `dorny/paths-filter@v3` inside the job.
+Checkov must only run when `infra/terraform/**` files change. Native GitHub `paths:` filtering at the workflow level would skip the entire job (which is fine), but the story required the job to always appear in the PR check list and be skipped at the step level. Solution: `dorny/paths-filter@v3` inside the job.
 
 ```yaml
 - name: Detect Terraform changes
@@ -110,7 +110,7 @@ Checkov must only run when `infrastructure/terraform/**` files change. Native Gi
   with:
     filters: |
       terraform:
-        - 'infrastructure/terraform/**'
+        - 'infra/terraform/**'
 
 - name: Checkov — Terraform
   if: steps.filter.outputs.terraform == 'true'
@@ -313,6 +313,8 @@ throw new Error(`Unexpected error: ${String(err)}`);
 
 Branch protection was enabled on `main` after M02-S01. All 12 CI checks are required status checks:
 
+> **Superseded:** Snyk SCA is no longer a per-PR required check; it runs weekly (`.github/workflows/weekly-jobs.yml`). The list below is the M02-era one.
+
 ```
 ESLint, Prettier, TypeScript, Backend Unit Tests, Backend Integration Tests,
 SonarCloud Code Analysis, Gitleaks Secret Scan, Snyk SCA,
@@ -332,5 +334,5 @@ Checkov IaC Scan
 |---|---|
 | CI gates that block merge | §7 (Engineering Rules) |
 | Definition of Done checklist | §7 |
-| Self-check before push / PR | §15 |
-| ci:fast and ci:local commands | §15 items 12–13 |
+| Self-check before push / PR | §13 |
+| `ci:fast` (`ci:local` removed, see the top note) | §0 |

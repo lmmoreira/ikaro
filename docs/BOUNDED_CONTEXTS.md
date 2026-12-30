@@ -112,7 +112,7 @@ Notification Context subscribes:
 │  │  - Customer (root)   │  │  - Staff (root)    │  │  - Tenant     │  │
 │  │    (multi-tenant)    │  │    (multi-tenant)  │  │  - Hotsite-   │  │
 │  │                      │  │                    │  │    Config     │  │
-│  │  No published events │  │  Published:        │  │               │  │
+│  │  Only purge events   │  │  Published:        │  │               │  │
 │  │  (passive context)   │  │  - StaffInvited    │  │  Published:   │  │
 │  └──────────────────────┘  │  - StaffActivated  │  │  - TenantProv.│ │
 │                             │  - StaffDeactivated│  │  - LeadForm-  │ │
@@ -165,15 +165,16 @@ Notification Context subscribes:
 - Validate calendar availability for that tenant only
 - Manage approval/rejection workflow (tenant-scoped)
 - Track booking state changes (tenant-scoped)
-- Support cancellations with business rules (48h, tenant-scoped)
+- Support cancellations with business rules (the tenant-scoped cancellation window, 48 hours by default, with a per-service override)
 - Trigger workflow changes
 
 **Database:** `booking` schema
-- Tables: bookings, services, schedule_closures, schedule_openings, resources (M21 Cluster 1); service_resource_requirements(_pool), service_legs, service_leg_resource_requirements(_pool), service_class_resource_pool, service_booking_intake_schema, booking_attendees, booking_line_resource_assignments, resource_occupancy (M22 Cluster 2); recurring_booking_schedules(_resource_assignments), availability_alerts(_notification_attempts), future_commitment_exceptions, booking_quote_revisions, booking_status_transitions (M23 Cluster 3); *(planned, not built — M24 Cluster 4)* class_schedule_templates(_slots/_exceptions), class_sessions(_resources), class_session_bookings(_attendees/_transitions), class_session_payments, recurring_enrollments, class_access_contracts, guest_class_booking_email_verifications, guest_class_trial_redemptions (M24 Cluster 4)
+- Tables: bookings, booking_lines, services, schedule_closures, schedule_openings, resources (M21 Cluster 1); service_resource_requirements(_pool), service_legs, service_leg_resource_requirements(_pool), service_class_resource_pool, service_booking_intake_schema, booking_attendees, booking_line_resource_assignments, resource_occupancy (M22 Cluster 2); recurring_booking_schedules(_resource_assignments), availability_alerts(_notification_attempts), future_commitment_exceptions, booking_quote_revisions, booking_status_transitions (M23 Cluster 3); *(planned, not built — M24 Cluster 4)* class_schedule_templates(_slots/_exceptions), class_sessions(_resources), class_session_bookings(_attendees/_transitions), class_session_payments, recurring_enrollments, class_access_contracts, guest_class_booking_email_verifications, guest_class_trial_redemptions (M24 Cluster 4)
 - Every row has: `tenant_id` (required, indexed)
 - Queries: Always filtered by `WHERE tenant_id = ?`
 
 **Published Events** (every event carries `tenantId`, `eventId`, `occurredAt`, `correlationId`):
+- `TenantPurgeContextCompleted` (purge participant) → consumed by Billing and the shared `audit-log` consumer
 - `BookingRequested` → consumed by Notification and the shared `audit-log` consumer
 - `BookingApproved` → consumed by Notification and the shared `audit-log` consumer
 - `BookingRejected` → consumed by Notification, by Booking's own `availability-alert-matching` and by the shared `audit-log` consumer
@@ -210,7 +211,7 @@ Notification Context subscribes:
 
 **Tech Stack:**
 - Repository pattern (tenant-scoped queries)
-- Domain services for business logic (availability check, 48h cancellation rule)
+- Domain services for business logic (availability check, cancellation-window rule)
 - Event emitter to publish tenant-scoped events
 
 **Tenant Isolation Guarantees:**
@@ -249,6 +250,7 @@ Notification Context subscribes:
 - See `docs/DATABASE_SCHEMA.md` for full column definitions.
 
 **Published Events** (every event carries `tenantId`, `eventId`, `occurredAt`, `correlationId`):
+- `TenantPurgeContextCompleted` (purge participant) → consumed by Billing and the shared `audit-log` consumer
 - `ServicePointsEarned` → consumed by Notification. **One event per booking** (`eventVersion` 2) — its `data.lines[]` carries one entry per `BookingLine`, so a 3-line booking produces 1 event with 3 lines.
 - `PointsExpiringSoon` (a Command published through the outbox, not a `DomainEvent`) → consumed by Notification. Forward-looking weekly warning.
 
@@ -312,7 +314,7 @@ TENANT B (completely separate):
 - `NotificationLog` - Record of sent/failed emails
 
 **Responsibilities:**
-- Listen to ALL domain events (from Booking, Loyalty, others)
+- Listen to the events listed under Consumed Events
 - Compose emails from templates
 - Send via the current email provider (`docs/TECH_STACK_DECISIONS.md` §9)
 - Retry failed emails
@@ -322,7 +324,7 @@ TENANT B (completely separate):
 - Tables: notification_templates, notification_logs
 
 **Published Events:**
-- None currently — audit/retry state is tracked on the `NotificationLog` entity itself, not via published domain events. (`EmailSent`/`EmailFailed` event classes do not exist in code.)
+- Only `TenantPurgeContextCompleted` (purge participant). Otherwise none — audit/retry state is tracked on the `NotificationLog` entity itself, not via published domain events. (`EmailSent`/`EmailFailed` event classes do not exist in code.)
 
 **Consumed Events** (the authoritative list is `infra/terraform/pubsub-catalog.json`; each is a named consumer, not a catch-all):
 - `TenantPurgeRequested` *(M27; UC-132, UC-141, UC-147)* → this context is a purge participant: it erases its own tenant data per `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` in bounded batches and then publishes `TenantPurgeContextCompleted` (handler declares a literal `{ skipWhenSuspended: false }`; see Communication Patterns § 1)
@@ -344,9 +346,15 @@ BookingRejected → Email: Customer "Your booking was declined. Reason: [reason]
 
 BookingInfoRequested → Email: Customer "We need: [info]. Please reply."
 
+BookingInfoSubmitted → Email: Admin, the customer's response to the information request
+
 BookingNoShow → Email: Customer (no-show notice; never shows the staff-entered reason)
 
 RecurringBookingScheduleCreated / ApprovalRequested / Rejected / Ended → Emails: Customer and/or staff for the recurring-schedule lifecycle
+
+ResourceDeactivationImpactRaised → Email: Admin, how many future bookings need a decision after a resource deactivation
+
+BookingResourceReassigned → Email: Customer, the booking keeps its time but is served by a different resource
 
 AvailabilityAlertMatched → Email: Customer "A slot opened up for [service]" (with a link into the booking page)
 
@@ -370,7 +378,7 @@ RecurringScheduleRenewalDue → Email: Customer "Your recurring reservation ends
 
 TenantUnavailableNoticeDue → Email: Customer "[Business] is temporarily unavailable", asking them to contact the business; never says why, no link
 
-ServicePointsEarned → (Notification may batch per booking) Email: Customer "You earned [total] points across [N] services in your last visit."
+ServicePointsEarned → (one email per event, so per booking) Email: Customer "You earned [total] points across [N] services in your last visit."
 
 PointsExpiringSoon → Email (weekly digest): Customer "Heads up — [X] points on [Service] will expire on [date]. Book again to keep earning."
 
@@ -412,7 +420,7 @@ Billing events (classes built in M26-S03; the publishers and the nine Notificati
   - Example: maria@email.com → customer_id=1 in tenant_a, customer_id=2 in tenant_b
 
 **Published Events:**
-- None (purely supporting)
+- Only `TenantPurgeContextCompleted` (purge participant)
 
 **Consumed Events:**
 - `TenantPurgeRequested` *(M27; UC-132, UC-141, UC-147)* → this context is a purge participant: it erases its own tenant data per `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` in bounded batches and then publishes `TenantPurgeContextCompleted` (handler declares a literal `{ skipWhenSuspended: false }`; see Communication Patterns § 1)
@@ -479,6 +487,7 @@ Same Person, Multiple Tenants:
 
 **Published Events:**
 - `StaffInvited`, `StaffDeactivated`, `StaffActivated`
+- `TenantPurgeContextCompleted` (purge participant) → consumed by Billing and the shared `audit-log` consumer
 
 > `StaffDeactivated` is consumed by **Booking Context** (UC-048, added M21 Cluster 1) to cascade-deactivate a `STAFF`-type `Resource` — Staff Context itself remains unaware of this; it just publishes the event.
 
@@ -575,7 +584,7 @@ import { CustomerRepository } from '../../customer/infrastructure/persistence/cu
 import { Customer } from '../../customer/domain/entities/customer.entity';
 
 // ✅ ALLOWED — importing from src/shared/ (cross-cutting concerns only)
-import { IEventBus } from '../../../shared/ports/event-bus.interface';
+import { IEventBus } from '../../../shared/ports/event-bus.port';
 import { Money } from '../../../shared/value-objects/money';
 
 // ✅ ALLOWED — importing from within the same context
@@ -608,10 +617,11 @@ class CompleteBookingUseCase {
 
 // ✅ CORRECT — Booking publishes; Loyalty subscribes independently
 class CompleteBookingUseCase {
-  constructor(private eventBus: IEventBus) {}  // only the shared port
+  constructor(private bookingRepo: IBookingRepository, private txManager: ITransactionManager) {}
   async execute(...) {
-    // ... domain logic ...
-    await this.eventBus.publish(new BookingCompleted(...));
+    // ... load the booking ...
+    booking.complete(...);  // the aggregate raises BookingCompleted
+    await this.txManager.run(() => this.bookingRepo.save(booking));  // the repository drains it to shared.outbox
   }
 }
 ```
@@ -688,13 +698,12 @@ If a consumer needs data that the event does not carry, the fix is to **add that
 | What belongs in `src/shared/` | What does NOT |
 |---|---|
 | `IEventBus` port | Any entity or aggregate |
-| `IEmailSender` port | Any use case |
 | `TenantAccessPort` (Billing implements it; callers read status and entitled features) | Billing's subscription or charge state itself |
-| Base classes: `AggregateRoot`, `DomainEvent`, `ValueObject` | Any repository implementation |
-| Value objects used by multiple contexts: `Money`, `Address` | Any context-specific domain service |
-| `RequestContext` (request-scoped tenant identity) | Any controller |
-| Logger, OTel utilities | Any context-specific DTO |
-| Pagination DTOs, RFC 9457 error base type | |
+| Base classes: `AggregateRoot`, `DomainEvent`, `ValueObject` | Any use case |
+| Value objects used by multiple contexts: `Money`, `Address` | Any repository implementation |
+| `RequestContext` (request-scoped tenant identity) | Any context-specific domain service |
+| Logger, OTel utilities | Any controller |
+| Pagination DTOs, RFC 9457 error base type | Any context-specific DTO |
 
 If you find yourself wanting to put a domain concept in `shared/`, it is a signal that either (a) it belongs to a specific context, or (b) it should become its own context.
 
@@ -789,7 +798,7 @@ This shape is already in use for the payment provider: Billing's `BillingProvide
 
 ## Deployment & CI/CD Implications
 
-Each context can be deployed independently:
+Each context could later be deployed independently:
 
 ```
 Backend Service 1: Booking Context API
@@ -798,7 +807,7 @@ Backend Service 3: Notification Context Worker
 Frontend Service: Next.js App Router app (`apps/web`)
 BFF Service: API Gateway
 
-Each has own pipeline, tests, database schema.
+Each would have its own pipeline, tests and database schema.
 ```
 
 For MVP: All deployed as single service, but code organized as separate modules (monolith).
@@ -809,7 +818,7 @@ For MVP: All deployed as single service, but code organized as separate modules 
 
 ### **6. Platform Context (Foundational Domain)**
 
-**Purpose:** Lifecycle management for tenants — configuration, hotsite, and staff.
+**Purpose:** Lifecycle management for tenants — configuration, hotsite, chatbot and lead forms.
 
 **Owned Aggregates:**
 - `Tenant` — name, slug, settings JSONB (there is no active flag since M27-S03e; whether a tenant is operational comes from `TenantAccessPort`)
@@ -831,6 +840,7 @@ For MVP: All deployed as single service, but code organized as separate modules 
 **Published Events:**
 - `TenantProvisioned` → consumed by **Staff** (first MANAGER), **Booking** (the tenant's location resource), **Notification** (default-template seed) and **Billing** (the trial `Subscription` and `BillingAccount`, read from the billing registration named by the event's `registrationId`), plus the shared `audit-log` consumer
 - `LeadFormSubmissionReceived` → consumed by `audit-log` (a placeholder logging consumer, M20-S16); a real notification/webhook consumer to the manager is still an explicitly deferred fast-follow
+- `TenantPurgeContextCompleted` (purge participant) → consumed by Billing and the shared `audit-log` consumer
 
 > Staff invite/deactivate (UC-025/UC-028) and their `StaffInvited`/`StaffDeactivated` events are owned by the **Staff Context** (§5), not Platform — Platform only hosts the tenant/hotsite/chatbot/lead-form aggregates listed above.
 
@@ -871,7 +881,7 @@ For MVP: All deployed as single service, but code organized as separate modules 
 
 **Database:** schema `billing` (`docs/DATABASE_SCHEMA.md` § Schema: billing).
 
-**Published Events:** `ChargeIssued`, `ChargePaid`, `SubscriptionPastDue`, `SubscriptionSuspended`, `SubscriptionReactivated`, `SubscriptionCancelled`, `PlanChanged`, `BillingReminderDue`, `SubscriptionPriceChangeAnnounced`, `TenantPurgeWarning`, `TenantPurgeRequested`, `TenantPurgeRootRequested` *(these three have their event classes and audit-log lines since M27-S02; the coordinator, built in M27-S13, publishes `TenantPurgeRequested` and `TenantPurgeRootRequested`, called by the daily sweep (M27-S22; scheduler job M27-S23, paused in production) and by the operator delete (UC-147); the warning's emitter is the sweep, M27-S22; the nine purge participants publish `TenantPurgeContextCompleted`, which Billing consumes under B-J1)* — consumed by **Notification** (billing emails), hotsite revalidation (suspend/reactivate) and every context as a purge participant, plus the shared `audit-log` consumer (`BillingAuditLogHandler`).
+**Published Events:** `ChargeIssued`, `ChargePaid`, `SubscriptionPastDue`, `SubscriptionSuspended`, `SubscriptionReactivated`, `SubscriptionCancelled`, `PlanChanged`, `BillingReminderDue`, `SubscriptionPriceChangeAnnounced`, `TenantPurgeWarning`, `TenantPurgeRequested`, `TenantPurgeRootRequested` *(these three have their event classes and audit-log lines since M27-S02; the coordinator, built in M27-S13, publishes `TenantPurgeRequested` and `TenantPurgeRootRequested`, called by the daily sweep (M27-S22; scheduler job M27-S23, paused in production) and by the operator delete (UC-147); the warning's emitter is the sweep, M27-S22; the nine purge participants publish `TenantPurgeContextCompleted`, which Billing consumes under B-J1)* — consumed by **Notification** (billing emails), hotsite revalidation (suspend, reactivate, plan change) and every context as a purge participant, plus the shared `audit-log` consumer (`BillingAuditLogHandler`).
 
 **Consumed Events:** `TenantProvisioned` (Platform), `TenantPurgeRequested` (BILLING and PROVIDER), `TenantPurgeContextCompleted` (all participants, UC-132). Deployed push DLQs are diagnostic. A stalled job shows as "sem progresso" on the operator grid, computed on read from persisted progress (M27-S15).
 
@@ -888,7 +898,7 @@ For MVP: All deployed as single service, but code organized as separate modules 
 - Every Billing table is scoped by `tenant_id` with composite `(tenant_id, id)` FKs, **except** the platform-wide `feature_prices`, `feature_price_versions` and `provider_health`, `provider_events` whose PK is `(provider, event_id)` (the webhook dedupes before it can resolve a tenant), and `signup_registrations`, whose `tenant_id` is NULL until the `TenantProvisioned` handler completes the registration (the row is created before the tenant exists) — listed in `docs/TENANT_ISOLATION_STRATEGY.md`. Cross-tenant jobs (issue, sweep, reminders, reconcile, self-heal, provider-events purge, tenant purge) select through their own standalone indexes because no tenant id arrives with a trigger.
 - Billing never mutates a Platform tenant row (a payment problem is not an offboarding; a tenant has no active flag since M27-S03e) and never mutates the manager's `isPublished`: effective published = manager's flag AND tenant operational.
 
-**Built ports (M25):** `ISubscriptionRepository` (`findByTenantId`, `findByTenantIdForUpdate` = lock B-R1, `save` with an optimistic `version` check, items written only when the aggregate's `itemsDirty` flag is set; `findFreshByTenantId` = the committed row, never cached, no lock, for a job's re-check of another instance's change, plus the bulk reads `listSuspendedTenantIds`, `listPurgingTenantIds` (M27-S21), `findTenantIdsNotEntitledTo`, `listSummaries`, the job selectors `findDueForIssueForJob`, `findTrialEndedForJob`, `findTrialEndingForJob`, `findGraceExpiredForJob` and `findCancelDueForJob` (ids and dates only, re-read under B-R1; the first, `findDueForIssueForJob`, is M26-S05), `listMerchantProfileKeys` and `findExistingTenantIds`) and `IBillingAccountRepository` (`findByTenantId` hydrates `countryCode` from the tenant's subscription row; `save` never writes it), both M25-S08. Added since: `IChargeRepository` (M26-S02 onwards: reads, the locked `findByIdForUpdate`/`findByIdsForUpdate`, `save`, `claimForProviderCreation` and the cross-tenant `list*ForJob` selectors), `IProviderEventRepository` (the webhook inbox: `insertIfAbsent`, `exists`, `existsProcessedAfter`, `deleteOlderThanBatch`), `IProviderHealthRepository` (per merchant-profile key: `findByKey`, `listFrozenKeys`, `save`, `recordReconcileOk`, `recordHealthReadOk`/`recordHealthReadFailure`, `setFreeze`), `IFeaturePriceRepository` (M25-S04, read-only), `ISignupRegistrationRepository` (M25-S09; `deleteReserved` and the tenant id and reservation time on its history entries since M26-S24) and `ISignupRegistrationLockPort` (the B-A1 advisory lock; M25-S09), with `GetSignupEligibilityUseCase` and `ReleaseSignupRegistrationUseCase` (M26-S24), `IOperatorAuditRepository` (M25-S15b), `ITenantPurgeJobRepository` and `IBillingTenantEraserRepository` (M27: the purge coordinator and Billing's own purge step), `IBillingKpiRepository` and `IBillingAccessCacheControl`, `IBillingPlatformPort` (above), `IBillingBookingPort` (M26-S18a: the BOOKING-removal guard read, see Billing → Booking above), the `BillingProvisioningConfig` value (`APP_ENV` and the owner-tenant slug, provided once by `BILLING_PROVISIONING_CONFIG_PROVIDER` in `infrastructure/config/billing-config.providers.ts`, registered by `BillingModule`: a plain value, not a port; M25-S07) and `BillingProviderPort` with its registry (`BillingProviderRegistryPort`) and the `FakeBillingProvider` (M25-S14; the real Asaas adapter is built, M26-S37). The clock the use cases read is the shared `IClock`, with `IDevClockControl` for the non-production clock routes (`src/shared/ports/`, not Billing ports). `Subscription` raises `SubscriptionSuspended` / `SubscriptionReactivated` (M25-S15b; the repository drains them into the outbox in the transaction of the save), `BillingAccount` raises none; the operator-refusal domain errors have wire codes since S15b, M26-S15 added the payment codes (`BILLING_CHARGE_NOT_PAYABLE`, `BILLING_ADDRESS_REQUIRED`, `BILLING_PROVIDER_UNAVAILABLE`, `BILLING_CHARGE_NOT_FOUND`), the plan codes shipped with S17 and S19b and the cancel / reactivate codes (`BILLING_CANCEL_NOT_ALLOWED`, `BILLING_REACTIVATE_NOT_ALLOWED`) with S20, and M27 added the purge and discard codes (`docs/ERROR_CATALOG.md` § Code Origins).
+**Built ports (M25):** `ISubscriptionRepository` (`findByTenantId`, `findByTenantIdForUpdate` = lock B-R1, `save` with an optimistic `version` check, items written only when the aggregate's `itemsDirty` flag is set; `findFreshByTenantId` = the committed row, never cached, no lock, for a job's re-check of another instance's change, plus the bulk reads `listSuspendedTenantIds`, `listPurgingTenantIds` (M27-S21), `findTenantIdsNotEntitledTo`, `listSummaries`, the job selectors `findDueForIssueForJob`, `findTrialEndedForJob`, `findTrialEndingForJob`, `findGraceExpiredForJob` and `findCancelDueForJob` (ids and dates only, re-read under B-R1; the first, `findDueForIssueForJob`, is M26-S05), `listMerchantProfileKeys` and `findExistingTenantIds`) and `IBillingAccountRepository` (`findByTenantId` hydrates `countryCode` from the tenant's subscription row; `save` never writes it), both M25-S08. Added since: `IChargeRepository` (M26-S02 onwards: reads, the locked `findByIdForUpdate`/`findByIdsForUpdate`, `save`, `claimForProviderCreation` and the cross-tenant `list*ForJob` selectors), `IProviderEventRepository` (the webhook inbox: `insertIfAbsent`, `exists`, `existsProcessedAfter`, `deleteOlderThanBatch`), `IProviderHealthRepository` (per merchant-profile key: `findByKey`, `listFrozenKeys`, `save`, `recordReconcileOk`, `recordHealthReadOk`/`recordHealthReadFailure`, `setFreeze`), `IFeaturePriceRepository` (M25-S04; writes added by M26-S38), `ISignupRegistrationRepository` (M25-S09; `deleteReserved` and the tenant id and reservation time on its history entries since M26-S24) and `ISignupRegistrationLockPort` (the B-A1 advisory lock; M25-S09), with `GetSignupEligibilityUseCase` and `ReleaseSignupRegistrationUseCase` (M26-S24), `IOperatorAuditRepository` (M25-S15b), `ITenantPurgeJobRepository` and `IBillingTenantEraserRepository` (M27: the purge coordinator and Billing's own purge step), `IBillingKpiRepository` and `IBillingAccessCacheControl`, `IBillingPlatformPort` (above), `IBillingBookingPort` (M26-S18a: the BOOKING-removal guard read, see Billing → Booking above), the `BillingProvisioningConfig` value (`APP_ENV` and the owner-tenant slug, provided once by `BILLING_PROVISIONING_CONFIG_PROVIDER` in `infrastructure/config/billing-config.providers.ts`, registered by `BillingModule`: a plain value, not a port; M25-S07) and `BillingProviderPort` with its registry (`BillingProviderRegistryPort`) and the `FakeBillingProvider` (M25-S14; the real Asaas adapter is built, M26-S37). The clock the use cases read is the shared `IClock`, with `IDevClockControl` for the non-production clock routes (`src/shared/ports/`, not Billing ports). `Subscription` raises `SubscriptionSuspended` / `SubscriptionReactivated` (M25-S15b; the repository drains them into the outbox in the transaction of the save), `BillingAccount` raises none; the operator-refusal domain errors have wire codes since S15b, M26-S15 added the payment codes (`BILLING_CHARGE_NOT_PAYABLE`, `BILLING_ADDRESS_REQUIRED`, `BILLING_PROVIDER_UNAVAILABLE`, `BILLING_CHARGE_NOT_FOUND`), the plan codes shipped with S17 and S19b and the cancel / reactivate codes (`BILLING_CANCEL_NOT_ALLOWED`, `BILLING_REACTIVATE_NOT_ALLOWED`) with S20, and M27 added the purge and discard codes (`docs/ERROR_CATALOG.md` § Code Origins).
 
 **Tech Stack:** repository pattern per aggregate; paying a `Charge` may move the `Subscription` back to `ACTIVE` in one transaction under `findByTenantIdForUpdate` (`docs/LOCK_CATALOG.md`); provider I/O is never inside `txManager.run()`.
 

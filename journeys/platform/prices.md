@@ -52,6 +52,7 @@ flowchart TD
 | `/dashboard/platform/prices/adjust` (form, preview) | `PriceAdjustForm`, `PriceAdjustPreview` | M26-S42 | ✅ Done |
 | `/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/schedule` | `PriceScheduleForm` | M26-S42 | ✅ Done |
 | `/dashboard/platform/prices/new` | `PriceCreateForm` | M26-S42 | ✅ Done |
+| `/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/unselect` | `PriceUnselectConfirm` | M26-S42 | ✅ Done |
 | `PUT /internal/billing/feature-prices`, `POST …/adjust`, `POST …/{featureKey}/{countryCode}/{tier}/versions` | `internal-billing-prices-admin.controller.ts` | M26-S38 | ✅ Built (backend) |
 
 ## Decided at M26-S42 discovery (2026-12-12)

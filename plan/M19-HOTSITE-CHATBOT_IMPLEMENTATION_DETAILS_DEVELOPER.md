@@ -1,5 +1,7 @@
 # M19 — Hotsite Chatbot: Implementation Details (Developer)
 
+> **Superseded:** `CHATBOT_LLM_PROVIDER`, described below, was removed: the provider and model come from the tenant's plan tier, and the local fake is `CHATBOT_LLM_FAKE=true`.
+
 This document explains every concept, decision, and pattern introduced in M19. It's written so a developer can understand the "why" behind each choice — covering the port+adapter pattern for a swappable LLM provider, multi-layer cost/abuse controls, transaction boundaries around cross-service network I/O, and the cron-job pattern for scheduled maintenance work.
 
 ---

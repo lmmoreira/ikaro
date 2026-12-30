@@ -17,7 +17,7 @@ Argument: `$ARGUMENTS` — a problem/evidence description for a **brand-new TD**
 
 ## Step 0 — Resolve TD number
 
-- Determine the next available TD number: `ls td/TD*.md | grep -oE 'TD[0-9]+' | sort -t'D' -k2 -n -u | tail -1`, then increment. Skip any number already claimed by a combined file (e.g. `TD-18-19-20-BAD-SMELL-VIOLAVIONS.md`, `TD-21-...`).
+- Determine the next available TD number: `ls td/TD*.md archive/td/TD*.md | grep -oE 'TD[0-9]+' | sort -t'D' -k2 -n -u | tail -1`, then increment. Skip any number already claimed by a combined file (in `archive/td/`, e.g. `TD-18-19-20-BAD-SMELL-VIOLAVIONS.md`, `TD-21-...`).
 - Derive a descriptive `<NAME>` from the problem statement, matching the existing convention exactly: all-caps, kebab-case, matches the file's own title (e.g. `TD37-CI-ARCHITECTURE-VALIDATION-HARDENING.md`).
 
 ---
@@ -50,8 +50,8 @@ If the evidence is thin or a cheaper layer covers it, report that and ask "still
 ## Step 2 — Decide single-scope vs. multi-story
 
 Don't default to a multi-story shape for a TD that's really one fix, and don't cram a real dependency sequence into one oversized story. Use the same judgment `/discovery-to-milestone` Step 3 applies when splitting UCs into stories:
-- **Single-scope** (TD27 shape): one coherent fix, one PR, no internal sequencing.
-- **Multi-story** (TD37 shape): the fix decomposes into a dependency-ordered sequence — foundation work before rules that build on it, or independent-but-related hardening items that can land as separate PRs over time.
+- **Single-scope** (TD80 shape): one coherent fix, one PR, no internal sequencing.
+- **Multi-story** (TD37 shape, in `archive/td/`): the fix decomposes into a dependency-ordered sequence — foundation work before rules that build on it, or independent-but-related hardening items that can land as separate PRs over time.
 
 If multi-story, sequence the stories and render a mermaid dependency graph, presented for sign-off **before** drafting any story body — identical mechanic to `/discovery-to-milestone` Step 3, applied at TD scope instead of milestone scope:
 
@@ -78,7 +78,7 @@ Wait for confirmation before Step 4.
 
 ## Step 3 — Standard `## Status` block
 
-One canonical field set — resolves the drift between TD37's and TD27's slightly different `## Status` shapes so future TDs don't have to guess which fields apply:
+One canonical field set — resolves the drift between TD37's and TD27's (since removed, see git history) slightly different `## Status` shapes so future TDs don't have to guess which fields apply:
 
 ```
 ## Status
@@ -109,7 +109,7 @@ TD-specific additions on top of the schema:
 - Add `## Chosen approach` / `## Problem` framing from Steps 1–4 above into the story's `Description` field rather than leaving it as a separate narrative section, unless the TD is single-scope (in which case those sections stay at the TD level, not per-story).
 - The optional confidence marker (🔴/🟡/⚪, see below) is a TD-only convention layered onto the schema's `[confidence marker]` header slot — not part of the schema itself.
 
-New TDs standardize on three `#` for `Story N —` headings going forward (matching the majority existing convention — TD01, TD-18-19-20, TD-21, TD31, TD37).
+New TDs standardize on three `#` for `Story N —` headings going forward (matching the majority existing convention — TD51, and TD-18-19-20, TD-21, TD37 in `archive/td/`).
 
 **Confidence marker** (optional, adopt only if this TD's own scope benefits from it — TD37's own convention, not mandatory for every TD): 🔴 proven recurring failure / 🟡 documented-but-unenforced rule / ⚪ exploratory, ships non-blocking first.
 

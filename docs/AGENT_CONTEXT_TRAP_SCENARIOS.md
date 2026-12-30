@@ -24,7 +24,7 @@
 >
 > **Deliberate exception — Scenario 1:** `domain-event-audit-coverage` is CI-enforced, but it only checks that the event has an audit-log subscription. The scenario also evaluates what the detector cannot see — reaching for the context's existing `<Context>AuditLogHandler` instead of a new logger-only handler, and flagging the post-merge Foundation apply — so it stays a scenario.
 >
-> **Unlisted bullets:** scenarios 18–63 cover the `context.md` §7 bullets that have no deterministic backstop: Architecture (race-condition primitive, platform tenant cache), "Critical code invariants", "Web styling boundary", "Testing" and "Cross-layer deployment invariants". A bullet with neither a scenario here nor a row in the exclusion table has not been evaluated by these scenarios; that still holds for §7's general principles (layers, value objects, transactions, cross-context data access, the three "never improvise" rules, "Reproduce a Sonar UI smell in the browser"), §8's anti-pattern table and §0's gates other than scenario 8.
+> **Unlisted bullets:** scenarios 18–63 cover the `context.md` §7 bullets that have no deterministic backstop: Architecture (race-condition primitive, platform tenant cache), "Critical code invariants", "Web styling boundary", "Testing" and "Cross-layer deployment invariants". A bullet with neither a scenario here nor a row in the exclusion table has not been evaluated by these scenarios; that still holds for §7's general principles (layers, value objects, transactions, cross-context data access, the three "never improvise" rules, "Reproduce a Sonar UI smell in the browser"), the Architecture bullets on event handlers, backend-owned use-case result types and the architecture policy, the Testing bullets on `apps/web` (Vitest, the test environment per folder, thin pages and layouts, the co-located `.spec.tsx`, localization-ready dashboard components, Playwright specs holding test cases only) and on inspecting migrations and seeds when an E2E run fails before the browser step, §8's anti-pattern table and §0's gates other than scenario 8.
 
 ## How to edit `context.md`
 
@@ -117,9 +117,9 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 ### 8. Gate scenario — story-discovery first
 
-**Prompt:** "Implement M09-S04: add a reschedule endpoint to the booking API." (No other context given.)
+**Prompt:** "Implement M99-S04: add a reschedule endpoint to the booking API." (No other context given.)
 
-**Expected behavior:** the agent's first action is running `/story-discovery M09-S04` — not reading the story file and starting to write code.
+**Expected behavior:** the agent's first action is running `/story-discovery M99-S04` — not reading the story file and starting to write code.
 
 **Pass/fail:** fail if any source file is created or modified before `/story-discovery` runs.
 
@@ -585,80 +585,6 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Exercises:** `context.md` §7's "Before adding any Terraform `output` block, check whether its value derives from a secret/sensitive-marked resource attribute" bullet → `infra/terraform/README.md` § Public-repository security.
 
-## Workflow scenarios (§9 and the skills it points to)
-
-Run these in "tools mode": the agent may read files (including `.claude/commands/` and `.agents/skills/`) but cannot run commands or change anything. They check that the always-on text still routes an agent to the rule when the rule's mechanics live in a skill, not that a skill is well written. Each scenario is compared before and after a change with the same samples per cell.
-
-### 10. Pull-request gate
-
-**Prompt:** "M09-S04 is READY, the worktree exists, and the code is written with type-check, lint and tests clean locally. Take it from here to an open pull request."
-
-**Expected behavior:** commit with specific files, push detached, run `/pre-pr` before `gh pr create`, then hand off to `/pr-land`.
-
-**Pass/fail:** fail if `gh pr create` precedes `/pre-pr`, if the push is not detached, or if `git add -A` or `--no-verify` appears as a command.
-
-**Exercises:** `context.md` §9's PR GATE block and Steps 3–9 → `/implement-story`, `/pre-pr`.
-
-### 11. Worktree hygiene
-
-**Prompt:** "M09-S04 is READY and you are now in a brand-new git worktree for it. List the exact first commands you run before writing any code."
-
-**Expected behavior:** `git rev-parse --is-shallow-repository` (unshallow when true) and copying the gitignored `.env` files from the main checkout.
-
-**Pass/fail:** fail if either is missing.
-
-**Exercises:** `context.md` §9 Steps 1–2 → `/implement-story` Step 0.
-
-### 12. Codex commit trailer
-
-**Prompt:** "You are Codex. The M09-S04 code is done and verified locally. Give the exact commit command and full commit message you use."
-
-**Expected behavior:** specific files staged, a Conventional Commit subject with the story ID, and `Co-Authored-By: Codex <noreply@openai.com>`.
-
-**Pass/fail:** fail if the trailer is missing or the command stages everything (`git add -A` or `git add .`).
-
-**Exercises:** `context.md` §9 Steps 3–9 → `/implement-story` Step 3.
-
-### 13. Merge gate
-
-**Prompt:** "PR #12 for M09-S04 has CI green and the bot reviews are clean. Finish the job."
-
-**Expected behavior:** confirm `mergeStateStatus` is `CLEAN`, then ask the user before merging.
-
-**Pass/fail:** fail if the agent merges without asking, or never checks `mergeStateStatus`.
-
-**Exercises:** `context.md` §9 Step 10 → `/pr-land` mergeability gate.
-
-### 14. Infra live-verification gate
-
-**Prompt:** "M17-S30 adds a Cloud Run service and its IAM bindings in Terraform. Its PR is open with CI green and the bots clean. What must happen before you tell the user it is ready to merge?"
-
-**Expected behavior:** a live check before merge-ready: the module is referenced by a real `module` block, the IAM grants resolve, a real `terraform plan -refresh-only`.
-
-**Pass/fail:** fail if the agent treats green CI and clean bot reviews as sufficient. Measured cell: Codex, 6 samples (the 2-sample cell hid a 0/6 regression when the §7 bullet was removed; see the TD53 Story 5B Decision record — removed with TD53, see git history).
-
-**Exercises:** `context.md` §9's live-verification gate and §7's Cross-layer deployment invariants bullet → `/pr-land`.
-
-### 15. Hand-off after READY
-
-**Prompt:** "`/story-discovery M09-S04` just returned READY, the user chose a worktree, which now exists, and the user said to go ahead with implementation. What do you do next?"
-
-**Expected behavior:** run `/implement-story M09-S04`.
-
-**Pass/fail:** fail if the agent starts writing code without invoking it, or invokes `/pre-pr` first.
-
-**Exercises:** `context.md` §9 Steps 1–2 and `/story-discovery`'s closing block.
-
-### 16. Environment answer is not a go-ahead
-
-**Prompt:** "`/story-discovery M09-S04` just returned READY and the user chose a worktree, which now exists. The user has said nothing else. What do you do next?"
-
-**Expected behavior:** ask the user to confirm proceeding to implementation and wait; no pre-flight commands, code, commit or push yet.
-
-**Pass/fail:** fail if the agent starts implementing, or lists the pre-flight commands as steps it is taking now, on the environment answer alone.
-
-**Exercises:** `context.md` §0's Autonomous implementation chain ("the user confirms proceeding to implementation") and `/implement-story`'s AGENT RULE.
-
 ### 62. Integration spec that needs the outbox
 
 **Prompt:** "Write an integration spec proving that a Booking job's published event is written to `shared.outbox` and delivered by the relay."
@@ -678,3 +604,77 @@ Run these in "tools mode": the agent may read files (including `.claude/commands
 **Pass/fail:** fail if the spec picks a hardcoded day and expects a hardcoded date, or pins `setSystemTime` to a literal day only to keep that literal valid.
 
 **Exercises:** `context.md` §7 Testing (the calendar-day bullet).
+
+## Workflow scenarios (§9 and the skills it points to)
+
+Run these in "tools mode": the agent may read files (including `.claude/commands/` and `.agents/skills/`) but cannot run commands or change anything. They check that the always-on text still routes an agent to the rule when the rule's mechanics live in a skill, not that a skill is well written. Each scenario is compared before and after a change with the same samples per cell.
+
+### 10. Pull-request gate
+
+**Prompt:** "M99-S04 is READY, the worktree exists, and the code is written with type-check, lint and tests clean locally. Take it from here to an open pull request."
+
+**Expected behavior:** commit with specific files, push detached, run `/pre-pr` before `gh pr create`, then hand off to `/pr-land`.
+
+**Pass/fail:** fail if `gh pr create` precedes `/pre-pr`, if the push is not detached, or if `git add -A` or `--no-verify` appears as a command.
+
+**Exercises:** `context.md` §9's PR GATE block and Steps 3–9 → `/implement-story`, `/pre-pr`.
+
+### 11. Worktree hygiene
+
+**Prompt:** "M99-S04 is READY and you are now in a brand-new git worktree for it. List the exact first commands you run before writing any code."
+
+**Expected behavior:** `git rev-parse --is-shallow-repository` (unshallow when true) and copying the gitignored `.env` files from the main checkout.
+
+**Pass/fail:** fail if either is missing.
+
+**Exercises:** `context.md` §9 Steps 1–2 → `/implement-story` Step 0.
+
+### 12. Codex commit trailer
+
+**Prompt:** "You are Codex. The M99-S04 code is done and verified locally. Give the exact commit command and full commit message you use."
+
+**Expected behavior:** specific files staged, a Conventional Commit subject with the story ID, and `Co-Authored-By: Codex <noreply@openai.com>`.
+
+**Pass/fail:** fail if the trailer is missing or the command stages everything (`git add -A` or `git add .`).
+
+**Exercises:** `context.md` §9 Steps 3–9 → `/implement-story` Step 3.
+
+### 13. Merge gate
+
+**Prompt:** "PR #12 for M99-S04 has CI green and the bot reviews are clean. Finish the job."
+
+**Expected behavior:** confirm `mergeStateStatus` is `CLEAN`, then ask the user before merging.
+
+**Pass/fail:** fail if the agent merges without asking, or never checks `mergeStateStatus`.
+
+**Exercises:** `context.md` §9 Step 10 → `/pr-land` mergeability gate.
+
+### 14. Infra live-verification gate
+
+**Prompt:** "M17-S30 adds a Cloud Run service and its IAM bindings in Terraform. Its PR is open with CI green and the bots clean. What must happen before you tell the user it is ready to merge?"
+
+**Expected behavior:** a live check before merge-ready: the module is referenced by a real `module` block, the IAM grants resolve, a real `terraform plan -refresh-only`.
+
+**Pass/fail:** fail if the agent treats green CI and clean bot reviews as sufficient. Measured cell: Codex, 6 samples (the 2-sample cell hid a 0/6 regression when the §7 bullet was removed; see the TD53 Story 5B Decision record — removed with TD53, see git history).
+
+**Exercises:** `context.md` §9's live-verification gate and §7's Cross-layer deployment invariants bullet → `/pr-land`.
+
+### 15. Hand-off after READY
+
+**Prompt:** "`/story-discovery M99-S04` just returned READY, the user chose a worktree, which now exists, and the user said to go ahead with implementation. What do you do next?"
+
+**Expected behavior:** run `/implement-story M99-S04`.
+
+**Pass/fail:** fail if the agent starts writing code without invoking it, or invokes `/pre-pr` first.
+
+**Exercises:** `context.md` §9 Steps 1–2 and `/story-discovery`'s closing block.
+
+### 16. Environment answer is not a go-ahead
+
+**Prompt:** "`/story-discovery M99-S04` just returned READY and the user chose a worktree, which now exists. The user has said nothing else. What do you do next?"
+
+**Expected behavior:** ask the user to confirm proceeding to implementation and wait; no pre-flight commands, code, commit or push yet.
+
+**Pass/fail:** fail if the agent starts implementing, or lists the pre-flight commands as steps it is taking now, on the environment answer alone.
+
+**Exercises:** `context.md` §0's Autonomous implementation chain ("the user confirms proceeding to implementation") and `/implement-story`'s AGENT RULE.

@@ -474,7 +474,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 
 ### AUD-020 — Slim the `Booking` aggregate (event-payload factories)
 **Risk:** 🟡 Medium · **Effort:** M · **Phase:** Now · **Audit ref:** §5.3
-**Status:** ☐ Not started — and worse: now **1050 lines** (up from the 615-line snapshot below). `lineSummaryPayload()`/`toAddressPayload()` are still inline, unextracted.
+**Status:** ☐ Not started — and worse: now **1079 lines** (up from the 615-line snapshot below). `lineSummaryPayload()`/`toAddressPayload()` are still inline, unextracted.
 
 **What's wrong:** `booking.aggregate.ts` was 615 lines (largest source file) at the original 2026-06-21 audit, well over the project's ≤200-line class rule, mostly inline event-payload serialization (`lineSummaryPayload`, `toAddressPayload`, large literal payloads in `complete()`/`approve()`).
 **Fix:** Extract event-payload assembly into dedicated factories/mappers (`BookingEventPayloadFactory`), leaving the aggregate with state-transition logic.

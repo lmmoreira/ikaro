@@ -150,7 +150,7 @@ These browser checks are **local only**: no CI job runs them (user decision, TD7
 ## 12. Display modes
 
 - **Light only.** The app has no dark theme: `apps/web` has no `dark:` class, no `color-scheme` declaration and no `prefers-color-scheme` rule (searched 2026-12-23). Dark mode is out of scope for TD78 and for every catalog entry.
-- **Forced colors and reduced motion have no stylesheet rule of their own** (`apps/web` has no `forced-colors`, `motion-reduce` or `prefers-reduced-motion` rule, searched 2026-12-23). What must hold is checked per story by the § 11 checklist: state is never carried by colour alone, and a visible focus indicator survives forced-colors mode. The Story 6 pilot proved the second was false for `Button` (a `ring-1` box-shadow, removed by forced colors, with `focus-visible:outline-none` removing the only fallback) and fixed it with `focus-visible:outline-hidden`: a transparent outline that forced colors paints. A primitive that draws focus as a ring only is the same defect.
+- **Forced colors has no stylesheet rule of its own** (`apps/web` has no `forced-colors` rule). Reduced motion is handled in `app/globals.css` and by `motion-reduce:` utilities. What must hold is checked per story by the § 11 checklist: state is never carried by colour alone, and a visible focus indicator survives forced-colors mode. The Story 6 pilot proved the second was false for `Button` (a `ring-1` box-shadow, removed by forced colors, with `focus-visible:outline-none` removing the only fallback) and fixed it with `focus-visible:outline-hidden`: a transparent outline that forced colors paints. A primitive that draws focus as a ring only is the same defect.
 
 ## 13. Prototype rules that bind the system
 

@@ -141,7 +141,7 @@ Small car wash businesses face challenges:
 - Mark bookings as completed (triggers loyalty tracking)
 - View customer wash logs and loyalty history
 - Upload photos, internal notes on bookings
-- **Two roles:** `STAFF` and `MANAGER` (`MANAGER` is a superset; the manager-only areas are settings, team, hotsite, resources and scheduling exceptions)
+- **Two roles:** `STAFF` and `MANAGER` (`MANAGER` is a superset; the manager-only areas are settings, team, hotsite, resources, scheduling exceptions and billing; the platform-owner pages are for an Ikaro owner only)
 
 ---
 
@@ -179,7 +179,7 @@ Small car wash businesses face challenges:
 3. System triggers:
    - Loyalty tracking: points earned per completed service line
    - Email to customer: points earned
-   - Log entry in audit trail
+   - The domain event is written to the application logs
 ```
 
 ### **Journey 4: Customer Cancels Booking**
@@ -191,7 +191,7 @@ Small car wash businesses face challenges:
    - (Loyalty does not track cancellations)
    - Email to customer: "Cancellation confirmed"
    - Email to admin: "Customer [name] cancelled booking for [date]"
-   - Log entry in audit trail
+   - The domain event is written to the application logs
 ```
 
 ### **Journey 5: Staff Closes Schedule**
@@ -259,7 +259,7 @@ Small car wash businesses face challenges:
 - ✓ Call-to-action: "Request Booking"
 
 ### **Audit & Loyalty**
-- ✓ Audit log: every action (booking created, approved, completed, cancelled)
+- ✓ Audit logging: domain events (booking created, approved, completed, cancelled) are written to the application logs; there is no stored audit trail or view
 - ✓ Loyalty tracking: points per service type (configurable points per service)
 - ✓ Loyalty expiration: points expire after configurable period (6 months, 1 year, etc.)
 - ✓ Foundation for future: promotions & rewards based on points milestones

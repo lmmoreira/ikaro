@@ -34,7 +34,7 @@
 | `OpenRouterLlmAdapter` (default, `deepseek/deepseek-v4-flash-0731`) | `apps/backend/src/contexts/platform/infrastructure/llm/openrouter-llm.adapter.ts` |
 | `AnthropicLlmAdapter` (`claude-haiku-4-5`) | `apps/backend/src/contexts/platform/infrastructure/llm/anthropic-llm.adapter.ts` |
 | `OpenAiLlmAdapter` (`gpt-5.6-luna`) | `apps/backend/src/contexts/platform/infrastructure/llm/openai-llm.adapter.ts` |
-| `FakeLlmAdapter` (`CHATBOT_LLM_PROVIDER=fake`, local/E2E only) | `apps/backend/src/contexts/platform/infrastructure/llm/fake-llm.adapter.ts` |
+| `FakeLlmAdapter` (`CHATBOT_LLM_FAKE=true`, local/E2E only) | `apps/backend/src/contexts/platform/infrastructure/llm/fake-llm.adapter.ts` |
 | `OpenRouterCreditsClient` (management-key balance poll) | `apps/backend/src/contexts/platform/infrastructure/llm/openrouter-credits.client.ts` |
 
 ### Backend — infrastructure (persistence, controllers, cron)
@@ -163,7 +163,7 @@ last_failure_at   TIMESTAMPTZ NULL            -- most recent real complete() fai
 interface ChatCompletionResult { text: string; inputTokens: number; outputTokens: number; modelId: string; costUsd: Decimal; }
 interface ILlmProvider { complete(request: ChatCompletionRequest): Promise<ChatCompletionResult>; }
 ```
-`LlmProviderRegistry` resolves `tenant.settings.chatbot?.llmProvider ?? CHATBOT_LLM_PROVIDER ?? 'openrouter'`; `tenant.settings.chatbot?.llmModel` forwards as `ChatCompletionRequest.model` (`request.model ?? DEFAULT_X_MODEL` in each adapter). `fake` is rejected by `env.validation.ts`'s `validateChatbotConfig()` whenever `APP_ENV !== 'local'` — never reachable in staging/prod, same guard shape as `EMAIL_ADAPTER=mailhog`.
+Provider and model come from the tenant's plan tier (`BASIC` / `PLUS`, `platform/chatbot.constants.ts`), with an operator override in `tenant.settings.chatbot` winning; `tenant.settings.chatbot?.llmModel` forwards as `ChatCompletionRequest.model` (`request.model ?? DEFAULT_X_MODEL` in each adapter). the fake is selected only by `CHATBOT_LLM_FAKE=true`, which `env.validation.ts`'s `validateChatbotConfig()` rejects whenever `APP_ENV !== 'local'` — never reachable in staging/prod, same guard shape as `EMAIL_ADAPTER=mailhog`.
 
 ### 10-layer cap enforcement, only 2 platform-wide
 Layers 1-8 (`SendChatMessageUseCase`) are per-tenant/per-IP, using `chatbot.constants.ts` defaults overridable via `tenant.settings.chatbot?.X`. Layers 9-10 are flat env vars (`CHATBOT_GLOBAL_DAILY_SPEND_LIMIT_USD`, `CHATBOT_MIN_PROVIDER_BALANCE_USD`) — deliberately **not** `tenants.settings` fields (no tenant can opt out), checked **only on new-session creation**, never on every message of an already-open conversation. All cap/count queries hit Postgres directly — **never** `CachePort` (would undercount independently per Cloud Run replica, turning a platform-wide limit into limit × replica-count).
@@ -203,7 +203,7 @@ The port that feeds `RequestContext.settings` for every request (`RequestInterce
 `sessionId` **and** the full `messages` transcript live in `sessionStorage` (`chatbot-widget-storage.ts`, with an `isStoredChatTurn()` type guard discarding malformed entries) — a page reload restores the visible conversation without a new "get conversation history" backend route. System prompt is rebuilt fresh on every message (not frozen at session start), so a mid-conversation tenant edit (e.g. a price change) shows up in the bot's next answer.
 
 ### Fake LLM provider — the only way chatbot E2E exists at all
-Playwright has no mocked network layer and `LlmProviderRegistry` only ever offered 3 real, billed adapters. `FakeLlmAdapter` + `CHATBOT_LLM_PROVIDER=fake` (env-guarded to `APP_ENV === 'local'` only) is what makes `chatbot-widget.spec.ts` possible without a real billed call in CI — mirrors the `EMAIL_ADAPTER=mailhog` precedent exactly.
+Playwright has no mocked network layer and `LlmProviderRegistry` only ever offered 3 real, billed adapters. `FakeLlmAdapter` + `CHATBOT_LLM_FAKE=true` (env-guarded to `APP_ENV === 'local'` only) is what makes `chatbot-widget.spec.ts` possible without a real billed call in CI — mirrors the `EMAIL_ADAPTER=mailhog` precedent exactly.
 
 ---
 
@@ -251,7 +251,7 @@ Both: local/manual trigger via `POST /cron/chatbot-retention-purge` / `POST /cro
 
 | Var | Default | Notes |
 |---|---|---|
-| `CHATBOT_LLM_PROVIDER` | `openrouter` | `openrouter` \| `anthropic` \| `openai` \| `fake` (local only) |
+| `CHATBOT_LLM_FAKE` | `false` | `true` selects the fake adapter for every tenant; rejected unless `APP_ENV=local` |
 | `CHATBOT_GLOBAL_DAILY_SPEND_LIMIT_USD` | `1` | Revised down from `25` on 2026-08-18 (M19-S12 discovery); live-drift-corrected in Terraform by M19-S14 on 2026-08-19 |
 | `CHATBOT_MIN_PROVIDER_BALANCE_USD` | `2` | |
 | `CHATBOT_PROVIDER_HEALTH_COOLDOWN_MINUTES` | `5` | |
@@ -265,7 +265,7 @@ Both: local/manual trigger via `POST /cron/chatbot-retention-purge` / `POST /cro
 | Field | Default (unset → `chatbot.constants.ts`) | Tenant-writable via `PATCH /v1/tenants/settings`? |
 |---|---|---|
 | `knowledgeText` | `""` | yes (only field the schema accepts) |
-| `llmProvider` / `llmModel` | `undefined` (falls through to `CHATBOT_LLM_PROVIDER` / adapter default) | no — Ikaro-only |
+| `llmProvider` / `llmModel` | `undefined` (falls through to the plan tier's provider and model) | no — Ikaro-only |
 | `maxConversationsPerDay` = 30, `maxConversationsPerIpPerDay` = 5, `maxConcurrentConversations` = 5, `maxMessagesPerConversation` = 20, `maxMessageLengthChars` = 1000, `maxHistoryMessagesSentToLlm` = 10, `maxOutputTokensPerResponse` = 300, `maxKnowledgeTextLength` = 4000 | see left | no — Ikaro-only |
 
 `TenantSettings.default()` writes only `{ knowledgeText: "" }` for the `chatbot` category — every other field resolves at read time, never written into a tenant's row by default.

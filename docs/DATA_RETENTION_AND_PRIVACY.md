@@ -23,6 +23,8 @@ Customer vehicle photos uploaded during booking (`beforeServicePhotoUrls`) or af
 
 The 365-day value is `var.booking_photo_retention_days` (`infra/terraform/modules/storage`), confirmed at `/story-discovery` for M17-S45 (2026-08-14) — chosen to exceed any reasonable tenant dispute/warranty window, not as a cost-only decision.
 
+**Pending uploads:** objects still under `tmp/<tenantId>/` are deleted after 2 days by their own lifecycle rule (`infra/terraform/modules/storage/main.tf`).
+
 **Soft-delete window:** the uploads bucket keeps GCS's default soft-delete policy (7-day retention, not overridden — see `infra/terraform/modules/storage/main.tf`'s header comment), which applies to every deletion on the bucket, including this lifecycle rule's. A deleted photo is inaccessible to the app immediately at day 365, but the underlying object isn't irrecoverably gone until day 372 — a deliberate operational safety net against an accidental or malicious delete, not an exception carved out for booking photos specifically.
 
 After deletion, the booking record's photo-URL fields still contain the (now-dead) path — there is no cleanup job scrubbing the database, since the storage layer is the sole source of truth for whether a photo still exists. The dashboard and customer-facing booking views show a localized "Foto expirada" / "Photo expired" placeholder in place of a photo that fails to load, rather than a broken image.
@@ -68,8 +70,9 @@ Chatbot, lead-form and loyalty retention are enforced by their own jobs (`Chatbo
 
 The following are explicitly deferred to M17-S51:
 - What happens to this data (and everything else, including the rows listed above) when a customer requests export or deletion
-- (Covered since M27, not deferred any more: what happens to a tenant's data when they leave the platform, see § Automated tenant erasure below)
 - How the 7-day database backup window (M17-S13) interacts with a deletion that already happened
+
+What happens to a tenant's data when they leave the platform is covered since M27: see § Automated tenant erasure below.
 
 ---
 
@@ -82,7 +85,7 @@ The following are explicitly deferred to M17-S51:
 | Webhook idempotency inbox | `billing.provider_events` | **30 days** *(built, M26-S10; enforced in production once the paused job is enabled at launch)*, deleted daily by the `cron-billing-provider-events-purge` job (UC-114); no personal data beyond the opaque tenant and provider ids |
 | Signup registration (Google `sub`, tax id, terms acceptance, and for an operator registration the `exempt` flag) | `billing.signup_registrations` | The tax id is **cleared on completion** (copied to `billing_accounts`); a `RESERVED` row is deleted at once by `POST /internal/billing/registrations/{id}/release` after a definitive refusal of the signup (M26-S24) and otherwise released after one hour by the sweep; a `COMPLETED` row (Google `sub`, terms version and time) is kept while the tenant lives because the trial-eligibility rule needs it, and is deleted by the purge's `BILLING` step for **every** purge reason (the 90/180-day clean-up, the never-paid self-service discard and the operator delete), which frees the trial eligibility |
 | Billing account PII (tax id, legal name, billing email, address, terms acceptance) | `billing.billing_accounts` | Kept while the tenant lives (the normalised tax id (a US `OTHER` value may be an SSN or ITIN: personal data, same handling, never in an event or a log line) is also the key of the trial-farming rule, UC-127 A3, through a standalone index); the personal fields (name, e-mail, tax id and its type, address, `terms_accepted_by`, `auto_billing_label`) are anonymised in place by the purge's `BILLING` step, which also clears the stored tax id so the same person can start a new trial |
-| Charges and their lines/tax lines | `billing.charges`, `charge_lines`, `charge_tax_lines` | **Kept (anonymized, `tenant_id` an opaque id) after a tenant purge for fiscal reasons.** The retention period in years is **not decided** (open until the accountant answers; M26-S39 requires it recorded here before the first real charge): it is gated on the accountant's answer and must be recorded here before the first real charge |
+| Charges and their lines/tax lines | `billing.charges`, `charge_lines`, `charge_tax_lines` | **Kept (anonymized, `tenant_id` an opaque id) after a tenant purge for fiscal reasons.** The retention period in years is **not decided** (open until the accountant answers; M26-S39 requires it recorded here before the first real charge) |
 | Purge jobs and their steps | `billing.tenant_purge_jobs`, `billing.tenant_purge_steps` | *(built, M27-S02; written by the coordinator, M27-S13)* **Kept after `COMPLETED` as erasure evidence; no job deletes them.** The retention period is **not decided** (an owner decision, not guessed). A step stores per-table row counts and a free-form metadata object, never personal data. |
 | Operator audit payloads | `billing.operator_audit` | Keep actor, tenant, action and time. Persist only a fixed deletion reason code for `DELETE_TENANT`. Retry payloads are empty at insertion. Scrub other payloads during BILLING. |
 

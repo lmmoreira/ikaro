@@ -44,7 +44,7 @@ The likely cause is the staff Agenda left open across midnight. `apps/web/app/da
 **Pattern:** plain composition — no named pattern applies (a small hook over the existing clock hook)
 
 **Discovered:** 2026-12-24, user test report (card IKA-14) and code reading.
-**Root cause:** for the report, likely but not reproduced: `today` is fixed at load (`app/dashboard/bookings/page.tsx:17`). For the related defects, traced in code: `RescheduleBookingPage.tsx:70`, `useInitialSlotSuggestions.ts:32`, `booking-approve-action.ts:33`, `WeekNav.tsx:98`, `ScheduleDateTimeRangeSheet.tsx:149`.
+**Root cause:** for the report, likely but not reproduced: `today` is fixed at load (`app/dashboard/bookings/page.tsx:17`). For the related defects, traced in code: `RescheduleBookingPage.tsx:70`, `useInitialSlotSuggestions.ts:32`, `booking-approve-action.ts:33`, `WeekNav.tsx:98`, `ScheduleDateTimeRangeSheet.tsx:153`.
 
 **Description:**
 

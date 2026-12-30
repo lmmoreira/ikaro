@@ -120,7 +120,7 @@ No new topic names beyond three event types in `infra/terraform/pubsub-catalog.j
 - **Loyalty (S27):** points keep expiring while suspended (a pause ledger was built and dropped; PR #788 closed unmerged; revisit if suspensions get long or common). Docs only.
 - **Provisioning:** reserve via `POST /internal/billing/registrations` (may carry `exempt`), then `POST /internal/tenants` with `registrationId`; `TenantProvisioned` creates the trial (or exempt) subscription.
 - **Operator:** `PlatformAdminGuard` is in `src/shared/guards/`; every operator write leaves a `billing.operator_audit` row (`actor`, `payload.reason`); a repeated `suspend` of an already suspended tenant writes no row and emits no event; `suspend` refuses an exempt tenant (clear exempt first); `exempt --clear` on Ikaro's own tenant is `403 BILLING_EXEMPT_PROTECTED`.
-- **Provider seam (S14):** `BillingProviderRegistry.resolve()` refuses a live key outside production and a fake/sandbox/test key in production, at lookup, never at startup; network methods registered in `externalSideEffectPorts` (`transactional-io`). Only the fake exists; Asaas adapter is M26.
+- **Provider seam (S14):** `BillingProviderRegistry.resolve()` refuses a live key outside production and a fake/sandbox/test key in production, at lookup, never at startup; network methods registered in `externalSideEffectPorts` (`transactional-io`). Only the fake exists; Asaas adapter is M26. *(Superseded: `asaas-billing.provider.ts` shipped in M26.)*
 - **Cross-context edges** are exact-path `permittedEdges` in `packages/architecture-check/architecture-policy.json`: Billing handler from Platform `TenantProvisioned`; Billing to Platform tenant-info read; Platform handlers from Billing suspension events; Booking handler from Billing `SubscriptionSuspended`; Notification handler from Booking `TenantUnavailableNoticeDue`.
 
 ## Staging test tenants (permanent, synthetic, never removed)
@@ -139,11 +139,11 @@ Accepted gaps (carry nothing forward except where stated):
 - Two-different-customers email case not exercised live (needs a second logged-in identity; staging Dev Login is an API); covered by unit and integration specs.
 - Hotsite revalidation: the public page was seen flipping to Unavailable and back, but the manifest's `isPublished` and the published list were not read directly (BFF unreachable from outside); consumers log nothing on success (TD51 Story 7). S25's own live delivery check was waived 2026-11-15 and absorbed here.
 - Tfsec not run (Checkov is the gate, clean on #812).
-- S11's end-to-end `provision-tenant.sh` run on the relay VM was deferred and is carried to M26-S24 (which also covers the `relay-auth.sh` refactor).
+- S11's end-to-end `provision-tenant.sh` run on the relay VM was deferred and is carried to M26-S24 (which also covers the `relay-auth.sh` refactor). *(Superseded: the run is now in M26-S43, deferred.)*
 
 ## Carried items
 
-- **M26-S24 (relay VM Foundation wiring):** both Foundation env roots (`infra/terraform/foundation/envs/{staging,prod}/main.tf`) do not pass `additional_scripts` yet (verified: no occurrence). M26-S24 makes that PR first (pass `billing-operator.sh` and `lib/relay-auth.sh` through `file()`), applies Foundation, then repeats the first-boot and second-boot checks from applied metadata (both S32 boot checks ran with the fixed script set by hand as instance metadata). The relay VM is currently torn down in staging; prod VM is off.
+- **M26-S43, deferred (relay VM Foundation wiring; recorded here as M26-S24, which shipped self-signup without it):** both Foundation env roots (`infra/terraform/foundation/envs/{staging,prod}/main.tf`) do not pass `additional_scripts` yet (verified: no occurrence). M26-S43 makes that PR first (pass `billing-operator.sh` and `lib/relay-auth.sh` through `file()`), applies Foundation, then repeats the first-boot and second-boot checks from applied metadata (both S32 boot checks ran with the fixed script set by hand as instance metadata). The relay VM is currently torn down in staging; prod VM is off.
 - **M26 builds on:** webhook + `provider_events`, charges, status sweep, dunning, real `AsaasBillingProvider`, manager billing UI, signup; extends `bookableUntil` on the access answer (M26-S18b), exempt hook (M26-S20), `isActive` on tenant-info port (M26-S05). M27 (purge) gates M26's launch story.
 - **TD51 Story 7:** success log line for hotsite revalidation.
 

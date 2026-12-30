@@ -90,7 +90,7 @@ Cards are the queue's `BookingCard` shape, grouped by the unavailable resource w
 
 ## Screen: ReassignSheet (`01c`)
 
-Choose the target: "Qualquer recurso livre" (`reassignAutoLabel`; `{ mode: 'AUTO' }`, the default) or a specific resource from the union of the selected entries' current alternatives (recomputed on every read of an open entry, so a resource reactivated or a slot freed since the entry was raised shows up), each labelled "Livre em N de M reservas" (`reassignFreeIn`) (computed client-side). A resource missing from an entry's alternatives is simply not compatible with it: the data carries no "ocupado" reasons, so none are drawn. A reason field (recorded on each entry). Submit label carries the count: "Reatribuir N compromissos".
+Choose the target: "Qualquer recurso livre" (`reassignAutoLabel`; `{ mode: 'AUTO' }`, the default) or a specific resource from the union of the selected entries' current alternatives (recomputed on every read of an open entry, so a resource reactivated or a slot freed since the entry was raised shows up), each labelled "Livre em N de M reservas" (`reassignFreeIn`) (computed client-side). A resource missing from an entry's alternatives is simply not compatible with it: the data carries no "ocupado" reasons, so none are drawn. A reason field (recorded on each entry). Submit label carries the count: "Reatribuir N reservas" (`reassignSubmit`).
 
 ## Screen: reschedule route (`01e`)
 

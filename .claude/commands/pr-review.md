@@ -342,6 +342,7 @@ Run this pass over Step 2's list before anything reaches Step 4. Each `/pr-revie
 (none)
 
 ---
+Cost: <files read> files in <tool calls> calls, ~<tokens>k tokens
 Total: N critical · M important · K minor · D needs-decision
 VERDICT: <APPROVE | CHANGES_REQUESTED | BLOCKED_NEEDS_DECISION> · critical=N important=M minor=K · needs-decision=D · unverified=U
 ```

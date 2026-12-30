@@ -9,9 +9,9 @@
 </head>
 <body>
   <!--
-    01d — unavailable state: hotsite unpublished, service inactive/missing, or the service's page unpublished (republishing restores the same URL). Same not-found treatment as other missing public pages; also noindex.
-    ROUTE: /{slug}/services/{serviceSlug}   (app/[slug]/services/[serviceSlug]/page.tsx — NEW, TD56-S03)
-    COMPONENT: ServiceDetailPage (apps/web/shells/hotsite/components/ServiceDetailPage.tsx — NEW)
+    01d — unavailable state: service inactive/missing, or the service's page unpublished (republishing restores the same URL). Same not-found treatment as other missing public pages; also noindex.
+    ROUTE: /{slug}/services/{serviceSlug}   (app/[slug]/services/[serviceSlug]/page.tsx — EXISTS, TD56-S03)
+    COMPONENT: ServiceDetailPage (apps/web/shells/hotsite/components/ServiceDetailPage.tsx — EXISTS)
     DATA: manifest (published only) + GET /public/services/by-slug/:publicSlug — profile-facing fields only, never booking configuration.
     LOOK: SERVICE_LIST.data.detailPage (heroStyle, galleryLayout, showPrice, showDuration, showLoyaltyPoints, bookingCtaLabel).
     CTA: /{slug}/booking?serviceId=<id> — no date; the booking flow decides every following step from the live service model.

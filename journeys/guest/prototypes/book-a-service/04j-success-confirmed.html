@@ -12,7 +12,7 @@
     SCENARIO:   POST /bookings returned 201 Created with status = 'APPROVED' (every service of the basket resolves to
                 AUTO_CONFIRM, TD65). status = 'success' — the entire step content is replaced with this view.
                 Terminal state — no nav-buttons. Only the copy differs from 04d: heading, body and the details-box heading.
-    COMPONENTS: ConfirmationStep (EXISTS) + BookingSubmittedDetails (NEW, M23-S11a)
+    COMPONENTS: ConfirmationStep (EXISTS) + BookingSubmittedDetails (EXISTS, M23-S11a)
                 apps/web/features/booking/components/public/ConfirmationStep.tsx
                 apps/web/features/booking/components/public/BookingSubmittedDetails.tsx
     SUCCESS:    "Agendamento confirmado! Seu horário já está reservado."  (data-testid="booking-success", unchanged;

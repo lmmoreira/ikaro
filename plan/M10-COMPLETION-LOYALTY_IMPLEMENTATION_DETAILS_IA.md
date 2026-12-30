@@ -111,7 +111,7 @@ Pub/Sub consumer idempotency now lives in the shared `shared.inbox` table instea
 `CompleteBookingLoyaltyEffectsUseCase.CONSUMER_NAME = 'complete-booking-loyalty-effects'`. Each event checked via `inboxRepo.hasBeenProcessed(eventId, CONSUMER_NAME)` (`IInboxRepository`) before processing. Marked in the same transaction as entry saves + balance upsert.
 
 ### TenantContext NOT available in Pub/Sub handlers
-`BookingCompletedHandler` runs outside the HTTP request lifecycle — AsyncLocalStorage TenantContext is not set. Loyalty settings are loaded via `ILoyaltyTenantSettingsPort.getLoyaltySettings(tenantId)` (injects `GetTenantByIdUseCase`). Fallback: `expiryDays = 180` if tenant settings absent.
+`BookingCompletedHandler` runs outside the HTTP request lifecycle — AsyncLocalStorage TenantContext is not set. Loyalty settings are loaded via `ILoyaltyTenantSettingsPort.getLoyaltySettings(tenantId)` (injects `GetTenantByIdUseCase`). Fallback: `expiryDays = 180` if tenant settings absent. *(Superseded: `ILoyaltyTenantSettingsPort` no longer exists.)*
 
 ### Cross-context reads via DataSource injection (not repo tokens)
 `ServiceCatalogAdapter` *(historical: no longer in the codebase)* queried the `booking.services` table via `@InjectDataSource()` and raw TypeORM `DataSource`. Same pattern for `INotificationServicePort`. Never import a repository token from another context — context isolation invariant.
@@ -167,10 +167,10 @@ If `expiredPoints > balance.currentPoints` (e.g. balance was reduced by redempti
 
 | Double | Path |
 |---|---|
-| `InMemoryLoyaltyEntryRepository` | `src/test/infrastructure/in-memory-loyalty-entry.repository.ts` |
-| `InMemoryLoyaltyBalanceRepository` | `src/test/infrastructure/in-memory-loyalty-balance.repository.ts` |
-| `InMemoryLoyaltyRedemptionRepository` | `src/test/infrastructure/in-memory-loyalty-redemption.repository.ts` |
-| `InMemoryBalanceExpiryLogRepository` | `src/test/infrastructure/in-memory-balance-expiry-log.repository.ts` |
+| `InMemoryLoyaltyEntryRepository` | `src/test/repositories/loyalty/in-memory-loyalty-entry.repository.ts` |
+| `InMemoryLoyaltyBalanceRepository` | `src/test/repositories/loyalty/in-memory-loyalty-balance.repository.ts` |
+| `InMemoryLoyaltyRedemptionRepository` | `src/test/repositories/loyalty/in-memory-loyalty-redemption.repository.ts` |
+| `InMemoryBalanceExpiryLogRepository` | `src/test/repositories/loyalty/in-memory-balance-expiry-log.repository.ts` |
 | `InMemoryInboxRepository` (shared, replaces the deleted `InMemoryProcessedEventRepository` — TD24-S04) | `src/test/infrastructure/in-memory-inbox.repository.ts` |
 | `InMemoryLoyaltyTenantSettingsPort` | `src/test/infrastructure/in-memory-loyalty-tenant-settings.port.ts` *(historical: no longer in the codebase; current fakes are `in-memory-loyalty-{booking,customer,platform}.port.ts`)* |
 | `InMemoryServiceCatalogPort` | `src/test/infrastructure/in-memory-service-catalog.port.ts` *(historical: no longer in the codebase)* |

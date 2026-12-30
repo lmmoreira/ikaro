@@ -47,7 +47,7 @@ Scope = those UCs. Read `docs/USE_CASES.md` in full regardless, for cross-refere
 ### If the argument is a milestone prefix (e.g. `M13`)
 
 Find the plan file: `plan/<milestone>-*.md` — exclude `*_IMPLEMENTATION_DETAILS_IA.md` and `*_IMPLEMENTATION_DETAILS_DEVELOPER.md`. **Exactly one match expected — if zero or more than one file matches, STOP and surface it as a finding instead of guessing:**
-> Found <N> files matching `plan/<milestone>-*.md`: <list>. This milestone's planning docs are ambiguous/fragmented — confirm with the user which file is canonical (and check `.copilot/context.md` §10's table for which one it actually references) before auditing. Do not pick one silently.
+> Found <N> files matching `plan/<milestone>-*.md`: <list>. This milestone's planning docs are ambiguous/fragmented — confirm with the user which file is canonical before auditing. Do not pick one silently.
 
 Grep the **entire file** (not just "Docs to load" lines — story blocks cite paths under inconsistent labels: "Docs to load", "Prototype references:", "Prototype reference:", "Journey prototype:", or as bare filenames inside a list) for:
 - `UC-\d+` → UC scope
@@ -194,7 +194,6 @@ Tables and lists that enumerate files, exports, constraints, locks, routes, erro
 - Every story header is the full `### M0X-Sxx — <title>` form, never a bare `### Sxx`
 - Every `Dependencies:` line references a story ID that exists, either earlier in the same file or in an already-completed prior milestone — flag any forward reference (a story depending on a later-numbered sibling in the same file)
 - Exactly one canonical `plan/M0X-*.md` file exists for this prefix (already checked in Step 1; re-confirm here if this step runs standalone via a doc-path argument)
-- `.copilot/context.md` §10's table actually points at this milestone's real filename
 
 ### 3d. Journey/prototype internal consistency — only if journey(s) in scope
 Direct-read pass per in-scope journey. Only promote to a real subagent — bounded to one per **actor folder** (max 4: guest/customer/staff/manager) — if the in-scope journey set is large enough to risk blowing the context budget in one pass; otherwise stay in this direct-read step:

@@ -184,15 +184,14 @@ BFF → redirects to Google OAuth consent screen
 ### Step 2 — Google callback
 ```text
 Google → GET /v1/auth/google/callback?code=... (web origin; gateway forwards to BFF)
-BFF (GoogleStrategy.validate()):
-  1. Exchange code for profile (googleOAuthId, email, name)
-  2. Query backend: does this email exist as Staff in any tenant?
-     → If yes: the login targets the one tenant carried by the OAuth state → go to Step 4 (staff login, UC-022)
-  3. Query backend: does this googleOAuthId exist as Customer in any tenant?
-     → If none: new customer → create Customer in selected tenant later
-     → If one: go to Step 4 (customer login, UC-021 case A)
-     → If multiple: the login still targets the tenant whose hotsite the customer started from → Step 4 (Step 3, the pre-login tenant chooser, was removed)
+BFF:
+  1. GoogleStrategy.validate(): verify the signed state, exchange the code for the profile (googleOAuthId, email, name)
+  2. AuthControllerFlowService.handleGoogleCallback() branches on the state's loginType:
+     → 'signup': self-signup branch, no backend lookup (see below)
+     → 'staff': needs tenantSlug; resolve the tenant, look the email up as Staff in that tenant only → Step 4 (staff login, UC-022)
+     → none: customer login; needs tenantSlug, the tenant whose hotsite the customer started from; finds or creates the Customer there (`POST /internal/customers`) → Step 4 (UC-021)
        (moving between already-linked tenants afterwards is `POST /auth/switch-tenant`; staff use `GET /auth/staff-tenants` + `POST /auth/switch-staff-tenant`)
+     → no tenantSlug (staff or customer): redirect to /auth/error?reason=no-tenant
 ```
 
 ### Step 3 — Tenant selection (customers only) — **removed, `M13-S14`**
@@ -201,16 +200,18 @@ BFF (GoogleStrategy.validate()):
 ### Step 4 — JWT issuance
 ```typescript
 // apps/bff/src/features/auth/jwt-issuer.service.ts
+export interface JwtPayload {
+  sub: string; // Customer or Staff UUID
+  tenantId: string;
+  tenantSlug: string;
+  tenantName: string; // so shells never need a separate profile fetch
+  userName: string | null;
+  role: ActorRole; // 'CUSTOMER' | 'STAFF' | 'MANAGER'
+  locale: string;
+}
+
 issueToken(payload: JwtPayload): string {
-  return this.jwtService.sign({
-    sub:        payload.userId,       // Customer or Staff UUID
-    tenantId:   payload.tenantId,
-    tenantSlug: payload.tenantSlug,
-    tenantName: payload.tenantName,   // added M13-S15, so shells never need a separate profile fetch
-    userName:   payload.userName,     // added M13-S15
-    role:       payload.role,         // 'CUSTOMER' | 'STAFF' | 'MANAGER'
-    locale:     payload.locale,
-  });
+  return this.jwt.sign(payload);
 }
 ```
 
@@ -672,9 +673,9 @@ CMD ["node", "dist/main.js"]
 
 ### OAuth state parameter (CSRF protection) — M17-S32
 
-The `state` param passed to Google carries functional routing data — `''`, `<tenantSlug>`, `__staff__`, or `__staff__:<tenantSlug>` — used to route the callback to the correct login flow. On its own that payload has no integrity protection: an attacker could hand-craft a `state` value and have it trusted as-is, which is both a CSRF gap and a routing-tampering gap.
+The `state` param passed to Google carries functional routing data (`{ loginType?, tenantSlug?, returnTo? }`), used to route the callback to the correct login flow. On its own that payload has no integrity protection: an attacker could hand-craft a `state` value and have it trusted as-is, which is both a CSRF gap and a routing-tampering gap.
 
-**Fix (M17-S32):** the routing payload is wrapped in a short-lived signed JWT rather than replaced by a bare nonce (a bare nonce would break staff/tenant login routing). `state` is `{ loginType?: 'staff' | 'signup', tenantSlug?: string, nonce: randomUUID() }` (a `signup` state carries no `tenantSlug` and no `returnTo`), signed via the app's `JwtService` (`JWT_SECRET`, HS256), 5-minute TTL:
+**Fix (M17-S32):** the routing payload is wrapped in a short-lived signed JWT rather than replaced by a bare nonce (a bare nonce would break staff/tenant login routing). `state` is `{ loginType?: 'staff' | 'signup', tenantSlug?: string, returnTo?: string, nonce: randomUUID() }` (a `signup` state carries no `tenantSlug` and no `returnTo`), signed via the app's `JwtService` (`JWT_SECRET`, HS256), 5-minute TTL:
 
 ```typescript
 // oauth-state.service.ts

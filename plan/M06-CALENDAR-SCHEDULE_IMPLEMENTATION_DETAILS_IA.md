@@ -120,7 +120,7 @@ The condition is `date < today` (strict less-than). Today itself goes through no
 
 ### 6. No `UNIQUE(tenant_id, date)` on `schedule_closures`
 
-A date can have multiple partial closures. Overlap detection is in `CloseScheduleUseCase` via `c.overlaps(newStart, newEnd)` — not at DB level. `schedule_openings` keeps `UNIQUE(tenant_id, date)` — one opening per date.
+A date can have multiple partial closures. Overlap detection is in `CloseScheduleUseCase` via `c.overlaps(newStart, newEnd)` — not at DB level. `schedule_openings` allows one opening per date and scope: two partial unique indexes, tenant-wide `(tenant_id, date)` and resource-scoped `(tenant_id, resource_id, date)` (migration `1748500000009`).
 
 ### 7. Opening precedence is absolute
 
@@ -135,6 +135,8 @@ If `ScheduleOpening` exists for a date, `AvailabilityService.resolveEffectiveHou
 SonarCloud S6959 flags `return Promise.reject()` in async functions as a code smell. BFF availability controllers use `throw new HttpException(...)` for early-exit errors. Backend controllers that chain `.catch(mapBookingError)` still use `return Promise.reject(new HttpException(...))`.
 
 ### 10. Integration test tenant seeding — API-driven via `POST /internal/tenants`
+
+> **Superseded:** `TenantModule` and `TenantInterceptor` in the example below no longer exist (replaced by `RequestContext` / `RequestInterceptor`); booking specs boot `createBookingIntegrationApp()`.
 
 Booking integration tests that call the settings port (availability, openings) must provision tenants via the platform API — not `ds.getRepository(TenantEntity).save()`. Pattern:
 
@@ -163,7 +165,7 @@ beforeAll(async () => {
 
   const { body } = await request(app.getHttpServer())
     .post('/internal/tenants')
-    .set('Authorization', `Bearer ${TEST_KEY}`)
+    .set('x-platform-admin-key', TEST_KEY)
     .send({ name: 'Test', slug: 'unique-slug', adminEmail: 'a@test.com' })
     .expect(201);
   tenantId = body.tenantId as string;

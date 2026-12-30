@@ -77,7 +77,7 @@ No discovery-stage prototype — built from `SettingsHoursSection.tsx`'s existin
 
 ## Component: ResourceDeactivateConfirm (`/dashboard/resources/[id]/deactivate`, UC-047)
 
-No discovery-stage prototype — mirrors `manager/prototypes/equipe/03-deactivate-confirm.html`'s shape. Shows the resource's future approved appointments/materialized sessions as explicit commitments (empty for a Cluster-1-only tenant — nothing populates this list until Clusters 2–4 land). This route only ever serves an active resource — `ResourceDeactivatePage` redirects back to the list if reached for one that's already inactive.
+No discovery-stage prototype — mirrors `manager/prototypes/equipe/03-deactivate-confirm.html`'s shape. Shows three static warning bullets and no list of commitments. Deactivating does not cancel the resource's future bookings: they are raised as scheduling-exception entries in the manager's worklist (`manager/scheduling-exceptions.md`). This route only ever serves an active resource — `ResourceDeactivatePage` redirects back to the list if reached for one that's already inactive.
 
 ## Reactivation (UC-049) — inline row action, no dedicated screen
 

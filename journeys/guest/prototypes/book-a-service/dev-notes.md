@@ -58,6 +58,12 @@ None of these are new routes — each is the same component in a different state
 
 ---
 
+## Booking entry: which services, deep link, window
+
+- **Only `APPOINTMENT` services are offered** (`features/booking/model/bookable-services.ts`, `filterBookableServices`); classes and sessions book elsewhere.
+- **Deep link** `?serviceId=…` (optionally with the date, duration and resource): `BookingFormWithDeepLink.tsx` (wrapped in `Suspense` by `app/[slug]/booking/page.tsx`) seeds `BookingForm` through `resolveBookingDeepLinkSeed` (`model/booking-deep-link.ts`). A service the page does not offer drops the whole link; a date outside the booking window, a duration the service does not offer, and a resource on a composite service are ignored.
+- **Booking window:** the calendar is limited by the basket's strictest per-service window — the smallest maximum advance days and the largest minimum notice hours, bounded by the tenant's maximum (`resolveBasketBookingWindow`, `model/booking-window.ts`; rendered by `AvailabilityStep.tsx`).
+
 ## Step 1 — Service Selection (`ServiceSelectionStep`)
 
 **Data source:** `HotsiteServiceResponse[]` — fetched server-side in `page.tsx` via `fetchServices` in `apps/web/features/platform/hotsite/api/services.server.ts`, passed as props. No client-side fetch on step 1.
@@ -213,7 +219,7 @@ All steps use `max-w-2xl mx-auto px-6` (from `BookingForm` wrapper).
 These were real component-behavior gaps found while building this prototype. All four are now fixed in production; the fixes matched what was proposed below.
 
 - ~~`AvailabilityCarousel` has no "fully booked" empty state.~~ — **Resolved.** Renders `data-testid="fully-booked-message"` with `t('availability.noSlots')` when `days.every(d => !d.available)`. See `02d-fully-booked.html`.
-- ~~`AvailabilityCarousel` fetch-error has no retry action.~~ — **Resolved.** Has `retryCount` state + `handleRetry()` wired into the load-error message's `onRetry` (`PickerLoadError`). See `02c-availability-error.html`.
+- ~~`AvailabilityCarousel` fetch-error has no retry action.~~ — **Resolved.** Has `retryCount` state + `handleRetry()` wired into the load-error message's `onRetry` (each `*View` draws its own load error). See `02c-availability-error.html`.
 - ~~`SlotPicker` fetch-error has no retry action.~~ — **Resolved.** `SlotPicker.tsx` has the identical `retryCount`/`handleRetry()` pattern. See `02f-slot-fetch-error.html`.
 - ~~`PhotoUpload` errored items are a dead end.~~ — **Resolved.** "Remover" now renders for `status === 'done' || status === 'error'`. See `03c-photo-states.html`.
 
@@ -286,7 +292,7 @@ Every component for the guest path already exists (M12-S07, extended by M23-S11a
 | `apps/web/features/booking/components/public/IntakeAnswersStep.tsx` + `IntakeQuestionField.tsx` + `IntakeAttendeesList.tsx` (`13`/`13b`/`13c`) | ✅ Built (S11a) |
 | `apps/web/features/booking/components/public/ServiceCard.tsx` (`01c`/`01g`) | ✅ Built (S11a) |
 | `apps/web/features/booking/components/public/BookingSubmittedDetails.tsx` (`04d`; `04f`/`04h` journey timeline, S11b) | ✅ Built (S11a), extended (S11b) |
-| `ResourcePicker.tsx` (`05i`/`05j`), `BookingSubmittedDetails.tsx` (`04k`), `BasketLines.tsx` + `ConfirmationStep.tsx` (`04l`), `model/resource-picker-copy.ts`, `model/resource-picks.ts` — all EXIST, keyed by requirement id (sections, labels, held-resource hint and section message in `05i`/`05j`/`05k`/`04k`/`04l`) | **EXISTS — TD72-S06** (recurring pickers follow in Story 7) |
+| `ResourcePicker.tsx` (`05i`/`05j`), `BookingSubmittedDetails.tsx` (`04k`), `BasketLines.tsx` + `ConfirmationStep.tsx` (`04l`), `model/resource-picker-copy.ts`, `model/resource-picks.ts` — all EXIST, keyed by requirement id (sections, labels, held-resource hint and section message in `05i`/`05j`/`05k`/`04k`/`04l`) | **EXISTS — TD72-S06** (recurring pickers: TD72 Story 7, built) |
 | `apps/web/features/booking/components/public/LegItineraryStep.tsx` (`10`: the journey timeline inside a basket row) | ✅ Built (S11b) |
 | `apps/web/features/booking/components/public/VariableDurationStep.tsx` (`12`…`12d`) | ✅ Built (S11b) |
 | `apps/web/features/booking/model/basket-lines.ts` (the one row composition behind `03e`/`04g`/`10c`/`04h`/`04i`), `duration-options.ts`, `hooks/useServiceQuote.ts`, `components/public/BasketLines.tsx` | ✅ Built (S11b) |
@@ -428,7 +434,7 @@ Destination pages (`04`, `04e`–`04i`, the saved/success views) are page conten
 
 ## TD72 — several requirements of the same type (built — TD72-S06)
 
-Screens `05i`, `05j`, `05k`, `04k`, `04l` (tenant "Lume Studio", service "Ensaio Fotográfico") draw the picker, the review and the success box of a service with two requirements of the same type, each with a tenant-entered label. Built by TD72-S06 for one-off bookings (guest, customer, staff); the recurring flows follow in Story 7.
+Screens `05i`, `05j`, `05k`, `04k`, `04l` (tenant "Lume Studio", service "Ensaio Fotográfico") draw the picker, the review and the success box of a service with two requirements of the same type, each with a tenant-entered label. Built by TD72-S06 for one-off bookings (guest, customer, staff); the recurring flows were built in TD72 Story 7.
 
 | Screen | Real component (today) | Pattern source | What is new |
 |---|---|---|---|

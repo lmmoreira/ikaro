@@ -131,7 +131,7 @@ Never `DATABASE_URL`.
 `timingSafeEqual` requires equal-length buffers. Rather than padding, we hash both sides with SHA-256 first. This also prevents key-length leaks (different-length tokens take the same time to compare).
 
 **#6 — ManagerRoleGuard is fully implemented (since M03-S05)**  
-`apps/backend/src/shared/guards/manager-role.guard.ts` reads `TenantContext.actorRole` (populated from the `X-Actor-Role` header forwarded by BFF) and blocks any role other than `MANAGER` with a 403. No longer a stub.
+`apps/backend/src/shared/guards/manager-role.guard.ts` reads the `X-Actor-Role` request header forwarded by BFF (guards run before interceptors, so `RequestContext` is not populated yet) and blocks any role other than `MANAGER` with a 403. No longer a stub.
 
 **#7 — No tenant active flag (changed by M27-S03e)**  
 A tenant has no `isActive` and `Tenant` has no `deactivate()`; `platform.tenants.is_active` was dropped (migration `1748500000059`). The one state that blocks a tenant is Billing's suspension, enforced by the tenant-access gate, never by the aggregate.
@@ -158,7 +158,7 @@ id          UUID PRIMARY KEY
 name        VARCHAR(255) NOT NULL
 slug        VARCHAR(100) NOT NULL UNIQUE
 settings    JSONB NOT NULL DEFAULT '{}'
-is_active   BOOLEAN NOT NULL DEFAULT true
+-- is_active was dropped (migration 1748500000059), see gotcha #7
 created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 

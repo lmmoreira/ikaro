@@ -1,5 +1,7 @@
 # M03 — Authentication Implementation Details (Developer)
 
+> **Superseded:** the selection token and `/auth/token` flow, described below, no longer exist; tenant switching is `POST /auth/switch-tenant` and `/auth/switch-staff-tenant`.
+
 **Audience:** Human developer learning the authentication layer, NestJS, DDD, and the engineering patterns used in this codebase.  
 **Goal:** After reading this doc, you should understand every architectural decision, every pattern, and why each choice was made — not just what was built.
 

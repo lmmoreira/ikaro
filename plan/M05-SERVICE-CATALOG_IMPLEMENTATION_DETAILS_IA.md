@@ -45,7 +45,7 @@
 
 ### Price storage — NUMERIC, not JSONB
 
-`price_amount` is stored as `NUMERIC(10,2)` (always BRL — currency is implicit). The `ServiceEntity` maps it as `type: 'numeric'` which TypeORM returns as a **string**, not a number. The `toDomain` mapper calls `Money.from(entity.priceAmount, 'BRL')` — `Money.from()` accepts strings. `toEntity` uses `service.price.amount.toFixed(2)` (Decimal → string). Never store the whole `Money` VO as JSONB.
+`price_amount` is stored as `NUMERIC(10,2)` (no currency column). The `ServiceEntity` maps it as `type: 'numeric'` which TypeORM returns as a **string**, not a number. The `toDomain` mapper calls `Money.from(entity.priceAmount, currency)`, with `currency` read from the tenant's localization settings — `Money.from()` accepts strings. `toEntity` uses `service.price.amount.toFixed(2)` (Decimal → string). Never store the whole `Money` VO as JSONB.
 
 ### `booking` schema — created by the migration, not pre-existing
 
@@ -77,9 +77,9 @@ Guards run before interceptors in NestJS. On the `POST /services`, `PATCH /servi
 
 ### Public list endpoint — BFF slug→tenantId two-step
 
-`GET /v1/services` is decorated `@Public()` (skips all BFF guards). No JWT is present, so `BackendHttpService.get()` would send `X-Tenant-ID: ''`. The flow:
+`GET /v1/services` is `@Roles('MANAGER', 'STAFF')`. The public list is `GET /v1/public/services` (`services.public.controller.ts`, `@Public()`). No JWT is present there, so `BackendHttpService.get()` would send `X-Tenant-ID: ''`. The flow (`withPublicTenant`, `apps/bff/src/shared/http/public-tenant.ts`):
 1. BFF reads `X-Tenant-Slug` header (400 if missing)
-2. Calls `GET /internal/tenants/by-slug/:slug` — internal route, no TenantContext needed
+2. Calls `GET /internal/tenants/by-slug/:slug` — internal route, no tenant context needed
 3. Calls `BackendHttpService.getForPublic('/services', tenant.id)` — sends `X-Tenant-ID` explicitly without a user session
 
 `getForPublic` was added to `BackendHttpService` specifically for this case (`apps/bff/src/shared/http/backend-http.service.ts`).
@@ -107,7 +107,7 @@ CREATE TABLE booking.services (
   tenant_id               UUID           NOT NULL,
   name                    VARCHAR(255)   NOT NULL,
   description             TEXT,
-  price_amount            NUMERIC(10,2)  NOT NULL,   -- always BRL, currency implicit
+  price_amount            NUMERIC(10,2)  NOT NULL,   -- no currency column; currency = tenant localization
   duration_minutes        INTEGER        NOT NULL CHECK (duration_minutes > 0),
   loyalty_points_value    INTEGER        NOT NULL DEFAULT 0 CHECK (loyalty_points_value >= 0),
   requires_pickup_address BOOLEAN        NOT NULL DEFAULT false,
@@ -138,7 +138,8 @@ No events published by the Service aggregate. Services are read directly via rep
 
 | Method | Path | Auth | Backend call |
 |---|---|---|---|
-| `GET` | `/v1/services` | Public (`@Public()`) + `X-Tenant-Slug` header | slug→tenantId via `/internal/tenants/by-slug/:slug`, then `getForPublic('/services', tenantId)` |
+| `GET` | `/v1/public/services` | Public (`@Public()`) + `X-Tenant-Slug` header | slug→tenantId via `/internal/tenants/by-slug/:slug`, then `getForPublic('/services', tenantId)` |
+| `GET` | `/v1/services` | JWT + `MANAGER\|STAFF` | `GET /services` |
 | `POST` | `/v1/services` | JWT + `MANAGER\|STAFF` | `POST /services` |
 | `PATCH` | `/v1/services/:id` | JWT + `MANAGER\|STAFF` | `PATCH /services/:id` |
 | `DELETE` | `/v1/services/:id` | JWT + `MANAGER\|STAFF` | `DELETE /services/:id` |

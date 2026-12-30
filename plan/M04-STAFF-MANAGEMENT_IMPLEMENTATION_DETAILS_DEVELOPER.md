@@ -1,5 +1,7 @@
 # M04 — Staff Management: Developer Learning Guide
 
+> **Superseded:** `SmtpEmailAdapter`, named below, no longer exists; the email adapters are `MailhogEmailAdapter` (local) and `BrevoEmailAdapter` (production).
+
 **Milestone:** M04-STAFF-MANAGEMENT  
 **What this doc is:** A deep-dive into every concept, pattern, and decision introduced in M04. Read this to understand NestJS, DDD aggregates, event-driven design, and hexagonal architecture as practised in this codebase.
 

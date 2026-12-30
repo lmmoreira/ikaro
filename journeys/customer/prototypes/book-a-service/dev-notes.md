@@ -6,7 +6,7 @@
 
 ## Overview
 
-The authenticated customer path shares all of its steps with the guest path (4 by default; the real indicator is computed — M23-S11a adds an intake step, resource/duration steps and the booking-details success box) — there is no separate component or route branch. `BookingForm` (through `useBookingFormController`/`useBookingSubmission`) calls `getHotsiteCustomerProfile(slug)` on mount; if it resolves, the form treats the visitor as an authenticated customer for the rest of the flow (step 3 hides contact fields and pre-fills the pickup address; submit calls a different endpoint).
+The authenticated customer path shares all of its steps with the guest path (4 by default; the real indicator is computed — M23-S11a adds an intake step, resource/duration steps and the booking-details success box) — there is no separate component or route branch. `BookingForm` (through `useBookingFormController`/`useBookingSubmission`) calls `getHotsiteCustomerProfile(slug)` on mount; if it resolves, the form treats the visitor as an authenticated customer for the rest of the flow (step 1 pre-fills the pickup address, step 3 hides the contact fields; submit calls a different endpoint).
 
 ---
 
@@ -122,12 +122,12 @@ A small bar showing the customer's initials, name and tenant slug (no email) at 
 
 ## Testing notes
 
-`PersonalInfoStep` (authenticated branch) key test cases (`apps/web` has no integration-test tier — the BFF `POST /bookings/authenticated` is covered in the BFF/backend suites and by Playwright):
+Authenticated-branch key test cases, `PersonalInfoStep` (step 3) and `ServiceSelectionStep` (step 1, pickup) (`apps/web` has no integration-test tier — the BFF `POST /bookings/authenticated` is covered in the BFF/backend suites and by Playwright):
 
 - `hideContactFields={true}` → no name/email/phone fields rendered
-- `requiresPickupAddress: true` → `AddressFields` rendered, pre-filled from `pickupAddress`
-- `requiresPickupAddress: false` → no address fields
-- PhotoUpload present regardless of `requiresPickupAddress`
+- `ServiceSelectionStep`, `requiresPickupAddress: true` → `AddressFields` rendered, pre-filled from `pickupAddress`
+- `ServiceSelectionStep`, `requiresPickupAddress: false` → no pickup address fields
+- `PersonalInfoStep`: PhotoUpload present regardless of `requiresPickupAddress`
 
 ---
 

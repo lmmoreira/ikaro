@@ -11,7 +11,7 @@ This document defines the domain model using Domain-Driven Design (DDD) principl
 
 A bounded context is an autonomous domain with clear boundaries and its own model. **Each context is scoped to a tenant** - no cross-tenant data mixing.
 
-> **There are seven contexts, not five.** The list below covers Contexts 1–5; **Context 6: Platform** (Tenant, HotsiteConfig, Chatbot*, LeadForm*) is documented further down in this file (search `Context 6: Platform Context`), after the Context Map, because it was added later. Its aggregates, like the other five, are listed in `docs/BOUNDED_CONTEXTS.md` § 6. Platform Context. **Context 7: Billing** (Subscription, BillingAccount, Charge, FeaturePrice — Ikaro charging its tenants) follows Platform at the end of the aggregates part (search `Context 7: Billing Context`); its tables are in `docs/DATABASE_SCHEMA.md` § Schema: `billing` and its contract with the other contexts in `docs/BOUNDED_CONTEXTS.md` § 7.
+> **There are seven contexts, not five.** The list below covers Contexts 1–5; **Context 6: Platform** (Tenant, HotsiteConfig, Chatbot*, LeadForm*) is documented further down in this file (search `Context 6: Platform Context`), after the Context Map, because it was added later. Its aggregates, like the other five, are listed in `docs/BOUNDED_CONTEXTS.md` § 6. Platform Context. **Context 7: Billing** (Subscription, BillingAccount, Charge, FeaturePrice, TenantPurgeJob — Ikaro charging its tenants) follows Platform at the end of the aggregates part (search `Context 7: Billing Context`); its tables are in `docs/DATABASE_SCHEMA.md` § Schema: `billing` and its contract with the other contexts in `docs/BOUNDED_CONTEXTS.md` § 7.
 
 ### **Context 1: Booking Context**
 **Purpose:** Manage the booking lifecycle from request to completion, **per tenant**. A booking groups **one or more services** ("lines") that the customer wants performed in a single appointment.
@@ -97,13 +97,14 @@ A bounded context is an autonomous domain with clear boundaries and its own mode
 **Responsibilities:**
 - Store staff member details for a specific tenant
 - Link Google OAuth to staff account
-- Foundation for future: role-based permissions per tenant
+- Role-based permissions per tenant (`MANAGER` / `STAFF`, enforced by the BFF `@Roles` guards)
 
 **Key Aggregates:**
 - Staff (root) - scoped to tenant
 
 **Published Events:**
 - `StaffInvited` — consumed by Notification Context (invitation email). Published on staff invite (UC-028), re-invite, a re-sent first-manager invitation (UC-127 A10) and during tenant provisioning (M04-S06 handles `TenantProvisioned` → creates first MANAGER → publishes `StaffInvited`).
+- `TenantPurgeContextCompleted` (purge participant) — consumed by Billing and the shared `audit-log` consumer
 - `StaffActivated` — consumed by the shared `audit-log` consumer only (UC-031).
 - `StaffDeactivated` — consumed by Booking (cascade-deactivates the wrapping `STAFF`-type `Resource`, UC-048) and the shared `audit-log` consumer; the token itself lives until its JWT TTL, but the BFF `ActiveStaffGuard` refuses the deactivated staff member's next request (403).
 
@@ -532,7 +533,7 @@ Resource {
 ---
 
 #### **Aggregate: ScheduleClosure** (Root Entity)
-Represents a period when the tenant's schedule is blocked — either a full day or a partial time window within a day (e.g., 2 hours for staff training). Closures are system-wide (they block all new bookings for that tenant during the closed window).
+Represents a period when the tenant's schedule is blocked — either a full day or a partial time window within a day (e.g., 2 hours for staff training). A closure is either tenant-wide (it blocks all new bookings for that tenant during the closed window) or scoped to one `Resource` (`resourceId`, below).
 
 **Entities within:**
 - `ScheduleClosure` (root)
@@ -1274,7 +1275,7 @@ Represents an employee.
 **Value Objects:**
 - `StaffId` (unique identifier)
 - `Email`
-- `StaffRole` (MANAGER, STAFF) [foundation for future role-based access]
+- `StaffRole` (MANAGER, STAFF) [drives role-based access, enforced by the BFF `@Roles` guards]
 
 > There is no `FullName` value object: `name` is a plain `String | null` (see the properties below).
 
@@ -1539,10 +1540,11 @@ Staff  → Notification: StaffInvited → invitation email
 
 **Notes:**
 - There is no super-admin UI in MVP. A tenant is provisioned by an operator script or by self-signup (UC-127).
-- All Platform use cases (except super-admin provisioning) are performed by a staff member with `MANAGER` role within their own tenant scope.
+- Tenant settings, hotsite and lead-form configuration use cases are performed by a staff member with the `MANAGER` role within their own tenant scope (reading settings and lead submissions is also open to `STAFF`); visitor-facing ones (public hotsite, chatbot, lead-form submission, self-signup) are anonymous, and provisioning is done by an operator script or by self-signup.
 
 **Published Events:**
 - `TenantProvisioned` — consumed by Staff Context (creates first MANAGER staff row + publishes `StaffInvited`), Booking Context (location resource), Notification Context (default template seed), Billing Context (the trial `Subscription`) and the shared `audit-log` consumer; carries `countryCode` and the `registrationId` since the Billing release (`docs/DOMAIN_EVENTS.md`)
+- `TenantPurgeContextCompleted` (purge participant) — consumed by Billing and the shared `audit-log` consumer
 - `LeadFormSubmissionReceived` — consumed by `audit-log` (a placeholder logging consumer, M20-S16); a real notification/webhook consumer to the manager is still an obvious, explicitly deferred fast-follow
 
 ---
@@ -1778,6 +1780,7 @@ LeadFormAnswer {
 - `BillingAccount` (root, 1 per tenant) — tax identity, billing email, address, provider customer id, accepted terms
 - `Charge` (root) — one bill for one period, with `ChargeLine` snapshot children
 - `FeaturePrice` (root, platform-wide, no `tenant_id`) — catalog identity with dated `FeaturePriceVersion` amounts
+- `TenantPurgeJob` (root, one per tenant erasure) — the durable purge coordinator, with `TenantPurgeStep` children
 
 Supporting persistence records (thin, not rich aggregates — same treatment as `NotificationLog`): `provider_events` (webhook idempotency inbox), `signup_registrations` (the provisioning registration), `provider_health` (platform-wide), `operator_audit`.
 

@@ -1,5 +1,7 @@
 # M12 — Hotsite Frontend: Implementation Details (Developer Reference)
 
+> **Superseded:** `MODULE_MAP`, described below, no longer exists; see `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § Adding a New Module.
+
 > **Who this is for:** A developer continuing work on `apps/web` (M13+ dashboard, future hotsite stories) who wants to understand *why* M12 is built the way it is — not just what files exist. Pairs with `plan/M12-HOTSITE-FRONTEND_IMPLEMENTATION_DETAILS_IA.md` (token-efficient artifact reference).
 
 ---

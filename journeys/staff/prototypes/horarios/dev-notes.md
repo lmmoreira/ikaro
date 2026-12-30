@@ -2,7 +2,7 @@
 
 ## Overview
 
-Dashboard section for managing the weekly schedule of approved bookings and controlling schedule closures/openings. Fully shipped (`M13-S21`, ✅ Done). Updated 2026-07-31 — this file previously described the journey as unbuilt and cited pre-domain-slice paths (`apps/web/components/schedule/**`); the real components live under the domain-slice tree.
+Dashboard section for managing the weekly schedule of bookings and controlling schedule closures/openings. Fully shipped (`M13-S21`, ✅ Done). Updated 2026-07-31 — this file previously described the journey as unbuilt and cited pre-domain-slice paths (`apps/web/components/schedule/**`); the real components live under the domain-slice tree.
 
 ## File map (all ✅ shipped)
 
@@ -98,10 +98,10 @@ GET /v1/bookings?status=<csv>&from=YYYY-MM-DD&to=YYYY-MM-DD
 
 | Field | Component | Validation |
 |---|---|---|
-| `date` | `<Input type="date">` | required; not in the past |
-| `reason` | `<Select>` | required; one of `STAFF_DAY_OFF`, `MAINTENANCE`, `HOLIDAY` |
-| `startTime` | `<Input type="time">` | optional; if provided, `endTime` must also be provided |
-| `endTime` | `<Input type="time">` | optional; must be > `startTime` |
+| `date` | date picker (`Popover` + `Calendar`) | required; not in the past |
+| `reason` | `NativeSelect` | required; one of `STAFF_DAY_OFF`, `MAINTENANCE`, `HOLIDAY` |
+| `startTime` | `TimeSelectField` (`ui/select`) | optional; if provided, `endTime` must also be provided |
+| `endTime` | `TimeSelectField` (`ui/select`) | optional; must be > `startTime` |
 | `notes` | `<Textarea>` | optional; max 200 chars |
 
 **Labels (pt-BR):**
@@ -135,9 +135,9 @@ Shows: reason label + formatted date + time range. "Remover bloqueio" button = d
 
 | Field | Component | Validation |
 |---|---|---|
-| `date` | `<Input type="date" readOnly>` | pre-filled from selected closed day; not editable |
-| `startTime` | `<Input type="time">` | required |
-| `endTime` | `<Input type="time">` | required; must be > `startTime` |
+| `date` | date picker (`Popover` + `Calendar`) | pre-filled from selected closed day; editable |
+| `startTime` | `TimeSelectField` (`ui/select`) | required |
+| `endTime` | `TimeSelectField` (`ui/select`) | required; must be > `startTime` |
 | `notes` | `<Textarea>` | optional; max 200 chars |
 
 **Error messages (pt-BR):**
@@ -169,8 +169,8 @@ Shipped: `apps/web/app/dashboard/schedule/page.tsx` is in the dashboard sidebar 
 | Confirmation sheet | `BookingActionSheetShell` via `ScheduleRemovalDialog` |
 | Booking time block | `<Card>` with coloured left border via `className` |
 | Closure block (hatch) | plain `<div>` — CSS `repeating-linear-gradient` not in shadcn |
-| Warning inline banner | `<Alert variant="warning">` |
-| Success inline banner | `<Alert variant="default">` with green icon |
+| Warning inline banner | plain amber `<div>` in `ScheduleDayHeader` (`closureWarning`); errors use `FeedbackMessage` |
+| Success inline banner | not built (there is no `Alert` component) |
 
 ## Resolved decisions (all shipped in `M13-S21`)
 
@@ -334,4 +334,4 @@ Drawn 2026-10-16. The status filter and, for a MANAGER, the resource filter are 
 
 ## Locked-feature gate (billing, UC-125 — built, `M25-S29`) — not drawn in this journey
 
-When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/schedule` do not render the screens above: `FeatureGate` renders `LockedFeaturePage` instead (`features/billing/components/FeatureGate.tsx`), the sidebar/bottom-nav item shows `NavLockMark`, and a layout that would read a record for its topbar skips that read (`isShellRouteLocked`, `shells/dashboard/model/dashboard-shell-context.ts:96`). The route-to-feature registry is `shared/lib/billing/feature-registry.ts` (`ROUTE_FEATURES`); the backend (`@RequiresFeature`) is the real enforcement. The locked screens are drawn in `manager/prototypes/billing/` (`03`, `03b`), not here.
+When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/schedule` do not render the screens above: `FeatureGate` renders `LockedFeaturePage` instead (`features/billing/components/FeatureGate.tsx`), the sidebar/bottom-nav item shows `NavLockMark`, and a layout that would read a record for its topbar skips that read (`isShellRouteLocked`, `shells/dashboard/model/dashboard-shell-context.ts`). The route-to-feature registry is `shared/lib/billing/feature-registry.ts` (`ROUTE_FEATURES`); the backend (`@RequiresFeature`) is the real enforcement. The locked screens are drawn in `manager/prototypes/billing/` (`03`, `03b`), not here.

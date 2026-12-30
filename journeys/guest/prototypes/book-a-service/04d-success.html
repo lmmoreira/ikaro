@@ -11,7 +11,7 @@
     VARIANT OF: 04-confirmation.html
     SCENARIO:   POST /bookings returned 201 Created. status = 'success' — the entire
                 step content is replaced with this view. Terminal state — no nav-buttons.
-    COMPONENTS: ConfirmationStep (EXISTS) + BookingSubmittedDetails (NEW, M23-S11a)
+    COMPONENTS: ConfirmationStep (EXISTS) + BookingSubmittedDetails (EXISTS, M23-S11a)
                 apps/web/features/booking/components/public/ConfirmationStep.tsx
                 apps/web/features/booking/components/public/BookingSubmittedDetails.tsx
     SUCCESS:    "Solicitação enviada! Aguarde a confirmação por email."  (data-testid="booking-success", unchanged)

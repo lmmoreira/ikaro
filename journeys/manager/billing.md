@@ -79,7 +79,7 @@ flowchart TD
 | `GET /v1/billing/summary`, `GET /v1/billing/charges` | Open the page / Cobranças tab (BFF shipped, M26-S14) | MANAGER |
 | `GET` / `PUT /v1/billing/identity` | Dados tab (BFF shipped, M26-S16) | MANAGER |
 | `POST /v1/billing/charges/{chargeId}/payment-link`, `…/payment-return` | Pagar agora / return from the hosted page (BFF shipped, M26-S15) | MANAGER |
-| `GET /v1/billing/plan`, `POST /plan/preview`, `PUT /plan`, `POST /plan/confirm` | Plano tab (BFF shipped, M26-S17, S19b) | MANAGER |
+| `GET /v1/billing/plan`, `POST /plan/preview`, `PUT /plan`, `POST /plan/confirm` | Plano tab (BFF shipped, M26-S17, S19b). The web never calls `POST /plan/confirm`: confirming goes through `PUT /plan` | MANAGER |
 | `POST /v1/billing/cancel`, `POST /v1/billing/reactivate` | Cancel page / Reativar assinatura (BFF shipped, M26-S20) | MANAGER |
 | `GET /v1/billing/access` | Every `/dashboard/**` request (feature entitlement and suspension routing, fetched first in `loadDashboardShellContext`, not `app/dashboard/layout.tsx`; UC-125, UC-121). A suspended manager is redirected to `/dashboard/billing` (M26-S32); suspended staff to `/dashboard/suspended` | any authenticated role |
 | `POST /v1/billing/discard` *(built, M27-S16b; the page, M27-S20)* | Descartar este teste (`10`); the pane button renders only while `canDiscard` is true | MANAGER |

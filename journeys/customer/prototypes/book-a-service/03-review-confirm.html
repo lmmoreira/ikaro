@@ -21,13 +21,11 @@
 
     KEY DIFFERENCE vs the guest path (hideContactFields=false):
       ✅ NO name / email / phone form fields rendered — customer is authenticated
-      ✅ Pickup address PRE-FILLED from customerProfile.defaultAddress
+      ✅ Pickup address is collected in step 1 (ServiceSelectionStep), PRE-FILLED from customerProfile.defaultAddress
       ✅ PhotoUpload reused unchanged
 
     PROPS (subset relevant to the authenticated branch):
       hideContactFields:  boolean  (true for authenticated customers)
-      pickupAddress:      Address  (pre-filled from customerProfile.defaultAddress)
-      onPickupAddressChange: (address: Address) => void
       value:              { photoFilePaths: string[] }
       onChange:           (v: { photoFilePaths: string[] }) => void
       onNext:             () => void
@@ -103,12 +101,9 @@
     </div>
 
     <!--
-      PICKUP ADDRESS — conditional: only when requiresPickupAddress = true
-      Pre-filled from customer.defaultAddress via GET /customers/me
-      Customer can edit before submitting.
-      COMPONENT: AddressFields (apps/web/features/booking/components/public/AddressFields.tsx — reuse unchanged)
-
-      Uncomment to preview the pickup address state:
+      PICKUP ADDRESS — not part of this step: it is collected in step 1 (ServiceSelectionStep, only when
+      requiresPickupAddress = true; see 01-service-selection.html). The commented block below is a
+      leftover sketch of those fields.
     -->
     <!--
     <div style="margin-bottom: 1.5rem;">

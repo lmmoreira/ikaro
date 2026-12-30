@@ -13,7 +13,7 @@ All use cases operate within a **tenant scope**. When a user (staff or customer)
 
 **"Admin" in this document** is shorthand for a dashboard user with the `STAFF` or `MANAGER` role (the role guard of each endpoint is stated in its UC; `MANAGER` is a superset). It is not a separate JWT role.
 
-**"Operator" in this document** is the Ikaro platform operator, not a tenant user: it has no JWT role and no `Staff` row. Its endpoints sit under `/internal/**` and are guarded by `InternalApiGuard` + `PlatformAdminGuard` (the `X-Platform-Admin-Key` header, `PLATFORM_ADMIN_KEY`). For tenant billing, the operator can also be a signed-in `MANAGER` of the platform-owner tenant, using `/dashboard/platform` and `/v1/billing/operator/**` (`PlatformOwnerGuard`; UC-111, UC-112, UC-147, UC-149). "Visitor" (UC-109) is a `GUEST` or `CUSTOMER` viewing a public page.
+**"Operator" in this document** is the Ikaro platform operator, not a tenant user. Through `/internal/**` it has no JWT role and no `Staff` row: those endpoints sit under `/internal/**` and are guarded by `InternalApiGuard` + `PlatformAdminGuard` (the `X-Platform-Admin-Key` header, `PLATFORM_ADMIN_KEY`). For tenant billing, the operator can also be a signed-in `MANAGER` of the platform-owner tenant, using `/dashboard/platform` and `/v1/billing/operator/**` (`PlatformOwnerGuard`; UC-111, UC-112, UC-147, UC-149). "Visitor" (UC-109) is a `GUEST` or `CUSTOMER` viewing a public page.
 
 ---
 
@@ -642,7 +642,7 @@ Returns:
 - **Actor:** MANAGER
 - **Endpoint:** `GET /resources?type=&isActive=`
 - **Preconditions:** None beyond an active tenant.
-- **Trigger:** Admin opens the Resources section in dashboard settings.
+- **Trigger:** Admin opens the Resources page (`/dashboard/resources`) from the dashboard navigation.
 - **Main Flow:**
   1. System lists every `Resource` for the tenant, filterable by `type` (`LOCATION` | `STAFF` | `ROOM` | `EQUIPMENT`) and `isActive`.
   2. Each row shows name, type, a working-hours summary, and active/inactive state.
@@ -657,7 +657,7 @@ Returns:
 - **Actor:** MANAGER
 - **Endpoint:** `POST /resources`
 - **Preconditions:** None beyond an active tenant.
-- **Trigger:** Admin clicks "Add Resource" in dashboard settings.
+- **Trigger:** Admin clicks "Add Resource" on the Resources page (`/dashboard/resources`).
 - **Main Flow:**
   1. Admin selects resource type: `STAFF` (picks an existing `Staff` row to wrap), `ROOM`, or `EQUIPMENT`. (`LOCATION` is never manually created — every tenant already has exactly one, created by the M21 backfill migration; see `docs/DOMAIN_MODEL.md` § Booking Context.)
   2. For `ROOM`/`EQUIPMENT`, admin enters a display name.
@@ -678,7 +678,7 @@ Returns:
 - **Actor:** MANAGER
 - **Endpoint:** `PATCH /resources/:id`
 - **Preconditions:** Resource exists and belongs to the tenant.
-- **Trigger:** Admin edits the resource in dashboard settings, or corrects a data-entry mistake (wrong name, wrong type, wrong capacity).
+- **Trigger:** Admin edits the resource on the Resources page (`/dashboard/resources`), or corrects a data-entry mistake (wrong name, wrong type, wrong capacity).
 - **Main Flow:**
   1. Admin opens the resource's edit form. Every field is independently editable and optional in the request — unsent fields keep their current value.
   2. Admin changes any combination of `name`, `type`, `refId`, `workingHours`, `turnoverMinutes`, `maxCapacity`.
@@ -1367,7 +1367,7 @@ Returns:
 
 ## Classes/Sessions Use Cases (M24 Cluster 4)
 
-> ⚠️ **Planned, not built:** every use case in this section (UC-078 – UC-107 and the class parts of earlier UCs; UC-108 and UC-109, the last two headings below, are the exceptions: UC-108 shipped in M23-S39/S40 as `POST /bookings/staff`, and UC-109 shipped in TD56-S03 as `GET /v1/public/services/by-slug/:publicSlug`) is a target design for the M24 plan; no controller for any of its endpoints (`/class-sessions`, `/class-session-bookings`, `/recurring-enrollments`, `/class-access-contracts`, `PATCH /services/:id/guest-access-policy`) exists in the backend or BFF yet. The Classes & Sessions section of `docs/API_CONTRACTS.md` carries the same marker.
+> ⚠️ **Planned, not built:** every use case in this section (UC-078 – UC-107 and the class parts of earlier UCs; UC-108 and UC-109, the last two headings below, are the exceptions: UC-108 shipped in M23-S39/S40 as `POST /bookings/staff`, and UC-109 shipped in TD56-S03 as `GET /v1/public/services/by-slug/:publicSlug`) is a target design for the M24 plan; no controller for any of its endpoints (`/class-schedule-templates`, `/class-sessions`, `/class-session-bookings`, `/recurring-enrollments`, `/class-access-contracts`, `PATCH /services/:id/guest-access-policy`) exists in the backend or BFF yet. The Classes & Sessions section of `docs/API_CONTRACTS.md` carries the same marker.
 
 > Introduced by M24 — Multi-Vertical Scheduling, Cluster 4 (Classes/Sessions), the final and largest cluster. Depends on Clusters 1–3. See `docs/DOMAIN_MODEL.md` § `ClassScheduleTemplate`/`ClassSession`/`ClassSessionBooking`/`RecurringEnrollment`/`ClassAccessContract` and `docs/DATABASE_SCHEMA.md`. This cluster also completes UC-056's SESSION branch (`Service.classResourceSlots` becomes actionable) and UC-058's forward-referenced class-template availability check, and delivers UC-075's Presets D/E/F.
 
@@ -2116,7 +2116,7 @@ The promoted chatbot design is canonical here for behavior, in `docs/HOTSITE_DYN
 - **Trigger:** Chat widget mounts on the hotsite page (its `CHATBOT` module is `enabled: true` on the cached manifest).
 - **Main Flow:**
    1. Widget calls `GET /public/platform/chatbot/status` (BFF, public, `X-Tenant-Slug` header) — always fresh, never cached (unlike the manifest's 5-minute cache), since availability depends on live state.
-   2. Backend evaluates, for this tenant, whether any of five conditions is currently true: (a) tenant's daily cap already exhausted, (b) tenant's concurrency cap already exhausted, (c) the resolved LLM provider (`tenant override ?? platform default`) failing a health check, (d) the platform-wide daily spend circuit breaker already tripped, (e) the resolved provider's balance floor already tripped (reads the periodically-polled `chatbot_provider_balance` row — no live external call in this hot path).
+   2. Backend evaluates, for this tenant, whether any of five conditions is currently true: (a) tenant's daily cap already exhausted, (b) tenant's concurrency cap already exhausted, (c) the resolved LLM provider (`tenant override ?? the tenant's tier provider`) failing a health check, (d) the platform-wide daily spend circuit breaker already tripped, (e) the resolved provider's balance floor already tripped (reads the periodically-polled `chatbot_provider_balance` row — no live external call in this hot path).
    3. Backend returns `{ available: boolean }`.
    4. Widget renders the bubble/inline widget only if `available: true`; renders nothing at all otherwise — a visitor never sees a chat button that then fails when clicked.
 
@@ -2244,7 +2244,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 - **Actor:** STAFF | MANAGER
 - **Preconditions:** Authenticated staff/manager session.
-- **Trigger:** Clicks "Leads" in the sidebar — a top-level nav item (an entry of the `DASHBOARD_NAV` registry, `apps/web/shells/dashboard/model/dashboard-nav.ts`), visible to both roles when shown, own dedicated screen (not nested inside hotsite editing), mirroring how Agenda/bookings get their own screen. **Gated, not unconditional**: only rendered when `GET /v1/tenants/lead-form/status` reports `enabled: true` for this tenant (fetched server-side in the dashboard shell layout) — a tenant entitled to `LEAD_FORM` that has never enabled the module never sees this item (a tenant that is not entitled to it sees the item locked, with a padlock, whatever the switch says: UC-125), since it would otherwise point at a screen that's permanently empty (unlike the always-on Agenda/Loyalty items, which are core capabilities every tenant uses).
+- **Trigger:** Clicks "Leads" in the sidebar — a top-level nav item (an entry of the `DASHBOARD_NAV` registry, `apps/web/shells/dashboard/model/dashboard-nav.ts`), visible to both roles when shown, own dedicated screen (not nested inside hotsite editing), mirroring how Agenda/bookings get their own screen. **Gated, not unconditional**: only rendered when `GET /v1/tenants/lead-form/status` reports `enabled: true` for this tenant (fetched server-side in the dashboard shell layout) — a tenant entitled to `LEAD_FORM` that has never enabled the module never sees this item (a tenant that is not entitled to it sees the item locked, with a padlock, whatever the switch says: UC-125), since it would otherwise point at a screen that's permanently empty (unlike the Agenda/Loyalty items, which have no on/off switch: they are locked only when the tenant is not entitled to their feature).
 - **Main Flow:**
    1. `GET /v1/tenants/lead-form/submissions?page=&pageSize=` — paginated, ordered `submitted_at DESC`.
    2. List renders one row per submission: name, email, phone.
@@ -2337,10 +2337,9 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
      - If guest (not authenticated): send email to guest email
      - If customer (authenticated): send email to customer email
   3. Email contains:
-     - Service name & details
+     - Customer name
+     - Service name(s)
      - Appointment date & time
-     - Location
-     - Any preparation instructions
   4. Customer/guest receives reminder email
 
 - **Alternative Flows:**
@@ -2363,10 +2362,9 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
      - If guest (not authenticated): send email to guest email
      - If customer (authenticated): send email to customer email
   3. Email contains:
-     - Service name
+     - Customer name
+     - Service name(s)
      - Appointment time (e.g., "Your appointment is at 10:00 AM")
-     - Location
-     - Reminder to arrive on time
   4. Customer/guest receives reminder email
 
 - **Alternative Flows:**
@@ -2555,7 +2553,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
       - **Fuso horário** — set at signup (default `America/Sao_Paulo`) and **never changed by a manager**: the backend refuses a different value (A4)
       - **Buffer entre agendamentos** (minutos) — prep time between bookings, default 60
       - **Endereço, telefone e e-mail do estabelecimento** — `settings.businessInfo` (M12-S06); all optional. Shown on the hotsite `CONTACT` module when its `showAddress`/`showPhone`/`showEmail`/`showMap` flags are enabled (`docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § CONTACT, `docs/TENANTS_SETTINGS_SCHEMA.md` §6)
-      - **Conhecimento do assistente (chatbot)** — `settings.chatbot.knowledgeText` (`docs/TENANTS_SETTINGS_SCHEMA.md` §7); free-form textarea (policies, FAQ, tone notes), max 4000 characters (`maxKnowledgeTextLength`, a fixed platform default, not shown in this form — see below). Read by UC-033's system-prompt assembly alongside live services/prices. The other `settings.chatbot` fields (the 8 volume/cost caps, `llmProvider`/`llmModel`) are deliberately **not** in this form — fixed platform defaults for MVP, resolved `tenant override ?? platform default` at read time, only ever set by a developer directly on a specific tenant's row when Ikaro grants an explicit override (see `docs/TENANTS_SETTINGS_SCHEMA.md` §7 for the full rationale)
+      - **Conhecimento do assistente (chatbot)** — `settings.chatbot.knowledgeText` (`docs/TENANTS_SETTINGS_SCHEMA.md` §7); free-form textarea (policies, FAQ, tone notes), max 4000 characters (`maxKnowledgeTextLength`, a fixed platform default, not shown in this form — see below). Read by UC-033's system-prompt assembly alongside live services/prices. The other `settings.chatbot` fields (the 8 volume/cost caps, `llmProvider`/`llmModel`) are deliberately **not** in this form — fixed platform defaults for MVP, resolved `tenant override ?? the tenant's tier value` at read time, only ever set by a developer directly on a specific tenant's row when Ikaro grants an explicit override (see `docs/TENANTS_SETTINGS_SCHEMA.md` §7 for the full rationale)
       - (see scope-expansion note above for the full M13-S31 field set)
    2. Admin updates values.
    3. Admin clicks "Salvar".
@@ -3323,7 +3321,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 - **Actor:** Staff (`MANAGER`)
 - **Preconditions:** Slice H released; subscription `TRIALING` or `ACTIVE` (not `PAST_DUE` / `SUSPENDED`: a suspended subscription's selection is always monthly, because reactivation returns it to `MONTHLY`, UC-134 A5; UC-136 A14) and not cancelling.
 - **Trigger:** The manager toggles **Mensal | Anual** on the Plano tab, or does so while confirming the first plan during the trial.
-- **Main Flow:** The tab re-quotes every feature and the total in the chosen cycle (annual amounts with "equivale a R$ X/mês"); the cycle belongs to the whole subscription, never to a feature. Saving schedules `next_cycle` for the next paid period start and shows the date ("A troca de ciclo vale a partir de dd/mm"); the next unpaid invoice, if already issued, is cancelled and re-issued in the new cycle (an annual invoice is issued 30 days before the period start). A trial confirms its first plan and cycle together (UC-136). `PUT /v1/billing/plan` and `POST /plan/preview` accept an optional `cycle`.
+- **Main Flow:** The tab re-quotes every feature and the total in the chosen cycle (annual amounts with "equivale a R$ X/mês"); the cycle belongs to the whole subscription, never to a feature. Saving schedules `next_cycle` for the next paid period start and shows the date ("A troca de ciclo vale a partir de dd/mm"); the next unpaid invoice, if already issued, is cancelled and re-issued in the new cycle (an annual invoice is issued 30 days before the period start). A trial confirms its first plan and cycle together (UC-136). `PUT /v1/billing/plan` and `POST /v1/billing/plan/preview` accept an optional `cycle`.
 - **Alternative Flows:**
    - **A1: Next invoice already paid** → the switch waits for the following renewal.
    - **A2: No annual price for a selected feature / tier / country** → the annual option is hidden (`BILLING_CYCLE_NOT_AVAILABLE`; no mixed cycles).
@@ -3513,7 +3511,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-005 | Admin requests info | STAFF \| MANAGER (main); CUSTOMER \| GUEST (A2) | PENDING → INFO_REQUESTED (main); INFO_REQUESTED → PENDING (A2) |
 | UC-006 | Customer views bookings | Customer | Read operation |
 | UC-007 | Customer cancels booking | Customer | APPROVED (with time window) \| PENDING \| INFO_REQUESTED → CANCELLED |
-| UC-008 | Admin cancels / reschedules booking | Admin | APPROVED/PENDING/INFO_REQUESTED → CANCELLED (`BookingCancelled`) or scheduledAt updated (`BookingRescheduled`) |
+| UC-008 | Admin cancels / reschedules booking | Admin | APPROVED/PENDING/INFO_REQUESTED → CANCELLED (`BookingCancelled`); or an `APPROVED` booking's scheduledAt updated (`BookingRescheduled`) |
 | UC-009 | Mark booking complete | Staff \| Manager | APPROVED → COMPLETED + photos + N LoyaltyEntry rows (one per line) |
 | UC-010 | Manage schedule closures and openings | STAFF \| MANAGER | ScheduleClosure or ScheduleOpening created/removed |
 | UC-010a | Create a schedule closure (full day or partial) | STAFF \| MANAGER | `ScheduleClosure` persisted (tenant-wide); no event |
@@ -3584,7 +3582,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-071 | Staff approves or rejects a recurring schedule request | STAFF \| MANAGER | `RecurringBookingSchedule.status` → `ACTIVE`\|`CANCELLED` |
 | UC-072 | Authenticated customer creates an availability alert | Customer | `AvailabilityAlert` created |
 | UC-073 | System identifies and queues a future commitment exception | System | `FutureCommitmentException` created |
-| UC-074 | Staff or manager marks an appointment as no-show | STAFF \| MANAGER | `Booking.status → NO_SHOW`; `BookingNoShow` event |
+| UC-074 | Staff or manager marks an appointment as no-show | STAFF \| MANAGER (correction: MANAGER only) | `Booking.status → NO_SHOW`; `BookingNoShow` event |
 | UC-075 | System bootstraps a new tenant from a preset *(planned, not built)* | MANAGER | `TenantSchedulingBootstrapped`; initial Resource/Service graph |
 | UC-076 | Customer manages an availability alert | Customer | `AvailabilityAlert` updated/cancelled |
 | UC-077 | Manager resolves a future commitment exception | MANAGER | `FutureCommitmentException.status → RESOLVED`\|`DISMISSED` |

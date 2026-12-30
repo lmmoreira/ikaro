@@ -22,7 +22,7 @@ flowchart TD
     Upload --> Submit(("Clica 'Enviar resposta'"))
 
     Submit --> API["PATCH /v1/bookings/:id/submit-info/guest\n?token=…"]
-    API -->|"Erro de rede\nou servidor"| ErrRetry["✅ Tela de erro\n(retry disponível)"]
+    API -->|"Erro de rede\nou servidor"| ErrRetry["✅ Tela de erro\n(reenvio pelo mesmo botão)"]
     ErrRetry --> Submit
     API -->|"Sucesso 200"| Success["✅ Confirmação\n/bookings/[id]/submit-info"]
 

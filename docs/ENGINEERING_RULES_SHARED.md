@@ -27,7 +27,7 @@ Every VO must have a `.spec.ts` covering valid and invalid inputs. PhoneNumber f
 
 ### Option A — aggregate props typed as VOs (mandatory)
 
-Aggregate props interfaces use VO types; getters return VOs; `create()` constructs VOs from raw strings; `reconstitute()` skips validation. JSONB columns require a double cast (`as unknown as XxxProps`).
+Aggregate props interfaces use VO types; getters return VOs; `create()` constructs VOs from raw strings; `reconstitute()` skips validation where a VO has it (`Slug`, `Money`, `TimeOfDay` and `Timezone` have only validating factories).
 
 → Code patterns, mapper examples, in-memory repo comparisons: `docs/VALUE_OBJECTS_REFERENCE.md`.
 
@@ -233,7 +233,7 @@ Two shapes, not one:
 - Backend domain, by context: `BOOKING_*`, `CUSTOMER_*`, `STAFF_*`, `LOYALTY_*`, `PLATFORM_*`, `BILLING_*`, and `SIGNUP_*` (provisioning-time signup rules, also thrown by the shared `TaxId` VO as `SIGNUP_TAX_ID_*`)
 - Backend shared VOs: `ADDRESS_*`, `COUNTRY_CODE_*`, `PHONE_*`, `MONEY_*`, `SEO_*`, `SLUG_*`, `HEX_COLOR_*`, `TIMEZONE_*`, `TIME_OF_DAY_*`, `CALENDAR_DATE_*`, `EMAIL_*` — see "VO validation errors must be mapped with a typed `code`" above for how a VO's own error class ties into this
 - BFF-originated: `BFF_*` (e.g. `BFF_GUEST_TOKEN_INVALID`, `BFF_UPSTREAM_UNAVAILABLE`)
-- Framework/generic fallback: `AUTH_UNAUTHORIZED`, `AUTH_FORBIDDEN`, `INTERNAL_ERROR`, `NOT_FOUND`, and the small closed `GenericErrorCode` set for VO-less Zod rules (see "Single source of truth for a validation rule's code" above)
+- Framework/generic fallback: `AUTH_UNAUTHORIZED`, `AUTH_FORBIDDEN`, `AUTH_INTERNAL_ERROR` (the other `AUTH_*` values are in `AuthErrorCode`), and the small closed `GenericErrorCode` set for VO-less Zod rules (see "Single source of truth for a validation rule's code" above)
 
 Every origin is exported from `packages/types/src/error-codes.ts` as an `as const` object + derived literal union type (e.g. `BookingErrorCode`), collected into `AnyErrorCode`. Each context's base error class constructor types its `code` param against its own union, not `string` — constructing an error with an uncatalogued code is a compile error, not just a documented convention. The BFF further narrows this: `apps/bff/src/shared/http/problem-detail.ts`'s `throwProblemDetail()` wraps `@ikaro/nestjs-http`'s and types its `code` param against `BffThrowableCode` (only the origins a BFF site is actually allowed to throw), so a BFF call site can't accidentally throw an unrelated backend-only code.
 

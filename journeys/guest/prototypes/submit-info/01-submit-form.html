@@ -136,7 +136,7 @@
 
       <!--
         PROTOTYPE NOTE: Photo upload in production requires:
-        1. POST /v1/bookings/:id/presigned-url/guest?token= to get S3 presigned URL (verify this endpoint exists)
+        1. POST /bookings/attachments/signed-url with the guestToken to get the signed upload URL
         2. PUT <presignedUrl> to upload the file directly to S3
         3. Include the returned storage path in photoUrls[] in the submission body
         See dev-notes.md → "Photo upload flow" for details.

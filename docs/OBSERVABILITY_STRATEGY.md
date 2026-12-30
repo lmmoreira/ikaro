@@ -183,7 +183,7 @@ The measurement playbook (how to count lost traces, how to read what the collect
 
 `APP_ENV=local` (also CI) leaves the SDK off, so there is nothing to run for ordinary development and no failed-export noise. There is no supported local Grafana/Loki/Prometheus stack.
 
-To debug telemetry locally, run a collector with `infra/docker/otel-collector/config.yaml` adapted to a `debug` exporter, set `OTEL_SDK_DISABLED=false`, and start the app. Starting application stacks or browsers for verification needs explicit user approval under `.copilot/context.md`.
+To debug telemetry locally, run a collector with `infra/docker/otel-collector/config.yaml` adapted to a `debug` exporter, set `OTEL_SDK_DISABLED=false`, and start the app. Starting the local stack and dev servers needs no ask (`.copilot/context.md` §0, Local verification gate).
 
 ## 10. Where a change belongs
 

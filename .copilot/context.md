@@ -307,7 +307,7 @@ Once implementation is self-verified locally (type-check, lint, tests all clean)
 1. A CI/test failure that doesn't resolve within a reasonable number of genuine fix attempts, or whose only apparent fix would be a workaround the "no workarounds" rule (§7) forbids.
 2. A bot finding whose relevance can't be confidently determined either way (`/pr-land` Step 3 item 7), or one that needs a business/design decision (item 6) — the latter escalates immediately, not gated on round count.
 3. A failed or un-runnable live-verification check on an infra-touching story (the gate above).
-4. `/pr-land` reaches round 5 with Codex still reporting ≥1 unresolved Critical or Important finding (Minor-only doesn't count). Describe what's recurring across rounds and what's been tried — don't attempt a 6th round unprompted.
+4. `/pr-land` hits 5 straight rounds with a Critical or Important finding, fixed or not (Minor-only doesn't count). Describe what's recurring across rounds and what's been tried — don't attempt a 6th round unprompted.
 
 When stuck, stop and describe the specific blocker — don't keep iterating to force a green check, and don't silently drop the finding either.
 

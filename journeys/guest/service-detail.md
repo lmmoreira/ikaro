@@ -22,7 +22,7 @@ flowchart TD
     Cta --> Booking["✅ /{slug}/booking?serviceId=…<br/>service preselected, no date"]
     BookingFallback --> Booking
     Direct(["URL direta / sitemap / busca"]) --> Detail
-    Detail -. "serviço inativo/inexistente,<br/>página do serviço despublicada" .-> NotFound["Página indisponível (01d)"]
+    Detail -. "serviço inativo/inexistente,<br/>página do serviço despublicada" .-> NotFound["Página não encontrada (01d)"]
     Detail -. "hotsite não publicado" .-> HotsiteUnavailable["Página indisponível (neutra)<br/>(igual a todas as rotas públicas; ver guest/unpublished-hotsite.md)"]
 
     class Home,ServiceList,Booking existing

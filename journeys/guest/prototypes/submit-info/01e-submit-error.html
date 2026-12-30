@@ -32,18 +32,14 @@
 
   <!--
     STATE: PATCH /v1/bookings/:id/submit-info/guest returned an error (network failure or 5xx).
-    Form is re-enabled. Filled values are preserved. Error alert shown above the button.
-    Retry button re-triggers the same PATCH call.
+    Form is re-enabled. Filled values are preserved. The error box renders below the form (under the submit button).
+    There is no separate retry button in the product: the visitor presses "Enviar resposta" again (the
+    "Tentar novamente" button below is drawn by this prototype only).
 
-    VARIANT — token expired mid-flow (401 instead of network/5xx):
-    If the PATCH instead returns 401 (token expired between page load and submit — e.g. guest
-    left the tab open past the 7-day TTL), the client detects this specific status and should
-    swap the alert copy below for "Seu link expirou enquanto você preenchia o formulário.
-    Solicite um novo link com a equipe ou volte para o início." and replace the "Tentar
-    novamente" button with a link to 01b-invalid-link.html instead of retrying the same PATCH
-    (retrying a request with an already-expired token would just 401 again). This prototype
-    does not introduce a separate screen for this case — same layout, swapped copy + CTA,
-    documented here rather than as a standalone HTML file (see dev-notes.md).
+    VARIANT — expired or invalid link at submit (GUEST_TOKEN_INVALID, GUEST_TOKEN_MISSING or
+    GUEST_TOKEN_BOOKING_MISMATCH, e.g. a tab left open past the 7-day TTL): the message is the catalogue
+    message for the code and the form is replaced by a "Voltar" link (<a href="?">). No separate screen
+    is drawn for this case (see dev-notes.md).
   -->
 
   <div style="background: #fef3c7; border-bottom: 1px solid #d97706; padding: 0.375rem 1rem;

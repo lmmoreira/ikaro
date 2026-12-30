@@ -113,6 +113,7 @@ Folder: `staff/prototypes/horarios/`
 | Create opening | `POST` | `/v1/schedule/openings` | STAFF \| MANAGER |
 | Remove opening | `DELETE` | `/v1/schedule/openings/:id` | STAFF \| MANAGER; **MANAGER only** for a resource-scoped opening (STAFF gets `403 BOOKING_FORBIDDEN`, TD68-S0) |
 | List bookings (for calendar display) — all statuses; see note below | `GET` | `/v1/bookings?status=<csv>&from=&to=` | STAFF \| MANAGER |
+| Day grid for the bounded resource columns (UC-057) and Week view | `GET` | `/v1/schedule/day-grid?date=` | MANAGER |
 | **M21 Cluster 1:** list/create with `resourceId` | `GET`/`POST` | `/v1/schedule/closures`, `/v1/schedule/openings` — `resourceId` optional field/query param | STAFF\|MANAGER unscoped; **MANAGER only** when `resourceId` is set |
 | **M21 Cluster 1:** list resources for the filter menu / resource field | `GET` | `/v1/resources?type=&isActive=` | MANAGER |
 

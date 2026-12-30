@@ -49,6 +49,7 @@ findAllByTenantPaginated(tenantId, filters): Promise<BookingPaginatedResult>
 ### Domain service (`application/services/booking-slot-conflict.service.ts`)
 
 `BookingSlotConflictService.assertSlotFree(tenantId, scheduledAt, totalDurationMins)` — used exclusively by `ApproveBookingUseCase`.  
+> **Superseded:** the service now lives in `application/services/`, takes resource-occupancy candidates (`assertSlotFree(tenantId, candidates, excludeBookingLineIds?)`), and is also called at booking request and reschedule time.  
 Half-open interval overlap: `slot.scheduledAt < bookingEnd && scheduledAt < slotEnd`.  
 Throws `BookingSlotUnavailableError` on conflict.
 
@@ -97,7 +98,7 @@ Three response interfaces: `BookingResponse` (create), `BookingListResponse` (li
 ## Critical gotchas
 
 ### 1. Slot conflict check on approve only
-`BookingSlotConflictService` is called only in `ApproveBookingUseCase`, not at booking creation (creation pre-dates this service). If you add features that need creation-time conflict checking, wire the service there too.
+`BookingSlotConflictService` is called only in `ApproveBookingUseCase`, not at booking creation (creation pre-dates this service). If you add features that need creation-time conflict checking, wire the service there too. *(Superseded: the booking request and reschedule flows call it too.)*
 
 ### 2. linesModified skip in approve/reject/request-info/submit-info
 All state-transition use cases call `booking.approve/reject/requestMoreInfo/submitInformation` which do NOT set `linesModified = true`. The repository `save()` checks `booking.linesModified` before delete-then-insert of lines — state transitions skip this path, saving the extra DELETE + INSERT per call.

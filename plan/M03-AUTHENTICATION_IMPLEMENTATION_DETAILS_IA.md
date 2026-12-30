@@ -15,7 +15,7 @@
 | Artifact | Location | Notes |
 |---|---|---|
 | Customer aggregate | `src/contexts/customer/domain/customer.aggregate.ts` | Multi-tenant — same Google `sub` = multiple rows (one per tenant); `email: Email` VO |
-| Staff aggregate | `src/contexts/staff/domain/staff.aggregate.ts` | Single-tenant; `UNIQUE(tenant_id, google_oauth_id)` partial index (nullable); `email: Email` VO |
+| Staff aggregate | `src/contexts/staff/domain/staff.aggregate.ts` | Multi-tenant (one row per tenant); `UNIQUE(tenant_id, google_oauth_id)` partial index (nullable); `email: Email` VO |
 | `FindOrCreateCustomerUseCase` → `FindOrCreateCustomerUseCaseResult` | `src/contexts/customer/application/use-cases/` | Idempotent: finds or creates Customer for a `(tenantId, googleOAuthId)` pair |
 | `GetCustomerTenantsUseCase` → `GetCustomerTenantsUseCaseResult` | `src/contexts/customer/application/use-cases/` | All tenants for a googleOAuthId — used in multi-tenant login + `POST /auth/token` |
 | `GetCustomerTenantsByIdUseCase` → `GetCustomerTenantsByIdUseCaseResult` | `src/contexts/customer/application/use-cases/` | Bridge for switch-tenant: `(customerId, tenantId)` → googleOAuthId → all tenants |

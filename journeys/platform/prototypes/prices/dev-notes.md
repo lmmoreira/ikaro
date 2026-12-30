@@ -66,7 +66,7 @@ The dry-run answer: the old → new table, the number of affected tenants and sa
 ```
 POST /v1/billing/operator/prices/adjust
   Body: { …same…, expectedPreviewHash }
-  201: { batchId, versions, affectedTenants, announced }
+  200: { batchId, versions, affectedTenants, announced }
   409 BILLING_PRICE_BATCH_CHANGED        → 03b: prices moved since the preview; nothing applied; regenerate
   (no tenant ceiling: M26-S38 decided at discovery that the fan-out has none, so the former "too many tenants"
    screen and PRICE_ANNOUNCE_MAX_TENANTS no longer exist)
@@ -78,7 +78,7 @@ The preview states plainly that nothing was saved or sent. Sample tenant names a
 POST /v1/billing/operator/prices/:featureKey/:countryCode/:tier/versions?dryRun=true
   Body: { amountMinor, effectiveFrom, reason }
   200: { affectedTenants, currency, oldAmountMinor, newAmountMinor, minNoticeDays, effectiveFrom }
-  without dryRun: 201 { versionId, affectedTenants, announced }
+  without dryRun: 200 { versionId, affectedTenants, announced }
   422 BILLING_PRICE_NOTICE_TOO_SHORT | 422 BILLING_PRICE_UNCHANGED
 ```
 Scheduling for a date that already has a pending version replaces it (UC-112 A5); there is no cancel of a pending version in the contract.

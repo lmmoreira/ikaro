@@ -1,5 +1,7 @@
 # M07 — Booking Creation: Implementation Details (Developer)
 
+> **Superseded:** "publish after commit, no outbox", described below, no longer holds: events go through the transactional outbox, drained inside `save()`.
+
 > Learning doc for the human developer. Explains every concept with rationale and real code examples from this codebase. Enough context to understand NestJS, DDD, and the engineering patterns used here.
 
 ---

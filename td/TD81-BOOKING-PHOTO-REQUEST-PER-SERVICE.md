@@ -44,7 +44,7 @@ Change the value of `booking.photo.title` to "Fotos (opcional)" / "Photos (optio
 
 Also fix a bug that exists today: a finished upload writes back the personal details as they were when the files were picked (`PersonalInfoStep.tsx:194`, `onChange({ ...value, photoFilePaths })`), reverting a name, e-mail, phone or address typed meanwhile. The upload must update only the photo paths, on top of the current details (`setPersonalInfo` in `useBookingSelections.ts` is a React state setter, so a functional update does it).
 
-Update the specs and prototypes that show the old text, the "car photos" wording of UC-001 (lines 56, 124) and UC-002 (line 91), and both the heading "Booking photos (vehicle photos)" (line 12) and the "Customer vehicle photos" sentence under it (line 14) in `docs/DATA_RETENTION_AND_PRIVACY.md`, which covers any customer photo, and "Stores car photos" in `docs/BOUNDED_CONTEXTS.md` (line 763). Example messages and car-wash examples stay.
+Update the specs and prototypes that show the old text, the "car photos" wording of UC-001 (lines 56, 124) and UC-002 (line 91), and both the heading "Booking photos (vehicle photos)" (line 12) and the "Customer vehicle photos" sentence under it (line 14) in `docs/DATA_RETENTION_AND_PRIVACY.md`, which covers any customer photo, and "Stores car photos" in `docs/BOUNDED_CONTEXTS.md` (line 766). Example messages and car-wash examples stay.
 
 **Backend use case steps / Backend HTTP surface / BFF endpoint spec:** none
 **Prototype references:** `journeys/guest/prototypes/book-a-service/`, `journeys/customer/prototypes/book-a-service/`

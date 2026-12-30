@@ -28,7 +28,7 @@ POST  /v1/class-session-bookings/:id/payment                   -- manual charge 
 
 ## Screen notes
 
-- **`01-turmas-proximas.html`** — mine/all toggle same spirit as `staff/agenda.md`'s existing Agenda mine/all toggle (no new UC needed, a delta to the existing pattern).
+- **`01-turmas-proximas.html`** — mine/all toggle: a new control with no existing precedent in the Agenda (no new UC needed).
 - **`02-roster-dia.html`** — the canonical, single roster screen (STAFF|MANAGER shared). Shows check-in state, waitlist with manual "Promover" action (UC-091's mechanism, staff-triggered), guest-approval "Revisar" entry point into `05-guest-approval.html`, and "+ Drop-in" for a walk-in booking.
 - **`03-fechar-turma.html`** — every attendee pre-marked `PRESENT`; staff flags exceptions only, then closes in one action (UC-101). For a payable attendee, records the manual charge outcome (UC-107) in the same close-out action, not a separate flow.
 - **`04-capacity-override.html`** — one-off, this-session-only change; the template itself is untouched.

@@ -18,7 +18,7 @@ New guest-facing journey for M24 — Multi-Vertical Classes/Sessions, Cluster 4.
 ```
 GET  /v1/class-sessions?serviceId=&from=
 POST /v1/class-session-bookings/guest-verification
-  Body: { sessionId, quantity, attendees: [{ name }], contactEmail, contactName, contactPhone }
+  Body: { serviceId, sessionId, quantity, attendees: [{ name }], contactEmail, contactName, contactPhone }
 POST /v1/class-session-bookings/guest-verification/:token/confirm
   Response: { status: 'CONFIRMED'|'PENDING_APPROVAL', classSessionBookingId }
 POST /v1/class-sessions/:id/waitlist   -- requires authentication; guest hits UC-090 A3's login boundary

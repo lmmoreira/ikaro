@@ -960,7 +960,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** none.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- `.claude/commands/prototype.md` and `.agents/skills/prototype/SKILL.md`, `.agents/skills/create-discovery/SKILL.md` — today these are separate files of identical size (`prototype.md` and `SKILL.md` are both 9850 bytes), not symlinks. Verify which is canonical; either make one a symlink of the other or add a check that fails when the pair differs, and edit both in the same change.
+- `.claude/commands/prototype.md` and `.agents/skills/prototype/SKILL.md`, `.agents/skills/create-discovery/SKILL.md` — today these are separate files of identical size, not symlinks. Verify which is canonical; either make one a symlink of the other or add a check that fails when the pair differs, and edit both in the same change.
 - `journeys/README.md`; `.copilot/context.md`; `docs/DEFINITION_OF_DONE.md`.
 
 **Acceptance criteria — product:**

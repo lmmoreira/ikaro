@@ -22,7 +22,7 @@
 
 ### Backend — controllers (booking context)
 
-`availability-alert.controller.ts`, `recurring-booking-schedule.controller.ts`, `scheduling-exception.controller.ts`, `service-public.controller.ts` (new); `booking.controller.ts` gained `/no-show`, `/no-show/correct`, `/staff`, customer reschedule, the extended `GET /:id`.
+`availability-alert.controller.ts`, `recurring-booking-schedule.controller.ts`, `scheduling-exception.controller.ts`, `service-public.controller.ts` (new); `booking.controller.ts` gained `/staff` and the extended `GET /:id`; `booking-completion.controller.ts` gained `/no-show`, `/no-show/correct` and customer reschedule.
 
 ### Backend — shared (S36, S49)
 

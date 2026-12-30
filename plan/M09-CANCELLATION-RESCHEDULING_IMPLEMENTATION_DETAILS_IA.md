@@ -51,6 +51,8 @@ isEligibleForCancellation(cancellationWindowHours: number): boolean {
 ### Slot conflict check excludes the booking being rescheduled
 `BookingSlotConflictService.assertSlotFree(tenantId, newScheduledAt, totalDurationMins, excludeBookingId)` passes `booking.id` as the exclude arg — prevents the booking from conflicting with its own current slot.
 
+> **Superseded:** the signature is `assertSlotFree(tenantId, candidates, excludeBookingLineIds?)`: resource-occupancy candidates, excluding the booking's own line ids.
+
 ### Event payloads carry full line + price snapshot
 Both `BookingCancelled` and `BookingRescheduled` carry `lineSummary[]` + `totalPrice` (amounts as `string` from `amount.toFixed(2)`). Extracted via `lineSummaryPayload()` / `totalPricePayload()` private helpers on the aggregate to eliminate CPD.
 
@@ -62,11 +64,13 @@ Abstract base class at `use-cases/base-notification.use-case.ts` provides:
 - `protected isAlreadySent(tenantId, eventId, notificationType, channel): Promise<boolean>`
 - `protected saveLog(tenantId, eventId, notificationType, channel): Promise<void>`
 
+> **Superseded:** `isAlreadySent` no longer exists. Idempotency is claimed per recipient through the shared inbox (`tryClaim`), and the base class keeps `saveLog` / `saveFailedLog`.
+
 All 8 notification use cases extend it. `notification-log.helper.ts` deleted. No spec changes needed — constructor signatures preserved.
 
 ### Notification DTOs use inheritance
 - `BaseNotificationDto` — `{ tenantId, eventId, correlationId }` (all 8 DTOs)
-- `BaseGuestNotificationDto extends BaseNotificationDto` — adds `{ guestEmail, guestName }` (6 booking→customer DTOs)
+- `BaseGuestNotificationDto extends BaseNotificationDto` — adds `{ guestEmail, guestName }` (6 booking→customer DTOs) *(superseded: now `BaseContactNotificationDto`, `base-contact-notification.dto.ts`)*
 
 ### Dual-notification partial-idempotency pattern
 For use cases that send both customer + admin emails (cancelled, rescheduled, requested), the idempotency check is per-notification-type:
@@ -78,7 +82,7 @@ const [customerSent, adminSent] = await Promise.all([
 if (customerSent && adminSent) return { customerEmailSent: false, adminEmailSent: false };
 // proceed to send only whichever was not already sent
 ```
-Survives partial failure: if customer email sent but admin crashed, retry sends only admin.
+Survives partial failure: if customer email sent but admin crashed, retry sends only admin. *(The sample shows the removed `isAlreadySent`; see the note above.)*
 
 ---
 

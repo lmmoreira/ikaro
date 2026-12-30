@@ -54,7 +54,7 @@ The Plano tab shows both cycles' totals and "equivale a R$ X/mês" (annual ÷ 12
 - **Added here:** the Plano tab previews the saving ("economia de R$ X por ano") from the seeded rows; a suspended subscription's selection is always monthly (UC-134 A5).
 
 ### CAND-02 — Annual charge issue, payment and renewal
-- The issue job creates an annual `PERIOD` charge 30 days before the renewal date; amounts come from the annual price rows; tax follows the country (BR inclusive, US exclusive with M28's tax lines). Payment, `PAST_DUE`, grace and suspension follow the monthly ladder with the annual period. A late annual payment that arrives after the period started keeps the paid period's start (UC-114 rules apply).
+- The issue job creates an annual `PERIOD` charge 30 days before the renewal date; amounts come from the annual price rows; tax follows the country (BR inclusive, US exclusive with M28's tax lines — superseded: M28 issues taxless invoices and its tax stories are deferred, `plan/M28-STRIPE-US.md`). Payment, `PAST_DUE`, grace and suspension follow the monthly ladder with the annual period. A late annual payment that arrives after the period started keeps the paid period's start (UC-114 rules apply).
 - Alternative flows: A1 price changed between issue and payment → the issued charge keeps its snapshot (`charge_lines`). A2 the subscription is cancelling → no renewal charge is issued. A3 country without an annual price (not seeded) → the issue job skips and logs; never a crash.
 
 ### CAND-03 — Pay the annual charge in card installments (BR)

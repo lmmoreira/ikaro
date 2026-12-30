@@ -75,7 +75,7 @@
   <!--
     COMPONENT: PriceCreateForm
     FILE:      apps/web/features/billing/components/operator/prices/PriceCreateForm.tsx  (EXISTS — M26-S42)
-    BFF CALL:  PUT /v1/billing/operator/prices  { featureKey, countryCode, tier, cycle, amountMinor, currency, reason }  →  201  |  422 BILLING_PRICE_CURRENCY_MISMATCH | 422 BILLING_CYCLE_NOT_AVAILABLE
+    BFF CALL:  PUT /v1/billing/operator/prices  { featureKey, countryCode, tier, cycle, amountMinor, currency, reason }  →  200  |  422 BILLING_PRICE_CURRENCY_MISMATCH | 422 BILLING_CYCLE_NOT_AVAILABLE
     422 BILLING_CYCLE_NOT_AVAILABLE (A3): annual prices wait for M30. The select offers Mensal only; this is a direct-API case.
   -->
 

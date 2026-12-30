@@ -134,9 +134,9 @@ Adding a new channel: create `XxxDeliveryAdapter implements IDeliveryChannel`, a
 
 `src/test/integration-global-setup.ts` lists all migrations explicitly. When adding a new migration, it must be added there AND to `test-datasource.ts` entities list.
 
-### BFF — staff endpoints all require MANAGER role
+### BFF — staff endpoints require MANAGER role, except `GET /me`
 
-The BFF `StaffController` is decorated `@Roles('MANAGER')` at class level. All 4 endpoints (invite, list, getById, deactivate) require the MANAGER role. The `RolesGuard` reads the role from the JWT `role` claim.
+The BFF `StaffController` is decorated `@Roles('MANAGER')` at class level. Every route (invite, list, getById, update, deactivate, activate) requires the MANAGER role; `GET /me` also allows STAFF. The `RolesGuard` reads the role from the JWT `role` claim.
 
 ---
 

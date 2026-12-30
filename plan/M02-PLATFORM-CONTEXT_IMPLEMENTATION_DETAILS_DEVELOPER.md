@@ -1,5 +1,7 @@
 # M02 — Developer Guide (for Leonardo)
 
+> **Superseded:** `TenantContext`, described below, was replaced by `RequestContext` / `RequestInterceptor` (`apps/backend/src/shared/request/`).
+
 **Audience:** You — learning the Platform context, hexagonal architecture, and multi-tenancy foundations built in M02.  
 **Style:** Concepts explained with rationale. Why each design decision was made, what it prevents, and how the pieces fit together.  
 **AI agents:** Ignore this file — read the `_IA.md` companion instead.

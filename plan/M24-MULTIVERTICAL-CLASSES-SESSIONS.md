@@ -1090,4 +1090,4 @@ Build the preset-selection + minimum-answer wizard from the relocated prototype,
 
 ## Coverage check — every UC-078–107 addressed
 
-UC-078 (S03) · UC-079/080 (S01) · UC-081 (S04) · UC-082/083 (S06) · UC-084 (S08) · UC-085 (S04's shared read model, consumed by S17/S19) · UC-086/087/088 (S07) · UC-089 (S08) · UC-090 (S08) · UC-091 (S08) · UC-092 (S10) · UC-093 (S11) · UC-094 (S11) · UC-095 (S11) · UC-096 (S01, wired in S04) · UC-097 (S07) · UC-098 (S09) · UC-099 (S02) · UC-100 (S10) · UC-101 (S14) · UC-102 (S11) · UC-103/104 (S13) · UC-105 (S12) · UC-106 (S10) · UC-107 (S14). All 30 covered, no gaps, no duplicates.
+UC-078 (S03) · UC-079/080 (S01) · UC-081 (S04) · UC-082/083 (S06) · UC-084 (S08) · UC-085 (S04's shared read model, consumed by S17/S19) · UC-086/087/088 (S07) · UC-089 (S08) · UC-090 (S08) · UC-091 (S08) · UC-092 (S10) · UC-093 (S11) · UC-094 (S11) · UC-095 (S11) · UC-096 (exception model S01; operation S08) · UC-097 (S07) · UC-098 (S09) · UC-099 (S02) · UC-100 (S10) · UC-101 (S14) · UC-102 (S11) · UC-103/104 (S13) · UC-105 (S12) · UC-106 (S10) · UC-107 (S14). All 30 covered, no gaps, no duplicates.

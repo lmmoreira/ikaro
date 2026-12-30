@@ -59,6 +59,8 @@ for (const event of booking.clearDomainEvents()) {
 ```
 Events are flushed **after** `txManager.run()` returns — not inside the transaction. If publish fails, the booking is already committed. No outbox in MVP. `clearDomainEvents()` is on `AggregateRoot` (returns and drains the queue). Never call inside `txManager.run()`.
 
+> **Superseded:** events now go through the transactional outbox: the repository's `save()` drains them with `drainDomainEvents(booking, outboxPublisher)` inside the transaction. Do not publish after commit.
+
 ### `ICustomerProfilePort` cross-context pattern *(historical, M07-era — these files no longer exist; the current port/adapter pair is `booking/application/ports/booking-customer.port.ts` and `booking/infrastructure/cross-context/booking-customer.adapter.ts`)*
 BookingContext must read Customer data for authenticated booking (UC-002) without importing CustomerRepository directly.
 - Port (interface): `booking/application/ports/customer-profile.port.ts` — `CUSTOMER_PROFILE_PORT` symbol *(historical: no longer in the codebase)*
@@ -70,6 +72,8 @@ BookingContext must read Customer data for authenticated booking (UC-002) withou
 
 ### Money VO storage
 No `currency` column in DB. Currency hardcoded to `'BRL'` everywhere. Entity stores `price_at_booking_amount NUMERIC(10,2)` as TypeScript `string` (TypeORM returns NUMERIC as string). Reconstruct via `Money.from(entity.priceAtBookingAmount, 'BRL')`.
+
+> **Superseded:** the currency is no longer hardcoded: repositories read it from the tenant's `settings.localization.currency` and pass it to the mapper.
 
 ### BookingLine PK and FK
 - PK is `line_id UUID` (not `id`) — maps to `BookingLine.lineId`
@@ -179,7 +183,7 @@ Imports `PlatformModule` + `CustomerModule` + `EventBusModule`.
 | Gotcha | Detail |
 |---|---|
 | `BookingLine` PK is `lineId` not `id` | `@PrimaryColumn({ name: 'line_id' })` — entity getter and mapper must use `lineId` |
-| NUMERIC columns return `string` in TypeORM | `entity.totalPriceAmount` is `string` — always pass through `Money.from(str, 'BRL')` |
+| NUMERIC columns return `string` in TypeORM | `entity.totalPriceAmount` is `string` — always pass through `Money.from(str, currency)`, with the tenant's localization currency |
 | `serviceNameAtBooking` is a snapshot | Never read from the live `Service` aggregate after booking creation |
 | `clearDomainEvents()` must be called after `txManager.run()` | Inside the transaction = events published before commit; on failure you'd get orphan events |
 | `CustomerModule` must export `CustomerQueryService` | `BookingModule` imports `CustomerModule` to wire `CustomerProfileAdapter` | *(historical: no longer in the codebase)*

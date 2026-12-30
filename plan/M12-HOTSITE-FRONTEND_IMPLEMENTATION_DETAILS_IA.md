@@ -8,7 +8,7 @@
 
 ## Artifacts Table
 
-> *(Path note: the `lib/hotsite/*` helpers listed below now live under `apps/web/features/platform/hotsite/` — e.g. `apply-branding.ts`, `font-config.ts`, `module-schemas.ts`, `revalidate.ts`.)*
+> *(Path note: the `lib/hotsite/*` helpers listed below now live under `apps/web/features/platform/hotsite/` — e.g. `apply-branding.ts`, `font-config.ts`, `module-schemas.ts`, `revalidate.ts`. Also moved: `components/hotsite` → `apps/web/shells/hotsite/components`, `components/booking` → `apps/web/features/booking/components/public`, `lib/address` → `apps/web/shared/lib/address`, `lib/api` → `apps/web/features/*/api`.)*
 
 ### Backend — Platform context (`apps/backend/src/contexts/platform/`)
 
@@ -48,7 +48,7 @@
 |---|---|
 | `PlatformModule` | `platform.module.ts` |
 | `HotsiteAdminController` (authenticated, role-guarded) | `hotsite-admin.controller.ts` |
-| `PlatformPublicController` (`@Public()` — hotsite manifest, tenant, services, published-hotsites) | `platform.public.controller.ts` |
+| `PlatformPublicController` (`@Public()`, `public/platform/*` — manifest, published-hotsites, chatbot, lead-form) | `platform.public.controller.ts` |
 
 ### Frontend (`apps/web/`)
 
@@ -183,6 +183,8 @@ Unset → `--ba-btn-hover-bg` defaults to `--ba-btn-bg` for `filled` (no-op hove
 
 `app/[slug]/booking/page.tsx` (server, `fetchServices(slug)`) → `BookingForm` (`'use client'`, owns all state):
 
+> **Superseded:** the form now also has resource-picker, leg-itinerary, variable-duration and intake-answer steps (`apps/web/features/booking/components/public/`). The four-step shape below is the M12 one.
+
 ```typescript
 type Step = 1 | 2 | 3 | 4;
 // state: step, selectedServiceIds[], selectedDate, selectedSlot, personalInfo, status, errorMessage, step2Error
@@ -213,7 +215,7 @@ export const viaCepAddressLookup: AddressLookup = { /* GET viacep.com.br, null o
 - `[slug]/page.tsx` `generateMetadata` → `buildHotsiteMetadata({ manifest, slug })`; also renders `<script type="application/ld+json">${toJsonLdScript(buildLocalBusinessJsonLd({manifest, slug}))}</script>` (home page only).
 - `[slug]/booking/page.tsx` `generateMetadata` → `buildHotsiteMetadata({ manifest, slug, path: '/booking' })` with `robots: {index:false, follow:false}` **always**, and `title` overridden to `'Agendar serviço'` / `'Em breve — Ikaro'`.
 - `toJsonLdScript(data)` — `JSON.stringify(data).replaceAll('<', '\\u003c')` — prevents `</script>` breakout.
-- `ListPublishedHotsitesUseCase` (`GET /internal/tenants/published-hotsites`, `InternalApiGuard`) — `platform.tenants ⋈ platform.hotsite_configs` where `hotsite_configs.is_published = true`, excluding suspended tenants (if that lookup fails, all published tenants are listed) → `{ items: [{ slug, updatedAt }] }`. BFF: `GET /platform/published-hotsites` (`@Public()`) → `HotsiteSitemapEntryListResponse`. Frontend: `fetchPublishedHotsiteSlugs()` (`lib/api/platform.ts`) → `app/sitemap.ts` maps to `{ url: \`${SITE_URL}/${slug}\`, lastModified: updatedAt }`.
+- `ListPublishedHotsitesUseCase` (`GET /internal/tenants/published-hotsites`, `InternalApiGuard`) — `platform.tenants ⋈ platform.hotsite_configs` where `hotsite_configs.is_published = true`, excluding suspended tenants (if that lookup fails, all published tenants are listed) → `{ items: [{ slug, updatedAt }] }`. BFF: `GET /public/platform/published-hotsites` (`@Public()`) → `HotsiteSitemapEntryListResponse`. Frontend: `fetchPublishedHotsiteSlugs()` (`lib/api/platform.ts`) → `app/sitemap.ts` maps to `{ url: \`${SITE_URL}/${slug}\`, lastModified: updatedAt }`.
 - `app/robots.ts` — `allow: '/'`, `disallow: ['/dashboard', '/auth']`, `sitemap: ${SITE_URL}/sitemap.xml`.
 
 ---
@@ -318,7 +320,7 @@ This is computed at module level and passed down to sub-components (`cardBg` pro
 10. **`booking.dto.ts`/`schedule.dto.ts` were fully replaced in M12-S07** — `CompleteBookingRequest`/`RescheduleBookingRequest`/`RequestMoreInfoRequest`/`SubmitInfoRequest` were dropped as unused; they'll be re-added (mirroring the BFF's actual shapes) when the dashboard booking-management story is built (M13+).
 11. **`eslint-plugin-react-hooks`/`eslint-plugin-jsx-a11y` are scoped to `apps/web/eslint.config.js`** only (M12-S12) — `packages/config/eslint-base.js` is shared with backend/BFF, which have no JSX/hooks.
 12. **Client-side booking fetchers never use `next: { revalidate }`** — `schedule.ts`/`bookings.ts` must return live data; only server-rendered manifest/service fetches are ISR-cached.
-13. **`HotsiteModuleType` must be added in four places when introducing a new module type** — `packages/types/src/enums.ts`, `apps/backend/…/hotsite-config.aggregate.ts` (domain), `apps/backend/…/update-hotsite-content.dto.ts` (Zod enum), `apps/bff/…/hotsite-admin.schemas.ts` (BFF Zod enum). Missing any one silently rejects the new type at the respective validation layer.
+13. **`HotsiteModuleType` must be added in four places when introducing a new module type** — `packages/types/src/enums.ts`, `apps/backend/…/hotsite-config.aggregate.ts` (domain), `apps/backend/…/update-hotsite-content.dto.ts` (Zod enum), `apps/bff/…/hotsite-admin.schemas.ts` (BFF Zod enum). Missing any one silently rejects the new type at the respective validation layer. *(Superseded: see § Module System above and `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § Adding a New Module.)*
 14. **altIndex must increment for all modules, not just content sections** — see "Visual Rhythm System" section above. Incrementing only for participating types puts SERVICE_LIST on altIndex=0, same color as the hero.
 15. **Cards in alternating sections must flip their background color** — `cardBg = bgVariant === 'alt' ? 'var(--ba-background)' : 'var(--ba-secondary)'`. Passing `cardBg` down to sub-components (`ServiceCard`, `TestimonialCard`, `IconRow`) is mandatory. Omitting it makes cards invisible when the section is in alt mode.
 16. **Both branding schemas must be kept in sync** — backend `HotsiteBrandingSchema` (`update-hotsite-content.dto.ts`) and BFF `UpdateHotsiteContentBodySchema` (`hotsite-admin.schemas.ts`) are independently maintained `.partial()` Zod objects. Adding a field to one without the other causes it to be silently stripped by whichever layer doesn't know about it (BFF strips first, so omitting from BFF is the higher-risk case).
