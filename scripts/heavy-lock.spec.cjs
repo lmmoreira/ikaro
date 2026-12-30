@@ -19,6 +19,8 @@ const test = require('node:test');
 const script = path.resolve(__dirname, 'heavy-lock.sh');
 const hookSource = path.resolve(__dirname, '..', '.githooks', 'pre-push');
 const WAITING = /no free slot, waiting/;
+const DOC_LINE = /^heavy-lock: what to do: read (.+)$/m;
+const docOf = (checkout) => path.join(fs.realpathSync(checkout), 'docs', 'LOCAL_RUN_LOCK.md');
 
 for (const name of Object.keys(process.env)) {
   if (name.startsWith('IKARO_')) delete process.env[name];
@@ -387,6 +389,46 @@ test('no-wait exits 75 without running the command', async () => {
   assert.equal(result.code, 75);
   assert.match(result.stderr, /no free slot[\s\S]*held by pid/);
   assert.ok(!fs.existsSync(path.join(dir, 'ran')));
+  release(dir);
+  await first.done;
+});
+
+test('a wait and a no-wait refusal name the lock doc, by a path that exists', async () => {
+  const { repo } = makeRepo();
+  const dir = gate();
+  const first = lock([...HOLD, dir], { cwd: repo });
+  await waitFor(held(dir), 'the holder to run');
+  const env = withEnv({ IKARO_LOCK_NO_WAIT: '1' });
+  const refused = await lock([BASH, '-c', 'true'], { cwd: repo, env }).done;
+  const waiting = lock([BASH, '-c', 'true'], { cwd: repo });
+  await waitFor(() => DOC_LINE.test(waiting.err()), 'the doc line of the waiter');
+  release(dir);
+  await Promise.all([first.done, waiting.done]);
+  for (const output of [refused.stderr, waiting.err()]) {
+    const named = DOC_LINE.exec(output)[1];
+    assert.equal(named, docOf(path.resolve(__dirname, '..')));
+    assert.ok(fs.existsSync(named), `${named} does not exist`);
+  }
+});
+
+test('the doc path is full and right for a relative call from a subfolder, with spaces in it', async () => {
+  const { root, repo } = makeRepo();
+  const checkout = path.join(root, 'a checkout');
+  fs.mkdirSync(path.join(checkout, 'scripts'), { recursive: true });
+  fs.mkdirSync(path.join(checkout, 'apps', 'web'), { recursive: true });
+  fs.copyFileSync(script, path.join(checkout, 'scripts', 'heavy-lock.sh'));
+  const dir = gate();
+  const first = lock([...HOLD, dir], { cwd: repo });
+  await waitFor(held(dir), 'the holder to run');
+  const env = withEnv({ IKARO_LOCK_NO_WAIT: '1' });
+  for (const [cwd, relative] of [
+    [checkout, 'scripts/heavy-lock.sh'],
+    [path.join(checkout, 'apps', 'web'), '../../scripts/heavy-lock.sh'],
+    [path.join(checkout, 'scripts'), 'heavy-lock.sh'],
+  ]) {
+    const result = await launch(BASH, [relative, 'spec', BASH, '-c', 'true'], { cwd, env }).done;
+    assert.equal(DOC_LINE.exec(result.stderr)[1], docOf(checkout), `${relative} from ${cwd}`);
+  }
   release(dir);
   await first.done;
 });
@@ -851,6 +893,17 @@ test('hook: invoked by absolute path from a worktree that has no scripts folder,
   const result = await tree.runHook('app', { cwd: tree.worktree }).done;
   assert.equal(result.code, 0);
   assert.deepEqual(tree.pnpmLog(), ['pnpm ci:fast']);
+});
+
+test('hook: a wait from a worktree without the doc names the doc of the hook checkout', async () => {
+  const tree = makeHookTree();
+  const checkout = path.join(tree.root, 'hooks');
+  const first = tree.runHook('app', { sleep: '0.8' });
+  await waitFor(() => tree.pnpmLog().length === 1, 'the first pnpm to start');
+  const second = tree.runHook('app', { cwd: tree.worktree });
+  await waitFor(() => DOC_LINE.test(second.err()), 'the doc line of the second hook');
+  assert.equal(DOC_LINE.exec(second.err())[1], docOf(checkout));
+  await Promise.all([first.done, second.done]);
 });
 
 test('hook: the real `pnpm ci:fast` chain nests inside the hook lock without waiting', async () => {

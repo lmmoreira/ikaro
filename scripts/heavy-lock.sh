@@ -14,6 +14,8 @@
 #   IKARO_LOCK_TIMEOUT  seconds one locked command may run (default 1800)
 #   IKARO_LOCK_NO_WAIT  1: exit 75 at once instead of waiting
 #
+# A wait or a refusal names docs/LOCAL_RUN_LOCK.md: what to do about it.
+#
 # For a caller that owns more than the command's processes (scripts/local-e2e.sh). The first three are read
 # once and not passed on to the command:
 #   IKARO_LOCK_CLEANUP          shell command run after the command ended, before the slot is released, on
@@ -55,6 +57,12 @@ status_file="${IKARO_LOCK_STATUS_FILE:-}"
 extra_fd="${IKARO_LOCK_EXTRA_FD:-}"
 cleanup_limit="${IKARO_LOCK_CLEANUP_TIMEOUT:-120}"
 unset IKARO_LOCK_CLEANUP IKARO_LOCK_STATUS_FILE IKARO_LOCK_EXTRA_FD
+
+# The doc of this script's own checkout, as a full path: the push hook runs the main checkout's copy from any
+# worktree, and a worktree may not have the doc yet. Found here, before any trap is set (see read_record).
+script_dir=${BASH_SOURCE[0]%/*}
+[ "$script_dir" != "${BASH_SOURCE[0]}" ] || script_dir=.
+lock_doc="$(CDPATH='' cd -- "$script_dir/.." && pwd)/docs/LOCAL_RUN_LOCK.md"
 
 publish_status() {
   local status=$?
@@ -207,11 +215,13 @@ while [ -z "$slot_file" ]; do
   if [ "${IKARO_LOCK_NO_WAIT:-}" = "1" ]; then
     echo "heavy-lock: no free slot" >&2
     describe_slots >&2
+    echo "heavy-lock: what to do: read $lock_doc" >&2
     exit 75
   fi
   if [ "$announced" = false ]; then
     echo "heavy-lock: no free slot, waiting (Ctrl-C cancels)" >&2
     describe_slots >&2
+    echo "heavy-lock: what to do: read $lock_doc" >&2
     announced=true
   fi
   # In the background, so a signal ends the wait at once.
