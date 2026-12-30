@@ -225,7 +225,7 @@ New migration / i18n keys / feature flags: none. Env vars: `IKARO_E2E_SUBNET`, `
 **Dependencies:** Stories 1 and 2
 **Pattern:** plain composition - no named pattern applies
 
-**Description:** A new `LOCAL_RUN_LOCK.md` doc records what takes the lock, what does not (`infra:up`, `pnpm dev`, unit runs of one file), how to read a wait and what to do when stuck (`pnpm lock:status`; never kill another session's holder; never `--no-verify`). The waiting message of `heavy-lock.sh` names this doc. The doc needs `When to load` and `Tags` header lines and a `docs/README.md` listing. Pointers go in `.copilot/context.md` §10, `/run-batch` and `/pr-land`. `.copilot/context.md` is almost at its size budget, so the pointer replaces existing text. `docs/LOCK_CATALOG.md` stays about database locks.
+**Description:** A new `LOCAL_RUN_LOCK.md` doc records what takes the lock, what does not (`infra:up`, `pnpm dev`, unit runs of one file), how to read a wait and what to do when stuck (`pnpm lock:status`; never kill another session's holder; never `--no-verify`). The waiting message of `heavy-lock.sh` names this doc. The doc needs `When to load` and `Tags` header lines and a `docs/README.md` listing. Pointers go in `.copilot/context.md` §10, `/run-batch` and `/pr-land`. `.copilot/context.md` is almost at its size budget, so the pointer replaces existing text. `docs/LOCK_CATALOG.md` stays about database locks. Record what killing a run does: stopping only `pnpm` leaves the job running and the slot held; stop the whole process tree. If every wrapper is killed and Jest survives, the slot reads free while Jest still runs.
 
 New migration / i18n keys / env vars / feature flags: none.
 
