@@ -69,12 +69,17 @@ function stripFragment(target: string): string {
 }
 
 // Relative targets only, fragment and query removed, empty results dropped.
-function relativeTargets(targets: string[]): string[] {
+export function relativeTargets(targets: string[]): string[] {
   return targets
     .map((target) => target.trim())
     .filter((target) => target !== '' && !isExternal(target))
     .map(stripFragment)
     .filter(Boolean);
+}
+
+// The CSS a page carries itself: every `style` attribute value and `<style>` block body.
+export function inlineCss(html: string): string[] {
+  return [...matchAll(html, STYLE_ATTRIBUTE, 2), ...matchAll(html, STYLE_BLOCK, 1)];
 }
 
 export function htmlLinkTargets(html: string): string[] {

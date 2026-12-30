@@ -58,10 +58,21 @@ describe('loadManifest', () => {
     expect(problemsOf(files)).toContain(`missing ${DIR}/01b-error.html`);
   });
 
-  it('fails on a prototype page the manifest does not list', () => {
-    const files = { ...tree(), [`${DIR}/02-new.html`]: '' };
-    expect(problemsOf(files)).toContain('02-new.html is not listed');
-  });
+  it.each(['exploration', 'approved'] as const)(
+    'fails on a prototype page a %s manifest does not list',
+    (lifecycle) => {
+      const files = { ...tree(manifest({ lifecycle })), [`${DIR}/02-new.html`]: '' };
+      expect(problemsOf(files)).toContain('02-new.html is not listed');
+    },
+  );
+
+  it.each(['built', 'retired'] as const)(
+    'ignores an unlisted page in a %s journey',
+    (lifecycle) => {
+      const files = { ...tree(manifest({ lifecycle })), [`${DIR}/02-new.html`]: '' };
+      expect(() => loadManifest(MANIFEST_PATH, readerOf(files))).not.toThrow();
+    },
+  );
 
   it('rejects index.html as a screen, which the hub would overwrite', () => {
     const files = withScreen(0, { file: 'index.html' });

@@ -20,6 +20,7 @@ import {
   checkErrorMapperCoverage,
   checkGlobalModuleExportPairing,
   checkIkaroTypesDrift,
+  checkJourneyIntegrity,
   checkJestCacheDirectory,
   checkLockCatalogCoverage,
   checkNoJestFnForRepositoryOrPortMocks,
@@ -54,6 +55,11 @@ import {
   type TestDataHarnessRegistration,
 } from './index';
 import { resolveCatalogChangeContext } from './catalog-change-context';
+import {
+  JOURNEY_BASELINE_FILE,
+  parseBaseline,
+  resolveJourneyChangeContext,
+} from './journeys/journey-change-context';
 import { loadProject } from './project';
 
 const root = resolve(__dirname, '../../..');
@@ -222,18 +228,53 @@ const repositoryFiles = execFileSync(
   .split('\n')
   .filter((file) => file && existsSync(resolve(root, file)));
 
-const catalogChange = resolveCatalogChangeContext(
-  (args) =>
-    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
-  Boolean(process.env.CI),
-);
+const git = (args: string[]): string =>
+  execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    maxBuffer: 64 * 1024 * 1024,
+  });
+const catalogChange = resolveCatalogChangeContext(git, Boolean(process.env.CI));
+const journeyChange = resolveJourneyChangeContext(git, Boolean(process.env.CI));
 if (catalogChange.status === 'unresolved' && !catalogChange.ci) {
   process.stdout.write(
     '[architecture-check] catalog-coverage: change check SKIPPED (no merge-base with origin/main; fetch it to run the check locally)\n',
   );
 }
 
+const repositoryFileSet = new Set(repositoryFiles);
+const journeyIntegrity = checkJourneyIntegrity({
+  files: repositoryFiles,
+  reader: {
+    read: (path) => readFileSync(resolve(root, path), 'utf8'),
+    exists: (path) => repositoryFileSet.has(path),
+    list: (folder) => repositoryFiles.filter((file) => file.startsWith(`${folder}/`)),
+  },
+  baseline: parseBaseline(readFileSync(resolve(root, JOURNEY_BASELINE_FILE), 'utf8')),
+  portugueseWords: englishNames.words,
+  exceptions: (policy.exceptions ?? [])
+    .filter((exception) => exception.rule === 'journey-integrity')
+    .map((exception) => ({
+      path: exception.path ?? '',
+      rationale: exception.rationale ?? '',
+      owner: exception.owner ?? '',
+      reviewBy: exception.reviewBy ?? '',
+    })),
+  change: journeyChange,
+});
+if (journeyChange.status === 'unresolved' && !journeyChange.ci) {
+  process.stdout.write(
+    '[architecture-check] journey-integrity: new-file checks SKIPPED (no merge-base with origin/main; fetch it to run them locally)\n',
+  );
+}
+const { all, nonFrozen } = journeyIntegrity.totals;
+process.stdout.write(
+  `[architecture-check] journey-integrity: trend all prototypes hex=${all.hex} inline-styles=${all.inlineStyles}; non-frozen hex=${nonFrozen.hex} inline-styles=${nonFrozen.inlineStyles}\n`,
+);
+
 const results = [
+  journeyIntegrity,
   checkAgentContextFile(root, agentContextPolicy),
   checkDocLinkIntegrity(root, docLinkIntegrity, repositoryFiles),
   checkDocOrientation(root, docOrientation, repositoryFiles),

@@ -742,6 +742,14 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 
 A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its Status line, its two tables and its prototype `index.html` generated: edit the manifest, then run `pnpm --filter @ikaro/architecture-check journey-manifest`. Between `journey:…:start` and `:end` markers, and in a hub that says it is generated, a hand edit is overwritten.
 
+`pnpm architecture-check` (the `journey-integrity` check) fails on:
+
+- **a new screen no manifest lists:** add it to the journey's manifest; a journey without one needs its manifest first;
+- **a stale or hand-edited generated file:** change the manifest and run `journey-manifest`;
+- **a broken relative link**, or a new path with a Portuguese word;
+- **a hand-written colour or a pasted shell** in a new file (anything under `prototypes/`, or added here): use the design tokens and `ds:include` (`design-system/README.md`);
+- **a baseline row that no longer applies:** remove it from `packages/architecture-check/journey-integrity-baseline.json`. Never add a row.
+
 | Journey | Folder | Prototype | Status |
 |---|---|---|---|
 | GUEST — Book a Service | `guest/book-a-service.md` | `guest/prototypes/book-a-service/` | Reviewed (M23 extension: ✅ built — `M23-S11a`/`S11b`, incl. combined-basket screens; ✅ built — `M23-S31` alert button on the calendar step; ✅ confirmed success screen for an auto-confirmed booking — `TD65-S2`, `04j`); TD72 (Built, Story 6): `05i` picker with two labelled same-type sections, `05j` resource held by a sibling section (selectable, moves), `05k` section that needs a new pick, `04k` success with labelled lines, `04l` review with labelled picks |
