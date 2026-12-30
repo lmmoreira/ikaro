@@ -35,7 +35,7 @@ A locked command that starts another locked command takes no second slot. `local
 
 ## Stopping your own run
 
-Stop it with Ctrl-C, or with `kill -TERM` on the holder PID that `lock:status` shows for **your** worktree. The holder then ends everything it started. Stopping only `pnpm` leaves the job running and the slot held.
+Stop it with Ctrl-C, or with `kill -TERM` on the holder PID that `lock:status` shows for **your** worktree. The holder then ends everything it started. Stop the whole command: ending only its `pnpm` process leaves the job running and the slot held.
 
 - **`local:e2e`:** ending the command (Ctrl-C, or stopping its task) is enough. Its holder runs detached and tears the stack down. After a `kill -9` of the holder the containers stay until the next run removes them.
 - **Never `kill -9` a holder.** Its time limit is lost, and the slot stays held while the command lives. If every wrapper is killed and Jest survives, the slot reads free while Jest still runs.
@@ -74,4 +74,4 @@ Run `pnpm heavy-lock:test` (CI runs it too). The specs use temporary lock direct
 | `local:int`: `kill -9` of everything but Jest | Slot free while Jest runs (known limit) |
 | Two runs at once, with 1 slot and with 2 | They take turns, or run together; `pnpm lock:status` shows every holder |
 
-The scripts are `scripts/heavy-lock.sh`, `scripts/local-int.sh` and `scripts/local-e2e.sh`. Running E2E itself: `docs/TESTING_STRATEGY.md` § Running Playwright locally.
+The lock is `scripts/heavy-lock.sh`, used by `.githooks/pre-push`, `scripts/local-int.sh` and `scripts/local-e2e.sh`; `scripts/heavy-lock-guard.cjs` is what refuses a direct run. Running E2E itself: `docs/TESTING_STRATEGY.md` § Running Playwright locally.

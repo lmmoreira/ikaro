@@ -21,6 +21,12 @@ const hookSource = path.resolve(__dirname, '..', '.githooks', 'pre-push');
 const WAITING = /no free slot, waiting/;
 const DOC_LINE = /^heavy-lock: what to do: read (.+)$/m;
 const docOf = (checkout) => path.join(fs.realpathSync(checkout), 'docs', 'LOCAL_RUN_LOCK.md');
+// A fixture checkout gets its own doc, so a test can open the path a message names.
+const writeDoc = (checkout) => {
+  fs.mkdirSync(path.join(checkout, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(checkout, 'docs', 'LOCAL_RUN_LOCK.md'), `doc of ${checkout}\n`);
+};
+const openNamedDoc = (output) => fs.readFileSync(DOC_LINE.exec(output)[1], 'utf8');
 
 for (const name of Object.keys(process.env)) {
   if (name.startsWith('IKARO_')) delete process.env[name];
@@ -417,6 +423,7 @@ test('the doc path is full and right for a relative call from a subfolder, with 
   fs.mkdirSync(path.join(checkout, 'scripts'), { recursive: true });
   fs.mkdirSync(path.join(checkout, 'apps', 'web'), { recursive: true });
   fs.copyFileSync(script, path.join(checkout, 'scripts', 'heavy-lock.sh'));
+  writeDoc(checkout);
   const dir = gate();
   const first = lock([...HOLD, dir], { cwd: repo });
   await waitFor(held(dir), 'the holder to run');
@@ -428,6 +435,7 @@ test('the doc path is full and right for a relative call from a subfolder, with 
   ]) {
     const result = await launch(BASH, [relative, 'spec', BASH, '-c', 'true'], { cwd, env }).done;
     assert.equal(DOC_LINE.exec(result.stderr)[1], docOf(checkout), `${relative} from ${cwd}`);
+    assert.equal(openNamedDoc(result.stderr), `doc of ${checkout}\n`);
   }
   release(dir);
   await first.done;
@@ -898,11 +906,14 @@ test('hook: invoked by absolute path from a worktree that has no scripts folder,
 test('hook: a wait from a worktree without the doc names the doc of the hook checkout', async () => {
   const tree = makeHookTree();
   const checkout = path.join(tree.root, 'hooks');
+  writeDoc(checkout);
+  assert.ok(!fs.existsSync(path.join(tree.worktree, 'docs')));
   const first = tree.runHook('app', { sleep: '0.8' });
   await waitFor(() => tree.pnpmLog().length === 1, 'the first pnpm to start');
   const second = tree.runHook('app', { cwd: tree.worktree });
   await waitFor(() => DOC_LINE.test(second.err()), 'the doc line of the second hook');
   assert.equal(DOC_LINE.exec(second.err())[1], docOf(checkout));
+  assert.equal(openNamedDoc(second.err()), `doc of ${checkout}\n`);
   await Promise.all([first.done, second.done]);
 });
 
