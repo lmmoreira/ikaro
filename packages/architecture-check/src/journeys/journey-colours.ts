@@ -44,6 +44,31 @@ const NAMED_COLOURS = new Set(
   ).split(' '),
 );
 
+type ValueNode = valueParser.Node;
+
+const NUMBER = /^[+-]?\.?\d/;
+
+function usesToken(node: ValueNode): boolean {
+  return node.type === 'function' && (node.value === 'var' || node.nodes.some(usesToken));
+}
+
+// The arguments of a colour function that make its colour: the alpha is left out, so
+// `hsl(var(--primary) / 0.5)` and `rgba(var(--rgb), 0.5)` stay token uses.
+function channels(parts: ValueNode[]): ValueNode[] {
+  const separators = parts.flatMap((part, index) => (part.type === 'div' ? [index] : []));
+  const slash = separators.find((index) => parts[index].value === '/');
+  if (slash !== undefined) return parts.slice(0, slash);
+  const hasAlpha = separators.length === 1 || separators.length === 3;
+  return hasAlpha ? parts.slice(0, separators.at(-1)) : parts;
+}
+
+// A number written by hand, also inside `calc()` and the like; a part built from a token is not.
+function writesNumber(part: ValueNode): boolean {
+  if (usesToken(part)) return false;
+  if (part.type === 'function') return part.nodes.some(writesNumber);
+  return part.type === 'word' && NUMBER.test(part.value);
+}
+
 // The first literal colour in one value, or undefined.
 function literalIn(property: string, value: string): string | undefined {
   let found: string | undefined;
@@ -52,8 +77,8 @@ function literalIn(property: string, value: string): string | undefined {
     if (node.type === 'function') {
       const name = node.value.toLowerCase();
       if (name === 'var' || name === 'url') return false;
-      // `hsl(var(--primary))` is a token; a colour function with its own numbers is literal.
-      if (COLOUR_FUNCTIONS.has(name) && node.nodes.some((part) => /^[\d.]/.test(part.value))) {
+      // `hsl(var(--primary))` is a token; a colour function with its own channels is literal.
+      if (COLOUR_FUNCTIONS.has(name) && channels(node.nodes).some(writesNumber)) {
         found = valueParser.stringify(node);
       }
     } else if (node.type === 'word') {
