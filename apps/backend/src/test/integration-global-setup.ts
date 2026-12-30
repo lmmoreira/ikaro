@@ -2,7 +2,7 @@ import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { GenericContainer, Wait } from 'testcontainers';
 import { Storage } from '@google-cloud/storage';
 import { readFileSync } from 'fs';
-import { AddressInfo, createServer } from 'net';
+import { AddressInfo, createServer } from 'node:net';
 import { join } from 'path';
 import 'reflect-metadata';
 import { assertHeavyLockOwned } from '../../../../scripts/heavy-lock-guard.cjs';
