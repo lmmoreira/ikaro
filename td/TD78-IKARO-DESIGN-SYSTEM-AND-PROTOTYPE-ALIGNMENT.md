@@ -7,6 +7,7 @@
 - **Created**: 2026-12-18
 - **Restructured**: 2026-12-22 (replaces the first 10-story draft; same problem, new approach and 20 smaller stories)
 - **Reviewed**: 2026-12-23 (maturity review against the repo: doc location, check coverage, screenshot infrastructure, foundations, catalog freshness gate, story dependencies and sizing; Stories 6a and 6b added, numbering of 1–20 unchanged)
+- **Revised**: 2026-12-30 (Story 15 split into 15a, built pilot, and 15b, planned pilot, so the method is checked against the app)
 - **Discovered**: User-reported drift between prototypes and the built UI; review of the journeys workflow.
 - **Decision status**: Ready for story discovery in the dependency order below; each story still begins with `/story-discovery`. Story 19 is cut into per-journey stories from Story 1's output before it is discovered.
 - **Related**: `journeys/README.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § The `--ba-*` exception, § Reuse the repo's UI primitives; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`; `.claude/commands/prototype.md`; `.agents/skills/prototype/SKILL.md`; `.agents/skills/create-discovery/SKILL.md`.
@@ -93,11 +94,13 @@ graph TD
   S04 --> S13[13 Journey manifest]
   S11 --> S13
   S13 --> S14[14 journey-integrity check]
-  S02 --> S15[15 Spec-screen authoring path]
-  S12 --> S15
-  S13 --> S15
+  S02 --> S15a[15a Spec-screen path, built pilot]
+  S12 --> S15a
+  S13 --> S15a
+  S15a --> S15b[15b Planned pilot]
   S14 --> S16[16 Skills, README split, context.md]
-  S15 --> S16
+  S15a --> S16
+  S15b --> S16
   S14 --> S17[17 Freeze shipped prototypes]
   S13 --> S17
   S14 --> S18[18 English paths in journeys]
@@ -917,7 +920,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ---
 
-### Story 15 — TSX spec-screen authoring path (tier b), piloted on one planned journey
+### Story 15a — TSX spec-screen authoring path (tier b), piloted on one built journey
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; Stories 11–12 patterns and shells; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
@@ -927,16 +930,17 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Also carried from Story 13 (discovery 2026-12-29):** the page expander reads a generated route → prototype-page file under `design-system/`, written from the manifests; `apps/web` does not import `packages/architecture-check`.
 
-**Description:** Implement the tier (b) path exactly as Story 2's record decides: a prototype screen written as TSX that composes catalogued components and shells with fixture data, with a provider wrapper (locale, tenant, router stubs) and a static export so reviewers without a dev server can open it. Pilot on one **planned** journey chosen from Story 1, covering its happy path and the unhappy-path states from the pattern catalog, with the manifest (Story 13) mapping each screen. **If Story 2 recorded that tier (b) is not viable, this story instead delivers the documented HTML-against-generated-CSS authoring path (partials, generated classes, a screen template) and the pilot uses that; the story states which branch was taken.** Missing components surface as explicit `GAP` entries, never look-alikes.
+**Description:** Implement the tier (b) path exactly as Story 2's record decides: a prototype screen written as TSX that composes catalogued components and shells with fixture data, with a provider wrapper (locale, tenant, router stubs) and a static export so reviewers without a dev server can open it. Pilot on the **built** journey `manager/equipe` (its manifest marks every screen `EXISTS`), covering every screen of that manifest, so the output can be checked against the running app. Compare each screen three ways, at desktop and mobile widths: running app, old prototype, new export. Record every difference and its cause (tooling, fixture data, missing catalog entry, old-prototype drift, app defect) and fix the tooling and catalog causes until the export matches the app; the app is the reference. The comparison is a one-off local check: no committed harness and no CI screenshot job (Story 5 decision). **If Story 2 recorded that tier (b) is not viable, this story instead delivers the documented HTML-against-generated-CSS authoring path (partials, generated classes, a screen template) and the pilot uses that; the story states which branch was taken.** Missing components surface as explicit `GAP` entries, never look-alikes.
 
-**Prototype references:** the pilot planned journey named in discovery.
+**Prototype references:** `journeys/manager/prototypes/equipe/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated; copy lives in locale values in both locales.
 **Files to create/modify:**
 - TSX screens, fixtures, the provider wrapper and the export script — in the catalog folder inside `apps/web` that Story 3 names (TSX stays in `apps/web`, where `@/`, lint and type-check apply; Story 2 record, D6); `prototypes/<actor>/<journey>/` — the exported static HTML only (the pilot journey's manifest sits beside its journey `.md` in `journeys/<actor>/`, per Story 13 and Story 3's decision).
 
 **Acceptance criteria — product:**
-- [ ] The pilot journey is clickable from its generated index, shows every state of its manifest, and a missing component is labelled `GAP` instead of imitated.
+- [ ] `manager/equipe` is clickable from its generated index, shows every state of its manifest, and a missing component is labelled `GAP` instead of imitated.
 - [ ] A reviewer can open the static export without running the app.
+- [ ] Each exported screen matches the running app at desktop and mobile widths, and every remaining difference is listed with its cause.
 **Acceptance criteria — technical:**
 - Unit:
   - [ ] Harness spec: provider wrapper renders a fixture screen; export produces the expected files.
@@ -944,11 +948,33 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - [ ] `journey-integrity` (Story 14) passes on the pilot.
 - [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
 
+### Story 15b — Pilot the authoring path on one planned journey
+**Agent:** frontend-ts
+**Complexity:** M
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 15a's authoring path and recorded differences; Stories 11–12 patterns and shells.
+**Dependencies:** TD78-S15a
+**Pattern:** composition of real components with fixtures, exported to static review output.
+
+**Description:** Write the screens of the **planned** journey `guest/book-a-class` (every screen is marked `GAP` in its manifest) with the path Story 15a delivers, composing catalogued components where they fit and labelling missing ones `GAP`, covering its happy path and unhappy-path states. There is no running app to compare with, so compare with the old prototype for screens, states and navigation. Close with a verdict on the method: whether it works for built and planned journeys and which limits remain, for Stories 16 and 19.
+
+**Prototype references:** `journeys/guest/prototypes/book-a-class/`.
+**New migration / i18n keys / env vars / feature flags:** none anticipated; copy lives in locale values in both locales.
+**Files to create/modify:**
+- TSX screens and fixtures in the catalog folder inside `apps/web`; `prototypes/guest/book-a-class/` — the exported static HTML only.
+
+**Acceptance criteria — product:**
+- [ ] The journey is clickable from its generated index, shows every state of its manifest, and every missing component is labelled `GAP` instead of imitated.
+- [ ] A written verdict states what the method can and cannot do.
+**Acceptance criteria — technical:**
+- E2E: a Playwright smoke that clicks through the index and one flow, with axe on each screen.
+- [ ] `journey-integrity` (Story 14) passes on the journey.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
 ### Story 16 — Skills, README split and agent-context updates
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `.claude/commands/prototype.md`; `.agents/skills/prototype/SKILL.md`; `.agents/skills/create-discovery/SKILL.md`; `.copilot/context.md` §15; `journeys/README.md`; `docs/AGENT_CONTEXT_TRAP_SCENARIOS.md` § How to edit `context.md`.
-**Dependencies:** TD78-S14, TD78-S15
+**Dependencies:** TD78-S14, TD78-S15a, TD78-S15b
 **Pattern:** one canonical doc per concern, others point at it.
 
 **Description:** Update the agent and human entry points to the new workflow. `/prototype` and the `create-discovery` skill load `docs/DESIGN_SYSTEM.md`, build new prototypes in `prototypes/` from the catalog and generated CSS, record a missing component as a `GAP` instead of inventing a look-alike, distinguish prototype simulation from production behaviour, never copy from a frozen prototype, and keep the journey `.md`-before-prototype order and the `/docs-audit` baseline. Split `journeys/README.md` into: the spec (folder structure, journey file template, mermaid conventions, workflow), a pointer to `docs/DESIGN_SYSTEM.md` for assets and patterns, and an archived lessons log (the Part 4 items that Story 12 made obsolete are removed, the rest kept short). Update `.copilot/context.md` §15 and §10 loading table (write to `.copilot/context.md` directly, never through the symlinks) so frozen prototypes are in the "never load" set and the design-system doc is in the frontend loading rows. Edit `docs/DEFINITION_OF_DONE.md` only for the journey GAP-status rule that now reads the manifest. State plainly what the checks cannot prove.
@@ -986,6 +1012,8 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Carried from Story 13 (discovery 2026-12-29):** the repository has 34 journeys in total (Story 1 inventory), not about 60 shipped ones; reuse the banner the Story 13 renderer already draws for `built`.
 
 **Description:** The shipped journeys need a manifest and only one has it (Story 13 pilots one shipped and one draft journey), so this story **generates** the manifests from the Story 1 inventory with a script (journey id, actor, context, status, UCs and stories parsed from the journey `.md`, screen files), reviewed in bulk rather than hand-written; any field the script cannot derive is listed, never guessed. For every journey Story 1 classified as shipped, set lifecycle `Built (frozen)` in its manifest and add a generated, identical "Built — the code is the reference; do not copy from this prototype" banner to its `index.html` hub (and to each screen only if the banner is injected by script, never by hand-editing screens). Journeys with `unknown` status are listed for the user to classify; none is frozen by guess. The baseline of Story 14 is regenerated and must not grow. Frozen journeys are excluded from default agent context loading (Story 16 rule); `journey-integrity` already skips colour and shell rules for existing `journeys/` files, and still judges a file added to a frozen journey. Discovery asks the user to decide where frozen journeys live (see Chosen approach 3): in place with the banner, or moved to an `archive/`-style path through Story 18's rewrite script (then Story 18 runs before the move), or deleted, since the code is the reference and git history keeps the files. Deletion also needs the links and story citations that point at them cleaned up, `dev-notes.md` moved out of the prototype folder, and the manifest allowing a journey with no screen files. A banner alone does not stop agents from grepping and copying them, so the chosen option must also add the "never load / never copy" rule to `.copilot/context.md` in Story 16.
+
+**Exception (2026-12-30):** `manager/equipe` is frozen like the other shipped journeys, but Story 15a's exported screens under `prototypes/manager/equipe/` are the reference example: they get no "do not copy" banner.
 
 **Prototype references:** all journeys the inventory marks shipped.
 **New migration / i18n keys / env vars / feature flags:** none.
@@ -1027,11 +1055,11 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 ### Story 19 — Planned and draft journeys on the design system (cut into per-journey stories)
 **Agent:** frontend-ts
 **Complexity:** L (container — not runnable until cut; `/run-batch` and `/story-discovery` operate only on its cut stories)
-**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 1 inventory; Stories 11–15 patterns and authoring path; `journeys/README.md`.
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 1 inventory; Stories 11–15b patterns and authoring path; `journeys/README.md`.
 **Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18
 **Pattern:** regenerate or align per journey, driven by the manifest and `journey-integrity`.
 
-**Description:** For every journey the inventory classifies planned or draft (the M24 Turmas / Reservar-aula drafts and any others Story 1 lists), either regenerate its prototype in `prototypes/` from the catalog (preferred) or align it in place when regeneration costs more, whichever Story 1's per-journey size and Story 15's pilot make cheaper, preserving navigation, business intent and every meaningful state. This story is a **container**: before discovery it is cut with `/create-story` into one story per journey cluster (about 25 files each at most, ordered, with the shared-file overlap checked for `/run-batch`), each carrying its own file list, pilot-style acceptance criteria and a named Playwright smoke. No inventoried planned/draft file may silently drop out; an unresolved defect is fixed or agreed as a separately scoped dependency with the story held blocked until the user accepts it.
+**Description:** For every journey the inventory classifies planned or draft (the M24 Turmas / Reservar-aula drafts and any others Story 1 lists), either regenerate its prototype in `prototypes/` from the catalog (preferred) or align it in place when regeneration costs more, whichever Story 1's per-journey size and Stories 15a and 15b's pilots make cheaper, preserving navigation, business intent and every meaningful state. This story is a **container**: before discovery it is cut with `/create-story` into one story per journey cluster (about 25 files each at most, ordered, with the shared-file overlap checked for `/run-batch`), each carrying its own file list, pilot-style acceptance criteria and a named Playwright smoke. No inventoried planned/draft file may silently drop out; an unresolved defect is fixed or agreed as a separately scoped dependency with the story held blocked until the user accepts it.
 
 **Prototype references:** the planned/draft journeys listed by Story 1.
 **New migration / i18n keys / env vars / feature flags:** per cut story; copy in both locales.
