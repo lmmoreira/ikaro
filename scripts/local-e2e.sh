@@ -165,17 +165,25 @@ listening() {
 
 # Refuses when a dev stack, running or stopped, or anything else holds what the run needs.
 check_free() {
-  local all name owner port sockets
+  local all name owner
   all=$(docker_call ps -a --format '{{.Names}} {{.Label "com.docker.compose.project"}}') ||
     fail "docker is not answering; nothing was started"
   while read -r name owner; do
     [[ " $containers " != *" $name "* ]] || [ "$owner" = "$project" ] ||
       fail "the dev container $name exists. Stop the dev stack with \`pnpm infra:down\` (the database is kept, files in the storage emulator are lost); nothing was started"
   done <<<"$all"
+  # shellcheck disable=SC2086
+  check_ports "nothing was started" $ports
+}
+
+# check_ports <what that means> <port...>
+check_ports() {
+  local outcome=$1 port sockets
+  shift
   # A probe that failed says nothing about the ports, so it must not read as "all free".
-  sockets=$(ss -ltnH) || fail "cannot list the listening ports with ss; nothing was started"
-  for port in $ports; do
-    ! listed "$sockets" "$port" || fail "port $port is in use (a \`pnpm dev\` or another service); nothing was started"
+  sockets=$(ss -ltnH) || fail "cannot list the listening ports with ss; $outcome"
+  for port in "$@"; do
+    ! listed "$sockets" "$port" || fail "port $port is in use (a \`pnpm dev\` or another service); $outcome"
   done
 }
 
@@ -339,7 +347,7 @@ start_apps() {
 }
 
 job() {
-  local run=$1 file arg timeout=true
+  local run=$1 file arg timeout=true retries=true
   shift
   export IKARO_COMPOSE_SUBNET="${IKARO_E2E_SUBNET:-192.168.241.0/24}"
   export PLAYWRIGHT_HTML_OPEN=never
@@ -352,6 +360,9 @@ job() {
   pnpm infra:up || fail "the infrastructure did not start"
   pnpm db:migrate || fail "the migrations failed"
   pnpm db:seed || fail "the seed failed"
+  # Once more: a server that took an app port meanwhile would pass for the app and be tested.
+  # shellcheck disable=SC2086
+  check_ports "the apps were not started" $app_ports
   start_apps "$run" || exit 1
 
   if [ "$1" = "--exec" ]; then
@@ -364,11 +375,14 @@ job() {
     [ "$arg" != "--all" ] || continue
     case "$arg" in
       --timeout | --timeout=*) timeout=false ;;
+      --retries | --retries=*) retries=false ;;
     esac
     args+=("$arg")
   done
   # A cold `next dev` compiles each route on its first visit, which the default 30 s does not cover.
   [ "$timeout" = false ] || args=("--timeout=90000" "${args[@]}")
+  # A local failure shows on the first try, also with CI=1, which turns the configuration's retries on.
+  [ "$retries" = false ] || args=("--retries=0" "${args[@]}")
   cd apps/web || exit 1
   pnpm exec playwright test --workers=1 "${args[@]}"
 }

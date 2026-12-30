@@ -47,7 +47,10 @@ case "$1" in
     echo c1 > "$STATE/e2e_containers"
     [ "\${FAIL_STAGE:-}" != infra ] || exit 1
     ;;
-  db:migrate) [ "\${FAIL_STAGE:-}" != migrate ] || exit 1 ;;
+  db:migrate)
+    [ -z "\${TAKE_PORT:-}" ] || echo 3001 > "$STATE/ports"
+    [ "\${FAIL_STAGE:-}" != migrate ] || exit 1
+    ;;
   db:seed) [ "\${FAIL_STAGE:-}" != seed ] || exit 1 ;;
   dev)
     [ -z "\${MAKE_GENERATED:-}" ] || { echo x > apps/web/AGENTS.md; echo x > apps/web/CLAUDE.md; }
@@ -238,7 +241,12 @@ test('a run starts the stack, passes the arguments to Playwright and removes eve
   const result = await run(tree, args);
   assert.equal(result.code, 0, result.output);
   assert.deepEqual(tree.stages(), ['infra:up', 'db:migrate', 'db:seed', 'dev', 'exec']);
-  assert.deepEqual(tree.lines('playwright.args'), ['--workers=1', '--timeout=90000', ...args]);
+  assert.deepEqual(tree.lines('playwright.args'), [
+    '--workers=1',
+    '--retries=0',
+    '--timeout=90000',
+    ...args,
+  ]);
   assert.deepEqual(tree.lines('env'), [
     'COMPOSE_PROJECT_NAME=ikaro-e2e',
     'IKARO_COMPOSE_SUBNET=192.168.241.0/24',
@@ -255,9 +263,25 @@ test('a run starts the stack, passes the arguments to Playwright and removes eve
 test('--all adds no filter, a timeout of the caller wins, --ui and --debug get 900 s', async () => {
   const tree = makeTree();
   assert.equal((await run(tree, ['--all'])).code, 0);
-  assert.deepEqual(tree.lines('playwright.args'), ['--workers=1', '--timeout=90000']);
+  assert.deepEqual(tree.lines('playwright.args'), [
+    '--workers=1',
+    '--retries=0',
+    '--timeout=90000',
+  ]);
   assert.equal((await run(tree, ['--timeout=5', 'a'])).code, 0);
-  assert.deepEqual(tree.lines('playwright.args'), ['--workers=1', '--timeout=5', 'a']);
+  assert.deepEqual(tree.lines('playwright.args'), [
+    '--workers=1',
+    '--retries=0',
+    '--timeout=5',
+    'a',
+  ]);
+  assert.equal((await run(tree, ['--retries=2', 'a'], { CI: '1' })).code, 0);
+  assert.deepEqual(tree.lines('playwright.args'), [
+    '--workers=1',
+    '--timeout=90000',
+    '--retries=2',
+    'a',
+  ]);
   for (const flag of ['--ui', '--debug']) {
     assert.equal((await run(tree, [flag])).code, 0);
     assert.equal(tree.pid('limit'), 900, flag);
@@ -699,4 +723,22 @@ test('a removal of leftovers that lost its holder and watcher is ended by the ne
   const next = await run(tree, ['a']);
   assert.equal(next.code, 0, next.output);
   assert.ok(!alive(orphan));
+});
+
+test('Ctrl-C of the run tears it down', async () => {
+  const tree = makeTree();
+  const started = await held(tree);
+  process.kill(-started.child.pid, 'SIGINT');
+  await waitFor(() => !tree.containersLeft() && bothFree(tree), 'the teardown');
+  assert.ok(!alive(tree.pid('pw.pid')));
+  assert.ok(!alive(tree.pid('app.pid')));
+});
+
+test('an app port taken while the stack starts fails the run before the apps', async () => {
+  const tree = makeTree();
+  const result = await run(tree, ['a'], { TAKE_PORT: '1' });
+  assert.equal(result.code, 1, result.output);
+  assert.match(result.output, /port 3001 is in use.*the apps were not started/);
+  assert.deepEqual(tree.stages(), ['infra:up', 'db:migrate', 'db:seed']);
+  assert.ok(!tree.containersLeft());
 });
