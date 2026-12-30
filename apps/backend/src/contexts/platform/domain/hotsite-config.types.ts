@@ -5,7 +5,7 @@ import type {
   ServiceDetailPageSettings,
   ServiceListItemAction,
   TrialSignupCtaModuleData,
-} from '@ikaro/types';
+} from '@ikaro/types/protocol/hotsite';
 import type { HotsiteModuleType } from '@ikaro/validation';
 import { HexColor } from '../../../shared/value-objects/hex-color.vo';
 import { SeoTitle } from '../../../shared/value-objects/seo-title.vo';

@@ -1,4 +1,4 @@
-import type { HotsiteTemplateCapability, HotsiteTemplateId } from '@ikaro/types';
+import type { HotsiteTemplateCapability, HotsiteTemplateId } from '@ikaro/types/protocol/hotsite';
 import { HotsiteBranding, HotsiteModule } from '../../domain/hotsite-config.aggregate';
 
 export const TEMPLATE_CATALOGUE = Symbol('ITemplateCatalogue');

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GenericErrorCode } from '@ikaro/types';
+import { GenericErrorCode } from '@ikaro/types/protocol/errors';
 
 export const SIMULATE_EVENTS = [
   'PAID_PIX',

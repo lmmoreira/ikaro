@@ -2,7 +2,7 @@ import {
   HOTSITE_LINK_TARGET_MODULE,
   NAVIGATION_CTA_REQUIRED_MODULE,
   OWNER_ONLY_HOTSITE_MODULE_TYPES,
-} from '@ikaro/types';
+} from '@ikaro/types/protocol/hotsite';
 import {
   HotsiteModuleDuplicateError,
   HotsiteModuleOwnerOnlyError,

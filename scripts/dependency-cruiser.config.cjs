@@ -215,14 +215,10 @@ module.exports = {
         'Backend may import only the approved framework-neutral @ikaro/types protocol subpaths.',
       severity: 'error',
       from: { path: workspace === 'backend' ? '^src/' : '^never/', pathNot: testPath },
+      // Both forms: a resolved import is a file under packages/types, an unresolved one keeps its name.
       to: {
-        path: '^@ikaro/types',
-        pathNot: [
-          '^@ikaro/types/protocol/errors',
-          '^@ikaro/types/protocol/actor',
-          '^@ikaro/types/protocol/media',
-          '^@ikaro/types/protocol/billing-suspension',
-        ],
+        path: ['^@ikaro/types', 'packages/types/(dist|src)/'],
+        pathNot: ['^@ikaro/types/protocol/', 'packages/types/(dist|src)/protocol/'],
       },
     },
   ],

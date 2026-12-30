@@ -27,6 +27,24 @@
       ],
       "testing/hotsite-module-contract": [
         "dist/testing/hotsite-module-contract.d.ts"
+      ],
+      "protocol/links": [
+        "dist/protocol/links.d.ts"
+      ],
+      "protocol/signup": [
+        "dist/protocol/signup.d.ts"
+      ],
+      "protocol/tax-id": [
+        "dist/protocol/tax-id.d.ts"
+      ],
+      "protocol/tenant-access": [
+        "dist/protocol/tenant-access.d.ts"
+      ],
+      "protocol/service-limits": [
+        "dist/protocol/service-limits.d.ts"
+      ],
+      "protocol/hotsite": [
+        "dist/protocol/hotsite.d.ts"
       ]
     }
   },
@@ -66,7 +84,37 @@
       "require": "./dist/testing/hotsite-module-contract.js",
       "types": "./dist/testing/hotsite-module-contract.d.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./protocol/links": {
+      "import": "./dist/protocol/links.js",
+      "require": "./dist/protocol/links.js",
+      "types": "./dist/protocol/links.d.ts"
+    },
+    "./protocol/signup": {
+      "import": "./dist/protocol/signup.js",
+      "require": "./dist/protocol/signup.js",
+      "types": "./dist/protocol/signup.d.ts"
+    },
+    "./protocol/tax-id": {
+      "import": "./dist/protocol/tax-id.js",
+      "require": "./dist/protocol/tax-id.js",
+      "types": "./dist/protocol/tax-id.d.ts"
+    },
+    "./protocol/tenant-access": {
+      "import": "./dist/protocol/tenant-access.js",
+      "require": "./dist/protocol/tenant-access.js",
+      "types": "./dist/protocol/tenant-access.d.ts"
+    },
+    "./protocol/service-limits": {
+      "import": "./dist/protocol/service-limits.js",
+      "require": "./dist/protocol/service-limits.js",
+      "types": "./dist/protocol/service-limits.d.ts"
+    },
+    "./protocol/hotsite": {
+      "import": "./dist/protocol/hotsite.js",
+      "require": "./dist/protocol/hotsite.js",
+      "types": "./dist/protocol/hotsite.d.ts"
+    }
   },
   "scripts": {
     "build": "tsc",

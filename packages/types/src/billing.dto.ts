@@ -43,8 +43,8 @@ export interface SuspendedTenantIdsResponse {
 }
 
 // ── Manager billing reads (M26-S14, UC-117) ───────────────────────────────────────────────────
-// One contract shared by the backend result and the BFF response (docs/API_CONTRACTS.md
-// § Billing — Manager API). Enums and numbers only: the web translates, and no URL appears here.
+// The BFF -> web contract (docs/API_CONTRACTS.md § Billing — Manager API). The backend declares
+// its own result types. Enums and numbers only: the web translates, and no URL appears here.
 
 import type { BillingSuspensionReason } from './billing-suspension';
 

@@ -10,6 +10,7 @@ const policy = JSON.parse(
   fs.readFileSync(path.join(root, 'packages/architecture-check/architecture-policy.json'), 'utf8'),
 );
 const config = require('./dependency-cruiser.config.cjs');
+const exclude = require('./dependency-cruiser-exclude.cjs');
 const dependencyCruiserRoot = fs.realpathSync(path.join(root, 'node_modules/dependency-cruiser'));
 const dependencyCruiseBin = path.join(dependencyCruiserRoot, 'bin/dependency-cruise.mjs');
 
@@ -373,6 +374,57 @@ test(
       "import { LoyaltyBalance } from '../../loyalty/domain/loyalty-balance.aggregate'; export { LoyaltyBalance };",
       { expectedRule: 'no-booking-to-loyalty-context-import' },
     );
+  },
+);
+
+function cruiseBackendAsCi(source) {
+  const backendRoot = path.join(root, 'apps/backend');
+  const fixtureRelativePath = 'src/shared/dependency-cruiser-types.fixture.ts';
+  const fixture = path.join(backendRoot, fixtureRelativePath);
+  fs.writeFileSync(fixture, source);
+  try {
+    return spawnSync(
+      process.execPath,
+      [
+        dependencyCruiseBin,
+        '--config',
+        path.join(root, 'scripts/dependency-cruiser.config.cjs'),
+        '--ts-config',
+        'tsconfig.json',
+        '--output-type',
+        'err',
+        '--progress',
+        'none',
+        '--exclude',
+        exclude,
+        fixtureRelativePath,
+      ],
+      {
+        cwd: backendRoot,
+        encoding: 'utf8',
+        env: { ...process.env, DEP_CRUISE_WORKSPACE: 'backend' },
+      },
+    );
+  } finally {
+    fs.rmSync(fixture, { force: true });
+  }
+}
+
+// Run with CI's own exclude: the rule was dead for months because that exclude dropped the edge.
+test(
+  'the backend may import @ikaro/types only through a protocol subpath',
+  { skip: !nodeSupportsDependencyCruiser() },
+  () => {
+    const rootImport = cruiseBackendAsCi(
+      "import type { BillingDiscardResponse } from '@ikaro/types'; export type { BillingDiscardResponse };",
+    );
+    assert.notEqual(rootImport.status, 0, rootImport.stdout + rootImport.stderr);
+    assert.match(rootImport.stdout + rootImport.stderr, /backend-types-protocol-subpaths-only/);
+
+    const protocol = cruiseBackendAsCi(
+      "import { CURRENT_TERMS_VERSION } from '@ikaro/types/protocol/signup'; export { CURRENT_TERMS_VERSION };",
+    );
+    assert.equal(protocol.status, 0, protocol.stdout + protocol.stderr);
   },
 );
 

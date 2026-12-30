@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { TaxBehavior } from '@ikaro/i18n';
-import { CountryCodeErrorCode } from '@ikaro/types';
+import { CountryCodeErrorCode } from '@ikaro/types/protocol/errors';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import { todayInTimezone } from '../../../../shared/utils/calendar-date';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';

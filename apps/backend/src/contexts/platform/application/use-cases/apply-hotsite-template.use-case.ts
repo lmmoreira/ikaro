@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { HotsiteTemplateId } from '@ikaro/types';
+import type { HotsiteTemplateId } from '@ikaro/types/protocol/hotsite';
 import { resolveSupportedLocale } from '@ikaro/i18n';
 import { IStorageService, STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
 import {

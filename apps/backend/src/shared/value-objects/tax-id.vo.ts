@@ -1,5 +1,5 @@
 import { type TaxIdSpec, type TaxIdType } from '@ikaro/i18n';
-import { isValidCnpj, isValidCpf } from '@ikaro/types';
+import { isValidCnpj, isValidCpf } from '@ikaro/types/protocol/tax-id';
 import { SignupErrorCode } from '@ikaro/types/protocol/errors';
 import { DomainErrorShape } from '../domain/domain-error-shape';
 import { ValueObject } from '../domain/value-object';

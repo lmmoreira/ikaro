@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { buildRecurringRenewalUrl } from '@ikaro/types';
+import { buildRecurringRenewalUrl } from '@ikaro/types/protocol/links';
 import { escapeHtml } from '../../../../../shared/utils/escape-html';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import { TemplateVariables } from '../../../domain/notification-template-key.mapping';

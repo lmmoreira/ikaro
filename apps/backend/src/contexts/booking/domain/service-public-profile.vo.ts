@@ -1,4 +1,4 @@
-import { SERVICE_PUBLIC_PROFILE_LIMITS } from '@ikaro/types';
+import { SERVICE_PUBLIC_PROFILE_LIMITS } from '@ikaro/types/protocol/service-limits';
 import { ServicePublicProfileInvalidError } from './errors/booking-domain.error';
 
 export interface ServicePublicProfileProps {

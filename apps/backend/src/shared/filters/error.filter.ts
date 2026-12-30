@@ -1,6 +1,6 @@
 import { ArgumentsHost, Catch, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { BaseErrorFilter } from '@ikaro/nestjs-http';
-import { AuthErrorCode, buildProblemDetail } from '@ikaro/types';
+import { AuthErrorCode, buildProblemDetail } from '@ikaro/types/protocol/errors';
 import { AppLogger } from '../observability/app-logger';
 import { TransactionContentionError } from '../infrastructure/transaction-contention.error';
 

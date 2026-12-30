@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { GenericErrorCode } from '@ikaro/types/protocol/errors';
-import { HOTSITE_IMAGE_PURPOSES } from '@ikaro/types';
+import { HOTSITE_IMAGE_PURPOSES } from '@ikaro/types/protocol/hotsite';
 import { ALLOWED_IMAGE_CONTENT_TYPES } from '@ikaro/types/protocol/media';
 
 export const GenerateHotsiteImageSignedUrlSchema = z.object({

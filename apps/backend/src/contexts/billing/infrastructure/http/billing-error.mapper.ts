@@ -5,7 +5,7 @@ import {
   buildProblemDetail,
   type FeatureInUseProblemDetail,
   GenericErrorCode,
-} from '@ikaro/types';
+} from '@ikaro/types/protocol/errors';
 import { ChargeAlreadyExistsError } from '../../domain/errors/charge-already-exists.error';
 import { ChargeConcurrentModificationError } from '../../domain/errors/charge-concurrent-modification.error';
 import { IllegalChargeTransitionError } from '../../domain/errors/illegal-charge-transition.error';
