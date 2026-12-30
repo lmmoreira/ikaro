@@ -89,7 +89,7 @@ export default async function LeadsPage({
       total={total}
       searchQuery={{ search: resolvedSearch, filters, submittedFrom, submittedTo, mode }}
       filterOptionLabels={filterOptions.questionLabels}
-      canConfigureForm={decodeJwtPayload(token).role === 'MANAGER'}
+      viewerRole={decodeJwtPayload(token).role}
     />
   );
 }

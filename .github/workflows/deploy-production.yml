@@ -537,7 +537,7 @@ jobs:
           if [ -z "$PROD_CURRENT_SHA" ]; then
             echo "::error::No single previous SHA to roll back to — either this was the first-ever real promote, or prod's three services were already inconsistent before this run started (check validate-and-summarize's job summary for which one). Either way, verify each service's actual current image individually before deciding next steps; don't assume a clean rollback target exists."
           else
-            echo "::error::Rollback: run rollback-production.yml per service for an instant traffic-shift (previous SHA: ${PROD_CURRENT_SHA}), then revert on main and promote the new SHA. image_sha=${PROD_CURRENT_SHA} is accepted only while staging still runs it. Full procedure: docs/RUNBOOKS.md § Rollback."
+            echo "::error::Rollback: no traffic change is needed if no service was deployed. Otherwise run rollback-production.yml only for each service that now runs a new image, with the revision that served ${PROD_CURRENT_SHA}, then revert on main and promote the new SHA. image_sha=${PROD_CURRENT_SHA} is accepted only while staging still runs it. Full procedure: docs/RUNBOOKS.md § Rollback."
           fi
 
   # ---------------------------------------------------------------------

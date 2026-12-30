@@ -33,7 +33,7 @@ describe('LeadFormSubmissionsList', () => {
         total={0}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -47,7 +47,7 @@ describe('LeadFormSubmissionsList', () => {
     expect(screen.queryByTestId('leads-search-panel')).not.toBeInTheDocument();
   });
 
-  it('offers no configure button to a viewer who cannot open the hotsite editor', () => {
+  it('offers no configure button to STAFF, who cannot open the hotsite editor', () => {
     renderWithIntl(
       <LeadFormSubmissionsList
         items={[]}
@@ -56,7 +56,7 @@ describe('LeadFormSubmissionsList', () => {
         total={0}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm={false}
+        viewerRole="STAFF"
       />,
     );
 
@@ -77,7 +77,7 @@ describe('LeadFormSubmissionsList', () => {
         total={2}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -96,7 +96,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -112,7 +112,7 @@ describe('LeadFormSubmissionsList', () => {
         total={42}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -128,7 +128,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -144,7 +144,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -161,7 +161,7 @@ describe('LeadFormSubmissionsList', () => {
         total={45}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -183,7 +183,7 @@ describe('LeadFormSubmissionsList', () => {
         total={45}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -201,7 +201,7 @@ describe('LeadFormSubmissionsList', () => {
         total={45}
         searchQuery={{ search: 'carlos' }}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -218,7 +218,7 @@ describe('LeadFormSubmissionsList', () => {
         total={30}
         searchQuery={{ search: 'carlos' }}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -238,7 +238,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -260,7 +260,7 @@ describe('LeadFormSubmissionsList', () => {
         total={900}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -286,7 +286,7 @@ describe('LeadFormSubmissionsList', () => {
         total={1}
         searchQuery={NO_QUERY}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />,
     );
 
@@ -304,7 +304,7 @@ describe('LeadFormSubmissionsList', () => {
           total={0}
           searchQuery={{ search: 'joao@gmail' }}
           filterOptionLabels={[]}
-          canConfigureForm
+          viewerRole="MANAGER"
         />,
       );
 
@@ -327,7 +327,7 @@ describe('LeadFormSubmissionsList', () => {
             mode: 'advanced',
           }}
           filterOptionLabels={['Estado civil']}
-          canConfigureForm
+          viewerRole="MANAGER"
         />,
       );
 
@@ -345,7 +345,7 @@ describe('LeadFormSubmissionsList', () => {
           total={0}
           searchQuery={{ submittedFrom: '2026-08-01', submittedTo: '2026-08-15' }}
           filterOptionLabels={[]}
-          canConfigureForm
+          viewerRole="MANAGER"
         />,
       );
 
@@ -363,7 +363,7 @@ describe('LeadFormSubmissionsList', () => {
           total={0}
           searchQuery={{ search: 'joao@gmail' }}
           filterOptionLabels={[]}
-          canConfigureForm
+          viewerRole="MANAGER"
         />,
       );
 
@@ -386,7 +386,7 @@ describe('LeadFormSubmissionsList', () => {
             mode: 'advanced',
           }}
           filterOptionLabels={['Estado civil']}
-          canConfigureForm
+          viewerRole="MANAGER"
         />,
       );
 
@@ -413,7 +413,7 @@ describe('LeadFormSubmissionsList', () => {
           total={0}
           searchQuery={{ search: 'joao@gmail' }}
           filterOptionLabels={[]}
-          canConfigureForm
+          viewerRole="MANAGER"
         />,
       );
       expect(screen.getByTestId('leads-search-input')).toHaveValue('joao@gmail');
@@ -426,7 +426,7 @@ describe('LeadFormSubmissionsList', () => {
           total={1}
           searchQuery={NO_QUERY}
           filterOptionLabels={[]}
-          canConfigureForm
+          viewerRole="MANAGER"
         />,
       );
 

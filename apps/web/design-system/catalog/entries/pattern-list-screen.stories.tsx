@@ -81,7 +81,7 @@ export const Paged: Story = {
         total={45}
         searchQuery={{}}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />
     </div>
   ),
@@ -97,7 +97,7 @@ export const ZeroSubmissionsEver: Story = {
         total={0}
         searchQuery={{}}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />
     </div>
   ),
@@ -113,7 +113,7 @@ export const NoMatchForTheSearch: Story = {
         total={0}
         searchQuery={{ search: 'Beltrano' }}
         filterOptionLabels={[]}
-        canConfigureForm
+        viewerRole="MANAGER"
       />
     </div>
   ),

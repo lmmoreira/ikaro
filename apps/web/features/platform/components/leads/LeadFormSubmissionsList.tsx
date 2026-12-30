@@ -21,8 +21,7 @@ interface LeadFormSubmissionsListProps {
   readonly total: number;
   readonly searchQuery: LeadFormSearchQuery;
   readonly filterOptionLabels: readonly string[];
-  // The empty state's button leads to the hotsite editor, a manager-only route.
-  readonly canConfigureForm: boolean;
+  readonly viewerRole: string | undefined;
 }
 
 function hasActiveQuery(query: LeadFormSearchQuery): boolean {
@@ -78,10 +77,12 @@ export function LeadFormSubmissionsList({
   total,
   searchQuery,
   filterOptionLabels,
-  canConfigureForm,
+  viewerRole,
 }: LeadFormSubmissionsListProps): React.JSX.Element {
   const t = useTranslations('dashboard.leadsPage');
   const { formatDate, formatTime } = useFormatting();
+  // The empty state's button leads to the hotsite editor, a manager-only route.
+  const canConfigureForm = viewerRole === 'MANAGER';
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const queryActive = hasActiveQuery(searchQuery);
 

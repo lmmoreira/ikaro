@@ -1,13 +1,12 @@
 name: App — Production Emergency Rollback
 
 # workflow_dispatch only. Instant traffic-split rollback to a previous
-# Cloud Run revision — companion to deploy-production.yml's "re-run with
-# the previous SHA" rollback path (M17-S26). That path is thorough (fresh
-# migrate + redeploy + smoke, full pipeline time); this one is the "prod
-# is down right now" emergency lever — Cloud Run already keeps prior
-# revisions around (deploy-production.yml's own cleanup step retains the
-# 5 most recent per service), so shifting traffic back is just a pointer
-# change, typically seconds.
+# Cloud Run revision (M17-S26): the "prod is down right now" emergency
+# lever. Cloud Run already keeps prior revisions around
+# (deploy-production.yml's own cleanup step retains the 5 most recent per
+# service), so shifting traffic back is just a pointer change, typically
+# seconds. The thorough path (revert on main, let staging deploy, promote)
+# is in docs/RUNBOOKS.md § Rollback.
 #
 # Deliberately scoped to traffic only — no migration involvement. Rolling
 # back application code is safe without touching the schema because every
@@ -20,10 +19,10 @@ name: App — Production Emergency Rollback
 # Per-service, not a guaranteed cross-service consistent state: rolling
 # back backend and bff independently to "each one's own previous
 # revision" does not guarantee they land on the same original SHA
-# pairing — if cross-service consistency matters, use
-# deploy-production.yml's re-run-with-image_sha path instead, which
-# redeploys all three from one known SHA together. This workflow is the
-# fast, single-or-all-service emergency lever, not the
+# pairing — if cross-service consistency matters, follow the thorough path,
+# which redeploys all three from one new SHA. deploy-production.yml's
+# image_sha input accepts an older SHA only while staging still runs it.
+# This workflow is the fast, single-or-all-service emergency lever, not the
 # bring-everything-back-in-sync one (the `all-three` option warns about
 # this at runtime too, see below).
 #
@@ -97,7 +96,7 @@ jobs:
               echo "::error::An explicit revision only makes sense for a single service — leave it empty when rolling back all-three (each service resolves its own previous revision independently)."
               exit 1
             fi
-            echo "::warning::Rolling back all three services independently to each one's own previous revision — this does NOT guarantee they land on the same original SHA. If cross-service consistency matters, use deploy-production.yml's re-run-with-image_sha path instead."
+            echo "::warning::Rolling back all three services independently to each one's own previous revision — this does NOT guarantee they land on the same original SHA. If cross-service consistency matters, revert on main and promote the new SHA (docs/RUNBOOKS.md § Rollback)."
           else
             SERVICES="$SERVICE_INPUT"
           fi
