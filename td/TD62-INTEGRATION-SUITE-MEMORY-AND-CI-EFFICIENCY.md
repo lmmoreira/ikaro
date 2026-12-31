@@ -479,3 +479,9 @@ One `pnpm --filter @ikaro/backend test:integration:report` (both projects, then 
 | 2. Jest cache in CI | warm is 16 to 20% faster than cold | **Measured only**; a later story (not yet drafted) designs the cache |
 | 4. Trimming the helpers' module graphs | about 6% of suite time, 0.1 to 0.25 s per helper | **Dropped**: below the bar, and it would change what suites boot |
 | 3, 5, 6, 7 | Story 0's numbers | **Dropped** |
+
+### Finding 4 — sharding (written by Story 2) (2026-12-31)
+
+**Baseline** (CI, one job, run 52903114629): 242 suites (239 `integration`, 3 `integration-gcs`), 3,166 tests, suite time 770 s, peak heap 6,598 MB of 8,240 MB, job 857 s. Job durations over 27 runs: median 845 s, 579 to 937 s.
+
+**Simulated four shards** (Jest orders by a SHA-1 of the relative path, over three runs' per-suite times): 60, 60, 60 and 59 suites; slowest shard 180 to 275 s of suite time; about 1.7 GB peak each. The sharded run's measured figures are on the story's PR.

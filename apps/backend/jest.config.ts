@@ -96,7 +96,8 @@ const config: Config = {
       // NOT a supported per-project option (Jest logs a validation warning and silently ignores
       // it here) — the actual serialization is enforced via the `--maxWorkers=1` CLI flag on this
       // project's own npm scripts (`test:integration:main` in package.json), the only
-      // invocations that ever select this project.
+      // invocations that ever select this project. CI passes `--shard` to that script (TD62-S2):
+      // each shard is its own runner with its own containers, serial within itself.
       globalSetup: '<rootDir>/test/integration-global-setup.ts',
       globalTeardown: '<rootDir>/test/integration-global-teardown.ts',
     },
