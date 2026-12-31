@@ -39,6 +39,15 @@ function unexpectedFolders(folders, shards) {
   return folders.filter((folder) => !expected.has(folder)).sort();
 }
 
+// A report nobody expects is a run nobody counted, such as a second shard given `--gcs`.
+function unexpectedReports(dir, shards, list) {
+  const expected = new Set(expectedReports(dir, shards));
+  const found = Array.from({ length: shards }, (_, index) =>
+    path.join(dir, `${FOLDER_PREFIX}${index + 1}`),
+  ).flatMap((folder) => list(folder).map((file) => path.join(folder, file)));
+  return found.filter((file) => /jest-[^/\\]*\.json$/.test(file) && !expected.has(file)).sort();
+}
+
 // Jest reports absolute paths; the disk listing is relative to `apps/backend`.
 function suitePath(name) {
   const normalized = name.replaceAll('\\', '/');
@@ -92,13 +101,14 @@ function unionProblems(executed, onDisk) {
   ];
 }
 
-function checkShards({ dir, shards, folders, read, onDisk, floor = FLOOR }) {
+function checkShards({ dir, shards, folders, list, read, onDisk, floor = FLOOR }) {
   const reports = expectedReports(dir, shards).map((file) => readReport(file, read));
   const suites = reports.flatMap((report) => report.suites);
   const executed = suites.map((suite) => suitePath(suite.name));
   const tests = suites.reduce((sum, suite) => sum + (suite.assertionResults?.length ?? 0), 0);
   const problems = [
     ...unexpectedFolders(folders, shards).map((folder) => `${folder}: unexpected report folder`),
+    ...unexpectedReports(dir, shards, list).map((file) => `${file}: unexpected report`),
     ...reports.flatMap((report) => report.problems),
     ...suites.flatMap(suiteProblems),
     ...unionProblems(executed, onDisk),
@@ -120,13 +130,18 @@ function parseArgs(argv) {
   return { dir, shards: count };
 }
 
+function listFolder(folder) {
+  return fs.existsSync(folder) ? fs.readdirSync(folder) : [];
+}
+
 function main(argv, write) {
   const { dir, shards } = parseArgs(argv);
   const backendDir = path.resolve(__dirname, '..', 'apps', 'backend');
   const result = checkShards({
     dir,
     shards,
-    folders: fs.existsSync(dir) ? fs.readdirSync(dir) : [],
+    folders: listFolder(dir),
+    list: listFolder,
     read: (file) => fs.readFileSync(file, 'utf8'),
     onDisk: listOnDisk(path.join(backendDir, 'src'), backendDir).map((file) =>
       file.replaceAll('\\', '/'),

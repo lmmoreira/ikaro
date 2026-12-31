@@ -43,6 +43,10 @@ function check(files, overrides = {}) {
     dir: 'reports',
     shards: 2,
     folders: ['backend-integration-report-1', 'backend-integration-report-2'],
+    list: (folder) =>
+      Object.keys(files)
+        .filter((file) => path.dirname(file) === folder)
+        .map((file) => path.basename(file)),
     read: (file) => {
       if (!(file in files)) throw new Error('ENOENT');
       return files[file];
@@ -108,6 +112,11 @@ test('fails on a report folder from a shard that should not exist', () => {
     'backend-integration-report-3',
   ];
   assertFails(check(completeRun(), { folders }), /report-3: unexpected report folder/);
+});
+
+test('fails on a real-storage report from a shard that should not have run it', () => {
+  const files = { ...completeRun(), [path.join(report(2), 'jest-gcs.json')]: jest() };
+  assertFails(check(files), /report-2\/jest-gcs\.json: unexpected report/);
 });
 
 test('fails below the suite floor and below the test floor', () => {
