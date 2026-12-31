@@ -38,6 +38,8 @@ pr-quality.yml
 pr-tests.yml
   ├── backend-unit          (pnpm --filter @ikaro/backend test:cov → uploads lcov.info artifact)
   └── backend-integration   (pnpm --filter @ikaro/backend test:integration + TESTCONTAINERS_REUSE_ENABLE=true)
+                               (M01-era; now four `backend-integration-shard` jobs plus the
+                               `backend-integration` aggregator, without reuse: see pr-tests.yml)
 
 pr-security.yml  (historical: its jobs now live in pr-tests.yml, except snyk-sca in weekly-jobs.yml)
   ├── gitleaks      (gitleaks/gitleaks-action@v2 — fetch-depth: 0 required)
