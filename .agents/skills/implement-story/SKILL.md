@@ -99,7 +99,7 @@ Co-Authored-By: <your-name> <your-noreply-email>
 
 ```bash
 git rev-parse HEAD                                                     # the commit being pushed
-nohup git push --porcelain </dev/null >/tmp/push-<story-id>-<epoch>.log 2>&1 &   # literal epoch seconds in the name
+nohup git push --porcelain -u origin HEAD </dev/null >/tmp/push-<story-id>-<epoch>.log 2>&1 &   # literal epoch seconds in the name
 pgrep -af '^git push'                                                  # if several lines, pick yours by `ls -l /proc/<pid>/cwd` (this worktree), never the lowest PID
 while kill -0 <pid> 2>/dev/null; do sleep 10; done                     # its own foreground call, timeout 600000; rerun if it times out
 git ls-remote origin refs/heads/<branch>                               # must equal the commit above
