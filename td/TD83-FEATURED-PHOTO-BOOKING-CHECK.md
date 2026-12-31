@@ -5,10 +5,10 @@
 ## Status
 - **Type**: Technical Debt / Security hardening
 - **Priority**: Medium (a MANAGER, inside their own tenant only, can publish any private booking-path object and label it either way)
-- **Context**: Platform context (backend), Booking context (read), apps/bff, packages/types
+- **Context**: Booking context (takes over the endpoint), Platform context (backend, code removed), apps/bff, packages/types
 - **Created**: 2026-12-30
 - **Discovered**: documentation audit; already recorded as "Not enforced today" in `docs/API_CONTRACTS.md` (Feature booking photo)
-- **State**: Ready for story discovery
+- **State**: Ready for implementation (story discovery 2026-12-31)
 - **Related**: M12 hotsite gallery, TD81 (booking photo request)
 
 ## Problem
@@ -20,73 +20,77 @@ The intended rule is already written in `docs/API_CONTRACTS.md`: load the bookin
 
 **Agent:** backend-ts + bff-ts
 **Complexity:** M
-**Docs to load:** `docs/API_CONTRACTS.md` (Feature booking photo); `docs/ENGINEERING_RULES_BACKEND.md` § Backend read use cases for cross-context access; `docs/BOUNDED_CONTEXTS.md` § Communication Patterns; `docs/ENGINEERING_RULES_SHARED.md` § Adding a new error — checklist
+**Docs to load:** `docs/API_CONTRACTS.md` (Feature booking photo); `docs/ENGINEERING_RULES_BACKEND.md`; `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement and § Adding a new error — checklist; `docs/ENGINEERING_RULES_TESTING.md`
 **Dependencies:** none
-**Pattern:** Port and Adapter (cross-context read)
+**Pattern:** plain composition — no named pattern applies
 
 **Discovered:** 2026-12-30, documentation audit
 **Root cause:** `feature-booking-photo.use-case.ts` validates the path and object only, then echoes `dto.photoType`.
 
 **Description:**
-The use case asks a Platform port which kind of photo `filePath` is for `(tenantId, bookingId)`. The adapter in `platform/infrastructure/cross-context/` calls the existing `GetBookingByIdUseCase`, whose result already carries both photo lists, and derives the kind from it (`docs/ENGINEERING_RULES_BACKEND.md` § Backend read use cases for cross-context access: no second booking read). `PlatformModule` imports `BookingModule`, which exports that use case and imports only `PlatformSettingsModule` from Platform, so there is no module cycle. The cost: every integration harness that loads `PlatformModule` must also boot Booking. That read does more than this check needs (it also signs photo URLs); that is accepted. A BFF-only check was rejected: the backend endpoint would still trust its input. The new platform-to-booking dependency needs a `permittedEdges` entry in `architecture-policy.json`.
+The operation moves from Platform to Booking, which owns the photos. Booking reads its own booking (`IBookingRepository.findById(bookingId, tenantId)`), checks the photo against its two lists, copies it with `IStorageService` to the public gallery path `tenants/<tenantId>/hotsite/gallery/<uuid>/<fileName>` and returns `{ filePath, url, photoType }`. The route `POST /tenants/hotsite/gallery/feature-booking-photo` is unchanged and is served by a Booking controller with the same `@RequiresFeature('HOTSITE')`, `@SuspensionAccess('DEFAULT_DENY')` and `ManagerRoleGuard`. No cross-context import, port or policy entry is added.
 
-**Decided with the requester (2026-12-30):**
-- `photoType` becomes optional in the BFF and backend request schemas and is ignored. The web keeps sending it, and the BFF forwards it, so requests from the current web pass old and new revisions during a rollout. A caller that omits the field would be refused by a revision that still requires it, and an old backend still echoes the client's label until it is drained. The response `photoType` comes from the booking.
-- The existing tenant-path and object-exists checks stay first and keep their 400. Only then: a missing booking is 404, and a path that is not one of its service photos is 400.
-- A path listed both as a before and as an after photo is rejected with the same 400.
-
-Every rejection happens before the storage copy, so it publishes nothing.
-
-The check applies only when a photo is copied. Public copies already made are not verified or relabelled and stay as they are, as independent copies.
+The hotsite itself is still updated by Platform, unchanged: the picker puts the returned path in the editor draft and `PATCH /tenants/hotsite` saves it, checking only that the object exists. Booking never writes hotsite configuration.
 
 **Backend use case steps:**
-1. Keep the tenant-path and object-exists checks.
-2. Read the booking through `GetBookingByIdUseCase` and derive the kind: 404 for a missing booking, 400 when the path is in neither list or in both.
-3. Copy to the public gallery path and return the derived `photoType`.
+1. `filePath` is under the caller's tenant and the object exists, else 400 `PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED` (status and code as today).
+2. The booking exists for `(bookingId, tenantId)`, else 404.
+3. The path is in exactly one of `beforeServicePhotoUrls` / `afterServicePhotoUrls`, else 400 with a new Booking error code.
+4. Copy, and return the kind of the list it was found in. Every rejection happens before the copy.
 
-**Backend HTTP surface:** reuses `POST /tenants/hotsite/gallery/feature-booking-photo`
-**BFF endpoint spec:** same path and role; request `{ bookingId, filePath, photoType? }` (`photoType` ignored); response unchanged
+**Backend HTTP surface:** same route, moved to a Booking controller
+**BFF endpoint spec:** same path and role; `photoType` becomes optional and is forwarded; response unchanged
 **Prototype references:** none (no visible change)
 **New migration / i18n keys / env vars / feature flags:** one new error code with `errors.json` entries in pt-BR and en; nothing else
 
+**Removed from Platform:** the use case, its spec and its DTO; the `featureBookingPhoto` handler in `hotsite-admin.controller.ts` and its provider in `platform.module.ts`; its cases in the controller spec, the controller integration spec and `platform-tenant-access.integration.spec.ts`; its four request examples in `apps/backend/http/platform/hotsite-admin.http`. `extractTenantIdFromPath`, `IStorageService` and the gallery schemas stay.
+
 **Files to create/modify:**
-- `apps/backend/src/contexts/platform/application/use-cases/feature-booking-photo.use-case.ts` and `.spec.ts`
-- `apps/backend/src/contexts/platform/application/dtos/feature-booking-photo.dto.ts`
-- `apps/backend/src/contexts/platform/application/ports/platform-booking.port.ts` (new)
-- `apps/backend/src/contexts/platform/infrastructure/cross-context/platform-booking.adapter.ts` and spec (new)
-- an in-memory port double under `apps/backend/src/test/` (new)
-- `apps/backend/src/contexts/platform/platform.module.ts`
-- `apps/backend/src/contexts/platform/domain/errors/platform-domain.error.ts`
-- `apps/backend/src/contexts/platform/infrastructure/http/platform-error.mapper.ts` and `.spec.ts`
-- `apps/backend/src/contexts/platform/infrastructure/controllers/hotsite-admin.controller.spec.ts`, `hotsite-admin.controller.integration.spec.ts`
-- `apps/backend/http/platform/hotsite-admin.http`, `apps/bff/http/platform/hotsite-admin.http`
+- create, under `apps/backend/src/contexts/booking/`: `application/use-cases/feature-booking-photo.use-case.ts` and `.spec.ts`; `application/dtos/feature-booking-photo.dto.ts`; `infrastructure/controllers/booking-hotsite-gallery.controller.ts`, `.spec.ts` and `.integration.spec.ts`
+- delete: the three Platform files named above
+- modify: `booking.module.ts`; `domain/errors/booking-lifecycle.error.ts` and its spec; `infrastructure/http/booking-error.mapper.ts` and spec; `booking-tenant-access.integration.spec.ts`; `platform.module.ts`; `hotsite-admin.controller.ts`, `.spec.ts`, `.integration.spec.ts`; `platform-tenant-access.integration.spec.ts`
+- `apps/backend/http/booking/` request file (all four examples moved, and their `photoUrl` field corrected to `filePath`); `apps/bff/http/platform/hotsite-admin.http`
 - `apps/bff/src/features/platform/hotsite-admin.schemas.ts`, `hotsite-admin.controller.spec.ts`, `hotsite-admin.controller.component.spec.ts`
-- `packages/types/src/error-codes.ts`
-- `packages/i18n/locales/{pt-BR,en}/errors.json`
-- `packages/architecture-check/architecture-policy.json`
-- `apps/backend/src/test/utils/platform-integration-app.ts` (Booking entity and guest and customer booking fixtures, with cleanup)
-- the other `apps/backend/src/test/utils/*-integration-app.ts` harnesses that import Platform, where they need Booking's entities and providers to boot
-- `docs/API_CONTRACTS.md`, `docs/ERROR_CATALOG.md`, `docs/BOUNDED_CONTEXTS.md`, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`
+- `packages/types/src/error-codes.ts`; `packages/i18n/locales/{pt-BR,en}/errors.json`
+- `docs/API_CONTRACTS.md`, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`, `docs/ERROR_CATALOG.md`
 
 **Acceptance criteria — product:**
-- [ ] A manager features a before or after photo of one of their bookings, and it is labelled as the booking records it
+- [ ] A manager features a before or after photo of one of their bookings, labelled as the booking records it
 - [ ] A file that is not a service photo of that booking, or is listed as both kinds, is rejected and nothing is published
-- [ ] A wrong `photoType` sent by the client does not change the label
 - [ ] A booking of another tenant, or one that does not exist, is rejected and nothing is published
+- [ ] A wrong or missing `photoType` from the client does not change the label
 
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] before photo and after photo each return the derived type
-  - [ ] path in neither list, and path in both lists: new error, `storageService.copy` not called
+- Unit (`feature-booking-photo.use-case.spec.ts` unless named):
+  - [ ] before photo returns `before`; after photo returns `after`
+  - [ ] a wrong client `photoType` is overridden; an omitted one works
+  - [ ] path not on the booking, booking with no photos, path in both lists: new error, no copy
+  - [ ] path twice in one list succeeds
   - [ ] unknown booking: not found, no copy
-  - [ ] foreign-tenant path or absent object: the existing 400, before any booking read
-  - [ ] a request without `photoType`, and one with a wrong value, both return the derived type (backend and BFF)
-- Integration:
-  - [ ] `hotsite-admin.controller.integration.spec.ts`: before and after succeed with the derived type and a public copy; a non-member file and a missing booking publish nothing
+  - [ ] listed photo whose object is missing, and foreign-tenant path: today's 400 before any booking read
+  - [ ] a booking that is not COMPLETED is accepted
+  - [ ] controller spec: the three access protections are declared
+  - [ ] controller spec: the moved backend schema still refuses a path/bookingId mismatch with `PLATFORM_FEATURED_PHOTO_PATH_MISMATCH`, and accepts an omitted `photoType`
+  - [ ] BFF specs: a request without `photoType` is accepted and forwarded; path/bookingId mismatch still refused
+- Integration (`booking-hotsite-gallery.controller.integration.spec.ts`):
+  - [ ] before and after succeed with a public copy, for a guest booking and a customer booking
+  - [ ] non-member 400, missing booking 404, each with its error code and no copy
+  - [ ] missing object, and foreign-tenant path: 400 with `PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED` in the HTTP response, no copy
+  - [ ] STAFF, CUSTOMER and no actor are refused, no copy
+  - [ ] `booking-tenant-access.integration.spec.ts`: a tenant without HOTSITE and a suspended tenant are refused; a tenant with HOTSITE and without BOOKING succeeds (this route stays outside the all-BOOKING denial list)
+  - [ ] every "no copy" assertion reads the storage double the app is wired with, which a success case in the same file proves records copies
 - Tenant isolation:
-  - [ ] tenant B cannot feature a path under its own tenant using tenant A's booking id (404, no copy), with the object present under tenant B and the booking only under tenant A
-  - [ ] tenant B cannot feature tenant A's path (400, no copy)
+  - [ ] tenant B, object present under B, tenant A's bookingId: 404, no copy
+  - [ ] tenant B with tenant A's path: 400, no copy
 - E2E:
-  - [ ] none — covered by unit/integration
+  - [ ] none — no screen changes; covered by unit/integration
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-31):**
+- **Pattern:** none, plain composition.
+- **Decisions:** 1. Booking serves the operation (user). Rejected: a Platform port into Booking (a first pair of direct calls in both directions, and every harness loading `PlatformModule` would boot Booking); a BFF-only check (backend still trusts its input). 2. `photoType` optional and ignored, so requests from the current web pass old and new revisions; an old backend echoes the label until drained (user). 3. Tenant path and existence checks first, then booking 404, then membership 400; both lists is 400 (user). 4. No booking-status rule: the documented intended rule has none, the picker just lists COMPLETED (user accepted). 5. The existing 400 code is preserved (reviewer-accepted).
+- **Design review:** no new port or adapter; one use case and one controller in Booking. Not a hot path.
+- **Out of scope:** public copies already made are not verified or relabelled; `PATCH /tenants/hotsite` still saves whatever `bookingId`/`photoType` the manager's draft carries (editorial data, like the caption); no web change.
+- **Independent review:** Codex, BLOCKED_NEEDS_DECISION on the draft (ownership and error code); decisions taken, findings applied. Round 2 (file list and test plan): CHANGES_REQUESTED, three test gaps and the HTTP examples, all applied; no further round.
+- **Not verified:** `BookingDomainError` accepts only Booking codes, so keeping the Platform code needs its own error class or a widened type, decided at implementation. That the moved route needs nothing else in the tenant-access catalog.
