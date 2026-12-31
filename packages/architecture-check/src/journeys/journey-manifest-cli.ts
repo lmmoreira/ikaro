@@ -3,8 +3,8 @@
 //
 //   journey-manifest            write the generated files
 //   journey-manifest --check    write nothing; exit 1 when a generated file is out of date
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { JOURNEY_BASELINE_FILE, parseBaseline } from './journey-change-context';
 import { fileSystemManifestReader, generateOutputs } from './journey-manifest-outputs';
 
@@ -32,6 +32,7 @@ export function runJourneyManifest(argv: string[], rootDir: string, io: JourneyM
       return stale.length > 0 ? 1 : 0;
     }
     for (const [file, content] of stale) {
+      mkdirSync(dirname(resolve(rootDir, file)), { recursive: true });
       writeFileSync(resolve(rootDir, file), content);
       io.stdout(`wrote ${file}\n`);
     }

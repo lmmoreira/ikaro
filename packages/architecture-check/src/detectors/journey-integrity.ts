@@ -106,13 +106,21 @@ function isScreen(path: string): boolean {
   );
 }
 
+// History: a built or retired prototype, and a folder a journey's prototype moved out of.
+function frozenFolders(manifests: JourneyManifest[]): string[] {
+  return manifests.flatMap((manifest) => [
+    ...(isFrozen(manifest) ? [`${manifest.prototypeDir}/`] : []),
+    ...(manifest.historyDir ? [`${manifest.historyDir}/`] : []),
+  ]);
+}
+
 function unlistedScreens(files: string[], manifests: JourneyManifest[]): string[] {
   const listed = new Set(
     manifests.flatMap((manifest) =>
       manifest.screens.map((screen) => `${manifest.prototypeDir}/${screen.file}`),
     ),
   );
-  const frozen = manifests.filter(isFrozen).map((manifest) => `${manifest.prototypeDir}/`);
+  const frozen = frozenFolders(manifests);
   return files.filter(
     (file) => isScreen(file) && !listed.has(file) && !frozen.some((dir) => file.startsWith(dir)),
   );
@@ -313,7 +321,7 @@ export function checkJourneyIntegrity(input: JourneyIntegrityInput): JourneyInte
     );
   }
   const prototypes = files.filter((file) => PROTOTYPE_PATH.test(file) && file.endsWith('.html'));
-  const frozen = manifests.filter(isFrozen).map((manifest) => `${manifest.prototypeDir}/`);
+  const frozen = frozenFolders(manifests);
   return {
     rule: RULE,
     scannedTargets: files.filter((file) => LINKED_DOC.test(file)).length,

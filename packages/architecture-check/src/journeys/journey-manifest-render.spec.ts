@@ -1,3 +1,4 @@
+import type { JourneyManifest } from './journey-manifest';
 import { DOC, MANIFEST_PATH, manifest, README } from './journey-manifest.fixture';
 import {
   RegionError,
@@ -134,5 +135,42 @@ describe('README index row', () => {
     ['doubled', `${README}${README}`],
   ])('fails on an %s row', (_case, readme) => {
     expect(() => replaceIndexRow(readme, manifest())).toThrow(RegionError);
+  });
+});
+
+describe('a prototype under the top-level prototypes/ folder', () => {
+  let moved: JourneyManifest;
+
+  beforeEach(() => {
+    moved = manifest({
+      prototypeDir: 'prototypes/manager/team',
+      hub: {
+        ...manifest().hub,
+        links: [
+          {
+            label: 'dev-notes.md',
+            href: '../../../journeys/manager/prototypes/team/dev-notes.md',
+          },
+        ],
+      },
+    });
+  });
+
+  it('takes the compiled stylesheet and no do-not-copy banner, even when built', () => {
+    const html = hub(moved);
+    expect(html).toContain('href="../../../design-system/css/prototype.css"');
+    expect(html).not.toContain('journeys/shared');
+    expect(html).not.toContain('do not copy from this prototype');
+    expect(html).toContain('href="../../../journeys/manager/prototypes/team/dev-notes.md"');
+  });
+
+  it('writes the README folder relative to journeys/', () => {
+    expect(renderIndexRow(moved)).toContain('`../prototypes/manager/team/`');
+  });
+
+  it('lists dev-notes where it really is when the link leaves the folder', () => {
+    expect(renderPrototypeTable(moved)).toContain(
+      '`journeys/manager/prototypes/team/dev-notes.md`',
+    );
   });
 });

@@ -48,18 +48,32 @@ export interface DrillDownFamily {
 // What those pages write into the topbar, with a representative name: the back target, the key of its
 // label in the `dashboard` messages and the page title.
 export interface PageTopbarState {
-  readonly backHref: string;
-  readonly backLabelKey: 'nav.team' | 'nav.loyalty';
-  readonly title: string;
+  // Left out when the topbar derives the back link and title from the route (the invite form).
+  readonly back?: {
+    readonly href: string;
+    readonly labelKey: 'nav.team' | 'nav.loyalty';
+    readonly title: string;
+  };
+  // The role badge a team member's form puts in the topbar.
+  readonly staffRole?: 'STAFF' | 'MANAGER';
 }
 
 export const PAGE_TOPBAR_STATE: Readonly<Record<string, PageTopbarState>> = {
-  'team-detail': { backHref: '/dashboard/team', backLabelKey: 'nav.team', title: 'Marina Souza' },
-  'loyalty-detail': {
-    backHref: '/dashboard/loyalty',
-    backLabelKey: 'nav.loyalty',
-    title: 'Ana Souza',
+  'team-invite': { staffRole: 'STAFF' },
+  'team-detail': {
+    back: { href: '/dashboard/team', labelKey: 'nav.team', title: 'Marina Souza' },
+    staffRole: 'STAFF',
   },
+  'loyalty-detail': {
+    back: { href: '/dashboard/loyalty', labelKey: 'nav.loyalty', title: 'Ana Souza' },
+  },
+};
+
+// The create button a section layout passes to the shell for its list route.
+export const TOPBAR_ACTIONS: Readonly<
+  Record<string, { readonly href: string; readonly labelKey: 'teamPage.invite' }>
+> = {
+  '/dashboard/team': { href: '/dashboard/team/invite', labelKey: 'teamPage.invite' },
 };
 
 // One row per family: its name, the role that opens it and its route.
@@ -74,6 +88,7 @@ const DRILL_DOWN_ROWS: ReadonlyArray<readonly [string, DashboardRoleKey, string]
   ['loyalty-detail', 'manager', '/dashboard/loyalty/customer-1'],
   ['team-invite', 'manager', '/dashboard/team/invite'],
   ['team-detail', 'manager', '/dashboard/team/staff-1'],
+  ['team-deactivate', 'manager', '/dashboard/team/staff-1/deactivate'],
   ['resource-create', 'manager', '/dashboard/resources/new'],
   ['resource-detail', 'manager', '/dashboard/resources/resource-1'],
   [

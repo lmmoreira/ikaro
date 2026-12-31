@@ -14,7 +14,8 @@
     "M13-S43",
     "M13-S44"
   ],
-  "prototypeDir": "journeys/manager/prototypes/equipe",
+  "prototypeDir": "prototypes/manager/team",
+  "historyDir": "journeys/manager/prototypes/equipe",
   "entry": {
     "screen": "01-team-list.html",
     "route": "/dashboard/team"
@@ -44,13 +45,13 @@
     ],
     "checklist": [
       "Lista mostra Ativo / Convite pendente / Inativo com badges distintos e corretos",
-      "Sua própria linha (Ana Pereira) não tem botão \"Desativar\"",
+      "Sua própria linha (Camila Duarte) não tem botão \"Desativar\"",
       "Botão \"+ Convidar membro\" → formulário de convite",
       "Convidar com e-mail já ativo → erro inline no campo e-mail",
-      "Convidar válido → volta para lista com banner inline de confirmação",
+      "Convidar válido → volta para a lista (o banner de confirmação não é simulado)",
       "Linha \"Convite pendente\" tem ação \"Reenviar convite\" em vez de \"Desativar\"",
       "Botão \"Desativar\" em outro membro → página de confirmação",
-      "Confirmar desativação → lista com membro marcado como Inativo",
+      "Confirmar desativação → volta para a lista (a mudança para Inativo não é simulada)",
       "Cancelar desativação → volta para a lista",
       "Tentativa de autodesativação → erro 403 visível",
       "Tentativa de desativar o último gerente ativo → erro 409 visível",
@@ -68,11 +69,11 @@
     "links": [
       {
         "label": "dev-notes.md",
-        "href": "dev-notes.md"
+        "href": "../../../journeys/manager/prototypes/equipe/dev-notes.md"
       },
       {
         "label": "manager/equipe.md",
-        "href": "../../equipe.md"
+        "href": "../../../journeys/manager/equipe.md"
       }
     ]
   },

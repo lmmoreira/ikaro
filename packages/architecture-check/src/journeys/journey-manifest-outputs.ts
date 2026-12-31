@@ -2,7 +2,12 @@
 // `journey-integrity` detector (which fails when a committed file differs).
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadManifest, type JourneyManifest, type ManifestReader } from './journey-manifest';
+import {
+  entryPageFor,
+  loadManifest,
+  type JourneyManifest,
+  type ManifestReader,
+} from './journey-manifest';
 import {
   renderHub,
   renderPagesTable,
@@ -13,6 +18,9 @@ import {
 } from './journey-manifest-render';
 
 const README = 'journeys/README.md';
+// Production route to prototype page, read by the spec-screen exporter (`apps/web` cannot import
+// this package).
+export const ROUTE_MAP = 'design-system/routes/prototype-routes.json';
 
 export function fileSystemManifestReader(rootDir: string): ManifestReader {
   const list = (folder: string): string[] => {
@@ -29,6 +37,17 @@ export function fileSystemManifestReader(rootDir: string): ManifestReader {
     exists: (path) => existsSync(resolve(rootDir, path)),
     list,
   };
+}
+
+export function renderRouteMap(manifests: JourneyManifest[]): string {
+  const routes = manifests
+    .flatMap((manifest) => (manifest.entry.route ? [manifest.entry.route] : []))
+    .sort()
+    .flatMap((route) => {
+      const page = entryPageFor(manifests, route);
+      return page === null ? [] : [[route, page]];
+    });
+  return `${JSON.stringify(Object.fromEntries(routes), null, 2)}\n`;
 }
 
 export function manifestPaths(reader: ManifestReader): string[] {
@@ -56,6 +75,10 @@ export function generateOutputs(
     }
   }
   outputs.set(README, readme);
+  outputs.set(
+    ROUTE_MAP,
+    renderRouteMap(paths.map((path) => loadManifest(path, reader, tolerated))),
+  );
   return outputs;
 }
 

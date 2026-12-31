@@ -119,6 +119,8 @@ describe('Sidebar', () => {
     expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument();
     // The manager group is named by the heading above it, not by a second copy of the words.
     expect(screen.getByRole('navigation', { name: 'Somente Gerente' })).toBeInTheDocument();
+    // The rail itself is named too: a form page has a second complementary landmark, its action pane.
+    expect(screen.getByRole('complementary', { name: 'Navegação principal' })).toBeInTheDocument();
   });
 
   it('renders tenant name and @slug', () => {

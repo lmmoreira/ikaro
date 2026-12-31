@@ -58,6 +58,7 @@ export default defineConfig({
         // Playwright, never in Vitest.
         'design-system/catalog/config/**',
         'design-system/catalog/browser/**',
+        'design-system/spec-screens/browser/**',
         'playwright.config.ts',
       ],
     },

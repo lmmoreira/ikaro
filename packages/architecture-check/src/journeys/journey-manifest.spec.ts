@@ -133,3 +133,18 @@ describe('entryPageFor', () => {
     expect(entryPageFor([manifest({ lifecycle: 'retired' })], '/dashboard/team')).toBeNull();
   });
 });
+
+describe('historyDir', () => {
+  it('accepts a former prototype folder under journeys/', () => {
+    const value = manifest({ historyDir: 'journeys/manager/prototypes/old' });
+    expect(loadManifest(MANIFEST_PATH, readerOf(tree(value))).historyDir).toBe(
+      'journeys/manager/prototypes/old',
+    );
+  });
+
+  it('refuses a folder that is not a journey prototype folder', () => {
+    expect(problemsOf(tree(manifest({ historyDir: 'prototypes/manager/old' })))).toContain(
+      'historyDir',
+    );
+  });
+});

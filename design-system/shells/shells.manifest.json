@@ -265,6 +265,15 @@
       "slot": true
     },
     {
+      "file": "dashboard/manager-team-staff-1-deactivate.html",
+      "name": "dashboard",
+      "attrs": {
+        "role": "manager",
+        "route": "/dashboard/team/staff-1/deactivate"
+      },
+      "slot": true
+    },
+    {
       "file": "dashboard/manager-resources-new.html",
       "name": "dashboard",
       "attrs": {

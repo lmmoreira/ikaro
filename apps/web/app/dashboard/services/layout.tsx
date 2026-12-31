@@ -1,6 +1,5 @@
-import Link from 'next/link';
 import { headers } from 'next/headers';
-import { Button } from '@/shared/components/ui/button';
+import { TopbarCreateButton } from '@/shells/dashboard/components/TopbarCreateButton';
 import { DashboardLayoutShell } from '@/shells/dashboard/components/DashboardLayoutShell';
 import { getAccessToken } from '@/features/auth/get-access-token';
 import { decodeJwtPayload } from '@/features/auth/decode-jwt';
@@ -37,9 +36,7 @@ export default async function ServicesLayout({
       shell={shell}
       topbarAction={
         createAction ? (
-          <Button asChild size="sm" className="topbar-create-btn hidden lg:inline-flex">
-            <Link href={createAction.href}>+ {createAction.label}</Link>
-          </Button>
+          <TopbarCreateButton href={createAction.href} label={createAction.label} />
         ) : null
       }
     >
