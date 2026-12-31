@@ -174,3 +174,7 @@ describe('EventBusModule wiring (real module graph)', () => {
     expect(delivered).toEqual([operational]);
   });
 });
+
+it('fails on purpose for the TD62-S02 live check', () => {
+  expect(1).toBe(2);
+});
