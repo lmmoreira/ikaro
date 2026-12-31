@@ -1,0 +1,71 @@
+# Booking — Feature a booking photo on the hotsite gallery
+# UC-027: Admin manages hotsite. Served by Booking: it checks the photo against the booking.
+# Guarded by ManagerRoleGuard — requires X-Actor-Role: MANAGER on every request.
+#
+# Prerequisites:
+#   1. pnpm infra:up
+#   2. pnpm --filter @ikaro/backend run migration:run
+#   3. pnpm --filter @ikaro/backend run seed
+#   4. pnpm --filter @ikaro/backend run dev
+#
+# REST Client environment: select "local" in VS Code status bar
+
+@baseUrl = {{backendUrl}}
+
+### Feature a booking's after-service photo on the hotsite gallery
+POST {{baseUrl}}/tenants/hotsite/gallery/feature-booking-photo
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+Content-Type: application/json
+
+{
+  "bookingId": "00000000-0000-7000-8000-000000000001",
+  "filePath": "tenants/00000000-0000-4000-8000-000000000001/bookings/00000000-0000-7000-8000-000000000001/after-1.jpg"
+}
+
+###
+
+### 404 — feature-booking-photo with unknown bookingId
+POST {{baseUrl}}/tenants/hotsite/gallery/feature-booking-photo
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+Content-Type: application/json
+
+{
+  "bookingId": "00000000-0000-7000-8000-000000000099",
+  "filePath": "tenants/00000000-0000-4000-8000-000000000001/bookings/00000000-0000-7000-8000-000000000099/after-1.jpg"
+}
+
+###
+
+### 400 — feature-booking-photo with a filePath not on the booking's before/after lists
+POST {{baseUrl}}/tenants/hotsite/gallery/feature-booking-photo
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+Content-Type: application/json
+
+{
+  "bookingId": "00000000-0000-7000-8000-000000000001",
+  "filePath": "tenants/00000000-0000-4000-8000-000000000001/bookings/00000000-0000-7000-8000-000000000001/not-on-booking.jpg"
+}
+
+###
+
+### 403 — STAFF cannot feature a booking photo (ManagerRoleGuard rejects)
+POST {{baseUrl}}/tenants/hotsite/gallery/feature-booking-photo
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{staffId}}
+X-Actor-Type: STAFF
+X-Actor-Role: STAFF
+Content-Type: application/json
+
+{
+  "bookingId": "00000000-0000-7000-8000-000000000001",
+  "filePath": "tenants/00000000-0000-4000-8000-000000000001/bookings/00000000-0000-7000-8000-000000000001/after-1.jpg"
+}

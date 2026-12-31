@@ -21,10 +21,6 @@ import {
   DeleteHotsiteImageSchema,
 } from '../../application/dtos/delete-hotsite-image.dto';
 import {
-  FeatureBookingPhotoDto,
-  FeatureBookingPhotoSchema,
-} from '../../application/dtos/feature-booking-photo.dto';
-import {
   GenerateHotsiteImageReadSignedUrlDto,
   GenerateHotsiteImageReadSignedUrlSchema,
 } from '../../application/dtos/generate-hotsite-image-read-signed-url.dto';
@@ -41,10 +37,6 @@ import {
   ApplyHotsiteTemplateUseCaseResult,
 } from '../../application/use-cases/apply-hotsite-template.use-case';
 import { DeleteHotsiteImageUseCase } from '../../application/use-cases/delete-hotsite-image.use-case';
-import {
-  FeatureBookingPhotoUseCase,
-  FeatureBookingPhotoUseCaseResult,
-} from '../../application/use-cases/feature-booking-photo.use-case';
 import {
   GenerateHotsiteImageReadSignedUrlUseCase,
   GenerateHotsiteImageReadSignedUrlUseCaseResult,
@@ -88,7 +80,6 @@ export class HotsiteAdminController {
     private readonly unpublishHotsite: UnpublishHotsiteUseCase,
     private readonly generateHotsiteImageSignedUrl: GenerateHotsiteImageSignedUrlUseCase,
     private readonly generateHotsiteImageReadSignedUrl: GenerateHotsiteImageReadSignedUrlUseCase,
-    private readonly featureHotsiteBookingPhoto: FeatureBookingPhotoUseCase,
     private readonly deleteHotsiteImage: DeleteHotsiteImageUseCase,
     private readonly listHotsiteTemplates: ListHotsiteTemplatesUseCase,
     private readonly applyHotsiteTemplate: ApplyHotsiteTemplateUseCase,
@@ -158,16 +149,6 @@ export class HotsiteAdminController {
     dto: GenerateHotsiteImageReadSignedUrlDto,
   ): Promise<GenerateHotsiteImageReadSignedUrlUseCaseResult> {
     return this.generateHotsiteImageReadSignedUrl
-      .execute({ ...dto, tenantId: this.ctx.tenantId })
-      .catch(mapPlatformError);
-  }
-
-  @Post('gallery/feature-booking-photo')
-  @HttpCode(HttpStatus.CREATED)
-  featureBookingPhoto(
-    @Body(new ZodValidationPipe(FeatureBookingPhotoSchema)) dto: FeatureBookingPhotoDto,
-  ): Promise<FeatureBookingPhotoUseCaseResult> {
-    return this.featureHotsiteBookingPhoto
       .execute({ ...dto, tenantId: this.ctx.tenantId })
       .catch(mapPlatformError);
   }

@@ -431,7 +431,6 @@ describe('HotsiteAdminController (component)', () => {
         .send({
           bookingId: BOOKING_ID,
           filePath: `tenants/${TENANT_ID}/bookings/${BOOKING_ID}/photo.jpg`,
-          photoType: 'after',
         });
 
       expect(res.status).toBe(201);
@@ -440,25 +439,28 @@ describe('HotsiteAdminController (component)', () => {
         {
           bookingId: BOOKING_ID,
           filePath: `tenants/${TENANT_ID}/bookings/${BOOKING_ID}/photo.jpg`,
-          photoType: 'after',
         },
       );
     });
 
-    it('POST /v1/tenants/hotsite/gallery/feature-booking-photo → 400 when filePath does not belong to bookingId', async () => {
+    it('forwards a path of another booking: the backend refuses it', async () => {
       setupActiveGuardMock(httpService);
+      backendHttpService.post.mockResolvedValueOnce({});
+      const body = {
+        bookingId: BOOKING_ID,
+        filePath: `tenants/${TENANT_ID}/bookings/other-booking-id/photo.jpg`,
+      };
 
       const res = await request(app.getHttpServer())
         .post('/v1/tenants/hotsite/gallery/feature-booking-photo')
         .set('Authorization', `Bearer ${makeManagerJwt(jwtService)}`)
-        .send({
-          bookingId: BOOKING_ID,
-          filePath: `tenants/${TENANT_ID}/bookings/other-booking-id/photo.jpg`,
-          photoType: 'after',
-        });
+        .send(body);
 
-      expect(res.status).toBe(400);
-      expect(backendHttpService.post).not.toHaveBeenCalled();
+      expect(res.status).toBe(201);
+      expect(backendHttpService.post).toHaveBeenCalledWith(
+        '/tenants/hotsite/gallery/feature-booking-photo',
+        body,
+      );
     });
   });
 

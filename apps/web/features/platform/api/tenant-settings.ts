@@ -80,7 +80,6 @@ export interface HotsiteImageSignedUrlRequest {
 
 export interface FeatureBookingPhotoRequest {
   readonly bookingId: string;
-  readonly photoType: 'before' | 'after';
   readonly filePath: string;
 }
 

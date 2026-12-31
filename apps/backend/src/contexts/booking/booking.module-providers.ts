@@ -105,6 +105,7 @@ import { AvailabilityAlertResultAssembler } from './application/services/availab
 import { BookingQuoteService } from './application/services/booking-quote.service';
 import { RecurringScheduleRenewalService } from './application/services/recurring-schedule-renewal.service';
 import { BookingIntakeValidationService } from './application/services/booking-intake-validation.service';
+import { FeatureBookingPhotoUseCase } from './application/use-cases/feature-booking-photo.use-case';
 import { PhotoExistenceService } from './application/services/photo-existence.service';
 import { BookingCustomerAdapter } from './infrastructure/cross-context/booking-customer.adapter';
 import { BookingStaffAdapter } from './infrastructure/cross-context/booking-staff.adapter';
@@ -219,6 +220,7 @@ export const bookingModuleProviders: Provider[] = [
   MarkBookingNoShowUseCase,
   CorrectBookingNoShowUseCase,
   GenerateAttachmentSignedUrlUseCase,
+  FeatureBookingPhotoUseCase,
   CreateResourceUseCase,
   GetResourceByIdUseCase,
   UpdateResourceUseCase,

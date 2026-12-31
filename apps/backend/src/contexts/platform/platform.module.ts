@@ -32,7 +32,6 @@ import { ChatbotRetentionPurgeJob } from './application/jobs/chatbot-retention-p
 import { LeadFormRetentionPurgeJob } from './application/jobs/lead-form-retention-purge.job';
 import { ApplyHotsiteTemplateUseCase } from './application/use-cases/apply-hotsite-template.use-case';
 import { DeleteHotsiteImageUseCase } from './application/use-cases/delete-hotsite-image.use-case';
-import { FeatureBookingPhotoUseCase } from './application/use-cases/feature-booking-photo.use-case';
 import { GenerateHotsiteImageReadSignedUrlUseCase } from './application/use-cases/generate-hotsite-image-read-signed-url.use-case';
 import { GenerateHotsiteImageSignedUrlUseCase } from './application/use-cases/generate-hotsite-image-signed-url.use-case';
 import { GetChatbotCapStatusUseCase } from './application/use-cases/get-chatbot-cap-status.use-case';
@@ -195,7 +194,6 @@ import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.
     ApplyHotsiteTemplateUseCase,
     ListHotsiteTemplatesUseCase,
     DeleteHotsiteImageUseCase,
-    FeatureBookingPhotoUseCase,
     GenerateHotsiteImageReadSignedUrlUseCase,
     GenerateHotsiteImageSignedUrlUseCase,
     ChatbotBalancePollJob,

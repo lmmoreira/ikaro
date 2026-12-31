@@ -39,6 +39,7 @@ import { BookingAttendeeEntity } from './infrastructure/entities/booking-attende
 import { ResourceEntity } from './infrastructure/entities/resource.entity';
 import { BookingLineResourceAssignmentEntity } from './infrastructure/entities/booking-line-resource-assignment.entity';
 import { ResourceOccupancyEntity } from './infrastructure/entities/resource-occupancy.entity';
+import { BookingHotsiteGalleryController } from './infrastructure/controllers/booking-hotsite-gallery.controller';
 import { BookingController } from './infrastructure/controllers/booking.controller';
 import { BookingLifecycleController } from './infrastructure/controllers/booking-lifecycle.controller';
 import { BookingCompletionController } from './infrastructure/controllers/booking-completion.controller';
@@ -99,6 +100,7 @@ import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.
   ],
   controllers: [
     BookingAttachmentsController,
+    BookingHotsiteGalleryController,
     BookingController,
     BookingLifecycleController,
     BookingCompletionController,

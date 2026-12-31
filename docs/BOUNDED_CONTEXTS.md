@@ -167,6 +167,7 @@ Notification Context subscribes:
 - Track booking state changes (tenant-scoped)
 - Support cancellations with business rules (the tenant-scoped cancellation window, 48 hours by default, with a per-service override)
 - Trigger workflow changes
+- Publish a booking's service photo to the hotsite gallery (TD83): Booking checks it against the booking and writes that one public copy; hotsite configuration stays Platform's
 
 **Database:** `booking` schema
 - Tables: bookings, booking_lines, services, schedule_closures, schedule_openings, resources (M21 Cluster 1); service_resource_requirements(_pool), service_legs, service_leg_resource_requirements(_pool), service_class_resource_pool, service_booking_intake_schema, booking_attendees, booking_line_resource_assignments, resource_occupancy (M22 Cluster 2); recurring_booking_schedules(_resource_assignments), availability_alerts(_notification_attempts), future_commitment_exceptions, booking_quote_revisions, booking_status_transitions (M23 Cluster 3); *(planned, not built — M24 Cluster 4)* class_schedule_templates(_slots/_exceptions), class_sessions(_resources), class_session_bookings(_attendees/_transitions), class_session_payments, recurring_enrollments, class_access_contracts, guest_class_booking_email_verifications, guest_class_trial_redemptions (M24 Cluster 4)

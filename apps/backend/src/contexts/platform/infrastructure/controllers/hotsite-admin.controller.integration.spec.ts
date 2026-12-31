@@ -19,9 +19,6 @@ const TENANT_A = 'c2d3e4f5-0000-0000-0000-000000000001';
 const TENANT_B = 'c2d3e4f5-0000-0000-0000-000000000002';
 const TENANT_NO_HOTSITE = 'c2d3e4f5-0000-0000-0000-000000000003';
 const TENANT_LAYOUT = 'c2d3e4f5-0000-0000-0000-000000000004';
-const BOOKING_ID = 'c2d3e4f5-0000-4000-8000-000000000001';
-const AFTER_PHOTO = `tenants/${TENANT_A}/bookings/${BOOKING_ID}/after-1.jpg`;
-const OTHER_TENANT_PHOTO = `tenants/${TENANT_B}/bookings/${BOOKING_ID}/after-1.jpg`;
 
 async function saveHotsiteConfig(
   ds: DataSource,
@@ -781,70 +778,6 @@ describe('HotsiteAdminController (integration)', () => {
         .set('X-Tenant-ID', TENANT_A)
         .set('X-Actor-Role', 'MANAGER')
         .send({ filePath: `tenants/${TENANT_A}/hotsite/branding/u1/logo.png` })
-        .expect(400);
-
-      expect(body.status).toBe(400);
-    });
-  });
-
-  describe('POST /tenants/hotsite/gallery/feature-booking-photo', () => {
-    it('returns 403 when X-Actor-Role is not MANAGER', async () => {
-      const { body } = await request(app.getHttpServer())
-        .post('/tenants/hotsite/gallery/feature-booking-photo')
-        .set('X-Tenant-ID', TENANT_A)
-        .set('X-Actor-Role', 'STAFF')
-        .send({ bookingId: BOOKING_ID, filePath: AFTER_PHOTO, photoType: 'after' })
-        .expect(403);
-
-      expect(body.status).toBe(403);
-    });
-
-    it('copies the booking photo into the public bucket and returns filePath, url, photoType', async () => {
-      storageService.markAsUploaded(AFTER_PHOTO);
-
-      const { body } = await request(app.getHttpServer())
-        .post('/tenants/hotsite/gallery/feature-booking-photo')
-        .set('X-Tenant-ID', TENANT_A)
-        .set('X-Actor-Role', 'MANAGER')
-        .send({ bookingId: BOOKING_ID, filePath: AFTER_PHOTO, photoType: 'after' })
-        .expect(201);
-
-      expect(body.photoType).toBe('after');
-      expect(body.filePath.startsWith(`tenants/${TENANT_A}/hotsite/gallery/`)).toBe(true);
-      expect(body.url).toBe(storageService.getPublicUrl(body.filePath));
-      expect(storageService.copiedPaths).toContainEqual({
-        sourcePath: AFTER_PHOTO,
-        destinationPath: body.filePath,
-        destinationBucket: 'public',
-      });
-    });
-
-    it('returns 400 when the source photo does not exist', async () => {
-      const { body } = await request(app.getHttpServer())
-        .post('/tenants/hotsite/gallery/feature-booking-photo')
-        .set('X-Tenant-ID', TENANT_B)
-        .set('X-Actor-Role', 'MANAGER')
-        .send({
-          bookingId: BOOKING_ID,
-          filePath: `tenants/${TENANT_B}/bookings/${BOOKING_ID}/missing.jpg`,
-          photoType: 'after',
-        })
-        .expect(400);
-
-      expect(body.status).toBe(400);
-    });
-
-    it('returns 400 when the photo path belongs to another tenant', async () => {
-      storageService.markAsUploaded(OTHER_TENANT_PHOTO);
-      const { body } = await request(app.getHttpServer())
-        .post('/tenants/hotsite/gallery/feature-booking-photo')
-        .set('X-Tenant-ID', TENANT_A)
-        .set('X-Actor-Role', 'MANAGER')
-        .send({
-          bookingId: BOOKING_ID,
-          filePath: OTHER_TENANT_PHOTO,
-          photoType: 'after',
-        })
         .expect(400);
 
       expect(body.status).toBe(400);

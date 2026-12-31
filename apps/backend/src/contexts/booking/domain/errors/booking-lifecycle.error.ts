@@ -281,6 +281,16 @@ export class BookingPhotoNotUploadedError extends BookingDomainError {
   }
 }
 
+export class BookingPhotoNotOnBookingError extends BookingDomainError {
+  constructor(storagePath: string, bookingId: string) {
+    super(
+      `Photo is not a service photo of booking ${bookingId}: ${storagePath}`,
+      BookingErrorCode.PHOTO_NOT_ON_BOOKING,
+    );
+    this.name = 'BookingPhotoNotOnBookingError';
+  }
+}
+
 export class TenantIdRequiredError extends BookingDomainError {
   constructor() {
     super('tenantId is required', BookingErrorCode.TENANT_ID_REQUIRED);

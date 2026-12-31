@@ -24,6 +24,7 @@ import {
   BookingDomainError,
   BookingForbiddenError,
   BookingNotFoundError,
+  BookingPhotoNotOnBookingError,
   BookingPhotoNotUploadedError,
   BookingRejectionReasonTooShortError,
   BookingResourceRequirementUnknownError,
@@ -357,6 +358,12 @@ describe('mapBookingError', () => {
     const err = call(new BookingPhotoNotUploadedError('tenants/t1/bookings/b1/photo.jpg'));
     expect(err).toBeInstanceOf(HttpException);
     expect(err.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+  });
+
+  it('maps BookingPhotoNotOnBookingError to 400 with its code', () => {
+    const err = call(new BookingPhotoNotOnBookingError('tenants/t1/bookings/b1/photo.jpg', 'b1'));
+    expect(err.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect(err.getResponse()).toMatchObject({ code: BookingErrorCode.PHOTO_NOT_ON_BOOKING });
   });
 
   it('maps BookingDiscountNotAvailableError to 422', () => {

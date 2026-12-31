@@ -3,6 +3,8 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { BillingErrorCode } from '@ikaro/types';
+import { STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
+import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { ErrorFilter } from '../../../../shared/filters/error.filter';
 import { TenantAccessGuard } from '../../../../shared/guards/tenant-access.guard';
@@ -374,6 +376,65 @@ describe('Booking routes — tenant access (integration)', () => {
 
       expect(list.status).toBe(200);
       expect(guest.status).toBe(201);
+    });
+  });
+
+  // TD83: a HOTSITE route served by Booking, so it stays out of the all-BOOKING matrix above.
+  describe('featuring a booking photo (HOTSITE)', () => {
+    const feature = async () => {
+      const id = uuidv7();
+      const filePath = `tenants/${tenantA}/bookings/${id}/after.jpg`;
+      await ds
+        .getRepository(BookingEntity)
+        .save(
+          new BookingEntityBuilder()
+            .withId(id)
+            .withTenantId(tenantA)
+            .withStatus('COMPLETED')
+            .withAfterServicePhotoUrls([filePath])
+            .build(),
+        );
+      app.get<InMemoryStorageService>(STORAGE_SERVICE).markAsUploaded(filePath);
+      return request(app.getHttpServer())
+        .post('/tenants/hotsite/gallery/feature-booking-photo')
+        .set(actorHeaders(tenantA, STAFF_ID, 'MANAGER'))
+        .send({ bookingId: id, filePath });
+    };
+    const seedFeatures = (without: string) =>
+      access.seed(tenantA, {
+        status: 'ACTIVE',
+        suspensionReason: null,
+        operational: true,
+        features: ALL_FEATURES.filter((key) => key !== without).map((key) => ({
+          key,
+          tier: 'STANDARD' as const,
+        })),
+      });
+
+    it('refuses a tenant without HOTSITE', async () => {
+      seedFeatures('HOTSITE');
+
+      const res = await feature();
+
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({ code: BillingErrorCode.FEATURE_NOT_ENTITLED });
+    });
+
+    it('refuses a suspended tenant', async () => {
+      access.seedSuspended(tenantA);
+
+      const res = await feature();
+
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({ code: BillingErrorCode.TENANT_SUSPENDED });
+    });
+
+    it('serves a tenant with HOTSITE and without BOOKING', async () => {
+      seedFeatures('BOOKING');
+
+      const res = await feature();
+
+      expect(res.status).toBe(201);
     });
   });
 

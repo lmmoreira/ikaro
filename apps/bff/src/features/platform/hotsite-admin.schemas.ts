@@ -65,18 +65,10 @@ export type GenerateHotsiteImageReadSignedUrlBody = z.infer<
   typeof GenerateHotsiteImageReadSignedUrlBodySchema
 >;
 
-export const FeatureBookingPhotoBodySchema = z
-  .object({
-    bookingId: z.uuid(),
-    filePath: z.string().regex(/^tenants\/[^/]+\/bookings\/[^/]+\/.+$/),
-    photoType: z.enum(['before', 'after']),
-  })
-  .refine((data) => data.filePath.includes(`/bookings/${data.bookingId}/`), {
-    error: 'filePath must belong to the provided bookingId',
-    params: { code: PlatformErrorCode.FEATURED_PHOTO_PATH_MISMATCH },
-  });
-
-export type FeatureBookingPhotoBody = z.infer<typeof FeatureBookingPhotoBodySchema>;
+export {
+  FeatureBookingPhotoSchema as FeatureBookingPhotoBodySchema,
+  type FeatureBookingPhoto as FeatureBookingPhotoBody,
+} from '@ikaro/validation';
 
 // Accepts either an already-permanent hotsite image (tenants/<id>/hotsite/...) or a not-yet
 // promoted tmp/ staging upload (tmp/<id>/...) — see docs/API_CONTRACTS.md.

@@ -25,14 +25,14 @@
 | `UpdateHotsiteContentUseCase` | `application/use-cases/update-hotsite-content.use-case.ts` |
 | `PublishHotsiteUseCase` / `UnpublishHotsiteUseCase` | `application/use-cases/{publish,unpublish}-hotsite.use-case.ts` |
 | `GenerateHotsiteImageSignedUrlUseCase` | `application/use-cases/generate-hotsite-image-signed-url.use-case.ts` |
-| `FeatureBookingPhotoUseCase` | `application/use-cases/feature-booking-photo.use-case.ts` |
+| `FeatureBookingPhotoUseCase` | moved to the Booking context (TD83): `contexts/booking/application/use-cases/feature-booking-photo.use-case.ts` |
 | `ListPublishedHotsitesUseCase` | `application/use-cases/list-published-hotsites.use-case.ts` |
 | `GetTenantBySlugUseCase` / `GetTenantByIdUseCase` | `application/use-cases/get-tenant-by-{slug,id}.use-case.ts` |
 | `UpdateTenantSettingsUseCase` | `application/use-cases/update-tenant-settings.use-case.ts` |
 | `IHotsiteConfigRepository` port | `application/ports/hotsite-config-repository.port.ts` |
 | `ITenantRepository` port | `application/ports/tenant-repository.port.ts` |
 | `IFrontendRevalidationPort` | `application/ports/frontend-revalidation.port.ts` |
-| `IBookingLookupPort` (cross-context; historical — removed, `FeatureBookingPhotoUseCase` now depends only on `IStorageService`) | `application/ports/platform-booking.port.ts` |
+| `IBookingLookupPort` (cross-context; historical — removed, `FeatureBookingPhotoUseCase` no longer uses it and lives in Booking since TD83) | `application/ports/platform-booking.port.ts` |
 | `FrontendRevalidationAdapter` | `infrastructure/frontend-revalidation/frontend-revalidation.adapter.ts` |
 | `BookingLookupAdapter` (cross-context, injects `BookingQueryService`; historical — removed with the port) | `infrastructure/cross-context/platform-booking.adapter.ts` |
 | `HotsiteController` (public manifest) | `infrastructure/controllers/hotsite.controller.ts` |
@@ -174,7 +174,7 @@ Unset → `--ba-btn-hover-bg` defaults to `--ba-btn-bg` for `filled` (no-op hove
 
 - `IStorageService` (shared port) gains `getPublicUrl(storagePath)` (pure template, no API call) and `copy(sourcePath, destinationPath)` (server-side `file.copy()`, private → public bucket).
 - `GenerateHotsiteImageSignedUrlUseCase` issues upload URLs **against the public bucket** — the single point deciding "hotsite images live in the public bucket."
-- `FeatureBookingPhotoUseCase` (`POST /v1/tenants/hotsite/gallery/feature-booking-photo`, `MANAGER` only) — loads booking via `IBookingLookupPort` (historical — the port was removed; the use case now takes only `IStorageService`) (`{ id, customerId, beforeServicePhotoUrls, afterServicePhotoUrls } | null`), derives `photoType` **server-side** by checking which list contains `photoUrl` (not in either → `400`), copies to `tenants/<tenantId>/hotsite/gallery/<uuid>/<fileName>` in the public bucket, returns `{ filePath, url, photoType }`.
+- `FeatureBookingPhotoUseCase` (`POST /v1/tenants/hotsite/gallery/feature-booking-photo`, `MANAGER` only) — served by the Booking context since TD83: loads the booking, derives `photoType` **server-side** from the list that contains `filePath` (not in exactly one → `400`), copies to `tenants/<tenantId>/hotsite/gallery/<uuid>/<fileName>` in the public bucket, returns `{ filePath, url, photoType }`.
 - `GalleryImage` gains `source: 'booking' | 'upload'`, `bookingId?`, `photoType?: 'before' | 'after'` (JSONB `data` field — no migration). `UpdateHotsiteContentUseCase.exists()` validates all gallery images against the public bucket uniformly regardless of `source`.
 
 ---
@@ -312,7 +312,7 @@ This is computed at module level and passed down to sub-components (`cardBg` pro
 2. **Unpublished hotsites are `200` + stub, not `404`** — `HotsiteNotPublishedError` was removed in M12-S08. Don't reintroduce it; check `manifest.isPublished` in the page component instead.
 3. **`export const revalidate` must be a literal** (`= 300`), not `HOTSITE_REVALIDATE_SECONDS` — Next.js 16 rejects non-literal values for this export. The constant in `lib/hotsite/revalidate.ts` is for `fetch()`'s `next: { revalidate }` option only.
 4. **`buttonBackgroundColor`/`buttonTextColor` must be added to BOTH** the backend `HotsiteBrandingSchema` (`update-hotsite-content.dto.ts`) **and** the BFF's separate `UpdateHotsiteContentBodySchema` (`hotsite-admin.schemas.ts`) — the BFF schema is `.partial()` with default Zod "strip" mode; omitting a field there silently drops it from `PATCH /v1/tenants/hotsite` even though backend and frontend tests pass independently.
-5. **`GalleryImage.photoType` is derived server-side**, never trust a client-supplied label — `FeatureBookingPhotoUseCase` checks which of `beforeServicePhotoUrls`/`afterServicePhotoUrls` contains `photoUrl`; absent from both → `400`.
+5. **`GalleryImage.photoType` is derived server-side**, never trust a client-supplied label — `FeatureBookingPhotoUseCase` checks which of `beforeServicePhotoUrls`/`afterServicePhotoUrls` contains `filePath`; absent from both → `400`.
 6. **Hotsite images are permanent public URLs** (`getPublicUrl()`, no expiry) — booking attachment photos remain on the private bucket with signed, regenerated, ~15-min-expiry URLs. Don't conflate the two paths.
 7. **`FrontendRevalidationAdapter` always swallows errors** — publish/unpublish must succeed even if `/api/revalidate` 404s or times out (5s `AbortSignal.timeout`). ISR's 5-minute fallback is the safety net.
 8. **JSON-LD must go through `toJsonLdScript()`** — raw `JSON.stringify` allows a `</script>` sequence inside string data to break out of the `<script type="application/ld+json">` tag (XSS). The helper escapes `<` → `<`.
