@@ -1039,6 +1039,11 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Independent review:** Codex, 2 rounds; round 1 `BLOCKED_NEEDS_DECISION` (settled by the user), round 2 `CHANGES_REQUESTED` (0 critical, 4 important, 1 minor), all accepted and reflected here.
 - **Not verified:** nothing has been rendered, so hotsite components inside the exporter, axe results and the new components' palette contrast are unknown; the `/docs-audit` baseline for this journey has not run (run it before editing `journeys/`, and use `/prototype`).
 
+**As shipped (differences from the locked contract):**
+- Added screens `02b4` (awaiting staff), `02b5` (confirmed below the threshold), `02f` (sign in) and `03c`, so every branch is reachable by click and both UC-087 outcomes are shown.
+- `journey-integrity` no longer judges the colours of a page under `prototypes/` that carries the exporter's header, because the product's own components emit fixed colours; `generate-screen-files.spec.tsx` fails a page that claims the header outside a listed journey.
+- Also modified: `.prettierignore` (the generated folder), `design-system/README.md`, and two citations of the deleted folder in this document.
+
 ### Story 16 — Skills, README split and agent-context updates
 **Agent:** frontend-ts
 **Complexity:** M

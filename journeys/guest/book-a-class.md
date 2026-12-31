@@ -102,5 +102,6 @@ Folder: `prototypes/guest/book-a-class/`, generated from the real components by 
 
 ## Open questions / gaps
 
+- [ ] Flows with no screen yet, for `M24-S19` to draw or decide: a session filling while a contract customer submits (UC-086 A1), a service without guest access (UC-087 A1), the choice between contract and pay-per-class when joining a waitlist (UC-090 step 1) and a customer with neither (UC-090 A2).
 - [ ] Stories exist: `M24-S19` (Guest Book-a-Class frontend), `M24-S20` (class entry point) — each still begins with `/story-discovery`.
 - [ ] `04-business-profile.html` has no corresponding CAND/UC — the implementing story confirms whether it is in scope for this milestone or a separate hotsite feature.
