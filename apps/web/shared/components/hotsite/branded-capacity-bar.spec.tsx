@@ -15,6 +15,8 @@ describe('BrandedCapacityBar', () => {
     );
     expect(screen.getByText('2 de 4 vagas ocupadas')).toBeInTheDocument();
     expect(fillOf(container)).toBe('50%');
+    const fill = container.querySelector('[aria-hidden="true"] > span') as HTMLElement;
+    expect(fill.style.backgroundColor).toBe('var(--ba-secondary-accent, var(--ba-primary))');
     expect(await axe(container)).toHaveNoViolations();
   });
 

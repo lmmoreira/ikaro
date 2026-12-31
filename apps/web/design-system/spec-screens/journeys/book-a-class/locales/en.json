@@ -1,0 +1,121 @@
+{
+  "agenda": {
+    "heading": "Class schedule",
+    "days": "Choose a day",
+    "filters": "Filter classes",
+    "all": "All",
+    "full": "Full",
+    "joinWaitlist": "Join the waitlist",
+    "spotsLeft": "{count, plural, one {# spot} other {# spots}}",
+    "loading": "Loading classes…",
+    "emptyTitle": "No upcoming classes",
+    "emptyHint": "Check back soon for new times.",
+    "error": "We could not load the schedule.",
+    "retry": "Try again"
+  },
+  "session": {
+    "selected": "Selected class",
+    "with": "{room} · with {instructor}"
+  },
+  "access": {
+    "heading": "Book your spot",
+    "ways": "How you want to book",
+    "member": "I am a customer",
+    "guest": "I want to try it",
+    "memberHint": "Sign in to confirm with your contract.",
+    "signIn": "Sign in",
+    "approval": "This class may require staff approval.",
+    "freeFirst": "The first class is free for a single-seat booking. After that you pay in person.",
+    "groupInPerson": "Group bookings are paid in person. The free first class applies to a single seat only.",
+    "attendees": "Who is coming",
+    "attendee": "Person {number}",
+    "addAttendee": "Add a person",
+    "capacity": "You can book up to {count, plural, one {# spot} other {# spots}} in this class.",
+    "emailInvalid": "Enter a valid e-mail.",
+    "sendLink": "Send verification link",
+    "sending": "Sending…",
+    "back": "Back"
+  },
+  "sent": {
+    "heading": "Check your e-mail",
+    "body": "We sent a verification link to your e-mail. It is valid for 15 minutes and does not hold any spot.",
+    "recheck": "When you open the link we check availability and approval again."
+  },
+  "member": {
+    "contract": "Active Pilates contract · valid until August 31",
+    "noContract": "No active Pilates contract",
+    "payPerClass": "You can book this class on its own. You pay in person.",
+    "confirm": "Confirm spot",
+    "request": "Request spot",
+    "receivedHeading": "Request received",
+    "receivedBody": "Staff will review it and you get the answer by e-mail and in your account.",
+    "confirmedHeading": "Spot confirmed!",
+    "confirmedBody": "Your single class is confirmed. You pay in person."
+  },
+  "outcome": {
+    "confirmedHeading": "Spots confirmed!",
+    "confirmedBody": "You and Bia are in. We sent the details by e-mail.",
+    "pendingHeading": "Waiting for approval",
+    "pendingBody": "Your e-mail is verified and the request for 2 spots was sent to the staff.",
+    "pendingNext": "Staff approve or refuse all spots in one decision. You get the answer by e-mail.",
+    "expiredHeading": "This link has expired",
+    "expiredBody": "No spot is held before the e-mail is confirmed. Go back to the schedule to start again.",
+    "filledHeading": "The class filled up",
+    "filledBody": "The spots ran out while you were verifying your e-mail. Sign in to join the waitlist.",
+    "signInWaitlist": "Sign in to join the waitlist",
+    "backToAgenda": "Back to the schedule"
+  },
+  "waitlist": {
+    "joinedHeading": "You are on the waitlist",
+    "joinedBody": "The waitlist does not hold a spot. We tell you by e-mail and in your account when one opens.",
+    "seatLabel": "Your request",
+    "seat": "Ana Souza · 1 spot",
+    "oneSeat": "Each person joins with one spot. Guest groups cannot join a waitlist.",
+    "offerLabel": "When a spot opens",
+    "offerBody": "You get a temporary offer. Confirm before it ends to complete the booking.",
+    "seeOffer": "See the offer in my account",
+    "duplicateTitle": "You are already on the waitlist for this class",
+    "duplicateBody": "The same account cannot join twice.",
+    "position": "Your position: 3rd in line, by arrival order.",
+    "loginHeading": "Sign in to join the waitlist",
+    "loginBody": "The waitlist is for account holders only. Sign in or create an account to continue.",
+    "signIn": "Sign in or create an account",
+    "others": "See other classes",
+    "duplicateHeading": "Waitlist"
+  },
+  "explore": {
+    "label": "Keep exploring",
+    "agenda": "Other classes",
+    "myClasses": "My classes",
+    "studio": "The studio"
+  },
+  "proto": {
+    "label": "Prototype: what the link leads to",
+    "confirmed": "Confirmed",
+    "pending": "Pending approval",
+    "expired": "Expired link",
+    "filled": "Class filled",
+    "accountLabel": "Prototype: account used to sign in",
+    "noContract": "Sign in without a contract",
+    "thresholdLabel": "Prototype: non-member spots",
+    "belowThreshold": "Request below the limit"
+  },
+  "profile": {
+    "tags": "Pilates · Yoga · Massage · São Paulo, SP",
+    "aboutTitle": "About",
+    "aboutBody": "Movement and care. Small classes, specialised instructors and a space made for coming back every week.",
+    "offer": "What we offer",
+    "pilates": "Pilates",
+    "yoga": "Yoga",
+    "massage": "Massage",
+    "team": "Team",
+    "hours": "Opening hours and location",
+    "summary": "Mon–Fri 07:00–20:00 · Sat 08:00–13:00",
+    "weekdays": "Monday to Friday: 07:00 – 20:00",
+    "saturday": "Saturday: 08:00 – 13:00",
+    "sunday": "Sunday: closed",
+    "contactTitle": "Where to find us",
+    "seeAgenda": "See the schedule",
+    "contact": "Contact"
+  }
+}

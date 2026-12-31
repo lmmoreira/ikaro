@@ -16,6 +16,9 @@ describe('BrandedChoiceChip', () => {
     const chosen = screen.getByRole('button', { name: 'Pilates', pressed: true });
     const other = screen.getByRole('button', { name: 'Yoga', pressed: false });
     expect(chosen.style.color).toBe('var(--ba-secondary)');
+    expect(chosen.style.backgroundColor).toBe(
+      'var(--ba-secondary-accent, var(--ba-secondary-text))',
+    );
     expect(other.style.backgroundColor).toBe('var(--ba-secondary)');
     expect(other.style.color).toBe('var(--ba-secondary-text)');
   });

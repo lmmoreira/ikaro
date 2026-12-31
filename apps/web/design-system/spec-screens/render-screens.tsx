@@ -7,10 +7,10 @@ import { BffStub } from '../catalog/patterns/bff-stub';
 import { expandPage, type ShellCatalog } from '../pages/expand-shells';
 import { Providers, makeQueryClient } from '../shells/harness';
 import { setPathname } from '../shells/navigation-mock';
-import type { SpecJourney, SpecScreen } from './spec-journey';
+import type { SpecFrame, SpecJourney, SpecScreen } from './spec-journey';
 
-// Renders a journey's screens to static pages: the real component's markup inside the generated
-// dashboard frame it belongs to, the compiled stylesheet, and the navigation script.
+// Renders a journey's screens to static pages: the real components' markup inside the generated
+// frame it belongs to, the compiled stylesheet, and the navigation script.
 
 export const REPOSITORY_ROOT = join(__dirname, '..', '..', '..', '..');
 const SHELLS = 'design-system/shells';
@@ -39,15 +39,40 @@ function writtenIds(container: HTMLElement): ReadonlySet<string> {
   );
 }
 
-function GapNotice({ component }: { readonly component: string }): React.JSX.Element {
+// A hotsite page is painted by the tenant's tokens, so its notice reads no dashboard colour.
+function GapNotice({
+  component,
+  branded,
+}: {
+  readonly component: string;
+  readonly branded: boolean;
+}): React.JSX.Element {
   return (
-    <p
-      data-ds-gap=""
-      className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground"
-    >
-      GAP: {component}
-    </p>
+    <aside data-ds-gap="" aria-label="GAP" className={branded ? 'mx-auto max-w-xl px-4 pt-3' : ''}>
+      <p
+        className={
+          branded
+            ? 'rounded-xl border border-dashed p-3 text-sm'
+            : 'rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground'
+        }
+        style={
+          branded ? { borderColor: 'var(--ba-field-border)', color: 'var(--ba-text)' } : undefined
+        }
+      >
+        GAP: {component}
+      </p>
+    </aside>
   );
+}
+
+function isHotsite(frame: SpecFrame): frame is Extract<SpecFrame, { session: string }> {
+  return 'session' in frame;
+}
+
+function directive(frame: SpecFrame): string {
+  if (!isHotsite(frame)) return `dashboard role=${frame.role} route=${frame.route}`;
+  const tenant = frame.tenant === 'studio' ? ' tenant=studio' : '';
+  return `hotsite state=${frame.session}${tenant}`;
 }
 
 export async function renderContent(screen: SpecScreen): Promise<string> {
@@ -57,11 +82,10 @@ export async function renderContent(screen: SpecScreen): Promise<string> {
     <Providers client={makeQueryClient()}>
       <DashboardTopbarStatusProvider>
         <BffStub routes={screen.bff ?? {}}>
-          {Content === undefined ? (
-            <GapNotice component={screen.gap ?? screen.file} />
-          ) : (
-            <Content />
+          {(screen.gap !== undefined || Content === undefined) && (
+            <GapNotice component={screen.gap ?? screen.file} branded={isHotsite(screen.frame)} />
           )}
+          {Content !== undefined && <Content />}
         </BffStub>
       </DashboardTopbarStatusProvider>
     </Providers>,
@@ -92,7 +116,6 @@ export function pageFor(journey: SpecJourney, screen: SpecScreen, content: strin
     actions: screen.actions ?? {},
   }).replaceAll('<', String.raw`\u003c`);
   const script = readFileSync(join(__dirname, 'prototype-nav.js'), 'utf8');
-  const { role, route } = screen.frame;
   return expandPage(
     [
       '<!DOCTYPE html>',
@@ -105,7 +128,7 @@ export function pageFor(journey: SpecJourney, screen: SpecScreen, content: strin
       `<link rel="stylesheet" href="${posix.relative(journey.directory, STYLESHEET)}">`,
       '</head>',
       '<body class="font-sans antialiased">',
-      `<!-- ds:include dashboard role=${role} route=${route} -->`,
+      `<!-- ds:include ${directive(screen.frame)} -->`,
       content,
       '<!-- /ds:include -->',
       `<script type="application/json" id="ds-nav">${config}</script>`,

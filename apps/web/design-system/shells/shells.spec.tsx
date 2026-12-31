@@ -325,6 +325,19 @@ describe('hotsite variants', () => {
     ).not.toBeNull();
   });
 
+  it('draws the studio tenant in its variants, and only there', () => {
+    for (const state of ['signed-out', 'customer']) {
+      const studio = document(find('hotsite', { state, tenant: 'studio' }));
+      expect(studio.querySelector('[data-testid="hotsite-auth-bar"]')?.innerHTML).toContain(
+        'vitta-studio',
+      );
+      const footer = studio.querySelector('footer')?.textContent ?? '';
+      expect(footer).toContain('Vitta Studio');
+      expect(footer).toContain('Movimento com cuidado e atenção');
+      expect(page(state).querySelector('footer')?.textContent).not.toContain('Vitta');
+    }
+  });
+
   it('prints the pinned year in the footer', () => {
     expect(page('signed-out').querySelector('footer')?.textContent).toContain(`© ${PINNED_YEAR}`);
   });

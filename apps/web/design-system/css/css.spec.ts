@@ -141,6 +141,9 @@ describe('compiling the prototype stylesheet', () => {
         'shared/__mocks__/mock.ts': 'export const d = "p-[23px]";',
         'e2e/walk.ts': 'export const e = "p-[29px]";',
         'design-system/story.tsx': 'export const f = "p-[31px]";',
+        'design-system/spec-screens/journeys/trip/screen.tsx': 'export const g = "p-[37px]";',
+        'design-system/spec-screens/journeys/trip/screen.spec.tsx': 'export const h = "p-[41px]";',
+        'design-system/spec-screens/journeys/trip/trip.fixture.ts': 'export const i = "p-[43px]";',
       });
       const css = await buildPrototypeCss({
         globalsPath: path,
@@ -149,7 +152,8 @@ describe('compiling the prototype stylesheet', () => {
         hotsiteDefaultsCss,
       });
       expect(css).toContain('p-\\[13px\\]');
-      for (const ignored of ['17', '19', '23', '29', '31']) {
+      expect(css, 'a class of a journey screen').toContain('p-\\[37px\\]');
+      for (const ignored of ['17', '19', '23', '29', '31', '41', '43']) {
         expect(css, `p-[${ignored}px]`).not.toContain(`p-\\[${ignored}px\\]`);
       }
     }, 60_000);

@@ -3,11 +3,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const HUB = pathToFileURL(
-  join(__dirname, '../../../../../prototypes/manager/team/index.html'),
-).href;
+const hubOf = (directory: string): string =>
+  pathToFileURL(join(__dirname, '../../../../../prototypes', directory, 'index.html')).href;
 
-const SCREENS = [
+const TEAM_HUB = hubOf('manager/team');
+const CLASS_HUB = hubOf('guest/book-a-class');
+
+const TEAM_SCREENS = [
   '01-team-list.html',
   '02-invite-form.html',
   '02b-invite-error.html',
@@ -17,28 +19,109 @@ const SCREENS = [
   '04-staff-detail-edit.html',
 ];
 
-async function open(page: Page, file: string): Promise<void> {
-  await page.goto(HUB);
+const CLASS_SCREENS = [
+  '01-class-agenda.html',
+  '01a-class-agenda-loading.html',
+  '01b-class-agenda-empty.html',
+  '01c-class-agenda-error.html',
+  '02-class-access.html',
+  '02a-class-access-invalid.html',
+  '02a2-class-access-submitting.html',
+  '02f-class-access-sign-in.html',
+  '02b-verification-sent.html',
+  '02b2-class-access-contract.html',
+  '02b3-class-access-pay-per-class.html',
+  '02b4-pay-per-class-received.html',
+  '02b5-pay-per-class-confirmed.html',
+  '02c-guest-verified.html',
+  '02c2-guest-pending-approval.html',
+  '02d-guest-verification-expired.html',
+  '02e-guest-session-filled.html',
+  '03-waitlist.html',
+  '03b-waitlist-error.html',
+  '03c-waitlist-login-required.html',
+  '04-business-profile.html',
+];
+
+async function open(page: Page, file: string, hub = TEAM_HUB): Promise<void> {
+  await page.goto(hub);
   await page.locator(`a[href="${file}"]`).click();
   await expect(page).toHaveURL(new RegExp(`${file}$`));
 }
+
+const JOURNEYS = [
+  { hub: TEAM_HUB, screens: TEAM_SCREENS },
+  { hub: CLASS_HUB, screens: CLASS_SCREENS },
+];
 
 for (const width of [1280, 390]) {
   test.describe(`at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    for (const file of SCREENS) {
-      test(`${file} opens from the index and passes axe`, async ({ page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', (error) => errors.push(error.message));
-        await open(page, file);
-        const results = await new AxeBuilder({ page }).analyze();
-        expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
-        expect(errors).toEqual([]);
-      });
+    for (const { hub, screens } of JOURNEYS) {
+      for (const file of screens) {
+        test(`${file} opens from the index and passes axe`, async ({ page }) => {
+          const errors: string[] = [];
+          page.on('pageerror', (error) => errors.push(error.message));
+          await open(page, file, hub);
+          const results = await new AxeBuilder({ page }).analyze();
+          expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+          expect(errors).toEqual([]);
+        });
+      }
     }
   });
 }
+
+// From a screen, clicking a control lands on a page: every branch of the class journey.
+const CLASS_BRANCHES: readonly (readonly [string, string, string])[] = [
+  ['01-class-agenda.html', '[data-session="s-open"]', '02-class-access.html'],
+  ['01-class-agenda.html', '[data-session="s-full"]', '03c-waitlist-login-required.html'],
+  ['02-class-access.html', '[data-testid="way-member"]', '02f-class-access-sign-in.html'],
+  ['02f-class-access-sign-in.html', '[data-testid="way-guest"]', '02-class-access.html'],
+  ['02f-class-access-sign-in.html', '[data-testid="sign-in"]', '02b2-class-access-contract.html'],
+  ['02b2-class-access-contract.html', '[data-testid="confirm"]', '05-success-ativo.html'],
+  [
+    '02b3-class-access-pay-per-class.html',
+    '[data-testid="confirm"]',
+    '02b4-pay-per-class-received.html',
+  ],
+  [
+    '02f-class-access-sign-in.html',
+    '[data-testid="sign-in-no-contract"]',
+    '02b3-class-access-pay-per-class.html',
+  ],
+  [
+    '02b3-class-access-pay-per-class.html',
+    '[data-testid="below-threshold"]',
+    '02b5-pay-per-class-confirmed.html',
+  ],
+  ['02-class-access.html', '[data-testid="send-link"]', '02b-verification-sent.html'],
+  ['02b-verification-sent.html', '[data-result="confirmed"]', '02c-guest-verified.html'],
+  ['02b-verification-sent.html', '[data-result="pending"]', '02c2-guest-pending-approval.html'],
+  ['02b-verification-sent.html', '[data-result="expired"]', '02d-guest-verification-expired.html'],
+  ['02b-verification-sent.html', '[data-result="filled"]', '02e-guest-session-filled.html'],
+  ['02d-guest-verification-expired.html', '[data-testid="back"]', '01-class-agenda.html'],
+  ['02e-guest-session-filled.html', '[data-testid="sign-in"]', '03-waitlist.html'],
+  ['03c-waitlist-login-required.html', '[data-testid="sign-in"]', '03-waitlist.html'],
+  ['03-waitlist.html', '[data-testid="other-classes"]', '01-class-agenda.html'],
+  ['04-business-profile.html', '[data-testid="see-agenda"]', '01-class-agenda.html'],
+];
+
+for (const [from, control, to] of CLASS_BRANCHES) {
+  test(`${from} ${control} leads to ${to}`, async ({ page }) => {
+    await open(page, from, CLASS_HUB);
+    await page.locator(control).click();
+    await expect(page).toHaveURL(new RegExp(`${to}$`));
+  });
+}
+
+test('marks the controls of the agenda that are not simulated', async ({ page }) => {
+  await open(page, '01-class-agenda.html', CLASS_HUB);
+  const unmarked = await page.locator('main button:not([data-ds-not-simulated])').count();
+  expect(unmarked).toBe(0);
+  expect(await page.locator('main button[data-ds-not-simulated]').count()).toBeGreaterThan(5);
+});
 
 test('goes from the list to invite and back, and cancels a deactivation', async ({ page }) => {
   await open(page, '01-team-list.html');

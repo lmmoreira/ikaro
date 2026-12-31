@@ -1,0 +1,121 @@
+{
+  "agenda": {
+    "heading": "Agenda de turmas",
+    "days": "Escolha um dia",
+    "filters": "Filtrar turmas",
+    "all": "Todas",
+    "full": "Lotada",
+    "joinWaitlist": "Entrar na fila de espera",
+    "spotsLeft": "{count, plural, one {# vaga} other {# vagas}}",
+    "loading": "Carregando turmas…",
+    "emptyTitle": "Sem aulas nos próximos dias",
+    "emptyHint": "Volte em breve para ver novos horários.",
+    "error": "Não foi possível carregar a agenda.",
+    "retry": "Tentar novamente"
+  },
+  "session": {
+    "selected": "Turma selecionada",
+    "with": "{room} · com {instructor}"
+  },
+  "access": {
+    "heading": "Reserve sua vaga",
+    "ways": "Como você quer reservar",
+    "member": "Sou cliente",
+    "guest": "Quero experimentar",
+    "memberHint": "Entre na sua conta para confirmar com seu contrato.",
+    "signIn": "Entrar",
+    "approval": "Esta turma pode exigir aprovação da equipe.",
+    "freeFirst": "A primeira aula é gratuita para quem reserva uma vaga individual. Depois, o pagamento é feito presencialmente.",
+    "groupInPerson": "Reservas em grupo são pagas presencialmente. A primeira aula gratuita vale só para uma vaga individual.",
+    "attendees": "Quem vai participar",
+    "attendee": "Pessoa {number}",
+    "addAttendee": "Adicionar pessoa",
+    "capacity": "Você pode reservar até {count, plural, one {# vaga} other {# vagas}} nesta turma.",
+    "emailInvalid": "Informe um e-mail válido.",
+    "sendLink": "Enviar link de verificação",
+    "sending": "Enviando…",
+    "back": "Voltar"
+  },
+  "sent": {
+    "heading": "Confira seu e-mail",
+    "body": "Enviamos um link de verificação para o seu e-mail. Ele vale por 15 minutos e não reserva vagas.",
+    "recheck": "Ao abrir o link, verificamos de novo a disponibilidade e a necessidade de aprovação."
+  },
+  "member": {
+    "contract": "Contrato Pilates ativo · válido até 31 de agosto",
+    "noContract": "Sem contrato ativo para Pilates",
+    "payPerClass": "Você pode reservar esta aula avulsa. O pagamento é feito presencialmente.",
+    "confirm": "Confirmar vaga",
+    "request": "Solicitar vaga",
+    "receivedHeading": "Solicitação recebida",
+    "receivedBody": "A equipe vai analisar e você recebe a resposta por e-mail e na sua conta.",
+    "confirmedHeading": "Vaga confirmada!",
+    "confirmedBody": "Sua aula avulsa está confirmada. O pagamento é feito presencialmente."
+  },
+  "outcome": {
+    "confirmedHeading": "Vagas confirmadas!",
+    "confirmedBody": "Você e Bia estão dentro. Enviamos os detalhes por e-mail.",
+    "pendingHeading": "Aguardando aprovação",
+    "pendingBody": "Seu e-mail foi verificado e a solicitação para 2 vagas foi enviada à equipe.",
+    "pendingNext": "A equipe aprova ou recusa todas as vagas em uma única decisão. Você recebe a resposta por e-mail.",
+    "expiredHeading": "Este link expirou",
+    "expiredBody": "Nenhuma vaga é reservada antes da confirmação do e-mail. Volte à agenda para começar de novo.",
+    "filledHeading": "A turma lotou",
+    "filledBody": "As vagas acabaram enquanto você verificava o e-mail. Entre na sua conta para entrar na fila de espera.",
+    "signInWaitlist": "Entrar para usar a fila",
+    "backToAgenda": "Voltar à agenda"
+  },
+  "waitlist": {
+    "joinedHeading": "Você está na fila de espera",
+    "joinedBody": "A fila não reserva vaga. Avisaremos por e-mail e na sua conta quando houver lugar.",
+    "seatLabel": "Sua solicitação",
+    "seat": "Ana Souza · 1 vaga",
+    "oneSeat": "Cada pessoa entra na fila com uma vaga. Grupos de convidados não entram na fila.",
+    "offerLabel": "Quando uma vaga abre",
+    "offerBody": "Você recebe uma oferta temporária. Confirme até o prazo para concluir a reserva.",
+    "seeOffer": "Ver oferta na minha conta",
+    "duplicateTitle": "Você já está na fila desta turma",
+    "duplicateBody": "Não é possível entrar duas vezes com a mesma conta.",
+    "position": "Sua posição: 3ª na fila, pela ordem de chegada.",
+    "loginHeading": "Entre para usar a fila de espera",
+    "loginBody": "A fila de espera é só para quem tem conta. Entre ou crie sua conta para continuar.",
+    "signIn": "Entrar ou criar conta",
+    "others": "Ver outras turmas",
+    "duplicateHeading": "Fila de espera"
+  },
+  "explore": {
+    "label": "Continue explorando",
+    "agenda": "Outras turmas",
+    "myClasses": "Minhas turmas",
+    "studio": "O estúdio"
+  },
+  "proto": {
+    "label": "Protótipo: resultado do link",
+    "confirmed": "Confirmada",
+    "pending": "Aguardando aprovação",
+    "expired": "Link expirado",
+    "filled": "Turma lotou",
+    "accountLabel": "Protótipo: conta usada para entrar",
+    "noContract": "Entrar sem contrato",
+    "thresholdLabel": "Protótipo: vagas de não contratantes",
+    "belowThreshold": "Pedir abaixo do limite"
+  },
+  "profile": {
+    "tags": "Pilates · Yoga · Massagem · São Paulo, SP",
+    "aboutTitle": "Sobre",
+    "aboutBody": "Movimento, cuidado e atenção ao corpo. Turmas pequenas, instrutoras especializadas e um espaço pensado para você voltar toda semana.",
+    "offer": "O que oferecemos",
+    "pilates": "Pilates",
+    "yoga": "Yoga",
+    "massage": "Massagem",
+    "team": "Equipe",
+    "hours": "Horários e localização",
+    "summary": "Seg–Sex 07:00–20:00 · Sáb 08:00–13:00",
+    "weekdays": "Segunda a sexta: 07:00 – 20:00",
+    "saturday": "Sábado: 08:00 – 13:00",
+    "sunday": "Domingo: fechado",
+    "contactTitle": "Onde nos encontrar",
+    "seeAgenda": "Ver agenda",
+    "contact": "Contato"
+  }
+}

@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import { Providers, makeQueryClient } from '../shells/harness';
+import { JourneyLocaleContext, type JourneyLocale } from './journeys/book-a-class/copy';
+import en from './journeys/book-a-class/locales/en.json';
+import ptBR from './journeys/book-a-class/locales/pt-BR.json';
+import { canAddAttendee, paymentNoticeKey, remainingSpots } from './journeys/book-a-class/rules';
+import { GUEST_BOOK_A_CLASS } from './journeys/guest-book-a-class';
+
+vi.mock('next/navigation', async () => (await import('../shells/navigation-mock')).navigationMock);
+
+function show(file: string, locale: JourneyLocale = 'pt-BR'): HTMLElement {
+  const screen = GUEST_BOOK_A_CLASS.screens.find((candidate) => candidate.file === file);
+  if (!screen?.element) throw new Error(`no screen ${file}`);
+  const Content = screen.element;
+  cleanup();
+  return render(
+    <JourneyLocaleContext.Provider value={locale}>
+      <Providers client={makeQueryClient()}>
+        <Content />
+      </Providers>
+    </JourneyLocaleContext.Provider>,
+  ).container;
+}
+
+const text = (file: string, locale?: JourneyLocale): string => show(file, locale).textContent ?? '';
+
+const testIds = (file: string): string[] =>
+  Array.from(show(file).querySelectorAll('[data-testid]'), (node) =>
+    String(node.getAttribute('data-testid')),
+  );
+
+function keysOf(value: object, prefix = ''): string[] {
+  return Object.entries(value).flatMap(([key, child]) =>
+    typeof child === 'string' ? [`${prefix}${key}`] : keysOf(child as object, `${prefix}${key}.`),
+  );
+}
+
+describe('the booking rules the screens draw', () => {
+  it('caps a group at the remaining capacity', () => {
+    expect(remainingSpots({ capacity: 4, reserved: 2 })).toBe(2);
+    expect(remainingSpots({ capacity: 4, reserved: 6 })).toBe(0);
+    expect(canAddAttendee(1, 2)).toBe(true);
+    expect(canAddAttendee(2, 2)).toBe(false);
+    expect(testIds('02-class-access.html')).not.toContain('add-attendee');
+    expect(testIds('02a-class-access-invalid.html')).toContain('add-attendee');
+  });
+
+  it('charges a group in person and offers the free first class to a solo guest only', () => {
+    expect(paymentNoticeKey(1)).toBe('freeFirst');
+    expect(paymentNoticeKey(2)).toBe('groupInPerson');
+    expect(text('02-class-access.html')).toContain(ptBR.access.groupInPerson);
+    expect(text('02-class-access.html')).not.toContain(ptBR.access.freeFirst);
+    expect(text('02a-class-access-invalid.html')).toContain(ptBR.access.freeFirst);
+    expect(text('02b3-class-access-pay-per-class.html')).not.toContain(ptBR.access.freeFirst);
+  });
+
+  it.each(['02b2-class-access-contract.html', '02b3-class-access-pay-per-class.html'])(
+    '%s asks a logged-in customer for no e-mail verification',
+    (file) => {
+      expect(testIds(file)).toContain('confirm');
+      expect(testIds(file)).not.toContain('send-link');
+      expect(show(file).querySelector('input')).toBeNull();
+    },
+  );
+
+  it('gives a waitlist one seat and makes a guest sign in first', () => {
+    expect(text('03-waitlist.html')).toContain('1 vaga');
+    expect(show('03-waitlist.html').querySelector('input')).toBeNull();
+    expect(testIds('03c-waitlist-login-required.html')).toContain('sign-in');
+    expect(show('03c-waitlist-login-required.html').querySelector('input')).toBeNull();
+    const agenda = show('01-class-agenda.html');
+    const href = agenda.querySelector('[data-session="s-full"]')?.getAttribute('href') ?? '';
+    expect(GUEST_BOOK_A_CLASS.routes[href]).toBe('03c-waitlist-login-required.html');
+  });
+
+  it.each([
+    ['02c-guest-verified.html', ptBR.outcome.confirmedHeading],
+    ['02c2-guest-pending-approval.html', ptBR.outcome.pendingHeading],
+    ['02e-guest-session-filled.html', ptBR.outcome.filledHeading],
+  ])('%s shows its outcome after verification', (file, heading) => {
+    expect(show(file).querySelector('h1')?.textContent).toBe(heading);
+  });
+});
+
+describe('the journey copy', () => {
+  it('has the same keys in both locales', () => {
+    expect(keysOf(en).sort()).toEqual(keysOf(ptBR).sort());
+  });
+
+  it.each(GUEST_BOOK_A_CLASS.screens.map((screen) => screen.file))(
+    '%s renders in pt-BR and in English with no unresolved key',
+    (file) => {
+      for (const locale of ['pt-BR', 'en'] as const) {
+        expect(text(file, locale), locale).not.toContain('bookAClass.');
+        expect(text(file, locale), locale).not.toMatch(/\b(booking|common)\.[a-zA-Z]+\.[a-zA-Z]+/);
+      }
+      expect(show(file, 'en').querySelector('h1')?.textContent).not.toBe('');
+    },
+  );
+
+  // The reused components keep their own messages, nested keys included.
+  it('resolves the real component messages in both locales', () => {
+    expect(text('02-class-access.html', 'pt-BR')).toContain('Telefone');
+    expect(text('02-class-access.html', 'en')).toContain('Phone');
+    expect(text('02-class-access.html', 'en')).toContain(en.access.heading);
+  });
+});

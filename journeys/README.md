@@ -785,7 +785,7 @@ A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its S
 | CUSTOMER — Reservar Aula (Turmas) | `customer/reservar-aula.md` | `customer/prototypes/reservar-aula/` | Draft (M24 Cluster 4) |
 | MANAGER — Turmas (Class Configuration & Enrollment Management) | `manager/turmas.md` | `manager/prototypes/turmas/` | Draft (M24 Cluster 4) |
 | STAFF — Turmas (Daily Class Operations) | `staff/turmas.md` | `staff/prototypes/turmas/` | Draft (M24 Cluster 4) |
-| GUEST — Book a Class (Trial/Drop-In) | `guest/book-a-class.md` | `guest/prototypes/book-a-class/` | Draft (M24 Cluster 4) |
+| GUEST — Book a Class (Trial/Drop-In) | `guest/book-a-class.md` | `../prototypes/guest/book-a-class/` | Draft (M24 Cluster 4) |
 
 ---
 

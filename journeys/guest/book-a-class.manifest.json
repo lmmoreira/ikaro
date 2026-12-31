@@ -6,6 +6,8 @@
   "title": "GUEST — Book a Class (Trial/Drop-In)",
   "ucs": [
     "UC-085",
+    "UC-086",
+    "UC-087",
     "UC-088",
     "UC-090",
     "UC-097"
@@ -14,7 +16,7 @@
     "M24-S19",
     "M24-S20"
   ],
-  "prototypeDir": "journeys/guest/prototypes/book-a-class",
+  "prototypeDir": "prototypes/guest/book-a-class",
   "entry": {
     "screen": "01-class-agenda.html"
   },
@@ -22,16 +24,30 @@
   "hub": {
     "documentTitle": "Book a Class — Navigation Hub",
     "heading": "GUEST — Book a Class",
-    "subtitle": "UC-085/090/097 — M24 Cluster 4, stories M24-S19/S20",
+    "subtitle": "UC-085 to UC-097 — M24 Cluster 4, stories M24-S19/S20",
     "groups": [
       {
         "screens": [
           "01-class-agenda.html",
+          "01a-class-agenda-loading.html",
+          "01b-class-agenda-empty.html",
+          "01c-class-agenda-error.html",
           "02-class-access.html",
+          "02a-class-access-invalid.html",
+          "02a2-class-access-submitting.html",
+          "02f-class-access-sign-in.html",
+          "02b-verification-sent.html",
+          "02b2-class-access-contract.html",
+          "02b3-class-access-pay-per-class.html",
+          "02b4-pay-per-class-received.html",
+          "02b5-pay-per-class-confirmed.html",
           "02c-guest-verified.html",
+          "02c2-guest-pending-approval.html",
           "02d-guest-verification-expired.html",
+          "02e-guest-session-filled.html",
           "03-waitlist.html",
-          "03b-waitlist-erro.html",
+          "03b-waitlist-error.html",
+          "03c-waitlist-login-required.html",
           "04-business-profile.html"
         ]
       }
@@ -39,21 +55,17 @@
     "checklist": [],
     "links": [
       {
-        "label": "dev-notes.md",
-        "href": "dev-notes.md"
-      },
-      {
-        "label": "../../book-a-class.md",
-        "href": "../../book-a-class.md"
+        "label": "book-a-class.md",
+        "href": "../../../journeys/guest/book-a-class.md"
       }
     ],
-    "note": "Superseded (não relocado): `public-02-class-session-picker.html`"
+    "note": "Generated from the real components; the unbuilt M24 component of each screen is labelled GAP."
   },
   "screens": [
     {
       "file": "01-class-agenda.html",
       "label": "Agenda de turmas",
-      "summary": "Agenda de turmas por dia (após escolher um serviço de turma)",
+      "summary": "Agenda por dia, com turma lotada",
       "uc": "UC-085",
       "components": [
         {
@@ -63,10 +75,49 @@
       "status": "GAP"
     },
     {
+      "file": "01a-class-agenda-loading.html",
+      "label": "Agenda: carregando",
+      "summary": "Agenda carregando",
+      "uc": "UC-085",
+      "components": [
+        {
+          "name": "GuestClassAgendaPage"
+        }
+      ],
+      "state": "Loading",
+      "status": "GAP"
+    },
+    {
+      "file": "01b-class-agenda-empty.html",
+      "label": "Agenda: sem aulas",
+      "summary": "Sem aulas nos próximos dias",
+      "uc": "UC-085 A1",
+      "components": [
+        {
+          "name": "GuestClassAgendaPage"
+        }
+      ],
+      "state": "Empty",
+      "status": "GAP"
+    },
+    {
+      "file": "01c-class-agenda-error.html",
+      "label": "Agenda: falha",
+      "summary": "Falha ao carregar a agenda",
+      "uc": "UC-085",
+      "components": [
+        {
+          "name": "GuestClassAgendaPage"
+        }
+      ],
+      "state": "FetchError",
+      "status": "GAP"
+    },
+    {
       "file": "02-class-access.html",
       "label": "Reserva de vaga",
-      "summary": "Reserva de vaga (3 estados de autenticação: anônimo/logado sem contrato/logado com contrato); o estado anônimo também cobre UC-088's multi-attendee group checkout",
-      "uc": "UC-086/087/088/097",
+      "summary": "Visitante, grupo de 2 pessoas",
+      "uc": "UC-088/097",
       "components": [
         {
           "name": "GuestClassAccessFlow"
@@ -75,10 +126,122 @@
       "status": "GAP"
     },
     {
+      "file": "02a-class-access-invalid.html",
+      "label": "E-mail inválido",
+      "summary": "Visitante solo com e-mail inválido, primeira aula gratuita",
+      "uc": "UC-097",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "state": "ValidationError",
+      "status": "GAP"
+    },
+    {
+      "file": "02a2-class-access-submitting.html",
+      "label": "Enviando",
+      "summary": "Enviando o link de verificação",
+      "uc": "UC-097",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "state": "Submitting",
+      "status": "GAP"
+    },
+    {
+      "file": "02f-class-access-sign-in.html",
+      "label": "Aba Sou cliente",
+      "summary": "Visitante escolhe entrar na conta",
+      "uc": "UC-086",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02b-verification-sent.html",
+      "label": "Link enviado",
+      "summary": "E-mail de verificação enviado",
+      "uc": "UC-097 step 1",
+      "components": [
+        {
+          "name": "GuestClassVerificationPending"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02b2-class-access-contract.html",
+      "label": "Cliente com contrato",
+      "summary": "Cliente com contrato confirma a vaga",
+      "uc": "UC-086",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02b3-class-access-pay-per-class.html",
+      "label": "Cliente sem contrato",
+      "summary": "Cliente sem contrato pede aula avulsa",
+      "uc": "UC-087",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02b4-pay-per-class-received.html",
+      "label": "Aguardando a equipe",
+      "summary": "Pedido de aula avulsa no limite, aguardando aprovação",
+      "uc": "UC-087",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02b5-pay-per-class-confirmed.html",
+      "label": "Aula avulsa confirmada",
+      "summary": "Pedido abaixo do limite, confirmado",
+      "uc": "UC-087",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "state": "Saved",
+      "status": "GAP"
+    },
+    {
       "file": "02c-guest-verified.html",
-      "label": "Link de verificação confirmado",
-      "summary": "Link de verificação confirmado",
-      "uc": "UC-097 step 2",
+      "label": "Vagas confirmadas",
+      "summary": "Link verificado, vagas confirmadas",
+      "uc": "UC-097 step 3",
+      "components": [
+        {
+          "name": "GuestClassVerificationPending"
+        }
+      ],
+      "state": "Saved",
+      "status": "GAP"
+    },
+    {
+      "file": "02c2-guest-pending-approval.html",
+      "label": "Aguardando aprovação",
+      "summary": "Link verificado, aguardando a equipe",
+      "uc": "UC-097 step 3",
       "components": [
         {
           "name": "GuestClassVerificationPending"
@@ -99,9 +262,21 @@
       "status": "GAP"
     },
     {
+      "file": "02e-guest-session-filled.html",
+      "label": "Turma lotou",
+      "summary": "Turma lotou durante a verificação",
+      "uc": "UC-097 A3",
+      "components": [
+        {
+          "name": "GuestClassVerificationPending"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
       "file": "03-waitlist.html",
-      "label": "Entrar na fila",
-      "summary": "Entrada na fila",
+      "label": "Na fila",
+      "summary": "Cliente na fila, uma vaga",
       "uc": "UC-090",
       "components": [
         {
@@ -111,10 +286,23 @@
       "status": "GAP"
     },
     {
-      "file": "03b-waitlist-erro.html",
-      "label": "Erro — fila",
-      "summary": "Erro de fila (duplicado/não autenticado)",
-      "uc": "UC-090",
+      "file": "03b-waitlist-error.html",
+      "label": "Fila: já inscrito",
+      "summary": "Segunda entrada na mesma turma",
+      "uc": "UC-090 A1",
+      "components": [
+        {
+          "name": "GuestClassWaitlistStatus"
+        }
+      ],
+      "state": "ServerError",
+      "status": "GAP"
+    },
+    {
+      "file": "03c-waitlist-login-required.html",
+      "label": "Fila: entrar",
+      "summary": "Visitante precisa entrar para usar a fila",
+      "uc": "UC-090 A3",
       "components": [
         {
           "name": "GuestClassWaitlistStatus"
@@ -124,8 +312,8 @@
     },
     {
       "file": "04-business-profile.html",
-      "label": "Perfil do negócio (sem CAND direto)",
-      "summary": "Perfil do negócio (cliente logado) — **sem CAND direto**, supplementary screen",
+      "label": "Perfil do estúdio",
+      "summary": "Perfil do negócio, escopo em aberto (sem caso de uso)",
       "components": [],
       "status": "GAP"
     }

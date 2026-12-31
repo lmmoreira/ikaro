@@ -166,15 +166,25 @@ export function customerVariants(): ShellVariant[] {
 export const HOTSITE_SESSION_STATES = ['loading', 'signed-out', 'customer', 'staff'] as const;
 export type HotsiteSessionState = (typeof HOTSITE_SESSION_STATES)[number];
 
+// The studio tenant only needs the sessions its journeys show.
+const STUDIO_SESSION_STATES = ['signed-out', 'customer'] as const;
+
 // The hotsite page frame: the tenant layout's root, the header in one session state, the page
 // content, the footer.
 export function hotsiteVariants(): ShellVariant[] {
-  return HOTSITE_SESSION_STATES.map((state): ShellVariant => ({
+  const defaults = HOTSITE_SESSION_STATES.map((state): ShellVariant => ({
     name: 'hotsite',
     attrs: { state },
     slot: true,
     file: `hotsite/${state}.html`,
   }));
+  const studio = STUDIO_SESSION_STATES.map((state): ShellVariant => ({
+    name: 'hotsite',
+    attrs: { state, tenant: 'studio' },
+    slot: true,
+    file: `hotsite/studio-${state}.html`,
+  }));
+  return [...defaults, ...studio];
 }
 
 export function allVariants(): ShellVariant[] {

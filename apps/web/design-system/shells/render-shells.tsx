@@ -9,7 +9,7 @@ import { DashboardShell } from '@/shells/dashboard/components/DashboardShell';
 import { TopbarCreateButton } from '@/shells/dashboard/components/TopbarCreateButton';
 import { DashboardTopbarStatusProvider } from '@/shells/dashboard/components/topbar-status-context';
 import { FIXTURE_TENANT_NAME, FIXTURE_TENANT_SLUG, Providers, makeQueryClient } from './harness';
-import { HotsiteFrame, HotsiteRoot } from './hotsite-frame';
+import { HOTSITE_TENANTS, HotsiteFrame, type HotsiteTenantKey, HotsiteRoot } from './hotsite-frame';
 import { setPathname } from './navigation-mock';
 import { PageTopbarStateSetter } from './page-topbar-state';
 import { type ShellVariant, TOPBAR_ACTIONS, allVariants, pageTopbarStateOf } from './variants';
@@ -131,11 +131,12 @@ function customerHtml(variant: ShellVariant): string {
 
 async function hotsiteHtml(variant: ShellVariant): Promise<string> {
   const { state } = variant.attrs;
-  setPathname(`/${FIXTURE_TENANT_SLUG}`);
+  const tenant = HOTSITE_TENANTS[(variant.attrs.tenant ?? 'default') as HotsiteTenantKey];
+  setPathname(`/${tenant.slug}`);
   stubFetch(state === 'loading' ? null : SESSIONS[state]);
   const { container } = render(
     <Providers client={makeQueryClient()}>
-      <HotsiteFrame>
+      <HotsiteFrame tenant={tenant}>
         <div data-ds-slot="" />
       </HotsiteFrame>
     </Providers>,
