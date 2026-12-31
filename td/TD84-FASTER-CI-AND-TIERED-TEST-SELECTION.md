@@ -8,7 +8,7 @@
 - **Created**: 2026-12-31
 - **Discovered**: owner request while reviewing TD62's integration job time and heap budget
 - **Decision status**: Ready for discovery in the dependency order below; each story still begins with `/story-discovery`.
-- **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (Story 2, integration sharding, runs beside Story 1 here; its reopen trigger has fired: peak 6,598 MB of 8,240 MB, run 52903114629), `archive/td/TD82-SHARED-LOCK-FOR-HEAVY-LOCAL-RUNS.md`, TD59 (E2E trim and 2 shards)
+- **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (Story 2, integration sharding, shipped in PR #1020), `archive/td/TD82-SHARED-LOCK-FOR-HEAVY-LOCAL-RUNS.md`, TD59 (E2E trim and 2 shards)
 
 ## Problem
 
