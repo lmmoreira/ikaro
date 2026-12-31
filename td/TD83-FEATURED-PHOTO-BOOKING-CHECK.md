@@ -8,7 +8,7 @@
 - **Context**: Booking context (takes over the endpoint), Platform context (backend, code removed), apps/bff, apps/web (request only), packages/types, packages/validation
 - **Created**: 2026-12-30
 - **Discovered**: documentation audit; already recorded as "Not enforced today" in `docs/API_CONTRACTS.md` (Feature booking photo)
-- **State**: Ready for implementation (story discovery 2026-12-31)
+- **State**: ✅ Done — implemented and merged via PR #1019 (2026-12-31)
 - **Related**: M12 hotsite gallery, TD81 (booking photo request)
 
 ## Problem
@@ -16,7 +16,7 @@
 
 The intended rule is already written in `docs/API_CONTRACTS.md`: load the booking by `(tenantId, bookingId)`, derive `photoType` from `beforeServicePhotoUrls` / `afterServicePhotoUrls`, and reject a photo in neither.
 
-### TD83 — Check the booking when featuring its photo
+### TD83 — Check the booking when featuring its photo ✅ Done
 
 **Agent:** backend-ts + bff-ts + web-ts
 **Complexity:** M
