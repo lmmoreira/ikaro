@@ -59,7 +59,7 @@
     "external-review:test": "node --test scripts/external-review.spec.cjs",
     "jest-cache-directory:test": "node --test scripts/jest-cache-directory.spec.cjs",
     "heavy-lock:test": "node --test --test-timeout=90000 scripts/heavy-lock.spec.cjs scripts/local-int.spec.cjs scripts/heavy-lock-guard.spec.cjs scripts/local-e2e.spec.cjs",
-    "integration-tooling:test": "node --test scripts/integration-report.spec.cjs scripts/integration-run.spec.cjs scripts/integration-projects-check.spec.cjs",
+    "integration-tooling:test": "node --test scripts/integration-report.spec.cjs scripts/integration-run.spec.cjs scripts/integration-projects-check.spec.cjs scripts/integration-shard-union-check.spec.cjs",
     "integration-projects:check": "node scripts/integration-projects-check.cjs"
   },
   "workspaces": [

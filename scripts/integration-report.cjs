@@ -19,7 +19,7 @@ const path = require('node:path');
 const DEFAULT_TOP = 15;
 const DEFAULT_DIR = 'integration-report';
 // The budget (TD62-S3). The job warns, and never fails, once the peak heap passes this share of the
-// ceiling: 60% of 8,192 MB is about 4,900 MB, the point where Story 2 (sharding) is reopened. A suite
+// ceiling: 60% of 8,192 MB is about 4,900 MB, the point to add a shard to CI's matrix (TD62-S2). A suite
 // over the slow threshold is flagged in the slowest table; 5 s lists about 3 of 171 suites.
 const WARN_SHARE = 0.6;
 const SLOW_SUITE_MS = 5000;
@@ -258,7 +258,7 @@ function budgetAnnotations(summary) {
       return (
         `::warning title=Integration suite heap budget${label}::peak ${budget.peakMB} MB is ` +
         `${budget.percent}% of the ${budget.limitMB} MB ceiling (warns at ${Math.round(WARN_SHARE * 100)}%). ` +
-        "Trim a helper or reopen TD62 Story 2 (sharding) before raising the ceiling; see the job summary and docs/ENGINEERING_RULES_TESTING.md § Node's default V8 heap limit."
+        "Trim a helper or add a shard before raising the ceiling; see the job summary and docs/ENGINEERING_RULES_TESTING.md § Node's default V8 heap limit."
       );
     });
 }

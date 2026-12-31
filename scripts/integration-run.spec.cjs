@@ -10,6 +10,8 @@ const {
   reportArgs,
   reportEnv,
   runInvocations,
+  selectInvocations,
+  shardArgs,
 } = require('./integration-run.cjs');
 
 test('runs every invocation in order and exits 0 when all of them pass', () => {
@@ -61,14 +63,38 @@ test('every invocation names an npm script that exists in apps/backend/package.j
   }
 });
 
-test('takes no argument or --report only', () => {
-  assert.deepEqual(parseArgs([]), { report: false });
-  assert.deepEqual(parseArgs(['--report']), { report: true });
+test('without arguments it runs every project, unsharded', () => {
+  assert.deepEqual(parseArgs([]), { report: false, shard: null, gcs: false });
+  assert.deepEqual(parseArgs(['--report']), { report: true, shard: null, gcs: false });
+  assert.deepEqual(selectInvocations(parseArgs([])), INVOCATIONS);
 });
 
-test('refuses a path or a shard instead of silently running the whole suite', () => {
-  for (const argv of [['src/a.integration.spec.ts'], ['--shard=1/4'], ['--report', '--', 'x']]) {
-    assert.throws(() => parseArgs(argv), /unsupported argument/);
+test('a shard reaches the main project only', () => {
+  const options = parseArgs(['--report', '--shard=2/4']);
+  assert.deepEqual(options, { report: true, shard: '2/4', gcs: false });
+  const [main, gcs] = INVOCATIONS;
+  assert.deepEqual(selectInvocations(options), [main]);
+  assert.deepEqual(shardArgs(main, options.shard), ['--shard=2/4']);
+  assert.deepEqual(shardArgs(gcs, options.shard), []);
+  assert.deepEqual(shardArgs(main, null), []);
+});
+
+test('the real-storage project runs with a shard only when --gcs asks for it', () => {
+  assert.deepEqual(selectInvocations(parseArgs(['--shard=1/4', '--gcs'])), INVOCATIONS);
+});
+
+test('refuses a path or a malformed shard instead of silently running the whole suite', () => {
+  for (const argv of [
+    ['src/a.integration.spec.ts'],
+    ['--shard=0/4'],
+    ['--shard=5/4'],
+    ['--shard=1'],
+    ['--shard', '1/4'],
+    ['--shard=1/4', '--shard=2/4'],
+    ['--gcs'],
+    ['--report', '--', 'x'],
+  ]) {
+    assert.throws(() => parseArgs(argv), /unsupported argument/, argv.join(' '));
   }
   assert.throws(() => parseArgs(['src/a.integration.spec.ts']), /pnpm local:int backend <path>/);
 });

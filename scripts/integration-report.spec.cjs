@@ -408,3 +408,10 @@ test('the CLI exits 0 on an over-budget run', () => {
   assert.match(result.stdout, /OVER BUDGET/);
   assert.match(result.stdout, /^::warning /m);
 });
+
+test('an over-budget warning tells the reader to add a shard', () => {
+  const summary = buildSummary({
+    heapEntries: [{ path: 'apps/backend/src/a.integration.spec.ts', heapMB: 700, limitMB: 1000 }],
+  });
+  assert.match(budgetAnnotations(summary).join('\n'), /add a shard before raising the ceiling/);
+});
