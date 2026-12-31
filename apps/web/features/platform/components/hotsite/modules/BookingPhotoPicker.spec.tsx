@@ -206,14 +206,15 @@ describe('BookingPhotoPicker', () => {
     expect(await screen.findByText(/nenhum agendamento/i)).toBeInTheDocument();
   });
 
-  it('picking an "after" photo calls featureBookingPhoto and takes photoType "after" from the response', async () => {
+  // The answer disagrees with the group clicked on purpose: only the server's label may be stored.
+  it('stores the photoType the server returns, not the group the photo was picked from', async () => {
     const user = userEvent.setup();
     vi.mocked(listBookings).mockResolvedValue(LIST_RESPONSE);
     vi.mocked(getBooking).mockResolvedValue(DETAIL_RESPONSE as StaffBookingDetailResponse);
     vi.mocked(featureBookingPhoto).mockResolvedValue({
       filePath: 'tenants/tenant-1/hotsite/gallery/g1/after-1.jpg',
       url: 'https://public.storage.example.com/tenants/tenant-1/hotsite/gallery/g1/after-1.jpg',
-      photoType: 'after',
+      photoType: 'before',
     });
     const onPick = vi.fn();
 
@@ -239,7 +240,7 @@ describe('BookingPhotoPicker', () => {
         url: 'tenants/tenant-1/hotsite/gallery/g1/after-1.jpg',
         source: 'booking',
         bookingId: 'b-1',
-        photoType: 'after',
+        photoType: 'before',
       }),
       'https://public.storage.example.com/tenants/tenant-1/hotsite/gallery/g1/after-1.jpg',
     );

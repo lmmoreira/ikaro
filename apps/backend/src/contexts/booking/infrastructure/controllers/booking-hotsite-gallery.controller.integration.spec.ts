@@ -50,18 +50,17 @@ describe('BookingHotsiteGalleryController (integration)', () => {
     const id = uuidv7();
     const before = photoPath(TENANT_A, id, 'before');
     const after = photoPath(TENANT_A, id, 'after');
-    await ds
-      .getRepository(BookingEntity)
-      .save(
-        new BookingEntityBuilder()
-          .withId(id)
-          .withTenantId(TENANT_A)
-          .withCustomerId(customerId)
-          .withStatus('COMPLETED')
-          .withBeforeServicePhotoUrls([before])
-          .withAfterServicePhotoUrls([after])
-          .build(),
-      );
+    await ds.getRepository(BookingEntity).save(
+      new BookingEntityBuilder()
+        .withId(id)
+        .withTenantId(TENANT_A)
+        .withType(customerId ? 'CUSTOMER' : 'GUEST')
+        .withCustomerId(customerId)
+        .withStatus('COMPLETED')
+        .withBeforeServicePhotoUrls([before])
+        .withAfterServicePhotoUrls([after])
+        .build(),
+    );
     storage.markAsUploaded(before);
     storage.markAsUploaded(after);
     return { id, before, after };

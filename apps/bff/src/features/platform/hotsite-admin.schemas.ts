@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import {
-  FeatureBookingPhoto,
-  FeatureBookingPhotoSchema,
   HOTSITE_TMP_PATH_FRAGMENT,
   HotsiteBrandingSchema,
   HotsiteModuleSchema,
@@ -67,9 +65,10 @@ export type GenerateHotsiteImageReadSignedUrlBody = z.infer<
   typeof GenerateHotsiteImageReadSignedUrlBodySchema
 >;
 
-export const FeatureBookingPhotoBodySchema = FeatureBookingPhotoSchema;
-
-export type FeatureBookingPhotoBody = FeatureBookingPhoto;
+export {
+  FeatureBookingPhotoSchema as FeatureBookingPhotoBodySchema,
+  type FeatureBookingPhoto as FeatureBookingPhotoBody,
+} from '@ikaro/validation';
 
 // Accepts either an already-permanent hotsite image (tenants/<id>/hotsite/...) or a not-yet
 // promoted tmp/ staging upload (tmp/<id>/...) — see docs/API_CONTRACTS.md.

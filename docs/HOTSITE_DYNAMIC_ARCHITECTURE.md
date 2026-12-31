@@ -315,7 +315,7 @@ interface GalleryImage {
   caption?: string;
   source: 'booking' | 'upload';
   bookingId?: string;                 // present when source === 'booking'
-  photoType?: 'before' | 'after';     // present when source === 'booking' — intended to be derived server-side from the photo's before/after list; today the client sends it (§4 "From bookings"); lets the frontend label "Antes"/"Depois"
+  photoType?: 'before' | 'after';     // present when source === 'booking' — derived server-side from the photo's before/after list when it is featured (§4 "From bookings"); lets the frontend label "Antes"/"Depois"
   width?: number;                     // natural pixel width — captured at upload/pick time (M18-S06); absent for images stored before that story
   height?: number;                    // natural pixel height — same as width; the pair drives layout: 'masonry' tile sizing, absent falls back to a fixed square box
 }
