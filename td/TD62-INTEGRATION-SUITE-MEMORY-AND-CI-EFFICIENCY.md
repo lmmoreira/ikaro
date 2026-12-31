@@ -7,7 +7,7 @@
 - **Context**: `apps/backend` (Jest `integration` project, `src/test/**` helpers and global setup), `.github/workflows/pr-tests.yml`; docs `docs/ENGINEERING_RULES_TESTING.md`, `docs/TESTING_STRATEGY.md`, `docs/CI_TRAPS.md`
 - **Created**: 2026-11-28
 - **Discovered**: M26-S16, PR #852, round 1: the `Backend Integration Tests` job died with `FATAL ERROR: Ineffective mark-compacts near heap limit` (exit 134) at the 6144 MB ceiling, about 7 minutes into one Jest worker (169 suites). The fix at the time was a third bump, 6144 to 8192.
-- **Decision status**: Stories 0, 1 and 3 are done; Story 2 (sharding) was deferred, its budget warning fired, and it is reopened and discovered (2026-12-31). Any story still begins with `/story-discovery`.
+- **Decision status**: ✅ Done. All four stories (0 to 3) are implemented and merged; Story 2 (sharding) shipped last, in PR #1020 (2026-12-31).
 - **Related**: `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` (AUD-044, the first heap-ceiling fix), `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit, `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` (the Playwright shard and time budget)
 
 ---
@@ -223,7 +223,7 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 
 ---
 
-### Story 2 — Shard the backend integration job in CI
+### Story 2 — Shard the backend integration job in CI ✅ Done
 
 > **Reopened 2026-12-31.** Deferred on 2026-11-28 after Story 1 (5m17s, peak 3,736 MB). The trigger fired: run 52903114629 peaked at 6,598 MB of 8,240 MB (80%, warns at 60%) with 239 main and 3 gcs suites. The discovery block below replaces the 2026-11-28 correction notes.
 
