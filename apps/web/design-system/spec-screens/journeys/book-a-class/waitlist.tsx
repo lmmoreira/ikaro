@@ -2,16 +2,20 @@ import { useTranslations } from 'next-intl';
 import { BrandedButton } from '@/shared/components/hotsite/branded-button';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
 import { FULL_SESSION, OFFER_PATH, type ClassSessionFixture } from './studio.fixture';
-import { ClassPage, PageLink, SessionSummary, TextPanel } from './layout';
+import { ClassPage, PageLink, PrototypeControls, SessionSummary, TextPanel } from './layout';
 
 // The waitlist is one seat of an authenticated customer (UC-090).
 
 export function WaitlistJoinedScreen({
   session = FULL_SESSION,
+  canRejoin,
 }: {
   readonly session?: ClassSessionFixture;
+  /** Offers the second attempt of UC-090 A1, drawn for the full session only. */
+  readonly canRejoin?: boolean;
 }): React.JSX.Element {
   const t = useTranslations('bookAClass.waitlist');
+  const proto = useTranslations('bookAClass.proto');
   return (
     <ClassPage heading={t('joinedHeading')}>
       <TextPanel>
@@ -28,6 +32,13 @@ export function WaitlistJoinedScreen({
       </TextPanel>
       <PageLink href={OFFER_PATH}>{t('seeOffer')}</PageLink>
       <BrandedButton data-testid="other-classes">{t('others')}</BrandedButton>
+      {canRejoin && (
+        <PrototypeControls label={proto('rejoinLabel')}>
+          <BrandedButton variant="secondary" data-testid="join-again">
+            {proto('joinAgain')}
+          </BrandedButton>
+        </PrototypeControls>
+      )}
     </ClassPage>
   );
 }

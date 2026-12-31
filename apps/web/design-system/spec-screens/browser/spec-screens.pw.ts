@@ -107,6 +107,7 @@ const CLASS_BRANCHES: readonly (readonly [string, string, string])[] = [
   ['02e-guest-session-filled.html', '[data-testid="sign-in"]', '03d-waitlist-filled-session.html'],
   ['03c-waitlist-login-required.html', '[data-testid="sign-in"]', '03-waitlist.html'],
   ['03-waitlist.html', '[data-testid="other-classes"]', '01-class-agenda.html'],
+  ['03-waitlist.html', '[data-testid="join-again"]', '03b-waitlist-error.html'],
   ['04-business-profile.html', '[data-testid="see-agenda"]', '01-class-agenda.html'],
 ];
 

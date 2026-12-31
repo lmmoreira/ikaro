@@ -100,7 +100,9 @@
     "accountLabel": "Protótipo: conta usada para entrar",
     "noContract": "Entrar sem contrato",
     "thresholdLabel": "Protótipo: vagas de não contratantes",
-    "belowThreshold": "Pedir abaixo do limite"
+    "belowThreshold": "Pedir abaixo do limite",
+    "rejoinLabel": "Protótipo: segunda tentativa",
+    "joinAgain": "Entrar na fila de novo"
   },
   "profile": {
     "tags": "Pilates · Yoga · Massagem · São Paulo, SP",

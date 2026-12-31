@@ -234,8 +234,8 @@ const OTHER_SCREENS: readonly Definition[] = [
     title: 'Fila de espera',
     frame: CUSTOMER,
     gap: WAITLIST_STATUS,
-    actions: { [on('other-classes')]: AGENDA },
-    screen: () => <WaitlistJoinedScreen />,
+    actions: { [on('other-classes')]: AGENDA, [on('join-again')]: '03b-waitlist-error.html' },
+    screen: () => <WaitlistJoinedScreen canRejoin />,
   },
   {
     file: '03b-waitlist-error.html',

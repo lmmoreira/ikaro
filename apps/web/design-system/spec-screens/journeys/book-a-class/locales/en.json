@@ -100,7 +100,9 @@
     "accountLabel": "Prototype: account used to sign in",
     "noContract": "Sign in without a contract",
     "thresholdLabel": "Prototype: non-member spots",
-    "belowThreshold": "Request below the limit"
+    "belowThreshold": "Request below the limit",
+    "rejoinLabel": "Prototype: second attempt",
+    "joinAgain": "Join the waitlist again"
   },
   "profile": {
     "tags": "Pilates · Yoga · Massage · São Paulo, SP",

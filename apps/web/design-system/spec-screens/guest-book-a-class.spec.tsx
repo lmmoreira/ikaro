@@ -131,6 +131,26 @@ describe('the class a visitor follows', () => {
   });
 });
 
+describe('the journey by click', () => {
+  it('leads to every screen except the states a visitor cannot trigger', () => {
+    const { routes, screens } = GUEST_BOOK_A_CLASS;
+    const reached = new Set<string>(Object.values(routes));
+    for (const screen of screens) {
+      Object.values(screen.actions ?? {}).forEach((target) => reached.add(target));
+      show(screen.file)
+        .querySelectorAll('a[href$=".html"]')
+        .forEach((anchor) => reached.add(String(anchor.getAttribute('href'))));
+    }
+    expect(screens.map((screen) => screen.file).filter((file) => !reached.has(file))).toEqual([
+      '01a-class-agenda-loading.html',
+      '01b-class-agenda-empty.html',
+      '01c-class-agenda-error.html',
+      '02a-class-access-invalid.html',
+      '02a2-class-access-submitting.html',
+    ]);
+  });
+});
+
 describe('the journey copy', () => {
   it('has the same keys in both locales', () => {
     expect(keysOf(en).sort()).toEqual(keysOf(ptBR).sort());
