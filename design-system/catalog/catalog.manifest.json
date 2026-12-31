@@ -44,6 +44,7 @@
     "branded-choice-chip/unselected.html",
     "branded-feedback-message/error.html",
     "branded-feedback-message/success.html",
+    "branded-feedback-message/warning.html",
     "branded-feedback-message/with-detail-and-hint.html",
     "branded-feedback-message/with-retry.html",
     "branded-feedback-message/focused-on-mount.html",

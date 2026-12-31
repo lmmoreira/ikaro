@@ -22,6 +22,9 @@ function AllStates(): React.JSX.Element {
       <BrandedFeedbackMessage variant="success" title="Agendamento enviado">
         Você receberá a confirmação por e-mail.
       </BrandedFeedbackMessage>
+      <BrandedFeedbackMessage variant="warning" title="Turma quase lotada">
+        Resta apenas uma vaga.
+      </BrandedFeedbackMessage>
       <BrandedFeedbackMessage
         title="Falha ao carregar"
         hint="Verifique sua conexão e tente de novo."
@@ -53,6 +56,18 @@ export const Success: Story = {
       <div className="max-w-md">
         <BrandedFeedbackMessage variant="success" title="Agendamento enviado">
           Você receberá a confirmação por e-mail.
+        </BrandedFeedbackMessage>
+      </div>
+    </BrandedFrame>
+  ),
+};
+
+export const Warning: Story = {
+  render: () => (
+    <BrandedFrame>
+      <div className="max-w-md">
+        <BrandedFeedbackMessage variant="warning" title="Turma quase lotada">
+          Resta apenas uma vaga.
         </BrandedFeedbackMessage>
       </div>
     </BrandedFrame>

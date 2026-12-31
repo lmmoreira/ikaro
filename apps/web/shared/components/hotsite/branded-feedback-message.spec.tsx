@@ -49,6 +49,13 @@ describe('BrandedFeedbackMessage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('renders a warning as a status in its own colours', () => {
+    render(<BrandedFeedbackMessage variant="warning" title="Sem contrato ativo" />);
+
+    expect(screen.getByRole('status')).toHaveStyle({ color: '#92400e' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('does not take focus by default and takes it with focusOnMount', () => {
     const { rerender } = render(<BrandedFeedbackMessage title="Falhou" />);
     expect(screen.getByRole('alert')).not.toHaveFocus();
@@ -68,7 +75,7 @@ describe('BrandedFeedbackMessage', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it.each(['error', 'success'] as const)(
+  it.each(['error', 'success', 'warning'] as const)(
     '%s: reads only the tenant radius and fonts, never a tenant colour token',
     (variant) => {
       const { container } = render(
@@ -89,7 +96,7 @@ describe('BrandedFeedbackMessage', () => {
     },
   );
 
-  it.each(['error', 'success'] as const)(
+  it.each(['error', 'success', 'warning'] as const)(
     '%s: paints its own surface, colour and shadow as one fixed set',
     (variant) => {
       render(<BrandedFeedbackMessage variant={variant} title="Titulo" />);

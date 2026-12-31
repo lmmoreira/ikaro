@@ -85,6 +85,37 @@ describe('the booking rules the screens draw', () => {
   });
 });
 
+describe('the cases the use cases name', () => {
+  it('offers the waitlist when the class fills while a contract customer confirms', () => {
+    expect(testIds('02b7-contract-session-filled.html')).toContain('join');
+    expect(testIds('02b7-contract-session-filled.html')).not.toContain('confirm');
+  });
+
+  it('draws no visitor path on a service without guest access', () => {
+    const ids = testIds('02f2-class-access-members-only.html');
+    expect(ids).not.toContain('way-guest');
+    expect(ids).not.toContain('send-link');
+  });
+
+  it.each(['02b8-class-access-contract-required.html', '03g-waitlist-unavailable.html'])(
+    '%s asks for a contract and offers no booking',
+    (file) => {
+      expect(text(file)).toContain(ptBR.member.contractRequired);
+      expect(testIds(file)).not.toContain('join');
+      expect(testIds(file)).not.toContain('confirm');
+    },
+  );
+
+  it('confirms the one access a waitlist entry will use', () => {
+    expect(text('03e-waitlist-confirm.html')).toContain(ptBR.member.contract);
+    expect(text('03f-waitlist-confirm-pay-per-class.html')).toContain(ptBR.waitlist.payPerClass);
+  });
+
+  it('only restarts from an expired link', () => {
+    expect(testIds('02d-guest-verification-expired.html')).not.toContain('sign-in');
+  });
+});
+
 describe('the class a visitor follows', () => {
   const open = [
     '02-class-access.html',
@@ -99,8 +130,18 @@ describe('the class a visitor follows', () => {
     '02c-guest-verified.html',
     '02c2-guest-pending-approval.html',
     '03d-waitlist-filled-session.html',
+    '02f2-class-access-members-only.html',
+    '02b7-contract-session-filled.html',
+    '02b8-class-access-contract-required.html',
   ];
-  const full = ['03-waitlist.html', '03b-waitlist-error.html', '03c-waitlist-login-required.html'];
+  const full = [
+    '03-waitlist.html',
+    '03b-waitlist-error.html',
+    '03c-waitlist-login-required.html',
+    '03e-waitlist-confirm.html',
+    '03f-waitlist-confirm-pay-per-class.html',
+    '03g-waitlist-unavailable.html',
+  ];
 
   it.each([
     ...open.map((file) => [file, OPEN_SESSION.instructor] as const),

@@ -9,6 +9,7 @@ export const BRANDED_FEEDBACK_SURFACE = '#ffffff';
 export const BRANDED_FEEDBACK_PALETTE = {
   error: { border: '#dc2626', text: '#991b1b' },
   success: { border: '#16a34a', text: '#166534' },
+  warning: { border: '#d97706', text: '#92400e' },
 } as const;
 
 /**

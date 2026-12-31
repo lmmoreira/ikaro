@@ -34,7 +34,8 @@
     "emailInvalid": "Informe um e-mail válido.",
     "sendLink": "Enviar link de verificação",
     "sending": "Enviando…",
-    "back": "Voltar"
+    "back": "Voltar",
+    "membersOnlyHint": "Esta turma é só para clientes. Entre na sua conta para continuar."
   },
   "sent": {
     "heading": "Confira seu e-mail",
@@ -52,7 +53,11 @@
     "confirmedHeading": "Vaga confirmada!",
     "confirmedBody": "Sua aula avulsa está confirmada. O pagamento é feito presencialmente.",
     "contacts": "Confirme seus contatos: {email} · {phone}",
-    "contractConfirmedBody": "Sua vaga está confirmada pelo seu contrato."
+    "contractConfirmedBody": "Sua vaga está confirmada pelo seu contrato.",
+    "filledHeading": "A turma lotou",
+    "filledBody": "A última vaga foi preenchida enquanto você confirmava. Entre na fila de espera.",
+    "joinWaitlist": "Entrar na fila de espera",
+    "contractRequired": "Esta turma exige um contrato. Fale com o estúdio para contratar."
   },
   "outcome": {
     "confirmedHeading": "Vagas confirmadas!",
@@ -83,13 +88,16 @@
     "loginBody": "A fila de espera é só para quem tem conta. Entre ou crie sua conta para continuar.",
     "signIn": "Entrar ou criar conta",
     "others": "Ver outras turmas",
-    "duplicateHeading": "Fila de espera"
+    "duplicateHeading": "Fila de espera",
+    "seeEntry": "Ver minha entrada na fila",
+    "confirmHeading": "Entrar na fila de espera",
+    "payPerClass": "A vaga será uma aula avulsa, paga presencialmente.",
+    "noHold": "A fila não reserva vaga até haver uma oferta."
   },
   "explore": {
     "label": "Continue explorando",
     "agenda": "Outras turmas",
-    "myClasses": "Minhas turmas",
-    "studio": "O estúdio"
+    "myClasses": "Minhas turmas"
   },
   "proto": {
     "label": "Protótipo: resultado do link",
@@ -102,24 +110,9 @@
     "thresholdLabel": "Protótipo: vagas de não contratantes",
     "belowThreshold": "Pedir abaixo do limite",
     "rejoinLabel": "Protótipo: segunda tentativa",
-    "joinAgain": "Entrar na fila de novo"
-  },
-  "profile": {
-    "tags": "Pilates · Yoga · Massagem · São Paulo, SP",
-    "aboutTitle": "Sobre",
-    "aboutBody": "Movimento, cuidado e atenção ao corpo. Turmas pequenas, instrutoras especializadas e um espaço pensado para você voltar toda semana.",
-    "offer": "O que oferecemos",
-    "pilates": "Pilates",
-    "yoga": "Yoga",
-    "massage": "Massagem",
-    "team": "Equipe",
-    "hours": "Horários e localização",
-    "summary": "Seg–Sex 07:00–20:00 · Sáb 08:00–13:00",
-    "weekdays": "Segunda a sexta: 07:00 – 20:00",
-    "saturday": "Sábado: 08:00 – 13:00",
-    "sunday": "Domingo: fechado",
-    "contactTitle": "Onde nos encontrar",
-    "seeAgenda": "Ver agenda",
-    "contact": "Contato"
+    "joinAgain": "Entrar na fila de novo",
+    "submitLabel": "Protótipo: ao confirmar",
+    "membersOnly": "Turma sem visitantes",
+    "noAccess": "Entrar sem contrato nem aula avulsa"
   }
 }

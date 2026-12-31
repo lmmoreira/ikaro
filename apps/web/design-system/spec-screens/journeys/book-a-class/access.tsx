@@ -2,9 +2,9 @@ import { useTranslations } from 'next-intl';
 import { ContactInfoFields } from '@/features/booking/components/public/ContactInfoFields';
 import { BrandedButton } from '@/shared/components/hotsite/branded-button';
 import { BrandedChoiceChip } from '@/shared/components/hotsite/branded-choice-chip';
+import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
 import { BrandedFieldFeedback } from '@/shared/components/hotsite/branded-field-feedback';
 import { BrandedInput } from '@/shared/components/hotsite/branded-input';
-import { BrandedMutedText } from '@/shared/components/hotsite/branded-muted-text';
 import { GUEST, OPEN_SESSION, SECOND_ATTENDEE } from './studio.fixture';
 import { ClassPage, PrototypeControls, SessionSummary, TextPanel } from './layout';
 import { canAddAttendee, paymentNoticeKey, remainingSpots } from './rules';
@@ -60,10 +60,9 @@ function GuestForm({ state }: { readonly state: GuestFormState }): React.JSX.Ele
   const names = invalid ? [GUEST.name] : [GUEST.name, SECOND_ATTENDEE];
   return (
     <form className="grid gap-4" noValidate>
-      <TextPanel>
-        <p>{t(paymentNoticeKey(names.length))}</p>
-        <BrandedMutedText>{t('approval')}</BrandedMutedText>
-      </TextPanel>
+      <BrandedFeedbackMessage variant="warning" title={t('approval')}>
+        {t(paymentNoticeKey(names.length))}
+      </BrandedFeedbackMessage>
       <ContactInfoFields
         contactName={GUEST.name}
         contactEmail={invalid ? 'ana@' : GUEST.email}
@@ -106,15 +105,20 @@ export function GuestAccessScreen({
   );
 }
 
-export function SignInScreen(): React.JSX.Element {
+/** `membersOnly` is a service without guest access: no visitor path at all (UC-087 A1). */
+export function SignInScreen({
+  membersOnly,
+}: {
+  readonly membersOnly?: boolean;
+}): React.JSX.Element {
   const t = useTranslations('bookAClass.access');
   const proto = useTranslations('bookAClass.proto');
   return (
     <ClassPage heading={t('heading')}>
       <SessionSummary session={OPEN_SESSION} />
-      <AccessWays member />
+      {!membersOnly && <AccessWays member />}
       <TextPanel>
-        <p>{t('memberHint')}</p>
+        <p>{membersOnly ? t('membersOnlyHint') : t('memberHint')}</p>
       </TextPanel>
       <div className="flex gap-3">
         <BrandedButton variant="secondary" data-testid="back">
@@ -126,6 +130,11 @@ export function SignInScreen(): React.JSX.Element {
         <BrandedButton variant="secondary" data-testid="sign-in-no-contract">
           {proto('noContract')}
         </BrandedButton>
+        {!membersOnly && (
+          <BrandedButton variant="secondary" data-testid="members-only">
+            {proto('membersOnly')}
+          </BrandedButton>
+        )}
       </PrototypeControls>
     </ClassPage>
   );

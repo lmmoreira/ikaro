@@ -17,7 +17,7 @@ export function WaitlistJoinedScreen({
   const t = useTranslations('bookAClass.waitlist');
   const proto = useTranslations('bookAClass.proto');
   return (
-    <ClassPage heading={t('joinedHeading')}>
+    <ClassPage heading={t('joinedHeading')} status="waiting">
       <TextPanel>
         <p>{t('joinedBody')}</p>
       </TextPanel>
@@ -47,14 +47,14 @@ export function WaitlistDuplicateScreen(): React.JSX.Element {
   const t = useTranslations('bookAClass.waitlist');
   return (
     <ClassPage heading={t('duplicateHeading')}>
-      <BrandedFeedbackMessage title={t('duplicateTitle')}>
+      <BrandedFeedbackMessage variant="warning" title={t('duplicateTitle')}>
         {t('duplicateBody')}
       </BrandedFeedbackMessage>
       <SessionSummary session={FULL_SESSION} />
       <TextPanel>
         <p>{t('position')}</p>
       </TextPanel>
-      <PageLink href={OFFER_PATH}>{t('seeOffer')}</PageLink>
+      <PageLink href="03-waitlist.html">{t('seeEntry')}</PageLink>
       <BrandedButton data-testid="other-classes">{t('others')}</BrandedButton>
     </ClassPage>
   );
@@ -73,6 +73,61 @@ export function WaitlistLoginScreen(): React.JSX.Element {
       <BrandedButton variant="secondary" data-testid="other-classes">
         {t('others')}
       </BrandedButton>
+    </ClassPage>
+  );
+}
+
+// The one access the waitlist entry will use, confirmed before joining (UC-090 step 1).
+export function WaitlistConfirmScreen({
+  contract,
+}: {
+  readonly contract: boolean;
+}): React.JSX.Element {
+  const t = useTranslations('bookAClass.waitlist');
+  const member = useTranslations('bookAClass.member');
+  const proto = useTranslations('bookAClass.proto');
+  return (
+    <ClassPage heading={t('confirmHeading')}>
+      <SessionSummary session={FULL_SESSION} />
+      <BrandedFeedbackMessage
+        variant={contract ? 'success' : 'warning'}
+        title={contract ? member('contract') : member('noContract')}
+      >
+        {contract ? undefined : t('payPerClass')}
+      </BrandedFeedbackMessage>
+      <TextPanel>
+        <p>{t('oneSeat')}</p>
+        <p>{t('noHold')}</p>
+      </TextPanel>
+      <BrandedButton data-testid="join">{member('joinWaitlist')}</BrandedButton>
+      <BrandedButton variant="secondary" data-testid="other-classes">
+        {t('others')}
+      </BrandedButton>
+      {contract && (
+        <PrototypeControls label={proto('accountLabel')}>
+          <BrandedButton variant="secondary" data-testid="without-contract">
+            {proto('noContract')}
+          </BrandedButton>
+          <BrandedButton variant="secondary" data-testid="without-any">
+            {proto('noAccess')}
+          </BrandedButton>
+        </PrototypeControls>
+      )}
+    </ClassPage>
+  );
+}
+
+// Neither a contract nor pay-per-class: there is no waitlist to join (UC-090 A2).
+export function WaitlistUnavailableScreen(): React.JSX.Element {
+  const t = useTranslations('bookAClass.waitlist');
+  const member = useTranslations('bookAClass.member');
+  return (
+    <ClassPage heading={t('duplicateHeading')}>
+      <BrandedFeedbackMessage variant="warning" title={member('noContract')}>
+        {member('contractRequired')}
+      </BrandedFeedbackMessage>
+      <SessionSummary session={FULL_SESSION} />
+      <BrandedButton data-testid="other-classes">{t('others')}</BrandedButton>
     </ClassPage>
   );
 }

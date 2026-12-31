@@ -1043,6 +1043,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - Added screens `02b4` (awaiting staff), `02b5` (confirmed below the threshold), `02f` (sign in) and `03c`, so every branch is reachable by click and both UC-087 outcomes are shown.
 - `journey-integrity` no longer judges the colours of a page under `prototypes/` that carries the exporter's header, because the product's own components emit fixed colours; `generate-screen-files.spec.tsx` fails a page that claims the header outside a listed journey.
 - Also modified: `.prettierignore` (the generated folder), `design-system/README.md`, and two citations of the deleted folder in this document.
+- Changed after the PR opened, on the user's review of old against new screens: decision 5 is reversed (`04-business-profile` dropped, no use case or story covers it); the cases without a screen were drawn (`02b7` UC-086 A1, `02b8` and `02f2` UC-087 A1, `03e` and `03f` UC-090 step 1, `03g` UC-090 A2); success, waiting and warning states are told apart, through a `warning` variant of `BrandedFeedbackMessage`.
 
 ### Story 16 — Skills, README split and agent-context updates
 **Agent:** frontend-ts

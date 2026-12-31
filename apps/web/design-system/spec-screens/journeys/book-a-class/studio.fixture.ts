@@ -67,7 +67,6 @@ export const SESSIONS: readonly ClassSessionFixture[] = [
 ];
 
 export const FILTERS = ['Pilates', 'Yoga', 'Camila Duarte', 'Ana Beatriz', 'Renata Souza'];
-export const TEAM = ['Camila Duarte', 'Ana Beatriz', 'Renata Souza', 'Marina Fontes'];
 export const GUEST = { name: 'Ana Costa', email: 'ana@example.com', phone: '11987654321' };
 export const SECOND_ATTENDEE = 'Bia Santos';
 export const MEMBER = {
@@ -77,3 +76,6 @@ export const MEMBER = {
 };
 // The customer's offer page is not exported: the hand-written one offers two seats of another request.
 export const OFFER_PATH = `${TENANT_PATH}/my-account/waitlist-offer`;
+
+// A reserved domain: the studio is fictional.
+export const STUDIO_INSTAGRAM = 'https://instagram.example/vittastudio';

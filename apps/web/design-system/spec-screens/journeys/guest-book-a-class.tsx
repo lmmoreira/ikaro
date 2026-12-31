@@ -1,16 +1,22 @@
-import type { SpecFrame, SpecJourney, SpecScreen } from '../spec-journey';
+import type { SpecJourney } from '../spec-journey';
 import { GuestAccessScreen, SignInScreen } from './book-a-class/access';
 import { AgendaScreen } from './book-a-class/agenda';
-import { JourneyCopy } from './book-a-class/copy';
 import {
-  AGENDA_PATH,
-  FULL_WAITLIST_PATH,
-  OPEN_ACCESS_PATH,
-  OPEN_SESSION,
-} from './book-a-class/studio.fixture';
+  AGENDA,
+  CUSTOMER,
+  define,
+  FILLED_WAITLIST,
+  GUEST,
+  on,
+  type Definition,
+} from './book-a-class/define';
+import { LOGIN_REQUIRED, WAITLIST_SCREENS } from './book-a-class/waitlist-screens';
+import { AGENDA_PATH, FULL_WAITLIST_PATH, OPEN_ACCESS_PATH } from './book-a-class/studio.fixture';
 import {
+  ContractRequiredScreen,
   MemberAccessScreen,
   MemberConfirmedScreen,
+  MemberSessionFilledScreen,
   RequestReceivedScreen,
 } from './book-a-class/member';
 import {
@@ -20,47 +26,17 @@ import {
   PendingScreen,
   VerificationSentScreen,
 } from './book-a-class/outcomes';
-import { ProfileScreen } from './book-a-class/profile';
-import {
-  WaitlistDuplicateScreen,
-  WaitlistJoinedScreen,
-  WaitlistLoginScreen,
-} from './book-a-class/waitlist';
 
 // The planned `guest/book-a-class` journey (UC-085 to UC-090, UC-097). Its M24 components do not
 // exist, so every screen says which one it stands for.
 
-const GUEST: SpecFrame = { session: 'signed-out', tenant: 'studio', route: AGENDA_PATH };
-const CUSTOMER: SpecFrame = { session: 'customer', tenant: 'studio', route: AGENDA_PATH };
-
-const AGENDA = '01-class-agenda.html';
 const ACCESS = '02-class-access.html';
 const SIGN_IN = '02f-class-access-sign-in.html';
-const WAITLIST = '03-waitlist.html';
-const FILLED_WAITLIST = '03d-waitlist-filled-session.html';
-const LOGIN_REQUIRED = '03c-waitlist-login-required.html';
+const MEMBERS_ONLY = '02f2-class-access-members-only.html';
 
 const AGENDA_PAGE = 'GuestClassAgendaPage';
 const ACCESS_FLOW = 'GuestClassAccessFlow';
 const VERIFICATION = 'GuestClassVerificationPending';
-const WAITLIST_STATUS = 'GuestClassWaitlistStatus';
-
-const on = (testId: string): string => `[data-testid="${testId}"]`;
-
-interface Definition extends Omit<SpecScreen, 'element'> {
-  readonly screen: () => React.ReactElement;
-}
-
-function define({ screen: Screen, ...rest }: Definition): SpecScreen {
-  return {
-    ...rest,
-    element: () => (
-      <JourneyCopy>
-        <Screen />
-      </JourneyCopy>
-    ),
-  };
-}
 
 const ACCESS_ACTIONS = {
   [on('way-member')]: SIGN_IN,
@@ -133,8 +109,21 @@ const ACCESS_SCREENS: readonly Definition[] = [
       ...ACCESS_ACTIONS,
       [on('sign-in')]: '02b2-class-access-contract.html',
       [on('sign-in-no-contract')]: '02b3-class-access-pay-per-class.html',
+      [on('members-only')]: MEMBERS_ONLY,
     },
     screen: () => <SignInScreen />,
+  },
+  {
+    file: MEMBERS_ONLY,
+    title: 'Reserva de vaga: só para clientes',
+    frame: GUEST,
+    gap: ACCESS_FLOW,
+    actions: {
+      [on('back')]: AGENDA,
+      [on('sign-in')]: '02b2-class-access-contract.html',
+      [on('sign-in-no-contract')]: '02b8-class-access-contract-required.html',
+    },
+    screen: () => <SignInScreen membersOnly />,
   },
   {
     file: '02b2-class-access-contract.html',
@@ -144,6 +133,7 @@ const ACCESS_SCREENS: readonly Definition[] = [
     actions: {
       [on('back')]: AGENDA,
       [on('confirm')]: '02b6-contract-confirmed.html',
+      [on('session-filled')]: '02b7-contract-session-filled.html',
     },
     screen: () => <MemberAccessScreen contract />,
   },
@@ -180,6 +170,22 @@ const ACCESS_SCREENS: readonly Definition[] = [
     gap: ACCESS_FLOW,
     screen: () => <MemberConfirmedScreen contract />,
   },
+  {
+    file: '02b7-contract-session-filled.html',
+    title: 'A turma lotou: com contrato',
+    frame: CUSTOMER,
+    gap: ACCESS_FLOW,
+    actions: { [on('back')]: AGENDA, [on('join')]: FILLED_WAITLIST },
+    screen: () => <MemberSessionFilledScreen />,
+  },
+  {
+    file: '02b8-class-access-contract-required.html',
+    title: 'Reserva de vaga: precisa de contrato',
+    frame: CUSTOMER,
+    gap: ACCESS_FLOW,
+    actions: { [on('back')]: AGENDA },
+    screen: () => <ContractRequiredScreen />,
+  },
 ];
 
 const VERIFICATION_SCREENS: readonly Definition[] = [
@@ -215,7 +221,7 @@ const VERIFICATION_SCREENS: readonly Definition[] = [
     title: 'Link expirado',
     frame: GUEST,
     gap: VERIFICATION,
-    actions: { [on('back')]: AGENDA },
+    actions: { [on('back')]: AGENDA, [on('sign-in')]: FILLED_WAITLIST },
     screen: () => <ExpiredScreen />,
   },
   {
@@ -228,49 +234,6 @@ const VERIFICATION_SCREENS: readonly Definition[] = [
   },
 ];
 
-const OTHER_SCREENS: readonly Definition[] = [
-  {
-    file: WAITLIST,
-    title: 'Fila de espera',
-    frame: CUSTOMER,
-    gap: WAITLIST_STATUS,
-    actions: { [on('other-classes')]: AGENDA, [on('join-again')]: '03b-waitlist-error.html' },
-    screen: () => <WaitlistJoinedScreen canRejoin />,
-  },
-  {
-    file: '03b-waitlist-error.html',
-    title: 'Fila de espera: já inscrito',
-    frame: CUSTOMER,
-    gap: WAITLIST_STATUS,
-    actions: { [on('other-classes')]: AGENDA },
-    screen: () => <WaitlistDuplicateScreen />,
-  },
-  {
-    file: LOGIN_REQUIRED,
-    title: 'Fila de espera: entrar',
-    frame: GUEST,
-    gap: WAITLIST_STATUS,
-    actions: { [on('sign-in')]: WAITLIST, [on('other-classes')]: AGENDA },
-    screen: () => <WaitlistLoginScreen />,
-  },
-  {
-    file: FILLED_WAITLIST,
-    title: 'Fila de espera: turma que lotou',
-    frame: CUSTOMER,
-    gap: WAITLIST_STATUS,
-    actions: { [on('other-classes')]: AGENDA },
-    screen: () => <WaitlistJoinedScreen session={OPEN_SESSION} />,
-  },
-  {
-    file: '04-business-profile.html',
-    title: 'O estúdio',
-    frame: GUEST,
-    gap: 'BusinessProfilePage (escopo em aberto: sem caso de uso)',
-    actions: { [on('see-agenda')]: AGENDA },
-    screen: () => <ProfileScreen />,
-  },
-];
-
 export const GUEST_BOOK_A_CLASS: SpecJourney = {
   id: 'guest/book-a-class',
   directory: 'prototypes/guest/book-a-class',
@@ -279,7 +242,7 @@ export const GUEST_BOOK_A_CLASS: SpecJourney = {
     [OPEN_ACCESS_PATH]: ACCESS,
     [FULL_WAITLIST_PATH]: LOGIN_REQUIRED,
   },
-  screens: [...AGENDA_SCREENS, ...ACCESS_SCREENS, ...VERIFICATION_SCREENS, ...OTHER_SCREENS].map(
+  screens: [...AGENDA_SCREENS, ...ACCESS_SCREENS, ...VERIFICATION_SCREENS, ...WAITLIST_SCREENS].map(
     define,
   ),
 };

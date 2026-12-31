@@ -34,7 +34,8 @@
     "emailInvalid": "Enter a valid e-mail.",
     "sendLink": "Send verification link",
     "sending": "Sending…",
-    "back": "Back"
+    "back": "Back",
+    "membersOnlyHint": "This class is for customers only. Sign in to continue."
   },
   "sent": {
     "heading": "Check your e-mail",
@@ -52,7 +53,11 @@
     "confirmedHeading": "Spot confirmed!",
     "confirmedBody": "Your single class is confirmed. You pay in person.",
     "contacts": "Confirm your contact details: {email} · {phone}",
-    "contractConfirmedBody": "Your spot is confirmed under your contract."
+    "contractConfirmedBody": "Your spot is confirmed under your contract.",
+    "filledHeading": "The class filled up",
+    "filledBody": "The last seat was taken while you were confirming. Join the waitlist.",
+    "joinWaitlist": "Join the waitlist",
+    "contractRequired": "This class requires a contract. Contact the studio to set one up."
   },
   "outcome": {
     "confirmedHeading": "Spots confirmed!",
@@ -83,13 +88,16 @@
     "loginBody": "The waitlist is for account holders only. Sign in or create an account to continue.",
     "signIn": "Sign in or create an account",
     "others": "See other classes",
-    "duplicateHeading": "Waitlist"
+    "duplicateHeading": "Waitlist",
+    "seeEntry": "See my waitlist entry",
+    "confirmHeading": "Join the waitlist",
+    "payPerClass": "The seat will be a single class, paid in person.",
+    "noHold": "The waitlist holds no seat until there is an offer."
   },
   "explore": {
     "label": "Keep exploring",
     "agenda": "Other classes",
-    "myClasses": "My classes",
-    "studio": "The studio"
+    "myClasses": "My classes"
   },
   "proto": {
     "label": "Prototype: what the link leads to",
@@ -102,24 +110,9 @@
     "thresholdLabel": "Prototype: non-member spots",
     "belowThreshold": "Request below the limit",
     "rejoinLabel": "Prototype: second attempt",
-    "joinAgain": "Join the waitlist again"
-  },
-  "profile": {
-    "tags": "Pilates · Yoga · Massage · São Paulo, SP",
-    "aboutTitle": "About",
-    "aboutBody": "Movement and care. Small classes, specialised instructors and a space made for coming back every week.",
-    "offer": "What we offer",
-    "pilates": "Pilates",
-    "yoga": "Yoga",
-    "massage": "Massage",
-    "team": "Team",
-    "hours": "Opening hours and location",
-    "summary": "Mon–Fri 07:00–20:00 · Sat 08:00–13:00",
-    "weekdays": "Monday to Friday: 07:00 – 20:00",
-    "saturday": "Saturday: 08:00 – 13:00",
-    "sunday": "Sunday: closed",
-    "contactTitle": "Where to find us",
-    "seeAgenda": "See the schedule",
-    "contact": "Contact"
+    "joinAgain": "Join the waitlist again",
+    "submitLabel": "Prototype: on confirm",
+    "membersOnly": "Class without visitors",
+    "noAccess": "Sign in without contract or pay-per-class"
   }
 }

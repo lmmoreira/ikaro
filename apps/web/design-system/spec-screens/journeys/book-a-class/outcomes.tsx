@@ -35,7 +35,7 @@ export function VerificationSentScreen(): React.JSX.Element {
 export function ConfirmedScreen(): React.JSX.Element {
   const t = useTranslations('bookAClass.outcome');
   return (
-    <ClassPage heading={t('confirmedHeading')}>
+    <ClassPage heading={t('confirmedHeading')} status="success">
       <TextPanel>
         <p>{t('confirmedBody')}</p>
       </TextPanel>
@@ -48,7 +48,7 @@ export function ConfirmedScreen(): React.JSX.Element {
 export function PendingScreen(): React.JSX.Element {
   const t = useTranslations('bookAClass.outcome');
   return (
-    <ClassPage heading={t('pendingHeading')}>
+    <ClassPage heading={t('pendingHeading')} status="waiting">
       <TextPanel>
         <p>{t('pendingBody')}</p>
         <p>{t('pendingNext')}</p>
@@ -62,7 +62,7 @@ export function PendingScreen(): React.JSX.Element {
 export function ExpiredScreen(): React.JSX.Element {
   const t = useTranslations('bookAClass.outcome');
   return (
-    <ClassPage heading={t('expiredHeading')}>
+    <ClassPage heading={t('expiredHeading')} status="warning">
       <TextPanel>
         <p>{t('expiredBody')}</p>
       </TextPanel>
@@ -74,7 +74,7 @@ export function ExpiredScreen(): React.JSX.Element {
 export function FilledScreen(): React.JSX.Element {
   const t = useTranslations('bookAClass.outcome');
   return (
-    <ClassPage heading={t('filledHeading')}>
+    <ClassPage heading={t('filledHeading')} status="warning">
       <TextPanel>
         <p>{t('filledBody')}</p>
       </TextPanel>

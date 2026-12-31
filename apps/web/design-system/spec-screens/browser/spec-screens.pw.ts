@@ -28,12 +28,15 @@ const CLASS_SCREENS = [
   '02a-class-access-invalid.html',
   '02a2-class-access-submitting.html',
   '02f-class-access-sign-in.html',
+  '02f2-class-access-members-only.html',
   '02b-verification-sent.html',
   '02b2-class-access-contract.html',
   '02b3-class-access-pay-per-class.html',
   '02b4-pay-per-class-received.html',
   '02b5-pay-per-class-confirmed.html',
   '02b6-contract-confirmed.html',
+  '02b7-contract-session-filled.html',
+  '02b8-class-access-contract-required.html',
   '02c-guest-verified.html',
   '02c2-guest-pending-approval.html',
   '02d-guest-verification-expired.html',
@@ -42,7 +45,9 @@ const CLASS_SCREENS = [
   '03b-waitlist-error.html',
   '03c-waitlist-login-required.html',
   '03d-waitlist-filled-session.html',
-  '04-business-profile.html',
+  '03e-waitlist-confirm.html',
+  '03f-waitlist-confirm-pay-per-class.html',
+  '03g-waitlist-unavailable.html',
 ];
 
 async function open(page: Page, file: string, hub = TEAM_HUB): Promise<void> {
@@ -105,10 +110,33 @@ const CLASS_BRANCHES: readonly (readonly [string, string, string])[] = [
   ['02b-verification-sent.html', '[data-result="filled"]', '02e-guest-session-filled.html'],
   ['02d-guest-verification-expired.html', '[data-testid="back"]', '01-class-agenda.html'],
   ['02e-guest-session-filled.html', '[data-testid="sign-in"]', '03d-waitlist-filled-session.html'],
-  ['03c-waitlist-login-required.html', '[data-testid="sign-in"]', '03-waitlist.html'],
+  ['03c-waitlist-login-required.html', '[data-testid="sign-in"]', '03e-waitlist-confirm.html'],
+  ['03e-waitlist-confirm.html', '[data-testid="join"]', '03-waitlist.html'],
+  [
+    '03e-waitlist-confirm.html',
+    '[data-testid="without-contract"]',
+    '03f-waitlist-confirm-pay-per-class.html',
+  ],
+  ['03e-waitlist-confirm.html', '[data-testid="without-any"]', '03g-waitlist-unavailable.html'],
+  ['03f-waitlist-confirm-pay-per-class.html', '[data-testid="join"]', '03-waitlist.html'],
+  [
+    '02f-class-access-sign-in.html',
+    '[data-testid="members-only"]',
+    '02f2-class-access-members-only.html',
+  ],
+  [
+    '02f2-class-access-members-only.html',
+    '[data-testid="sign-in-no-contract"]',
+    '02b8-class-access-contract-required.html',
+  ],
+  [
+    '02b2-class-access-contract.html',
+    '[data-testid="session-filled"]',
+    '02b7-contract-session-filled.html',
+  ],
+  ['02b7-contract-session-filled.html', '[data-testid="join"]', '03d-waitlist-filled-session.html'],
   ['03-waitlist.html', '[data-testid="other-classes"]', '01-class-agenda.html'],
   ['03-waitlist.html', '[data-testid="join-again"]', '03b-waitlist-error.html'],
-  ['04-business-profile.html', '[data-testid="see-agenda"]', '01-class-agenda.html'],
 ];
 
 for (const [from, control, to] of CLASS_BRANCHES) {

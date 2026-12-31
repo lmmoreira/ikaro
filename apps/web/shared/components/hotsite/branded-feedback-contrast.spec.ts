@@ -10,7 +10,7 @@ import {
 } from './branded-feedback-palette';
 
 const IDENTITY = { brandName: 'Marca Exemplo', tagline: 'Slogan de exemplo' };
-const VARIANTS = ['error', 'success'] as const;
+const VARIANTS = ['error', 'success', 'warning'] as const;
 
 // Tenants whose own colours match the message colours, or sit at the extremes.
 const ADVERSARIAL_BACKGROUNDS = [

@@ -24,7 +24,7 @@
   "hub": {
     "documentTitle": "Book a Class — Navigation Hub",
     "heading": "GUEST — Book a Class",
-    "subtitle": "UC-085 to UC-097 — M24 Cluster 4, stories M24-S19/S20",
+    "subtitle": "UC-085, 086, 087, 088, 090 and 097 — M24 Cluster 4, stories M24-S19/S20",
     "groups": [
       {
         "screens": [
@@ -36,12 +36,15 @@
           "02a-class-access-invalid.html",
           "02a2-class-access-submitting.html",
           "02f-class-access-sign-in.html",
+          "02f2-class-access-members-only.html",
           "02b-verification-sent.html",
           "02b2-class-access-contract.html",
           "02b3-class-access-pay-per-class.html",
           "02b4-pay-per-class-received.html",
           "02b5-pay-per-class-confirmed.html",
           "02b6-contract-confirmed.html",
+          "02b7-contract-session-filled.html",
+          "02b8-class-access-contract-required.html",
           "02c-guest-verified.html",
           "02c2-guest-pending-approval.html",
           "02d-guest-verification-expired.html",
@@ -50,7 +53,9 @@
           "03b-waitlist-error.html",
           "03c-waitlist-login-required.html",
           "03d-waitlist-filled-session.html",
-          "04-business-profile.html"
+          "03e-waitlist-confirm.html",
+          "03f-waitlist-confirm-pay-per-class.html",
+          "03g-waitlist-unavailable.html"
         ]
       }
     ],
@@ -166,6 +171,18 @@
       "status": "GAP"
     },
     {
+      "file": "02f2-class-access-members-only.html",
+      "label": "Só para clientes",
+      "summary": "Serviço sem acesso de visitante",
+      "uc": "UC-087 A1",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
       "file": "02b-verification-sent.html",
       "label": "Link enviado",
       "summary": "E-mail de verificação enviado",
@@ -231,6 +248,30 @@
       "label": "Vaga confirmada por contrato",
       "summary": "Cliente com contrato, vaga confirmada",
       "uc": "UC-086",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02b7-contract-session-filled.html",
+      "label": "Lotou ao confirmar",
+      "summary": "Turma lotou enquanto o cliente confirmava",
+      "uc": "UC-086 A1",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02b8-class-access-contract-required.html",
+      "label": "Precisa de contrato",
+      "summary": "Cliente sem contrato e sem aula avulsa",
+      "uc": "UC-087 A1",
       "components": [
         {
           "name": "GuestClassAccessFlow"
@@ -337,10 +378,39 @@
       "status": "GAP"
     },
     {
-      "file": "04-business-profile.html",
-      "label": "Perfil do estúdio",
-      "summary": "Perfil do negócio, escopo em aberto (sem caso de uso)",
-      "components": [],
+      "file": "03e-waitlist-confirm.html",
+      "label": "Confirmar fila",
+      "summary": "Cliente com contrato confirma a entrada na fila",
+      "uc": "UC-090",
+      "components": [
+        {
+          "name": "GuestClassWaitlistStatus"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "03f-waitlist-confirm-pay-per-class.html",
+      "label": "Confirmar fila avulsa",
+      "summary": "Cliente sem contrato entra na fila como aula avulsa",
+      "uc": "UC-090",
+      "components": [
+        {
+          "name": "GuestClassWaitlistStatus"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "03g-waitlist-unavailable.html",
+      "label": "Fila indisponível",
+      "summary": "Sem contrato e sem aula avulsa",
+      "uc": "UC-090 A2",
+      "components": [
+        {
+          "name": "GuestClassWaitlistStatus"
+        }
+      ],
       "status": "GAP"
     }
   ],

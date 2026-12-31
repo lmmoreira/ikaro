@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { BrandedButton } from '@/shared/components/hotsite/branded-button';
+import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
 import { MEMBER, OPEN_SESSION } from './studio.fixture';
 import { ClassPage, ExploreLinks, PrototypeControls, SessionSummary, TextPanel } from './layout';
 
@@ -19,10 +20,14 @@ export function MemberAccessScreen({
       <TextPanel>
         <p className="font-semibold">{MEMBER.name}</p>
         <p>{t('contacts', { email: MEMBER.email, phone: MEMBER.phone })}</p>
-        <p>{contract ? t('contract') : t('noContract')}</p>
-        {!contract && <p>{t('payPerClass')}</p>}
       </TextPanel>
-      <SessionSummary session={OPEN_SESSION} />
+      <BrandedFeedbackMessage
+        variant={contract ? 'success' : 'warning'}
+        title={contract ? t('contract') : t('noContract')}
+      >
+        {contract ? undefined : t('payPerClass')}
+      </BrandedFeedbackMessage>
+      <SessionSummary session={OPEN_SESSION} showSpots />
       <div className="flex gap-3">
         <BrandedButton variant="secondary" data-testid="back">
           {access('back')}
@@ -31,6 +36,13 @@ export function MemberAccessScreen({
           {contract ? t('confirm') : t('request')}
         </BrandedButton>
       </div>
+      {contract && (
+        <PrototypeControls label={proto('submitLabel')}>
+          <BrandedButton variant="secondary" data-testid="session-filled">
+            {proto('filled')}
+          </BrandedButton>
+        </PrototypeControls>
+      )}
       {!contract && (
         <PrototypeControls label={proto('thresholdLabel')}>
           <BrandedButton variant="secondary" data-testid="below-threshold">
@@ -45,7 +57,7 @@ export function MemberAccessScreen({
 export function RequestReceivedScreen(): React.JSX.Element {
   const t = useTranslations('bookAClass.member');
   return (
-    <ClassPage heading={t('receivedHeading')}>
+    <ClassPage heading={t('receivedHeading')} status="waiting">
       <TextPanel>
         <p>{t('receivedBody')}</p>
       </TextPanel>
@@ -62,12 +74,50 @@ export function MemberConfirmedScreen({
 }): React.JSX.Element {
   const t = useTranslations('bookAClass.member');
   return (
-    <ClassPage heading={t('confirmedHeading')}>
+    <ClassPage heading={t('confirmedHeading')} status="success">
       <TextPanel>
         <p>{contract ? t('contractConfirmedBody') : t('confirmedBody')}</p>
       </TextPanel>
       <SessionSummary session={OPEN_SESSION} />
       <ExploreLinks member />
+    </ClassPage>
+  );
+}
+
+// The last seat went while a contract customer was confirming: the waitlist takes over (UC-086 A1).
+export function MemberSessionFilledScreen(): React.JSX.Element {
+  const t = useTranslations('bookAClass.member');
+  const access = useTranslations('bookAClass.access');
+  return (
+    <ClassPage heading={t('filledHeading')} status="warning">
+      <TextPanel>
+        <p>{t('filledBody')}</p>
+      </TextPanel>
+      <BrandedFeedbackMessage variant="success" title={t('contract')} />
+      <SessionSummary session={OPEN_SESSION} />
+      <div className="flex flex-wrap gap-3">
+        <BrandedButton variant="secondary" data-testid="back">
+          {access('back')}
+        </BrandedButton>
+        <BrandedButton data-testid="join">{t('joinWaitlist')}</BrandedButton>
+      </div>
+    </ClassPage>
+  );
+}
+
+// No contract and no pay-per-class on this service (UC-087 A1).
+export function ContractRequiredScreen(): React.JSX.Element {
+  const t = useTranslations('bookAClass.member');
+  const access = useTranslations('bookAClass.access');
+  return (
+    <ClassPage heading={access('heading')}>
+      <BrandedFeedbackMessage variant="warning" title={t('noContract')}>
+        {t('contractRequired')}
+      </BrandedFeedbackMessage>
+      <SessionSummary session={OPEN_SESSION} />
+      <BrandedButton variant="secondary" data-testid="back">
+        {access('back')}
+      </BrandedButton>
     </ClassPage>
   );
 }
