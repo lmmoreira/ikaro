@@ -8,8 +8,9 @@
 - **Restructured**: 2026-12-22 (replaces the first 10-story draft; same problem, new approach and 20 smaller stories)
 - **Reviewed**: 2026-12-23 (maturity review against the repo: doc location, check coverage, screenshot infrastructure, foundations, catalog freshness gate, story dependencies and sizing; Stories 6a and 6b added, numbering of 1–20 unchanged)
 - **Revised**: 2026-12-30 (Story 15 split into 15a, built pilot, and 15b, planned pilot, so the method is checked against the app)
+- **Revised**: 2026-12-31 (user decision: every journey is migrated to the new prototypes and the old HTML is deleted, replacing "freeze shipped prototypes"; Stories 17–20 rewritten, Story 18a added; where a completed story's record still says frozen, this revision wins)
 - **Discovered**: User-reported drift between prototypes and the built UI; review of the journeys workflow.
-- **Decision status**: Ready for story discovery in the dependency order below; each story still begins with `/story-discovery`. Story 19 is cut into per-journey stories from Story 1's output before it is discovered.
+- **Decision status**: Ready for story discovery in the dependency order below; each story still begins with `/story-discovery`. Story 19 is cut into per-journey stories from Story 17's manifests before it is discovered.
 - **Related**: `journeys/README.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § The `--ba-*` exception, § Reuse the repo's UI primitives; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`; `.claude/commands/prototype.md`; `.agents/skills/prototype/SKILL.md`; `.agents/skills/create-discovery/SKILL.md`.
 
 ## Problem
@@ -31,13 +32,13 @@ Decided with the user (2026-12-22):
 
 1. **Single source of truth.** `apps/web/app/globals.css` stays the token source and `apps/web/shared/components/ui/` the component source. Prototype CSS, tokens and shells are **generated from them**, never copied by hand. Hotsite `--ba-*` defaults are generated from `apps/web/features/platform/hotsite/default-branding.ts`.
 2. **Three homes by what a thing is.**
-   - `journeys/` keeps the *what and why*: journey `.md`, `use-cases.md` and the new journey manifest. Existing prototypes stay in place (links and story citations keep working).
+   - `journeys/` keeps the *what and why*: journey `.md`, `use-cases.md` and the new journey manifest. Existing prototypes stay in place until their journey is migrated (approach 3), then are deleted and their links and story citations updated.
    - `design-system/` (new, target path confirmed in Story 2/3) holds generated tokens, compiled component CSS, generated shell partials and the generated output of the component/pattern catalog. The catalog's own code (harness, stories, generators, baselines) lives in `apps/web`, where the real components, the `@/` alias, lint and type-check already apply (Story 2 record, D6).
-   - `prototypes/` (new, target path confirmed in Story 2/3) holds **new** prototypes, built from the design system.
+   - `prototypes/` (new, target path confirmed in Story 2/3) holds the prototypes built from the design system: every new one and every migrated one.
    - `docs/DESIGN_SYSTEM.md` (new) is the entry point agents load. It lives in the repo's top-level docs folder, the only place the `doc-orientation` mechanism recognises (`ORIENTATION_DOC_REGEX` in `packages/architecture-check/src/doc-tags.ts` matches only that folder's top-level `.md` files and `journeys/README.md`): a file anywhere else would get no `When to load`/`Tags` contract and no `docs-for` routing. Story 3 created it and every citation uses the full path.
    - `doc-link-integrity` checks paths that start with `docs`, `plan`, `td`, `journeys`, `infra` or `design-system` (`detectors/doc-link-integrity.ts`). `prototypes/` is not added to that prefix list: journey docs cite their own `prototypes/<name>/` folders relative to the journey (12 such citations in `journeys/` and `plan/`), and a root-anchored check flags those as missing. Story 4 creates both roots (each with a short README) and adds `design-system` to the prefix list in the same change.
-3. **Freeze, do not hand-align, shipped prototypes.** For a shipped screen the built code is the reference (the repo's own code-wins rule). Shipped prototypes are marked **Built, frozen** mechanically, kept as history, excluded from default agent context and never copied from. Planned and draft journeys are aligned or regenerated from the inventory. A shipped journey that is about to be extended gets a *new* prototype in `prototypes/`, which supersedes the old one. A banner alone leaves 592 files greppable and copyable, so Story 17 discovery decides with the user between (a) freezing in place with the banner plus a "never load" rule in `.copilot/context.md`, and (b) moving frozen journeys to an `archive/`-style path (already in the "Never load" set) using Story 18's link-rewriting script. Option (b) is recommended if the rewrite script proves reliable.
-4. **Lifecycle.** Every journey is `Exploration` → `Approved` → `Built (frozen)` → `Retired`, recorded in its manifest.
+3. **Migrate every journey, then delete the old HTML** (decided with the user 2026-12-31). The prototypes are a living reference of the whole product, shipped and planned, so every journey is rebuilt in `prototypes/` from the design system. No old screen is hand-aligned. The old HTML of a journey is deleted in the same change that passes its replacement, never later, so two versions do not live side by side; git history keeps it. Until a journey is migrated its old HTML is not hand-edited or copied from, and a built one carries the generated "the code is the reference" banner. Each migrated screen is then maintained: the drift check fails when a component, copy or shell change leaves an export stale.
+4. **Lifecycle.** Every journey is `Exploration` → `Approved` → `Built` → `Retired`, recorded in its manifest.
 5. **Two prototype tiers, decided by a spike.** (a) low-fidelity HTML explorations, disposable, written against the generated CSS and shell partials; (b) spec screens composed from the real React components with fixtures. If the spike (Story 2) shows rendering real screens is too costly, tier (b) is dropped and tier (a) is the only path; the TD then still removes hex, inline-style and shell copy-paste drift, but its prototypes are not literally built from components. The decision record states which.
 6. **Parity is enforced mechanically, not by prose.** A journey manifest plus a `journey-integrity` check in `packages/architecture-check` with a ratchet baseline (the baseline of files not yet in a manifest may shrink, never grow; new prototype files must be clean, and edits to existing `journeys/` files are not checked for colour or shell rules, per Story 14). No claim that skill text alone prevents drift.
 7. **Existing infrastructure first.** Reuse Vitest + jsdom + RTL, jest-axe, Playwright + `@axe-core/playwright`, `globals-css-tokens.spec.ts`, `hotsite-token-isolation.spec.ts` and the `architecture-check` detectors. A catalog tool (Storybook, Ladle, Histoire or an in-app route) and a visual-comparison tool are chosen in Story 2 from a working pilot; none is assumed. **No screenshot or snapshot spec exists in `apps/web` today** (and `playwright.config.ts` sets no `threshold`/`maxDiff`), so every "threshold-0 screenshot" in this TD depends on a harness Story 2 selects and Story 5 builds first: baseline storage, OS/font determinism, tolerance and CI cost (Story 4 proves the hotsite with a one-off before and after instead).
@@ -66,8 +67,8 @@ Decided with the user (2026-12-22):
 | Whether hotsite modules (server components that fetch their own data) can render from fixtures | Settled by the Story 2 record: all ten `*Module.tsx` files render from typed fixtures, and so does the hotsite shell (`HotsiteAuthBar` in four session states, plus `Footer`). The modules are props-driven (no `'use client'`, no fetch). Open for Story 5 (O7): pinning the clock for date-bearing renders and composing the pieces into the `[slug]` layout |
 | Exact root names `design-system/` and `prototypes/` | Settled by Story 3: top-level `design-system/` (generated output and markdown only) and `prototypes/` (new prototypes only); no collision with `.gitignore`, workspaces, Sonar or dependency-cruiser configs; the catalog's code folder in `apps/web` is `apps/web/design-system/` (`docs/DESIGN_SYSTEM.md` § 4) |
 | Boundary between design-system components and reusable feature components (`features/**/components`) and where the customer shell lives (`features/customer/components/`, not `shells/`) | Settled by Story 3: the boundary is `docs/DESIGN_SYSTEM.md` § 6; the customer shell stays where it is |
-| Where frozen journeys live (in place with banner vs an `archive/`-style path vs deleted) | Story 17 discovery, with the user |
-| Cut of Story 19 into per-journey stories | Story 1 inventory output |
+| Which journeys are retired instead of migrated (no screens of their own, or superseded by catalog patterns) | Story 17 discovery, with the user |
+| Cut of Story 19 into per-journey stories | Story 17 manifests |
 
 The catalog's code folder is `apps/web/design-system/catalog/` (Story 3); where the table says a story writes into it (Stories 6 to 12), that is the folder. The top-level `design-system/` and `prototypes/` roots hold **no TSX or TS source**: they take generated static output (HTML, CSS, the catalog tool's built JavaScript bundles and images, if Story 6 decides to commit the built catalog) and markdown (Story 2 record, D6).
 
@@ -101,19 +102,21 @@ graph TD
   S14 --> S16[16 Skills, README split, context.md]
   S15a --> S16
   S15b --> S16
-  S14 --> S17[17 Freeze shipped prototypes]
+  S14 --> S17[17 Manifests for every journey]
   S13 --> S17
   S14 --> S18[18 English paths in journeys]
-  S16 --> S19[19 Planned and draft journeys]
+  S16 --> S19[19 Migrate every journey]
   S17 --> S19
   S18 --> S19
+  S15b --> S18a[18a Remaining frames]
+  S18a --> S19
   S10 --> S19
   S19 --> S20[20 Reconciliation]
   S12 --> S20
   S06b --> S20
 ```
 
-Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-batch` confirms their file lists do not overlap. Story 6b may run in parallel with them (it only reads `ui/` and the catalog). Story 19 is a **container, not a runnable story**: it is cut into per-journey stories (about 25 files each at most) before discovery, and `/run-batch` never picks it up; every non-frozen prototype stays in scope.
+Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-batch` confirms their file lists do not overlap. Story 6b may run in parallel with them (it only reads `ui/` and the catalog). Story 19 is a **container, not a runnable story**: it is cut into per-journey stories (about 25 files each at most) before discovery, and `/run-batch` never picks it up; every journey stays in scope.
 
 ---
 
@@ -995,6 +998,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **New migration / i18n keys / env vars / feature flags:** none anticipated; copy lives in locale values in both locales.
 **Files to create/modify:**
 - TSX screens and fixtures in the catalog folder inside `apps/web`; `prototypes/guest/book-a-class/` — the exported static HTML only.
+- Delete `journeys/guest/prototypes/book-a-class/` once the export passes (approach 3): repoint the manifest, move `dev-notes.md`, update links, citations and baseline rows.
 
 **Acceptance criteria — product:**
 - [ ] The journey is clickable from its generated index, shows every state of its manifest, and every missing component is labelled `GAP` instead of imitated.
@@ -1011,7 +1015,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Dependencies:** TD78-S14, TD78-S15a, TD78-S15b
 **Pattern:** one canonical doc per concern, others point at it.
 
-**Description:** Update the agent and human entry points to the new workflow. `/prototype` and the `create-discovery` skill load `docs/DESIGN_SYSTEM.md`, build new prototypes in `prototypes/` from the catalog and generated CSS, record a missing component as a `GAP` instead of inventing a look-alike, distinguish prototype simulation from production behaviour, never copy from a frozen prototype, and keep the journey `.md`-before-prototype order and the `/docs-audit` baseline. Split `journeys/README.md` into: the spec (folder structure, journey file template, mermaid conventions, workflow), a pointer to `docs/DESIGN_SYSTEM.md` for assets and patterns, and an archived lessons log (the Part 4 items that Story 12 made obsolete are removed, the rest kept short). Update `.copilot/context.md` §15 and §10 loading table (write to `.copilot/context.md` directly, never through the symlinks) so frozen prototypes are in the "never load" set and the design-system doc is in the frontend loading rows. Edit `docs/DEFINITION_OF_DONE.md` only for the journey GAP-status rule that now reads the manifest. State plainly what the checks cannot prove.
+**Description:** Update the agent and human entry points to the new workflow. `/prototype` and the `create-discovery` skill load `docs/DESIGN_SYSTEM.md`, build new prototypes in `prototypes/` from the catalog and generated CSS (never hand-aligning old HTML, per approach 3), record a missing component as a `GAP` instead of inventing a look-alike, distinguish prototype simulation from production behaviour, never copy from a not-yet-migrated prototype under `journeys/`, and keep the journey `.md`-before-prototype order and the `/docs-audit` baseline. Split `journeys/README.md` into: the spec (folder structure, journey file template, mermaid conventions, workflow), a pointer to `docs/DESIGN_SYSTEM.md` for assets and patterns, and an archived lessons log (the Part 4 items that Story 12 made obsolete are removed, the rest kept short). Update `.copilot/context.md` §15 and §10 loading table (write to `.copilot/context.md` directly, never through the symlinks) so not-yet-migrated prototypes are in the "never load" set and the design-system doc is in the frontend loading rows. Edit `docs/DEFINITION_OF_DONE.md` only for the journey GAP-status rule that now reads the manifest. State plainly what the checks cannot prove.
 
 **Carried from Story 13 (2026-12-29):** the skills must work with journey manifests (generated hub, Status line, tables and README row). `/prototype`, `/docs-audit` and `docs/DEFINITION_OF_DONE.md` already carry a short rule; keep it through the rewrite and check `/discovery-to-milestone` too.
 
@@ -1021,10 +1025,10 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
 - `.claude/commands/prototype.md` and `.agents/skills/prototype/SKILL.md`, `.agents/skills/create-discovery/SKILL.md` — today these are separate files of identical size, not symlinks. Verify which is canonical; either make one a symlink of the other or add a check that fails when the pair differs, and edit both in the same change.
-- `journeys/README.md`; `.copilot/context.md`; `docs/DEFINITION_OF_DONE.md`.
+- `journeys/README.md`; `.copilot/context.md`; `docs/DEFINITION_OF_DONE.md`; `docs/DESIGN_SYSTEM.md` §§ 5 and 7 (approach 3 replaces "Built (frozen)").
 
 **Acceptance criteria — product:**
-- [ ] An agent asked for a new prototype finds `docs/DESIGN_SYSTEM.md`, builds in `prototypes/`, flags a missing component and does not copy from a frozen prototype.
+- [ ] An agent asked for a new prototype finds `docs/DESIGN_SYSTEM.md`, builds in `prototypes/`, flags a missing component and does not copy from a not-yet-migrated prototype.
 - [ ] `journeys/README.md` is a short spec; nothing rule-bearing is lost (every removed rule is either moved, made obsolete with a reason, or enforced by Story 14).
 **Acceptance criteria — technical:**
 - Unit: none — docs and skills; `architecture-check` guard of `.copilot/context.md` (section budgets, symlinks in sync) passes.
@@ -1036,30 +1040,26 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ## Phase 4 — Rollout from the inventory
 
-### Story 17 — Freeze shipped prototypes
+### Story 17 — Manifests for every journey
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `docs/DESIGN_SYSTEM.md` (lifecycle); Story 1 inventory; Story 13–14 manifest and check.
 **Dependencies:** TD78-S13, TD78-S14
 **Pattern:** mechanical, generated change — no hand edits to screens.
 
-**Carried from Story 13 (discovery 2026-12-29):** the repository has 34 journeys in total (Story 1 inventory), not about 60 shipped ones; reuse the banner the Story 13 renderer already draws for `built`.
+**Description:** Only two of the 34 journeys have a manifest. **Generate** the others from the Story 1 inventory with a script (journey id, actor, context, status, UCs and stories parsed from the journey `.md`, screen files), reviewed in bulk rather than hand-written; any field the script cannot derive is listed, never guessed. The manifests are the migration list Story 19 is cut from. A journey Story 1 classified `unknown` is classified by the user, not by guess. Discovery also asks the user which journeys are retired instead of migrated (for example `form-actions` and `feedback-pane`, which may be covered by catalog patterns, and `lead-form-config`, which has no screens). A built journey gets the banner the Story 13 renderer already draws, as a temporary marker until it is migrated; no archive move or separate freeze script. The baseline of Story 14 is regenerated and must not grow.
 
-**Description:** The shipped journeys need a manifest and only one has it (Story 13 pilots one shipped and one draft journey), so this story **generates** the manifests from the Story 1 inventory with a script (journey id, actor, context, status, UCs and stories parsed from the journey `.md`, screen files), reviewed in bulk rather than hand-written; any field the script cannot derive is listed, never guessed. For every journey Story 1 classified as shipped, set lifecycle `Built (frozen)` in its manifest and add a generated, identical "Built — the code is the reference; do not copy from this prototype" banner to its `index.html` hub (and to each screen only if the banner is injected by script, never by hand-editing screens). Journeys with `unknown` status are listed for the user to classify; none is frozen by guess. The baseline of Story 14 is regenerated and must not grow. Frozen journeys are excluded from default agent context loading (Story 16 rule); `journey-integrity` already skips colour and shell rules for existing `journeys/` files, and still judges a file added to a frozen journey. Discovery asks the user to decide where frozen journeys live (see Chosen approach 3): in place with the banner, or moved to an `archive/`-style path through Story 18's rewrite script (then Story 18 runs before the move), or deleted, since the code is the reference and git history keeps the files. Deletion also needs the links and story citations that point at them cleaned up, `dev-notes.md` moved out of the prototype folder, and the manifest allowing a journey with no screen files. A banner alone does not stop agents from grepping and copying them, so the chosen option must also add the "never load / never copy" rule to `.copilot/context.md` in Story 16.
-
-**Exception (2026-12-30):** `manager/equipe` is frozen like the other shipped journeys, but Story 15a's exported screens under `prototypes/manager/team/` are the reference example: they get no "do not copy" banner.
-
-**Prototype references:** all journeys the inventory marks shipped.
+**Prototype references:** all journeys in the Story 1 inventory.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- Manifests for the shipped journeys; generated hubs; the freeze script.
+- The manifest generation script, the manifests and the generated hubs.
 
 **Acceptance criteria — product:**
-- [ ] Every shipped journey is frozen and visibly marked; every `unknown` journey is listed with an owner to classify.
-- [ ] No frozen screen's markup is hand-edited.
+- [ ] Every journey has a manifest with a user-confirmed lifecycle, or a recorded decision to retire it.
+- [ ] No old screen's markup is hand-edited.
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] Script spec: shipped journey gets the frozen state and banner; unknown does not; running twice is idempotent.
+  - [ ] Script spec: derives a manifest from a fixture journey; lists an underivable field instead of guessing; running twice is idempotent.
 - E2E: none.
 - [ ] `journey-integrity` passes and the baseline did not grow.
 
@@ -1070,6 +1070,8 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Dependencies:** TD78-S14
 **Pattern:** scripted rename with link rewriting and a redirect-free cut-over.
 
+**Scope since 2026-12-31:** old prototype folders are deleted by Story 19, so their folders and files are not renamed. Rename the journey `.md` files, manifests and the citations of them; migrated screens are written with English names from the start. Where the text below says frozen or a move to an archive path, it no longer applies.
+
 **Description:** Rename Portuguese folder and file names under `journeys/` and `docs`/`plan`/`td`/`.claude`/`.agents` references to English (`minha-conta` → `my-account`, `reservar-aula` → `book-a-class`, `configuracoes` → `settings`, `equipe` → `team`, file names such as `02-criar-recurso.html`) with a script that rewrites every inbound link and citation, and extend `english-names` (or `journey-integrity`) to cover `journeys/` and `prototypes/`. Visible copy inside prototypes stays pt-BR. The rename mapping is reviewed before it runs. Renaming files inside journeys later frozen by Story 17 changes only their paths, never their markup; the script also rewrites the path entries of Story 14's baseline and the manifests in the same change, and a spec proves the baseline count is unchanged by a pure rename. If Story 17 chose to move frozen journeys to an archive path, this story runs first and the move reuses its script. Use `git mv` so history follows; because stories and docs cite old paths, the same change sweeps `docs/`, `plan/`, `td/`, `journeys/` and the skills for the old names in one grep pass.
 
 **Prototype references:** all folders and files with Portuguese segments in the Story 1 report.
@@ -1078,7 +1080,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - `journeys/**` paths (renames), the rewrite script, references in `docs/`, `plan/`, `td/`, `.claude/`, `.agents/`; detector reach in `packages/architecture-check/` (and `architecture-policy.json` only with an explicit yes).
 
 **Acceptance criteria — product:**
-- [ ] No Portuguese path segment remains under `journeys/` or `prototypes/`, and no document links to an old path.
+- [ ] No Portuguese path segment remains under `journeys/` (old prototype folders awaiting Story 19 excepted) or `prototypes/`, and no document links to an old path.
 **Acceptance criteria — technical:**
 - Unit:
   - [ ] Rewrite-script spec: renames a folder and a file, rewrites relative and absolute references, reports an unresolved link.
@@ -1086,22 +1088,42 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - E2E: none.
 - [ ] `doc-link-integrity` and `journey-integrity` clean; `git grep` for each old name returns nothing.
 
-### Story 19 — Planned and draft journeys on the design system (cut into per-journey stories)
+### Story 18a — Frames for the journeys the exporter cannot draw yet
+**Agent:** frontend-ts
+**Complexity:** M
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Stories 12, 15a and 15b.
+**Dependencies:** TD78-S15b
+**Pattern:** reuse of the generated shell partials by the screen exporter.
+
+**Description:** The exporter draws the dashboard frame, and Story 15b adds the public hotsite frame. Add the frames still missing for migration: the customer account shell, and any other (for example login pages) the manifests or inventory show. Prove each with one exported screen compared with the running app.
+
+**Prototype references:** `journeys/customer/prototypes/`.
+**New migration / i18n keys / env vars / feature flags:** none anticipated.
+**Files to create/modify:** the exporter and fixtures in `apps/web/design-system/`; the pilot's exported HTML under `prototypes/`.
+
+**Acceptance criteria — product:**
+- [ ] Every design context a journey uses can be exported with its own frame.
+**Acceptance criteria — technical:**
+- Unit: the exporter spec covers each new frame.
+- E2E: none; the comparison with the app is a local one-off.
+- [ ] `journey-integrity` passes; the tenant hotsite is unchanged.
+
+### Story 19 — Migrate every journey to the design system (cut into per-journey stories)
 **Agent:** frontend-ts
 **Complexity:** L (container — not runnable until cut; `/run-batch` and `/story-discovery` operate only on its cut stories)
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 1 inventory; Stories 11–15b patterns and authoring path; `journeys/README.md`.
-**Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18
+**Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18, TD78-S18a
 **Pattern:** regenerate or align per journey, driven by the manifest and `journey-integrity`.
 
-**Description:** For every journey the inventory classifies planned or draft (the M24 Turmas / Reservar-aula drafts and any others Story 1 lists), either regenerate its prototype in `prototypes/` from the catalog (preferred) or align it in place when regeneration costs more, whichever Story 1's per-journey size and Stories 15a and 15b's pilots make cheaper, preserving navigation, business intent and every meaningful state. This story is a **container**: before discovery it is cut with `/create-story` into one story per journey cluster (about 25 files each at most, ordered, with the shared-file overlap checked for `/run-batch`), each carrying its own file list, pilot-style acceptance criteria and a named Playwright smoke. No inventoried planned/draft file may silently drop out; an unresolved defect is fixed or agreed as a separately scoped dependency with the story held blocked until the user accepts it.
+**Description:** Migrate every journey that Story 17 did not retire, shipped and planned, to `prototypes/` with the Story 15a path, preserving navigation, business intent and every meaningful state. For a built journey the running app is the reference; for a planned one the old prototype and the journey `.md` are. Each migration deletes the journey's old HTML in the same change (including folders already replaced, such as `equipe`): repoint the manifest, move `dev-notes.md`, update links and story citations and drop its baseline rows. This story is a **container**: before discovery it is cut with `/create-story` into one story per journey, a large journey split further (about 25 files each at most), ordered, with the shared-file overlap checked for `/run-batch`, each carrying its own file list, acceptance criteria and a named Playwright smoke. No journey may silently drop out; an unresolved defect is fixed or agreed as a separately scoped dependency with the story held blocked until the user accepts it.
 
-**Prototype references:** the planned/draft journeys listed by Story 1.
+**Prototype references:** every journey not retired by Story 17.
 **New migration / i18n keys / env vars / feature flags:** per cut story; copy in both locales.
 **Files to create/modify:**
-- Per cut story: its `prototypes/` or in-place journey files, manifests and `dev-notes.md`; production files only for proven defects.
+- Per cut story: screens and fixtures in `apps/web/design-system/`, the export under `prototypes/`, the manifest, `dev-notes.md`, the deleted old folder; production files only for proven defects.
 
 **Acceptance criteria — product:**
-- [ ] Every planned/draft prototype is either regenerated from the design system or aligned, with its manifest, states and `dev-notes.md` accurate.
+- [ ] Every journey is exported from the design system, with its manifest, states and `dev-notes.md` accurate, and its old HTML is deleted.
 - [ ] Proposed and shipped behaviour remain distinguishable; planned screens that need an unbuilt component say so (`GAP`).
 **Acceptance criteria — technical:**
 - Unit: per cut story.
@@ -1115,7 +1137,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Dependencies:** TD78-S06b, TD78-S12, TD78-S19
 **Pattern:** inventory reconciliation and evidence-based acceptance.
 
-**Description:** Re-run the Story 1 inventory against the current repository (including files added or moved during the TD) and reconcile: every prototype file is frozen, regenerated, aligned or retired, none silently omitted; every catalogued component maps to real code and every shipped primitive in `shared/components/ui/` is catalogued or listed as a tracked gap; stale references (`tokens.css` hand values, `--ik-*`, `feedback-pane.css`, the old README rules, skill text) are removed or explained; the `--ik-*` vocabulary and `journeys/shared/` hand-written look-alikes are retired where no consumer remains. Review representative cross-context flows at desktop and mobile with axe and the visual comparisons, and record limitations. Confirm `docs/discovery/**` prototypes were not retrofitted. A genuine unresolved defect is fixed or agreed as a separately scoped dependency, and this story stays blocked until the user accepts the disposition.
+**Description:** Re-run the Story 1 inventory against the current repository (including files added or moved during the TD) and reconcile: every old prototype file is migrated or retired and deleted, none silently omitted; every catalogued component maps to real code and every shipped primitive in `shared/components/ui/` is catalogued or listed as a tracked gap; stale references (`tokens.css` hand values, `--ik-*`, `feedback-pane.css`, the old README rules, skill text) are removed or explained; the `--ik-*` vocabulary and `journeys/shared/` hand-written look-alikes are retired where no consumer remains. Review representative cross-context flows at desktop and mobile with axe and the visual comparisons, and record limitations. Confirm `docs/discovery/**` prototypes were not retrofitted. A genuine unresolved defect is fixed or agreed as a separately scoped dependency, and this story stays blocked until the user accepts the disposition.
 
 *Discovery note (added 2026-12-26 after M27-S19):* M27-S19 added about 36 raw palette classes (`text-gray-*`, `bg-gray-100`, `text-blue-600`) in `features/billing/components/operator/**`, matching its sibling operator pages, and no lint rule bans them outside `shared/components/ui/`. At discovery, count raw palette classes in `features/` and `shells/`, and decide whether a ratchet check (baseline plus fail on growth, as in Story 14) and a token sweep are warranted, or whether this is already covered. No decision is made here.
 
@@ -1123,12 +1145,12 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
 - `docs/DESIGN_SYSTEM.md` and the generated inventory; `journeys/README.md`; leftover shared assets removed; `apps/web/` only for fixes reconciliation proves.
-- Delete `journeys/shared/reschedule-picker.css` (superseded by Story 9's picker entries) only after its frozen consumers are reconciled: the 13 files under `journeys/customer/prototypes/minha-conta/15*`, `journeys/staff/prototypes/agenda/05*` and `journeys/manager/prototypes/scheduling-exceptions/01e-reagendar.html` no longer link it (retired with `--ik-*`; added at TD78-S09 discovery).
+- Delete `journeys/shared/` (hand-written CSS and HTML masters, including `reschedule-picker.css`) once no old prototype links it, and the Story 14 baseline once it is empty.
 - Retire the Story 1 inventory tooling once the final reconciliation run is recorded in the handoff: delete `packages/architecture-check/src/journey-inventory-cli.ts`, its `journey-inventory` script in `packages/architecture-check/package.json`, and the committed snapshot under `docs/design-system/` (`inventory.json`, `inventory.md`); keep only the scanner and builder code that Story 14's `journey-integrity` check imports (`journey-inventory-scan.ts`, and what of `journey-inventory.ts` it uses), renamed if its name no longer fits. The inventory is a migration tool, so nothing may keep reading the snapshot after this (added after TD78-S01 merged).
 
 **Acceptance criteria — product:**
 - [ ] The final inventory shows zero unaccounted files and zero uncatalogued primitives without a tracked gap; Story 6b's baseline is empty or every remaining entry is a registered exemption with owner and review date.
-- [ ] Adoption is reported against the Problem snapshot (592 files, 12,818 inline styles, 117 hex colours, 501 local `<style>` blocks): final counts for non-frozen prototypes, and the frozen remainder stated separately.
+- [ ] Adoption is reported against the Problem snapshot (592 files, 12,818 inline styles, 117 hex colours, 501 local `<style>` blocks); no old prototype HTML remains.
 - [ ] The catalog, generated CSS, shells and `docs/DESIGN_SYSTEM.md` describe the system as it is, including known simulation limits, ownership and the maintenance process.
 - [ ] Existing discovery prototypes are unchanged.
 **Acceptance criteria — technical:**
