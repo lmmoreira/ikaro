@@ -987,6 +987,10 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Description:** Write the screens of the **planned** journey `guest/book-a-class` (every screen is marked `GAP` in its manifest) with the path Story 15a delivers, composing catalogued components where they fit and labelling missing ones `GAP`, covering its happy path and unhappy-path states. There is no running app to compare with, so compare with the old prototype for screens, states and navigation. Close with a verdict on the method: whether it works for built and planned journeys and which limits remain, for Stories 16 and 19.
 
+**Carried from Story 15a (2026-12-31):**
+- The exporter only draws the dashboard frame (`SpecScreen.frame` takes the role `manager`, `staff` or `owner`, and `render-screens.tsx` writes `ds:include dashboard`). `guest/book-a-class` is a public hotsite journey, so this story also needs a guest frame with tenant branding (`--ba-*`). Discovery decides its shape and adds it to the file list.
+- 15a's browser check runs locally with its own config and no CI job; discovery decides whether the E2E line below follows it.
+
 **Prototype references:** `journeys/guest/prototypes/book-a-class/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated; copy lives in locale values in both locales.
 **Files to create/modify:**

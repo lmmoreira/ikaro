@@ -15,6 +15,8 @@ Read `journeys/README.md` Part 2 (Shared assets, Screen HTML conventions, State 
 
 A new or restructured journey needs `/docs-audit` clean first, then: journey `<actor>/<slug>.md` → `<actor>/use-cases.md` → `journeys/README.md` index → only then `<actor>/prototypes/<slug>/`. A one-sentence factual sync of an existing screen needs only the normal doc-gate yes. Everything in a prototype that code will receive (file names, route segments, `data-testid`s, i18n key names, class names the story calls "exact") is English; only the visible copy is pt-BR.
 
+**Exported journeys are not drawn by hand.** When the journey manifest's `prototypeDir` is under `prototypes/`, its pages are generated from the real components. Change the component, or the journey's screen definitions in `apps/web/design-system/spec-screens/journeys/`, then run `pnpm design-system:screens` (`design-system/README.md`) and commit the result. Never edit those pages, and never change the `historyDir` folder: it is history. The `journeys/` documents and the manifest are still kept in step (Step 6); Steps 3 and 4 are for hand-written screens.
+
 ## Step 1 — Find the references before drawing anything (mandatory, print it)
 
 For every screen, fill this table and show it to the user before writing HTML:
