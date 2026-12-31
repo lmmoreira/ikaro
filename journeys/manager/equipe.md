@@ -100,5 +100,5 @@ Folder: `prototypes/manager/team/` (at the repository root), exported from the r
 | `03b-deactivate-self-error.html` | Self-deactivation blocked | UC-029 A1 | ✅ EXISTS |
 | `03c-deactivate-lastmanager-error.html` | Last active manager blocked | UC-029 A2 | ✅ EXISTS |
 | `04-staff-detail-edit.html` | Staff detail / edit profile page | UC-030 | ✅ EXISTS |
-| `dev-notes.md` | Implementation handoff | — | ✅ |
+| `journeys/manager/prototypes/equipe/dev-notes.md` | Implementation handoff | — | ✅ |
 <!-- journey:prototype:end -->

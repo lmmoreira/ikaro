@@ -68,7 +68,9 @@ export async function renderContent(screen: SpecScreen): Promise<string> {
   );
   try {
     await screen.play?.(container);
-    return serialise(container, writtenIds(container));
+    // The frame's ids are numbered `ds-id-N` too, so the content's take their own names: a page must
+    // not hold one id twice, or `aria-describedby` resolves to the sidebar.
+    return serialise(container, writtenIds(container)).replaceAll('ds-id-', 'ds-page-id-');
   } finally {
     cleanup();
   }
@@ -88,7 +90,7 @@ export function pageFor(journey: SpecJourney, screen: SpecScreen, content: strin
   const config = JSON.stringify({
     routes: routesFrom(journey),
     actions: screen.actions ?? {},
-  }).replaceAll('<', '\\u003c');
+  }).replaceAll('<', String.raw`\u003c`);
   const script = readFileSync(join(__dirname, 'prototype-nav.js'), 'utf8');
   const { role, route } = screen.frame;
   return expandPage(

@@ -139,6 +139,16 @@ describe('the manager team screens', () => {
     },
   );
 
+  it('holds no id twice, so every aria reference reaches its own element', () => {
+    for (const file of files) {
+      const ids = Array.from(parse(file.content).querySelectorAll('[id]'), (node) => node.id);
+      expect(
+        ids.filter((id, index) => ids.indexOf(id) !== index),
+        file.path,
+      ).toEqual([]);
+    }
+  });
+
   it('keeps the selected role in the form', () => {
     const page = screenDocument('04-staff-detail-edit.html');
     const selected = page.querySelector('[data-testid="role-option"][data-role="STAFF"]');

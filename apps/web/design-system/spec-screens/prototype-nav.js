@@ -8,7 +8,7 @@
   const handled = new Set();
 
   function mark(element) {
-    element.setAttribute('data-ds-not-simulated', '');
+    element.dataset.dsNotSimulated = '';
     element.setAttribute('aria-disabled', 'true');
     element.setAttribute('title', NOTE);
     element.addEventListener('click', function (event) {
@@ -19,7 +19,7 @@
   Object.keys(config.actions).forEach(function (selector) {
     document.querySelectorAll(selector).forEach(function (element) {
       handled.add(element);
-      element.setAttribute('data-ds-goto', config.actions[selector]);
+      element.dataset.dsGoto = config.actions[selector];
       element.addEventListener('click', function (event) {
         event.preventDefault();
         window.location.assign(config.actions[selector]);

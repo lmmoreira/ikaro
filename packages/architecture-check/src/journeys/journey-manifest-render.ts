@@ -149,9 +149,16 @@ export function renderPagesTable(manifest: JourneyManifest): string {
   );
 }
 
+// The handoff file beside the screens is listed by name; one kept elsewhere (a prototype that moved
+// out of its journey folder) is listed by its repository path, where it really is.
+function notesFile(manifest: JourneyManifest, href: string): string {
+  if (href === 'dev-notes.md') return '`dev-notes.md`';
+  return `\`${posix.join(manifest.prototypeDir, href)}\``;
+}
+
 export function renderPrototypeTable(manifest: JourneyManifest): string {
   const status = manifest.screens.some((item) => item.status === 'EXISTS') ? '✅' : '❓ GAP';
-  const notes = manifest.hub.links.some((link) => posix.basename(link.href) === 'dev-notes.md');
+  const notes = manifest.hub.links.find((link) => posix.basename(link.href) === 'dev-notes.md');
   return table(
     ['File', 'Screen', 'UC', 'Status'],
     [
@@ -162,7 +169,7 @@ export function renderPrototypeTable(manifest: JourneyManifest): string {
         item.uc ?? '—',
         item.status === 'EXISTS' ? '✅ EXISTS' : '❓ GAP',
       ]),
-      ...(notes ? [['`dev-notes.md`', 'Implementation handoff', '—', status]] : []),
+      ...(notes ? [[notesFile(manifest, notes.href), 'Implementation handoff', '—', status]] : []),
     ],
   );
 }
