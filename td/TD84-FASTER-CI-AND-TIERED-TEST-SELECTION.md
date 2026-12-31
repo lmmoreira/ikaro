@@ -41,30 +41,49 @@ graph TD
 **Pattern:** plain composition: one reusable workflow (`workflow_call`) holding the test jobs, called by both pipelines
 
 **Description:**
-Move the six app test jobs (backend unit, backend integration, BFF unit, web unit, BFF component, Playwright) into a reusable workflow. `pr-tests.yml` calls it; `deploy-staging.yml` calls it too and `migrate-and-deploy` needs its success, so a red `main` does not reach staging. The tests run in parallel with build and scan, and `check-current` needs them as well as `push`. That alone is not enough: a newer commit can land during the collector wait or while `migrate-and-deploy` queues on `staging-mutations`, so `migrate-and-deploy` checks the tip again after it acquires the group and before any side effect, and stops if it is stale. A manual `workflow_dispatch` redeploy always runs the full suite, whatever the change filter says, so a docs-only tip on top of a failed app commit cannot deploy untested code. The deploy trigger's path filter is narrower than the PR filter (no `docker/**`, `package.json`, `design-system/**`); the main run uses the PR filter, and a commit outside the deploy paths is tested without deploying. Recovery from a stale run is automatic: a run that has not started mutating staging stops; a migration or deploy already in progress is never cancelled (`staging-mutations` keeps `cancel-in-progress: false`) and finishes first. A newer commit inside the deploy paths starts its own run. When none of the newer commits is inside them, the stopping run dispatches this workflow on the latest tip, which runs the full suite and then deploys; this replaces today's manual dispatch. It does not dispatch when the run stopped for a failed test. Then make `Playwright E2E` and `Web Unit Tests` able to block a merge by requiring one aggregate check, `Test Suite Passed`, which covers all six jobs and keeps its name when jobs are sharded. It accepts `skipped` only when `detect-changes` succeeded and said no app files changed; on an app change every job must be `success` (today any `skipped` passes). A reusable workflow changes the check names GitHub reports (`<caller job> / <job name>`): the required `Backend Unit Tests` and `Backend Integration Tests` contexts must be handled in the same step, or every PR blocks on a check that never reports. Discovery picks the mechanism (caller-level jobs keeping the exact names, or a coordinated protection change). The transition order is: add the new contexts while the PR is open and before it merges, verify on it, remove the old names; rollback restores the previous context list, saved beforehand. Every file the tests depend on, `app-tests.yml` included, is added to the change filter, and Sonar keeps receiving all three coverage artifacts.
+Move the six app test jobs (backend unit, backend integration with its four shards and aggregator, BFF unit, web unit, BFF component, Playwright with its four shards) into a reusable workflow that ends in a verdict job: on an app change every job must be `success`. `pr-tests.yml` calls it, and `Test Suite Passed` accepts a skipped call only when `detect-changes` succeeded and reported no app change. `deploy-staging.yml` calls it too, in parallel with build and scan; `check-current` and `migrate-and-deploy` need its success, so a red `main` does not reach staging. `deploy-staging.yml` triggers on every push to `main` (no native `paths:`), and one script reads every commit of the push and decides `test` and `deploy`; `deploy` implies `test`, and `workflow_dispatch` forces both. `push` and `migrate-and-deploy` run only on `refs/heads/main`. A run is stale when a commit between its own and `main`'s tip touches a deploy path; it is checked in `check-current` and again at the start of `migrate-and-deploy`, before any side effect. A deploy already running is never cancelled. There is no queue change and no automatic re-dispatch, and the per-service `cancel-in-progress` concurrency on `build-scan` and `push` is removed, so a late older run cannot kill a newer run's build.
 
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
 - `.github/workflows/app-tests.yml` (new)
+- `.github/app-paths.yml` (new: the test and deploy path lists, read by both pipelines)
+- `scripts/ci-changed-paths.cjs`, `scripts/ci-changed-paths.spec.cjs` (new: push detection and staleness, one implementation)
 - `.github/workflows/pr-tests.yml`, `.github/workflows/deploy-staging.yml` (modify)
-- `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_CD_PIPELINE.md`, `docs/TESTING_STRATEGY.md` (modify)
+- `.github/workflows/pr-quality.yml`, `package.json` (modify: run the script's spec)
+- `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_CD_PIPELINE.md`, `docs/TESTING_STRATEGY.md`, `docs/RELEASE_LIFECYCLE_OPERATIONS.md`, `docs/CI_TRAPS.md` (modify)
+- verify-only: `scripts/pr-round-status.sh` and its spec (check names), `scripts/integration-shard-union-check.cjs`
 
 **Acceptance criteria — product:**
 - [ ] A commit on `main` with a failing test is not deployed to staging.
 - [ ] A PR with a failing Playwright or web unit test cannot be merged.
 
 **Acceptance criteria — technical:**
-- [ ] Checkov / Tfsec clean; `actionlint` and `zizmor` clean
-- [ ] A docs-only and an infra-only PR are still mergeable, with every required context reported
-- [ ] A newer commit landing during the collector wait or the deploy queue leaves the older run without any staging mutation
-- [ ] A stale run ends with the latest tip deployed after its full suite, with no manual step; a mutation in progress is not interrupted
-- [ ] A dispatched deploy never skips a test job
-- [ ] A failed, cancelled or unexpectedly skipped test job fails `Test Suite Passed` and skips `migrate-and-deploy`
+- Unit (`scripts/ci-changed-paths.spec.cjs`):
+  - [ ] app code gives test and deploy; a test-only input (`journeys/`) gives test only; an ordinary doc gives neither; `.nvmrc`, `package.json`, `pnpm-workspace.yaml` and `.npmrc` give deploy; deploy always implies test
+  - [ ] one push holding a change and its revert still gives deploy, also across a merge commit (full history)
+  - [ ] deleted and renamed files, nested paths and dotfiles are matched
+  - [ ] unreadable or incomplete history: detection fails the run and the stale check says stale; a run whose commit is not an ancestor of the tip is stale
+- Integration: none. Tenant isolation: n/a (CI only). E2E: none
+- Workflow:
+  - [ ] `actionlint` and `zizmor` clean
+  - [ ] a failed, cancelled or unexpectedly skipped test job fails `Test Suite Passed` and skips `migrate-and-deploy`
+  - [ ] a dispatch never skips a test job
+  - [ ] a docs-only and an infra-only PR stay mergeable, with every required context reported, Checkov still running and Sonar still receiving the three coverage artifacts
 
-**IAM / permissions:** the one job that dispatches the follow-up run gets `actions: write` with the built-in `GITHUB_TOKEN`; no GCP change. Test jobs keep `contents: read` and receive no staging credentials.
-**Live-verification check:** (a) on throwaway PRs, a failing Playwright test and, separately, a failing web unit test each leave the PR not mergeable per `gh pr view --json mergeStateStatus`; (b) after merge, the staging run shows the test jobs finishing before `migrate-and-deploy` starts; (c) a failing-test run of the deploy workflow skips `migrate-and-deploy` (how to force this without breaking `main` is a discovery point). The branch protection edit is run by the owner or with an explicit yes.
-(d) a docs-only PR reports every required context and is mergeable; (e) a commit pushed while a deploy run waits leaves that run without a mutation; (f) a dispatch on a docs-only tip runs every test job; (g) a docs-only commit pushed during a deploy run leads to an automatic run that deploys the tip.
+**Test filter (in `.github/app-paths.yml`):** today's list plus `journeys/**`, `scripts/jest-cache-directory.cjs`, `scripts/ci-changed-paths.cjs`, `docs/TESTING_STRATEGY.md`, `.npmrc`, the path file, `app-tests.yml` and `deploy-staging.yml`. **Deploy list:** today's four entries plus `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc` (the deploy job installs Node from it) and the path file.
+
+**Resolved during story-discovery (2026-12-31):**
+- **Pattern:** reusable workflow and plain `needs` gating; force: one test definition for PR and deploy.
+- **Decisions:** 1. a run is stale only when a newer commit touched a deploy path; no auto-dispatch (user). 2. require `Test Suite Passed` and remove `Backend Unit Tests` and `Backend Integration Tests` (user). 3. no `queue: max` (user). 4. builds are no longer auto-cancelled; push detection reads the whole commit range; `.nvmrc` is a deploy input (reviewer-accepted).
+- **Accepted risks:** an infra or foundation job in `staging-mutations` can replace a pending app deploy (true today; run the workflow by hand). A flaky test blocks staging (re-run failed jobs; no skip switch). A revert rollback now waits for the suite (move Cloud Run traffic for urgent cases). `[skip ci]` on a newer deploy-path commit leaves nothing deployed until a manual run. The push-to-staging window grows, so more runs go stale.
+- **Design review:** `app-tests.yml`: a new test job is added there and to its verdict job. `ci-changed-paths.cjs`: a new path edits only `app-paths.yml`.
+- **Out of scope / Non-goals:** web unit sharding and Trivy ordering (Story 1); the production workflow; the `staging-mutations` behaviour.
+- **Independent review:** Codex, 2 rounds, final `CHANGES_REQUESTED`; its 2 Critical and 2 Important findings are applied above and were not re-reviewed. Round 1 preferred the latest-tip dispatch; the user chose path-aware staleness.
+- **Not verified:** check names and result propagation from the reusable workflow; whether the app-deployer identity accepts a non-`main` ref.
+
+**IAM / permissions:** no new permission and no GCP change. Test jobs keep `contents: read` and receive no staging credentials.
+**Live-verification check:** before any protection edit, save the full current protection configuration and confirm the `Test Suite Passed` name and behaviour on the PR and on a second open PR. Then: (a) throwaway PRs with a failing Playwright test and, separately, a failing web unit test are not mergeable, with that test job shown red; (b) after merge, the test jobs finish before `migrate-and-deploy` starts; (c) a dispatch from a throwaway branch with a failing test shows the test jobs red and no migration, and one with passing tests reaches neither push nor migration; (d) a docs-only and an infra-only PR are mergeable; (e) a newer deploy-path commit leaves the older run without a mutation; (f) a dispatch on a docs-only tip runs every test job; (g) a docs-only commit pushed during a deploy run does not stop it. The protection edit is run by the owner or with an explicit yes.
 **PR sequence:** 1 PR; the protection edit happens while it is open (order above).
 
 ### Story 1 — Shorten the PR pipeline without dropping a test 🔴
@@ -229,7 +248,7 @@ First collect: per-spec durations for integration, component and Playwright are 
 3. `critical`/`standard` labels on every integration, component and Playwright spec; area labels on Playwright only.
 4. Local runs take related tests only (E2E and web unit), without the critical set.
 5. Story 4 is adopted only if it cuts median PR wall time by at least 3 minutes; the residual risk of a hand-kept E2E area map, caught only by the full run on `main`, is accepted.
-6. A stale staging run recovers automatically by deploying the latest tip after its full suite.
+6. A staging run is stale only when a newer commit touched a deploy path; newer commits outside those paths do not stop it, and nothing is re-dispatched (replaces the earlier latest-tip rule, decided in Story 0 discovery).
 
 ## Review record
 
