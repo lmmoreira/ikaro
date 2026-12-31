@@ -135,8 +135,8 @@ describe('generated catalog HTML', { timeout: 120_000 }, () => {
     }
   });
 
-  it('treats the 23 branded entries as branded and a SaaS entry as not', () => {
-    expect(brandedFolders.size).toBe(23);
+  it('treats the 26 branded entries as branded and a SaaS entry as not', () => {
+    expect(brandedFolders.size).toBe(26);
     expect(brandedFolders.has('badge')).toBe(false);
   });
 
