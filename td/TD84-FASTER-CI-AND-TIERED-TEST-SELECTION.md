@@ -3,7 +3,7 @@
 ## Status
 
 - **Type**: Technical Debt / CI speed and main-branch verification
-- **Priority**: High (a PR run takes about 23 minutes and nothing tests `main` after a merge)
+- **Priority**: High (a PR run took about 23 minutes before integration and Playwright went to four shards, and nothing tests `main` after a merge)
 - **Context**: `.github/workflows/pr-tests.yml`, `.github/workflows/deploy-staging.yml`, branch protection, `apps/web` (Vitest, Playwright), `apps/backend` and `apps/bff` test specs, `packages/architecture-check`, `scripts/`
 - **Created**: 2026-12-31
 - **Discovered**: owner request while reviewing TD62's integration job time and heap budget
@@ -12,7 +12,7 @@
 
 ## Problem
 
-Measured over 27 successful PR runs (2026-12-29 to 31): median wall time 23m12s. Median job times: Playwright leg 1 14m58s, integration 14m05s, Web Unit 14m04s, Playwright leg 2 14m01s, Trivy web 5m, Backend Unit 4m19s, Sonar 2m55s. The Trivy jobs start only after every test job has passed (`pr-tests.yml`, `trivy-scan` `needs: [detect-changes, test-suite-passed]`), so they add their time to the end.
+Measured over 27 successful PR runs (2026-12-29 to 31): median wall time 23m12s. Median job times: Playwright leg 1 14m58s, integration 14m05s, Web Unit 14m04s, Playwright leg 2 14m01s, Trivy web 5m, Backend Unit 4m19s, Sonar 2m55s. These were taken before TD62 Story 2 (integration shards, PR #1020) and the four Playwright shards (PR #1024) landed. The Trivy jobs start only after every test job has passed (`pr-tests.yml`, `trivy-scan` `needs: [detect-changes, test-suite-passed]`), so they add their time to the end.
 
 `deploy-staging.yml` runs no tests (build, scan, push, migrate, deploy, health curls). Branch protection has `strict: false`, so two PRs can each pass and break together on `main`. `Web Unit Tests`, `BFF Unit Tests`, `BFF Component Tests`, `Playwright E2E` and `Test Suite Passed` are not required checks (`docs/GITHUB_WORKFLOWS_GUIDELINES.md:70`).
 
@@ -76,7 +76,7 @@ Move the six app test jobs (backend unit, backend integration, BFF unit, web uni
 **Pattern:** matrix fan-out with an aggregator job
 
 **Description:**
-Three changes. (1) `trivy-scan` needs only `detect-changes`, so scans run beside tests (its step-level `if:` expressions that read `needs.test-suite-passed.result` are changed too, or every scan step is silently skipped); `all-checks-passed` still needs both. (2) Web Unit Tests run as a Vitest shard matrix with blob reports; an aggregator job named `Web Unit Tests` merges them, applies the coverage thresholds (`apps/web/vitest.config.ts` sets global thresholds that a single shard would fail) and uploads the same `web-coverage` `lcov.info` for Sonar. (3) Playwright goes from 2 to 4 shards (done ahead of this story, in its own PR). Integration sharding is TD62 Story 2 and is not repeated here. Shard counts are confirmed by measurement in discovery. Discovery first proves that the installed Vitest merges V8 coverage from blob reports into the same `lcov.info`, zero-coverage files included; if it does not, coverage stays one unsharded job and the speed-up is re-measured before web unit sharding is kept. Estimate, not measured: wall time about 11 to 13 minutes once TD62 Story 2 has also landed.
+Three changes. (1) `trivy-scan` needs only `detect-changes`, so scans run beside tests (its step-level `if:` expressions that read `needs.test-suite-passed.result` are changed too, or every scan step is silently skipped); `all-checks-passed` still needs both. (2) Web Unit Tests run as a Vitest shard matrix with blob reports; an aggregator job named `Web Unit Tests` merges them, applies the coverage thresholds (`apps/web/vitest.config.ts` sets global thresholds that a single shard would fail) and uploads the same `web-coverage` `lcov.info` for Sonar. (3) Playwright goes from 2 to 4 shards (done ahead of this story, in its own PR). Integration sharding is TD62 Story 2 and is not repeated here. Shard counts are confirmed by measurement in discovery. Discovery first proves that the installed Vitest merges V8 coverage from blob reports into the same `lcov.info`, zero-coverage files included; if it does not, coverage stays one unsharded job and the speed-up is re-measured before web unit sharding is kept. Estimate, not measured: wall time about 11 to 13 minutes with TD62 Story 2 (landed, PR #1020) included.
 
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
 
@@ -86,7 +86,7 @@ Three changes. (1) `trivy-scan` needs only `detect-changes`, so scans run beside
 - `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md` (modify)
 
 **Acceptance criteria — product:**
-- [ ] A PR run's median wall time drops, comparing several runs after the change with the 27-run baseline.
+- [ ] A PR run's median wall time drops, comparing several runs after the change with a baseline re-measured after PRs #1020 and #1024.
 
 **Acceptance criteria — technical:**
 - [ ] No test lost: the union of test names across shards equals the unsharded list, with no duplicate; a missing, failed or cancelled shard fails the aggregator
