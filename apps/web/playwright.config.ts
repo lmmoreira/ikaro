@@ -40,5 +40,5 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // webServer intentionally omitted — tests run against an already-running stack.
   // Local: `pnpm local:e2e` starts it, runs with one worker and removes it (scripts/local-e2e.sh)
-  // CI: the `e2e` job in pr-tests.yml starts the full stack before running Playwright (absorbed from M16-S06).
+  // CI: the `e2e` job in app-tests.yml starts the full stack before running Playwright (absorbed from M16-S06).
 });

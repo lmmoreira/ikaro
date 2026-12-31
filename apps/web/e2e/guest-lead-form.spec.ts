@@ -122,7 +122,7 @@ test.describe.serial('lead-form public page (GUEST) — M20-S09', () => {
       .check();
 
     // Real Turnstile widget script, running against Cloudflare's always-pass test sitekey
-    // (NEXT_PUBLIC_TURNSTILE_SITE_KEY, pr-tests.yml) — never mocked/stubbed. This test sitekey
+    // (NEXT_PUBLIC_TURNSTILE_SITE_KEY, app-tests.yml) — never mocked/stubbed. This test sitekey
     // auto-verifies without ever rendering an interactive challenge iframe: it injects a dummy
     // token straight into its own hidden `cf-turnstile-response` input the moment
     // `turnstile.render()` resolves, so an `iframe[src*="challenges.cloudflare.com"]` never
