@@ -8,7 +8,7 @@
 - **Created**: 2026-12-03
 - **Discovered**: TD70-S00 (PR #879), 2026-12-03. A round-1 fix push failed with 10 Jest workers SIGTERMed while every executed test passed. `/proc/<pid>/cwd` showed a second `git push` from another worktree (the M26-S26 session) running at the same moment, and Claude Code reaped a background watcher for low memory twice.
 - **State**: ✅ Done — both stories shipped in one PR, #884 (2026-12-04): Story 0 (the lock, `scripts/pre-push-lock.sh`) and Story 1 (the unit run now uses one Jest worker, measured: median Jest peak 3.2 GB against 5.9 GB, 1.5 times the wall time, and two workers lost a worker to `earlyoom` in one of three runs on an idle host). Owner waived the full `ci:fast` pair from two different worktrees (2026-12-04); the cross-worktree case was run for real with `architecture-check`.
-- **Related**: `archive/td/TD70-JEST-NODE-CACHE-OFF-TMPFS.md` (moved the Jest cache off the RAM-backed `/tmp`; this TD is about two hooks running at once), `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (the integration suite's heap and CI cost; not the pre-push unit run), `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (rows describing the symptom), `.claude/commands/pre-pr.md` (the "check the machine" paragraph), `docs/CI_CD_PIPELINE.md` (the pre-push hook paragraph)
+- **Related**: `archive/td/TD70-JEST-NODE-CACHE-OFF-TMPFS.md` (moved the Jest cache off the RAM-backed `/tmp`; this TD is about two hooks running at once), `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (the integration suite's heap and CI cost; not the pre-push unit run), `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (rows describing the symptom), `.claude/commands/pre-pr.md` (the "check the machine" paragraph), `docs/CI_CD_PIPELINE.md` (the pre-push hook paragraph)
 
 ## Problem
 
@@ -118,7 +118,7 @@ Make a second pre-push hook wait for the first.
 
 **Agent:** devops
 **Complexity:** S
-**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit is unrelated to actual host/container RAM — a Jest OOM kill on a host with plenty of free memory is the default ceiling, not a leak, `docs/CI_TRAPS.md` (the `isolatedModules` coverage row for the unit project), `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (its measurement protocol, reused here), `docs/CODE_STANDARDS.md`
+**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit is unrelated to actual host/container RAM — a Jest OOM kill on a host with plenty of free memory is the default ceiling, not a leak, `docs/CI_TRAPS.md` (the `isolatedModules` coverage row for the unit project), `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (its measurement protocol, reused here), `docs/CODE_STANDARDS.md`
 **Dependencies:** Story 0 (soft: with the hooks serialized, a measurement run is not disturbed by another session's hook)
 **Pattern:** plain measurement with a recorded decision; no new mechanism unless the numbers justify one.
 

@@ -8,7 +8,7 @@
 - **Created**: 2026-12-03
 - **Discovered**: PR #879, run 47156774715, job "Backend Integration Tests" (a doc-only head): one test failed (Jest lists it twice, in the suite output and in its end-of-run summary) and passed on the job's rerun.
 - **State**: ✅ Done — implemented and merged via PR #881 (2026-12-03). The cause is proven (below).
-- **Related**: `docs/ENGINEERING_RULES_TESTING.md` § An `EXPLAIN` assertion that passes locally proves little about a small test table (the documented class, M26-S05), `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (the same job's memory and time), `docs/CI_TRAPS.md` § Integration test runtime failures
+- **Related**: `docs/ENGINEERING_RULES_TESTING.md` § An `EXPLAIN` assertion that passes locally proves little about a small test table (the documented class, M26-S05), `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (the same job's memory and time), `docs/CI_TRAPS.md` § Integration test runtime failures
 
 ## Problem
 

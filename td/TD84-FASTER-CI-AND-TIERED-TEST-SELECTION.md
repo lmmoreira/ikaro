@@ -8,7 +8,7 @@
 - **Created**: 2026-12-31
 - **Discovered**: owner request while reviewing TD62's integration job time and heap budget
 - **Decision status**: Ready for discovery in the dependency order below; each story still begins with `/story-discovery`.
-- **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (Story 2, integration sharding, shipped in PR #1020), `archive/td/TD82-SHARED-LOCK-FOR-HEAVY-LOCAL-RUNS.md`, TD59 (E2E trim and 2 shards)
+- **Related**: `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (Story 2, integration sharding, shipped in PR #1020), `archive/td/TD82-SHARED-LOCK-FOR-HEAVY-LOCAL-RUNS.md`, TD59 (E2E trim and 2 shards)
 
 ## Problem
 
@@ -186,7 +186,7 @@ First collect: per-spec durations for integration, component and Playwright are 
 **Files to create/modify:**
 - `.github/workflows/app-tests.yml`, `.github/workflows/pr-tests.yml` (modify)
 - `scripts/test-timings.cjs` and its spec (new: collect per-spec durations and replay)
-- `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: its "CI set does not shrink" and whole-suite union statements)
+- `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: its "CI set does not shrink" and whole-suite union statements)
 - `scripts/integration-run.cjs`, `scripts/integration-run.spec.cjs` (modify: accept a file list)
 - TD62 Story 2's union-check script and spec (modify)
 - `docs/TESTING_STRATEGY.md`, `docs/CI_CD_PIPELINE.md`, `.claude/commands/pre-pr.md`, `.claude/commands/implement-story.md` and mirrors (modify: "CI runs the full suites" statements)

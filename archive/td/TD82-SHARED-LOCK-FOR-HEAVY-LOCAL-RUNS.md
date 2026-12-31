@@ -7,7 +7,7 @@
 - **Created**: 2026-12-29
 - **Discovered**: request to make local e2e wait for other sessions; picks up what `archive/td/TD72-PRE-PUSH-HOOK-MEMORY-CONTENTION.md` left out of scope
 - **Decision status**: story by story, in order 1, 2, 3; complete: TD82-S01 (PR #1011), TD82-S02 (PR #1015), TD82-S03 (PR #1016)
-- **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (suite memory and CI time, not local locking)
+- **Related**: `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (suite memory and CI time, not local locking)
 
 ## Problem
 Only the pre-push hook is locked (`scripts/pre-push-lock.sh:53`, one lock per clone). `pnpm ci:fast` run by hand and integration runs take no lock (`.claude/commands/pre-pr.md:181`), and parallel heavy runs have made earlyoom SIGTERM Jest workers (same paragraph). The e2e stack has fixed container names and ports, shares the dev database volume, and `scripts/infra-e2e.sh` removes whatever stack exists, so one worktree's run can destroy another's. Teardown after e2e is an instruction, not enforced (`docs/TESTING_STRATEGY.md` § Running Playwright locally). `pre-pr.md:183-201` and `implement-story.md:68` can run full integration suites locally.

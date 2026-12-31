@@ -63,7 +63,7 @@ Decided while drafting (the options and the discovery open points are in each st
 ```mermaid
 graph TD
   S0["Story 0: measure and root-cause"] --> S1["Story 1: cut the per-suite cost"]
-  S0 --> S2["Story 2: shard the CI job (deferred)"]
+  S0 --> S2["Story 2: shard the CI job"]
   S1 --> S3["Story 3: keep it from regressing"]
   S3 -.->|"budget warning fires"| S2
 ```
@@ -111,7 +111,7 @@ Fix the documentation drift the investigation proves: the container-reuse statem
 - `docs/ENGINEERING_RULES_TESTING.md`, `.copilot/context.md` (modify: the corrected reuse statements and the pointer to these findings); `docs/TESTING_STRATEGY.md` and `docs/CI_TRAPS.md` needed no change in Story 0 (TD62-S1 edits both: the first said one shared ephemeral container per run)
 - `.coderabbit.yaml`, `apps/backend/src/test/utils/valid-cpf.ts` and 10 `*.integration.spec.ts` files (modify: comments only, the container-reuse claim)
 - `.gitignore` (modify: the `integration-report/` output folder)
-- `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`)
+- `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`)
 
 **Acceptance criteria — product:**
 - [ ] A contributor can see, for any PR, how long each integration suite took and how much heap the worker held after it, without rerunning anything.
@@ -189,7 +189,7 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 - `.github/workflows/pr-tests.yml` needed no change: the job already runs `test:integration:report`, which now runs both invocations in the same job; `.github/workflows/pr-quality.yml` (modify: the tooling specs and the projects check)
 - `package.json` (modify: `integration-tooling:test` and `integration-projects:check`), `apps/backend/tsconfig.jest.json`, `apps/backend/src/test/integration-gcs-setup.ts`, `apps/backend/src/test/entity-column-types.integration.spec.ts` (an integration spec, because it must run under the per-file compile), `apps/backend/src/test/utils/platform-integration-app.spec.ts` (new)
 - `.claude/commands/pre-pr.md`, `.claude/commands/implement-story.md` and their regenerated `.agents/skills/*/SKILL.md` mirrors, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md`, `docs/ENGINEERING_RULES_TESTING.md` (modify: the new invocation, the adopted and dropped levers with their numbers)
-- `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`, the adopt-or-drop table with every raw measurement)
+- `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`, the adopt-or-drop table with every raw measurement)
 
 **Acceptance criteria — product:**
 - [ ] Each remaining lever has a decision (adopted or dropped) backed by the measured numbers in the Findings, and the levers adopted measurably cut suite time or peak heap by the bar, with before and after figures from CI in the PR body.
@@ -259,7 +259,7 @@ Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own run
 - `docs/ENGINEERING_RULES_TESTING.md` (heap budget section and the container-reuse sentence), `docs/DEFINITION_OF_DONE.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/TESTING_STRATEGY.md`, `docs/CI_TRAPS.md` (modify)
 - `.claude/commands/implement-story.md` and its `.agents` mirror (modify)
 - `apps/backend/jest.config.ts` (modify only its comments, if the new invocations make them false)
-- `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`)
+- `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`)
 - verify-only: `apps/backend/package.json` (the shard argument is appended to the existing script)
 
 **Acceptance criteria — product:**
