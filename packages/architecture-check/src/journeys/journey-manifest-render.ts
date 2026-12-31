@@ -96,9 +96,19 @@ const HUB_STYLE = `    body { max-width: 640px; margin: 2rem auto; padding: 0 1.
     .checklist li::before { content: "☐"; position: absolute; left: 0; }
     .handoff { font-size: 0.875rem; opacity: 0.7; }`;
 
+// A prototype under the top-level `prototypes/` is rendered from the real components: it takes the
+// compiled stylesheet, and even for a built journey it is the reference example, not frozen history.
+function isNewRoot(manifest: JourneyManifest): boolean {
+  return manifest.prototypeDir.startsWith('prototypes/');
+}
+
 export function renderHub(manifest: JourneyManifest, manifestPath: string): string {
-  const shared = posix.relative(manifest.prototypeDir, 'journeys/shared/tokens.css');
-  const banner = manifest.lifecycle === 'built' ? [`  <p class="banner">${BUILT_BANNER}</p>`] : [];
+  const stylesheet = isNewRoot(manifest)
+    ? 'design-system/css/prototype.css'
+    : 'journeys/shared/tokens.css';
+  const shared = posix.relative(manifest.prototypeDir, stylesheet);
+  const frozen = manifest.lifecycle === 'built' && !isNewRoot(manifest);
+  const banner = frozen ? [`  <p class="banner">${BUILT_BANNER}</p>`] : [];
   return [
     '<!DOCTYPE html>',
     `<!-- Generated from ${manifestPath}. Edit the manifest, then run \`journey-manifest\`. -->`,
@@ -141,7 +151,7 @@ export function renderPagesTable(manifest: JourneyManifest): string {
 
 export function renderPrototypeTable(manifest: JourneyManifest): string {
   const status = manifest.screens.some((item) => item.status === 'EXISTS') ? '✅' : '❓ GAP';
-  const notes = manifest.hub.links.some((link) => link.href === 'dev-notes.md');
+  const notes = manifest.hub.links.some((link) => posix.basename(link.href) === 'dev-notes.md');
   return table(
     ['File', 'Screen', 'UC', 'Status'],
     [
@@ -172,7 +182,8 @@ export function replaceRegion(markdown: string, name: string, body: string): str
 export function renderIndexRow(manifest: JourneyManifest): string {
   const detail = manifest.indexNote ?? manifest.stories.join(', ');
   const status = `${INDEX_STATUS[manifest.lifecycle]}${detail ? ` (${detail})` : ''}`;
-  const folder = `${manifest.prototypeDir.replace(/^journeys\//, '')}/`;
+  // Relative to `journeys/README.md`, which holds the row.
+  const folder = `${posix.relative('journeys', manifest.prototypeDir)}/`;
   const cells = [manifest.title, `\`${manifest.id}.md\``, `\`${folder}\``, status];
   return `| ${cells.map(cell).join(' | ')} |`;
 }

@@ -136,3 +136,35 @@ describe('README index row', () => {
     expect(() => replaceIndexRow(readme, manifest())).toThrow(RegionError);
   });
 });
+
+describe('a prototype under the top-level prototypes/ folder', () => {
+  const moved = () =>
+    manifest({
+      prototypeDir: 'prototypes/manager/team',
+      hub: {
+        ...manifest().hub,
+        links: [
+          {
+            label: 'dev-notes.md',
+            href: '../../../journeys/manager/prototypes/team/dev-notes.md',
+          },
+        ],
+      },
+    });
+
+  it('takes the compiled stylesheet and no do-not-copy banner, even when built', () => {
+    const html = hub(moved());
+    expect(html).toContain('href="../../../design-system/css/prototype.css"');
+    expect(html).not.toContain('journeys/shared');
+    expect(html).not.toContain('do not copy from this prototype');
+    expect(html).toContain('href="../../../journeys/manager/prototypes/team/dev-notes.md"');
+  });
+
+  it('writes the README folder relative to journeys/', () => {
+    expect(renderIndexRow(moved())).toContain('`../prototypes/manager/team/`');
+  });
+
+  it('keeps the dev-notes row when the link leaves the folder', () => {
+    expect(renderPrototypeTable(moved())).toContain('`dev-notes.md`');
+  });
+});

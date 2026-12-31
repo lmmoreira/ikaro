@@ -58,6 +58,11 @@ const manifestSchema = z.strictObject({
   ucs: z.array(z.string().regex(/^UC-\d+[a-z]?$/)).min(1),
   stories: z.array(z.string().regex(/^(M|TD)\d+-S\d+[a-z]?$/)),
   prototypeDir: z.string().regex(/^(journeys\/[a-z]+\/prototypes|prototypes)\/[\w/-]+$/),
+  // A folder the prototype moved out of: its pages stay as history and need no listing.
+  historyDir: z
+    .string()
+    .regex(/^journeys\/[a-z]+\/prototypes\/[\w/-]+$/)
+    .optional(),
   // The page the journey starts on. `route` is the production address its navigation item links to.
   entry: z.strictObject({ screen: fileName, route: z.string().startsWith('/').optional() }),
   // Replaces the story list in the README index row, for example "M24 Cluster 4".

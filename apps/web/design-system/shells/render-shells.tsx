@@ -1,16 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useTranslations } from 'next-intl';
 import { vi } from 'vitest';
 import type { SessionResponse } from '@ikaro/types';
 import { CustomerShell } from '@/features/customer/components/CustomerShell';
 import { normaliseIds, serialise } from '@/design-system/catalog/html/serialise';
 import { MAIN_CONTENT_ID } from '@/shared/components/SkipLink';
 import { DashboardShell } from '@/shells/dashboard/components/DashboardShell';
+import { TopbarCreateButton } from '@/shells/dashboard/components/TopbarCreateButton';
 import { DashboardTopbarStatusProvider } from '@/shells/dashboard/components/topbar-status-context';
 import { FIXTURE_TENANT_NAME, FIXTURE_TENANT_SLUG, Providers, makeQueryClient } from './harness';
 import { HotsiteFrame, HotsiteRoot } from './hotsite-frame';
 import { setPathname } from './navigation-mock';
 import { PageTopbarStateSetter } from './page-topbar-state';
-import { type ShellVariant, allVariants, pageTopbarStateOf } from './variants';
+import { type ShellVariant, TOPBAR_ACTIONS, allVariants, pageTopbarStateOf } from './variants';
 
 // Renders each shell variant with the real component from typed fixtures and serialises it. A shell
 // that wraps page content is rendered around a marker element and split there, so the file holds the
@@ -59,6 +61,13 @@ function splitAtSlot(html: string, variant: ShellVariant): string {
   return `${parts[0]}${SLOT_MARKER}${parts[1]}`;
 }
 
+function TopbarAction({ route }: { readonly route: string }): React.JSX.Element | null {
+  const t = useTranslations('dashboard');
+  const action = TOPBAR_ACTIONS[route];
+  if (action === undefined) return null;
+  return <TopbarCreateButton href={action.href} label={t(action.labelKey)} />;
+}
+
 function dashboardHtml(variant: ShellVariant): string {
   const { role, route, sheet } = variant.attrs;
   setPathname(route);
@@ -76,6 +85,7 @@ function dashboardHtml(variant: ShellVariant): string {
           lockedFeatures={[]}
           operational
           isPlatformOwner={role === 'owner'}
+          topbarAction={<TopbarAction route={route} />}
         >
           {pageState === null ? null : <PageTopbarStateSetter state={pageState} />}
           <div data-ds-slot="" />

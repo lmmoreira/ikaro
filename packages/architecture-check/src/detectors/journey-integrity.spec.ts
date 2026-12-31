@@ -116,6 +116,17 @@ describe('checkJourneyIntegrity: listing and baseline', () => {
     expect(messages(files)).toEqual([]);
   });
 
+  it('passes an unlisted screen in the folder a prototype moved out of', () => {
+    const value = manifest({
+      lifecycle: 'exploration',
+      historyDir: 'journeys/manager/prototypes/old',
+    });
+    const files = cleanTree(value, {
+      'journeys/manager/prototypes/old/01-list.html': '<html></html>',
+    });
+    expect(messages(files)).toEqual([]);
+  });
+
   it.each([
     ['a file that is gone', 'journeys/staff/prototypes/agenda/gone.html'],
     ['a listed screen', `${DIR}/01-list.html`],

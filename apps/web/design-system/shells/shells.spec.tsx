@@ -211,6 +211,35 @@ describe('drill-down variants', () => {
   });
 });
 
+describe('the team variants', () => {
+  const manager = (route: string): Document =>
+    document(find('dashboard', { role: 'manager', route }));
+  const badge = (doc: Document): string | undefined =>
+    doc.querySelector('header [data-testid="topbar-status-badge"]')?.textContent?.trim();
+
+  it('gives the deactivate page its back link and title and no bottom bar', () => {
+    const doc = manager('/dashboard/team/staff-1/deactivate');
+    expect(doc.querySelector('[data-testid="topbar-back-button"]')?.getAttribute('href')).toBe(
+      '/dashboard/team',
+    );
+    expect(doc.querySelector('header h1')?.textContent).toBe('Desativar membro');
+    expect(doc.querySelector('nav.fixed')).toBeNull();
+  });
+
+  it('gives the team list its invite action, and no other list one', () => {
+    const invite = (doc: Document): string[] =>
+      hrefs(doc.querySelector('header') as HTMLElement).filter((href) => href.endsWith('/invite'));
+    expect(invite(manager('/dashboard/team'))).toEqual(['/dashboard/team/invite']);
+    expect(invite(manager('/dashboard/bookings'))).toEqual([]);
+  });
+
+  it('draws the role badge on the invite form and the member detail', () => {
+    expect(badge(manager('/dashboard/team/invite'))).toBe('Equipe');
+    expect(badge(manager('/dashboard/team/staff-1'))).toBe('Equipe');
+    expect(badge(manager('/dashboard/team/staff-1/deactivate'))).toBeUndefined();
+  });
+});
+
 describe('the skip link', () => {
   const first = (variant: ShellVariant): Element | null =>
     document(variant).querySelector('a, button, [tabindex]');

@@ -44,6 +44,8 @@ jobs:
               # The generated token stylesheets the prototypes read: a change to one must run the
               # unit job whose generated-files spec compares them with the generator's output.
               - 'design-system/**'
+              # The exported spec screens: the unit job compares them with a fresh render.
+              - 'prototypes/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'

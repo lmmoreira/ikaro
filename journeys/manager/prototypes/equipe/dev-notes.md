@@ -2,7 +2,7 @@
 
 **Journey:** MANAGER — Equipe (Team Management)
 **UCs:** UC-028 (invite), UC-029 (deactivate), UC-030 (edit profile), UC-031 (reactivate)
-**Prototype:** `manager/prototypes/equipe/`
+**Prototype:** `prototypes/manager/team/` (generated from the real components by `pnpm design-system:screens`; the HTML pages in this folder are history)
 **Status:** ✅ Done — `M13-S43` (list, invite, deactivate, edit) / `M13-S44` (reactivate)
 
 ---

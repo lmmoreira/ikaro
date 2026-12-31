@@ -87,7 +87,7 @@ flowchart TD
 
 ## Prototype
 
-Folder: `manager/prototypes/equipe/`
+Folder: `prototypes/manager/team/` (at the repository root), exported from the real components by `pnpm design-system:screens`. The earlier hand-written pages stay in `journeys/manager/prototypes/equipe/` as history, with `dev-notes.md`.
 
 <!-- journey:prototype:start -->
 | File | Screen | UC | Status |
