@@ -13,7 +13,7 @@
     "test": "pnpm run test:unit",
     "test:integration:report": "node ../../scripts/integration-run.cjs --report",
     "test:unit": "NODE_OPTIONS=\"--max-old-space-size=4096\" jest --selectProjects unit --maxWorkers=1",
-    "test:integration:main": "NODE_OPTIONS=\"--max-old-space-size=8192\" jest --selectProjects integration --testPathIgnorePatterns /migrations/ event-bus.module.integration --maxWorkers=1",
+    "test:integration:main": "NODE_OPTIONS=\"--max-old-space-size=8192\" jest --selectProjects integration --testPathIgnorePatterns /migrations/ event-bus.module.integration gcs --maxWorkers=1",
     "test:integration:gcs": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=4096\" jest --selectProjects integration-gcs --maxWorkers=1",
     "test:cov": "NODE_OPTIONS=\"--max-old-space-size=4096\" jest --selectProjects unit --coverage --maxWorkers=2",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/shared/database/data-source.ts",
