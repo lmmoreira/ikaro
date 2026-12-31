@@ -463,7 +463,7 @@ Lets the admin curate the GALLERY module's "before/after" showcase by selecting 
 3. `filePath` must be in exactly one of `beforeServicePhotoUrls` (→ `"before"`) or `afterServicePhotoUrls` (→ `"after"`), else `400 BOOKING_PHOTO_NOT_ON_BOOKING`. `photoType` comes only from the booking; the client does not send one
 4. Copies the object from the private booking-photos path to `tenants/<tenantId>/hotsite/gallery/<uuid>/<fileName>` in the **public** hotsite bucket via `IStorageService.copy()` — a copy, not a live reference, so the featured image survives independently of whatever later happens to the source booking (archival, an LGPD erasure request, a dispute, etc.)
 
-The frontend then includes the returned `{ url, photoType }` (plus `bookingId` and an optional `caption`) as a `GalleryImage` entry in the next `PATCH /v1/tenants/hotsite` call — see `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` §4.
+The frontend then adds a `GalleryImage` entry to the next `PATCH /v1/tenants/hotsite` call: its `url` is the returned `filePath` (a storage path, never the returned full URL, which is only for display), with the returned `photoType`, the `bookingId` and an optional `caption` — see `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` §4.
 
 **Error responses:**
 - `400 BOOKING_PHOTO_NOT_UPLOADED` — `filePath` is another tenant's or no object exists there
