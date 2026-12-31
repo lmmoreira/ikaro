@@ -983,30 +983,61 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ### Story 15b — Pilot the authoring path on one planned journey
 **Agent:** frontend-ts
-**Complexity:** M
-**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 15a's authoring path and recorded differences; Stories 11–12 patterns and shells.
+**Complexity:** L
+**Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 15a's authoring path and recorded differences; Stories 11–12 patterns and shells; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § The `--ba-*` exception, § Hotsite full-page components.
 **Dependencies:** TD78-S15a
 **Pattern:** composition of real components with fixtures, exported to static review output.
 
-**Description:** Write the screens of the **planned** journey `guest/book-a-class` (every screen is marked `GAP` in its manifest) with the path Story 15a delivers, composing catalogued components where they fit and labelling missing ones `GAP`, covering its happy path and unhappy-path states. There is no running app to compare with, so compare with the old prototype for screens, states and navigation. Close with a verdict on the method: whether it works for built and planned journeys and which limits remain, for Stories 16 and 19.
+**Description:** Write the screens of the **planned** journey `guest/book-a-class` with the path Story 15a delivers. Each screen keeps the old prototype's layout and flow, is built from existing components (plus the three new branded ones below) and labels the unbuilt M24 component with a `GAP` notice. The Use Cases win where an old screen contradicts them. There is no running app to compare with, so compare with the old prototype for screens, states and navigation. Close with a verdict on the method: whether it works for built and planned journeys and which limits remain, for Stories 16 and 19. The old prototype folder is then deleted (approach 3).
 
-**Carried from Story 15a (2026-12-31):**
-- The exporter only draws the dashboard frame (`SpecScreen.frame` takes the role `manager`, `staff` or `owner`, and `render-screens.tsx` writes `ds:include dashboard`). `guest/book-a-class` is a public hotsite journey, so this story also needs a guest frame with tenant branding (`--ba-*`). Discovery decides its shape and adds it to the file list.
-- 15a's browser check runs locally with its own config and no CI job; discovery decides whether the E2E line below follows it.
+**Prototype references:** `journeys/guest/prototypes/book-a-class/` (deleted by this story).
+**New migration / i18n keys / env vars / feature flags:** none. Copy for unbuilt screens is journey-local `pt-BR` and `en` JSON beside the screen definitions; no key is added to `packages/i18n`.
 
-**Prototype references:** `journeys/guest/prototypes/book-a-class/`.
-**New migration / i18n keys / env vars / feature flags:** none anticipated; copy lives in locale values in both locales.
-**Files to create/modify:**
-- TSX screens and fixtures in the catalog folder inside `apps/web`; `prototypes/guest/book-a-class/` — the exported static HTML only.
-- Delete `journeys/guest/prototypes/book-a-class/` once the export passes (approach 3): repoint the manifest, move `dev-notes.md`, update links, citations and baseline rows.
+**Screens** (numbering may be adjusted, names stay English): `01-class-agenda` (includes a full session, UC-085), `01a` loading, `01b` empty (UC-085 A1), `01c` fetch error; `02-class-access` (anonymous guest, group of 2), `02a` invalid, `02a2` submitting, `02b` verification sent, `02b2` customer with contract (UC-086), `02b3` customer pay-per-class (UC-087); `02c-guest-verified`, `02c2` pending approval, `02d-guest-verification-expired`, `02e` session filled during verification (UC-097 A3); `03-waitlist` (one seat), `03b-waitlist-error` (duplicate, UC-090 A1), `03c` login required (UC-090 A3); `04-business-profile` (marked open scope).
+
+**Files to create/modify** (locked at discovery; new files under `apps/web/` unless noted):
+- Create: screen definitions, typed fixtures and the two locale files under `apps/web/design-system/spec-screens/journeys/`, split to stay within the lint file limits.
+- Create: `branded-button`, `branded-choice-chip` and `branded-capacity-bar` under `apps/web/shared/components/hotsite/`, each with its spec, catalog entry, story and generated catalog HTML.
+- Modify: `apps/web/design-system/catalog/catalog.spec.tsx` (branded entry list) and the generated catalog manifest.
+- Modify: `apps/web/design-system/spec-screens/` `spec-journey.ts` (frame is dashboard or hotsite), `journeys.ts`, `render-screens.tsx` (a screen may carry both content and `GAP`; the hotsite `GAP` notice uses no dashboard colour), `render-screens.spec.tsx`, `browser/spec-screens.pw.ts` (both journeys).
+- Modify: `apps/web/design-system/shells/` `variants.ts`, `hotsite-frame.tsx`, `render-shells.tsx`, `shells.spec.tsx`; regenerate the shell manifest and add studio variants (`tenant=studio`) for the signed-out and customer sessions, with studio name, tagline and contact data.
+- Modify: `apps/web/design-system/css/build-prototype-css.ts` and `css.spec.ts` (scan the journey screen files only, specs and fixtures excluded); regenerate the prototype stylesheet.
+- Create (generated): `prototypes/guest/book-a-class/`.
+- Modify: `journeys/guest/book-a-class.manifest.json` (prototype folder, screens, hub links), `journeys/guest/book-a-class.md` (flow, folder text, open questions, the three screen notes from `dev-notes.md`), `journeys/README.md` (index row).
+- Delete: `journeys/guest/prototypes/book-a-class/`, `dev-notes.md` included.
+- Modify (hrefs only): `journeys/customer/prototypes/minha-conta/08-turmas-lista.html`, `09c-turma-detail-serie.html`, `journeys/guest/prototypes/book-a-service/15-login-required.html`.
+- Modify: `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md` (references to the old folder), `docs/DESIGN_SYSTEM.md` (the planned-journey exception to "not drawn as a look-alike", the deleted-folder and `dev-notes.md` lifecycle text, the authoring path), `docs/ENGINEERING_RULES_FRONTEND.md` (the three primitives).
+- Create: a verdict note for this story in the `docs` design-system folder.
+- Verify-only: the generated route map under the design-system root (no entry route), the Story 14 baseline (no rows for this journey), the Story 1 inventory snapshot (keeps old paths by design).
 
 **Acceptance criteria — product:**
-- [ ] The journey is clickable from its generated index, shows every state of its manifest, and every missing component is labelled `GAP` instead of imitated.
+- [ ] The journey is clickable from its generated index and shows every screen listed above; every unbuilt component is labelled `GAP`.
 - [ ] A written verdict states what the method can and cannot do.
+
 **Acceptance criteria — technical:**
-- E2E: a Playwright smoke that clicks through the index and one flow, with axe on each screen.
-- [ ] `journey-integrity` (Story 14) passes on the journey.
+- Unit:
+  - [ ] `render-screens.spec.tsx`: a signed-out screen and a customer screen get the matching studio hotsite shell, header and footer identity included, and the dashboard frame is unchanged.
+  - [ ] Same spec: a screen with content and a gap renders both.
+  - [ ] Same spec or a journey spec: group quantity is capped by remaining capacity; a group pays in person; the free first class is offered only to a solo guest; a logged-in customer without a contract sees no e-mail verification; the waitlist is one seat; a guest must log in to join it; post-verification outcomes are confirmed, pending approval and session filled.
+  - [ ] A journey spec renders in both `pt-BR` and `en`, with real messages still resolving (nested keys included), and the two locale files have the same keys.
+  - [ ] `shells.spec.tsx`: the studio variants carry the studio data and every existing variant is byte-identical.
+  - [ ] `css.spec.ts`: a class used only in a journey screen is compiled; one used only in a spec or fixture is not.
+  - [ ] `branded-button`, `branded-choice-chip`, `branded-capacity-bar` specs: variants, disabled and focus; chip accessible name, `aria-pressed` and keyboard; capacity value and accessible meaning; tenant tokens only.
+  - [ ] `generate-screen-files.spec.tsx` and `generate-shell-files.spec.tsx`: committed output equals a fresh render, one page per manifest screen.
+- Integration / tenant isolation: none (no backend).
+- E2E (local script over `file://`, no CI job):
+  - [ ] Every screen opens from the index and passes axe at 1280 and 390 px.
+  - [ ] Every navigation branch works: full session to waitlist login, both access tabs, contract and pay-per-class confirmation, verification sent, expired, confirmed, pending and filled. Controls that are not simulated (day strip, filters) are marked.
+- [ ] `journey-integrity` and `pnpm architecture-check` pass; the tenant hotsite pages are unchanged.
 - [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+**Resolved during story-discovery (2026-12-31):**
+- **Pattern:** composition of real components with typed fixtures, rendered to static HTML with a drift spec (15a). Force: a prototype screen cannot drift from the components it shows.
+- **Decisions:** 1. Unbuilt screens → composed from real components with a `GAP` notice (decided by: user). 2. Missing pieces → three shared catalogued branded components; existing hotsite pages are not migrated onto them; hours, empty and loading states, team avatars and the bottom bar are composed inside the screens (user). 3. Copy → journey-local `pt-BR` and `en`, exported in `pt-BR` (user). 4. `dev-notes.md` → dropped, its screen notes move into the journey `.md` (user). 5. `04-business-profile` → migrated, open scope (user). 6. Header and footer → studio shell variants (user). 7. Old screens that contradict UC-085/087/088/090/097 → the UCs win (evidence: `docs/USE_CASES.md`). 8. Browser check local only (15a decision 8). 9. `03b-waitlist-erro` → `03b-waitlist-error` (`english-names` word list).
+- **Design review:** guest frame → the existing generated hotsite shells plus two studio variants; screens → the 15a exporter; next changes: M24-S19 swaps drafted markup for its components, a new tenant-branded journey is one definition plus its manifest. Not a hot path.
+- **Out of scope / Non-goals:** building the M24 class components or routes; new keys in `packages/i18n`; migrating existing hotsite pages to the new components; simulating the day strip or filters; skills and README split (16); other journeys (17, 19).
+- **Independent review:** Codex, 2 rounds; round 1 `BLOCKED_NEEDS_DECISION` (settled by the user), round 2 `CHANGES_REQUESTED` (0 critical, 4 important, 1 minor), all accepted and reflected here.
+- **Not verified:** nothing has been rendered, so hotsite components inside the exporter, axe results and the new components' palette contrast are unknown; the `/docs-audit` baseline for this journey has not run (run it before editing `journeys/`, and use `/prototype`).
 
 ### Story 16 — Skills, README split and agent-context updates
 **Agent:** frontend-ts
