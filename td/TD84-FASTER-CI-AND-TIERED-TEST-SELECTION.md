@@ -1,0 +1,236 @@
+# TD84 — Faster CI and tiered test selection
+
+## Status
+
+- **Type**: Technical Debt / CI speed and main-branch verification
+- **Priority**: High (a PR run takes about 23 minutes and nothing tests `main` after a merge)
+- **Context**: `.github/workflows/pr-tests.yml`, `.github/workflows/deploy-staging.yml`, branch protection, `apps/web` (Vitest, Playwright), `apps/backend` and `apps/bff` test specs, `packages/architecture-check`, `scripts/`
+- **Created**: 2026-12-31
+- **Discovered**: owner request while reviewing TD62's integration job time and heap budget
+- **Decision status**: Ready for discovery in the dependency order below; each story still begins with `/story-discovery`.
+- **Related**: `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (Story 2, integration sharding, runs beside Story 1 here; its reopen trigger has fired: peak 6,598 MB of 8,240 MB, run 52903114629), `archive/td/TD82-SHARED-LOCK-FOR-HEAVY-LOCAL-RUNS.md`, TD59 (E2E trim and 2 shards)
+
+## Problem
+
+Measured over 27 successful PR runs (2026-12-29 to 31): median wall time 23m12s. Median job times: Playwright leg 1 14m58s, integration 14m05s, Web Unit 14m04s, Playwright leg 2 14m01s, Trivy web 5m, Backend Unit 4m19s, Sonar 2m55s. The Trivy jobs start only after every test job has passed (`pr-tests.yml`, `trivy-scan` `needs: [detect-changes, test-suite-passed]`), so they add their time to the end.
+
+`deploy-staging.yml` runs no tests (build, scan, push, migrate, deploy, health curls). Branch protection has `strict: false`, so two PRs can each pass and break together on `main`. `Web Unit Tests`, `BFF Unit Tests`, `BFF Component Tests`, `Playwright E2E` and `Test Suite Passed` are not required checks (`docs/GITHUB_WORKFLOWS_GUIDELINES.md:70`).
+
+## Chosen approach (decided with the owner in session, 2026-12-31; story discovery has not run)
+
+First make `main` verified and the pipeline faster without dropping a test. Only then label tests and, if the measured gain justifies it, run fewer of them on a PR. TD62's "the set of tests that run in CI must not shrink" binds TD62's own stories; Story 4 here is the one story that changes it for PRs, and the full run on `main` (Story 0) is what makes that acceptable.
+
+```mermaid
+graph TD
+  S0[0: full suite on main] --> S4[4: selection on PRs]
+  S0 --> S1
+  S1[1: parallel pipeline] --> S4
+  T[TD62 Story 2] --> S4
+  S2[2: catalog and check] --> S3[3: local E2E selection]
+  S2 --> S4
+```
+
+## Stories
+
+### Story 0 — Run the full suite on `main` and gate the staging deploy on it 🔴
+
+**Agent:** devops
+**Complexity:** M
+**Docs to load:** `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_CD_PIPELINE.md`, `docs/CI_TRAPS.md` § CI workflow configuration traps
+**Dependencies:** none
+**Pattern:** plain composition: one reusable workflow (`workflow_call`) holding the test jobs, called by both pipelines
+
+**Description:**
+Move the six app test jobs (backend unit, backend integration, BFF unit, web unit, BFF component, Playwright) into a reusable workflow. `pr-tests.yml` calls it; `deploy-staging.yml` calls it too and `migrate-and-deploy` needs its success, so a red `main` does not reach staging. The tests run in parallel with build and scan, and `check-current` needs them as well as `push`. That alone is not enough: a newer commit can land during the collector wait or while `migrate-and-deploy` queues on `staging-mutations`, so `migrate-and-deploy` checks the tip again after it acquires the group and before any side effect, and stops if it is stale. A manual `workflow_dispatch` redeploy always runs the full suite, whatever the change filter says, so a docs-only tip on top of a failed app commit cannot deploy untested code. The deploy trigger's path filter is narrower than the PR filter (no `docker/**`, `package.json`, `design-system/**`); the main run uses the PR filter, and a commit outside the deploy paths is tested without deploying. Recovery from a stale run is automatic: a run that has not started mutating staging stops; a migration or deploy already in progress is never cancelled (`staging-mutations` keeps `cancel-in-progress: false`) and finishes first. A newer commit inside the deploy paths starts its own run. When none of the newer commits is inside them, the stopping run dispatches this workflow on the latest tip, which runs the full suite and then deploys; this replaces today's manual dispatch. It does not dispatch when the run stopped for a failed test. Then make `Playwright E2E` and `Web Unit Tests` able to block a merge by requiring one aggregate check, `Test Suite Passed`, which covers all six jobs and keeps its name when jobs are sharded. It accepts `skipped` only when `detect-changes` succeeded and said no app files changed; on an app change every job must be `success` (today any `skipped` passes). A reusable workflow changes the check names GitHub reports (`<caller job> / <job name>`): the required `Backend Unit Tests` and `Backend Integration Tests` contexts must be handled in the same step, or every PR blocks on a check that never reports. Discovery picks the mechanism (caller-level jobs keeping the exact names, or a coordinated protection change). The transition order is: add the new contexts while the PR is open and before it merges, verify on it, remove the old names; rollback restores the previous context list, saved beforehand. Every file the tests depend on, `app-tests.yml` included, is added to the change filter, and Sonar keeps receiving all three coverage artifacts.
+
+**Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- `.github/workflows/app-tests.yml` (new)
+- `.github/workflows/pr-tests.yml`, `.github/workflows/deploy-staging.yml` (modify)
+- `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_CD_PIPELINE.md`, `docs/TESTING_STRATEGY.md` (modify)
+
+**Acceptance criteria — product:**
+- [ ] A commit on `main` with a failing test is not deployed to staging.
+- [ ] A PR with a failing Playwright or web unit test cannot be merged.
+
+**Acceptance criteria — technical:**
+- [ ] Checkov / Tfsec clean; `actionlint` and `zizmor` clean
+- [ ] A docs-only and an infra-only PR are still mergeable, with every required context reported
+- [ ] A newer commit landing during the collector wait or the deploy queue leaves the older run without any staging mutation
+- [ ] A stale run ends with the latest tip deployed after its full suite, with no manual step; a mutation in progress is not interrupted
+- [ ] A dispatched deploy never skips a test job
+- [ ] A failed, cancelled or unexpectedly skipped test job fails `Test Suite Passed` and skips `migrate-and-deploy`
+
+**IAM / permissions:** the one job that dispatches the follow-up run gets `actions: write` with the built-in `GITHUB_TOKEN`; no GCP change. Test jobs keep `contents: read` and receive no staging credentials.
+**Live-verification check:** (a) on throwaway PRs, a failing Playwright test and, separately, a failing web unit test each leave the PR not mergeable per `gh pr view --json mergeStateStatus`; (b) after merge, the staging run shows the test jobs finishing before `migrate-and-deploy` starts; (c) a failing-test run of the deploy workflow skips `migrate-and-deploy` (how to force this without breaking `main` is a discovery point). The branch protection edit is run by the owner or with an explicit yes.
+(d) a docs-only PR reports every required context and is mergeable; (e) a commit pushed while a deploy run waits leaves that run without a mutation; (f) a dispatch on a docs-only tip runs every test job; (g) a docs-only commit pushed during a deploy run leads to an automatic run that deploys the tip.
+**PR sequence:** 1 PR; the protection edit happens while it is open (order above).
+
+### Story 1 — Shorten the PR pipeline without dropping a test 🔴
+
+**Agent:** devops
+**Complexity:** M
+**Docs to load:** `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure
+**Dependencies:** Story 0 (the jobs it edits move there)
+**Pattern:** matrix fan-out with an aggregator job
+
+**Description:**
+Three changes. (1) `trivy-scan` needs only `detect-changes`, so scans run beside tests (its step-level `if:` expressions that read `needs.test-suite-passed.result` are changed too, or every scan step is silently skipped); `all-checks-passed` still needs both. (2) Web Unit Tests run as a Vitest shard matrix with blob reports; an aggregator job named `Web Unit Tests` merges them, applies the coverage thresholds (`apps/web/vitest.config.ts` sets global thresholds that a single shard would fail) and uploads the same `web-coverage` `lcov.info` for Sonar. (3) Playwright goes from 2 to 4 shards. Integration sharding is TD62 Story 2 and is not repeated here. Shard counts are confirmed by measurement in discovery. Discovery first proves that the installed Vitest merges V8 coverage from blob reports into the same `lcov.info`, zero-coverage files included; if it does not, coverage stays one unsharded job and the speed-up is re-measured before web unit sharding is kept. Estimate, not measured: wall time about 11 to 13 minutes once TD62 Story 2 has also landed.
+
+**Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- `.github/workflows/app-tests.yml`, `.github/workflows/pr-tests.yml` (modify)
+- `apps/web/vitest.config.ts` (modify: thresholds off per shard)
+- `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md` (modify)
+
+**Acceptance criteria — product:**
+- [ ] A PR run's median wall time drops, comparing several runs after the change with the 27-run baseline.
+
+**Acceptance criteria — technical:**
+- [ ] No test lost: the union of test names across shards equals the unsharded list, with no duplicate; a missing, failed or cancelled shard fails the aggregator
+- [ ] Trivy scan steps run on an app PR
+- [ ] Merged web coverage equals the unsharded figure, the thresholds still fail a run below them, and the Sonar gate passes
+- [ ] `actionlint` and `zizmor` clean
+
+**IAM / permissions:** none.
+**Live-verification check:** the PR's own run shows the counts, the merged coverage and the wall time; a throwaway lowered-coverage run fails the aggregator.
+**PR sequence:** 1 PR.
+
+### Story 2 — Test catalog: label every integration and E2E spec
+
+**Agent:** devops + backend-ts + web-ts
+**Complexity:** L
+**Docs to load:** `docs/TESTING_STRATEGY.md`, `docs/ENGINEERING_RULES_TESTING.md`, `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors
+**Dependencies:** none
+**Pattern:** declarative tags read by one selector (no per-runner mechanism)
+
+**Description:**
+Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the BFF's integration tier) and Playwright spec (86 files, 412 tests) starts with a header comment: `@tier critical` or `@tier standard`. Playwright specs also carry `@area <name>[, <name>]`; integration and component specs carry no area, because Jest already finds related ones by import tracing (`--findRelatedTests`) while a browser test's imports do not show which app code it exercises. Labels are per file, so Jest (which has no tags) and Playwright use the same mechanism. One checked-in area map lists, for each E2E area, the source paths it covers. An `architecture-check` detector fails on a spec with no header, an unknown area or tier, or an area-map path that no longer exists; the required `Architecture validation` check runs it. Critical means a failure would lose data or money, cross a tenant boundary, break sign-in, or stop a customer from booking. The detector also rejects a duplicated or empty header. It proves spelling and existence, not that a map is complete, so shared paths map to everything and an uncertain case selects everything; a changed spec is always selected, a deleted or renamed source path selects everything (import tracing walks only files that still exist), and an unreadable catalog is a hard error, never an empty selection. A selector script, `scripts/test-select.cjs`, takes a list of changed paths and prints the specs: E2E by area, integration and component by `--findRelatedTests`. A migration, a seed, `packages/**`, the lockfile or test or CI configuration selects everything, and so does, for E2E, an app path that no area covers.
+
+**Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- every spec named above (header comment only)
+- `scripts/test-areas.json`, `scripts/test-select.cjs`, `scripts/test-select.spec.cjs` (new)
+- `.github/workflows/pr-tests.yml` (modify: the selector and catalog in the change filter)
+- `packages/architecture-check/src/detectors/test-catalog.ts` and its spec (new), plus its registration (exact files found in discovery); the detector scans all three spec roots and the real area map
+- `.github/workflows/pr-quality.yml`, `package.json` (modify: run the selector spec)
+- `docs/TESTING_STRATEGY.md`, `.copilot/context.md` (modify)
+
+**Acceptance criteria — product:**
+- [ ] A contributor can list the critical specs and the E2E specs of one area with one command.
+- [ ] A new spec without a label fails CI with a message saying how to label it.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] listing by tier and by area through the real command line
+  - [ ] through the real selector entry point: unreadable or malformed map fails, a shared or unmapped path selects all, a deleted and a renamed source select all, and real `--findRelatedTests` output for backend and BFF
+  - [ ] detector spec: duplicate or empty header, missing header, unknown area, unknown tier, stale map path, and a passing case
+  - [ ] `test-select.spec.cjs`: one area, several areas, unmapped path selects all, migration selects all, `packages/**` selects all, critical always included when asked
+- Integration: none. E2E: none
+- [ ] No test behaviour changes: the list of test names is identical
+- [ ] Every Playwright spec is edited, so the whole suite is run once with `pnpm local:e2e --all` (`docs/TESTING_STRATEGY.md` rule 4)
+
+**Live-verification check:** on the PR, a throwaway unlabelled spec fails `Architecture validation`.
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 3 — Run only related E2E and web unit tests locally
+
+**Agent:** devops
+**Complexity:** S
+**Docs to load:** `docs/TESTING_STRATEGY.md` § Running Playwright locally
+**Dependencies:** Story 2 (the web unit part needs nothing)
+**Pattern:** plain composition
+
+**Description:**
+`pnpm local:e2e --changed` runs the specs of the areas touched, through the selector. Changed means the diff from the merge base with `origin/main` plus staged, unstaged and untracked files, deletions and both sides of a rename; a missing `origin/main` is an error. `--changed` cannot be combined with spec paths or `--exec`, and an empty selection ends before the heavy lock is taken. Today the agent picks specs by judgement. It does not add the critical set. When the selector answers "everything", the command prints that and stops, unless `--all` is given, because a local full run takes about 20 minutes and holds the heavy-run lock. Integration and component selection stays as `/pre-pr` Step 4 has it (`--findRelatedTests`). Web unit tests, which self-verify runs in full today (`implement-story.md` Step 2), run locally only as related: a `test:related` script using Vitest's change tracing from the merge base, uncommitted files included, without coverage thresholds. It runs the full suite when the Vitest config or setup, `package.json`, the lockfile or `packages/**` change. Specs that read files from disk (the generated-files spec over `design-system/**`) are not found by import tracing, so those paths run them by name; discovery inventories every other spec that reads a file, and a deleted or renamed web source runs the full suite. CI keeps running the full web suite with coverage.
+
+**Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- `scripts/local-e2e.sh`, `scripts/local-e2e.spec.cjs` (modify)
+- `scripts/web-related.cjs`, `scripts/web-related.spec.cjs` (new), `apps/web/package.json`, root `package.json` (modify)
+- `.claude/commands/implement-story.md`, `.claude/commands/pre-pr.md` and their `.agents` mirrors, `docs/TESTING_STRATEGY.md` (modify)
+
+**Acceptance criteria — product:**
+- [ ] One command runs the E2E specs related to the current change.
+- [ ] One command runs the web unit tests related to the current change.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] `web-related.spec.cjs`: a failing related test exits non-zero; deleted and renamed inputs
+  - [ ] `local-e2e.spec.cjs`: `--changed --all`, a selector failure ends before the lock
+  - [ ] `web-related.spec.cjs`: a component change, an uncommitted file, each full-suite trigger, the disk-reading paths, no change
+  - [ ] `local-e2e.spec.cjs`: staged, untracked, renamed and deleted files; missing `origin/main`; conflicting arguments
+  - [ ] `local-e2e.spec.cjs`: `--changed` passes the selected files; "everything" without `--all` exits with the message; no change selects nothing and says so
+- Integration: none. E2E: none
+- [ ] lint clean
+
+**Live-verification check:** one real `pnpm local:e2e --changed` on a one-area change runs the expected files.
+
+### Story 4 — Run critical and related specs on PRs, only if it pays ⚪
+
+**Agent:** devops
+**Complexity:** M
+**Docs to load:** `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/TESTING_STRATEGY.md`, `docs/CI_TRAPS.md`
+**Dependencies:** Stories 0, 1, 2 and TD62 Story 2
+**Pattern:** plain composition
+
+**Description:**
+First collect: per-spec durations for integration, component and Playwright are not kept long enough today (artifacts last 1 to 14 days; component has no per-spec report), so record them for the next 30 merged PRs. Then replay the selector over those runs, modelling parallel jobs, shard scheduling and fixed startup cost (not a sum of spec durations), with the baseline, each run's changed paths and the assumptions written down; a run with missing data is excluded and replaced, never assumed. The measurements and the decision are recorded in this TD under `## Findings`. Collection ships first, on its own. Adopt only if the median drops by at least 3 minutes; otherwise record the numbers and close the story as dropped. If adopted, a PR runs the critical set plus related specs (integration and component by import tracing, Playwright by changed area); unit and web unit tests always run in full; the run on `main` (Story 0) stays full. The selection applies across every shard and the `integration-gcs` project, and TD62 Story 2's union check compares executed specs with the selected set on PRs and with all specs on disk on `main`; a selector failure fails the job. Coverage fed to Sonar comes from unit tests and is unchanged. The job summary prints what was skipped and why.
+
+**Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- `.github/workflows/app-tests.yml`, `.github/workflows/pr-tests.yml` (modify)
+- `scripts/test-timings.cjs` and its spec (new: collect per-spec durations and replay)
+- `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: its "CI set does not shrink" and whole-suite union statements)
+- `scripts/integration-run.cjs`, `scripts/integration-run.spec.cjs` (modify: accept a file list)
+- TD62 Story 2's union-check script and spec (modify)
+- `docs/TESTING_STRATEGY.md`, `docs/CI_CD_PIPELINE.md`, `.claude/commands/pre-pr.md`, `.claude/commands/implement-story.md` and mirrors (modify: "CI runs the full suites" statements)
+
+**Acceptance criteria — product:**
+- [ ] The adopt-or-drop decision is recorded with the measured numbers.
+- [ ] If adopted, a PR reports which specs it skipped, and `main` still runs all of them before staging.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] `integration-run.spec.cjs`: a file list runs only those files in both Jest projects; an empty list for one project passes
+- Integration: none. E2E: none
+- [ ] every job (both Jest projects, BFF component, each Playwright shard) proves the executed specs equal the selected set on a PR and the full catalog on `main`
+- [ ] the job summary lists skipped specs; an empty selection caused by a selector error fails
+- [ ] `actionlint` and `zizmor` clean
+
+**IAM / permissions:** none.
+**Live-verification check:** a one-area PR runs only the critical and related specs (counts in the summary); a migration PR runs everything.
+**PR sequence:** 2 PRs. PR1: collection. PR2, after 30 merged PRs: the decision and, if adopted, the selection.
+
+---
+
+## Evidence rows (readiness gate)
+
+| Row | Result |
+|---|---|
+| Flows | PR (`pr-tests.yml`), merge to main and manual redeploy (`deploy-staging.yml:97-117`), production (`deploy-production.yml`, manual promote of staging images, no tests), local (`local-int.sh`, `local-e2e.sh`, `.githooks/pre-push` runs `ci:fast`) |
+| Siblings | weekly jobs run no full suite (`weekly-jobs.yml:97-103`, unit coverage only); no tag or catalog exists in `apps/web/e2e` |
+| Files | paths above read or listed from the repo; new files marked new |
+| Claims | `/pre-pr` Step 4 already uses `--findRelatedTests` (`.claude/commands/pre-pr.md:181-200`); E2E specs talk to running apps, with two web imports in `apps/web/e2e/helpers/billing/feature-pages.ts:4-5`; no integration spec imports a migration (the suite gets them from `integration-global-setup.ts`; `seed.ts` and one unit spec also import some), so import tracing cannot select integration specs by migration |
+| Existing data | n/a: no runtime data |
+| Sequencing | 0, then 1; 2 then 3; 4 last, after TD62 Story 2. Stories 0, 1 and 4 share workflow files, 2 and 3 share `docs/TESTING_STRATEGY.md`: one at a time |
+| Tests | each story names unit specs or a live check for its criteria |
+| Docs | `docs/TESTING_STRATEGY.md:431`, `pre-pr.md:183`, `implement-story.md:66`, `pr-tests.yml:17-24`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md:70,94` state today's behaviour |
+
+## Owner decisions (2026-12-31)
+
+1. The full suite runs on every `main` commit that changes app code, whether or not it deploys; docs-only commits are skipped.
+2. BFF component specs are in the catalog.
+3. `critical`/`standard` labels on every integration, component and Playwright spec; area labels on Playwright only.
+4. Local runs take related tests only (E2E and web unit), without the critical set.
+5. Story 4 is adopted only if it cuts median PR wall time by at least 3 minutes; the residual risk of a hand-kept E2E area map, caught only by the full run on `main`, is accepted.
+6. A stale staging run recovers automatically by deploying the latest tip after its full suite.
+
+## Review record
+
+Two independent Codex rounds in draft mode (2026-12-31), both `BLOCKED_NEEDS_DECISION`; confirmed findings are applied and the decisions are answered above. The text after round 2 was not reviewed again.
