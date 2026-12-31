@@ -920,7 +920,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ---
 
-### Story 15a — TSX spec-screen authoring path (tier b), piloted on one built journey
+### Story 15a — TSX spec-screen authoring path (tier b), piloted on one built journey ✅ Done
 **Agent:** frontend-ts
 **Complexity:** L
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 2 decision record; Stories 11–12 patterns and shells; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model.
