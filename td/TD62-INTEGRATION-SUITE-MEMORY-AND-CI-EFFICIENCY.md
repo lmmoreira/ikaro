@@ -7,7 +7,7 @@
 - **Context**: `apps/backend` (Jest `integration` project, `src/test/**` helpers and global setup), `.github/workflows/pr-tests.yml`; docs `docs/ENGINEERING_RULES_TESTING.md`, `docs/TESTING_STRATEGY.md`, `docs/CI_TRAPS.md`
 - **Created**: 2026-11-28
 - **Discovered**: M26-S16, PR #852, round 1: the `Backend Integration Tests` job died with `FATAL ERROR: Ineffective mark-compacts near heap limit` (exit 134) at the 6144 MB ceiling, about 7 minutes into one Jest worker (169 suites). The fix at the time was a third bump, 6144 to 8192.
-- **Decision status**: Stories 0, 1 and 3 are done; Story 2 (sharding) is deferred and reopens only when Story 3's budget warning fires (see Story 2). Any story still begins with `/story-discovery`.
+- **Decision status**: Stories 0, 1 and 3 are done; Story 2 (sharding) was deferred, its budget warning fired, and it is reopened and discovered (2026-12-31). Any story still begins with `/story-discovery`.
 - **Related**: `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` (AUD-044, the first heap-ceiling fix), `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit, `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` (the Playwright shard and time budget)
 
 ---
@@ -223,21 +223,9 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 
 ---
 
-### Story 2 — Shard the backend integration job in CI ⏸ Deferred (2026-11-28)
+### Story 2 — Shard the backend integration job in CI
 
-> **Deferred, not cancelled.** `/story-discovery` ran on 2026-11-28 against Story 1's merged numbers (CI run 46191689483, the post-Story-1 job): **5m17s, 169 main suites in one process, peak heap 3,736 MB (45% of the 8,192 MB ceiling), +20 MB per suite, 226 s of suite time.** A simulated Jest 30 split (sha1 of the path, as `@jest/test-sequencer` does) gives four shards of 43/42/42/42 suites, 53 to 59 s of suite time each and a peak of about 1.6 GB. Sharding would save about 2.5 minutes of a job that is not on the PR's critical path (Playwright legs take 9 to 15 minutes), and the crash that started this TD (6.1 GB at a 6,144 MB ceiling) no longer has a path: the single process would need about 120 more suites to reach 6 GB. The user decided to do Story 3 first.
->
-> **Reopen when** Story 3's budget warning fires, or the main project's peak heap passes about 60% of its ceiling. Re-run the simulation on the then-current report first; do not reuse the numbers above.
->
-> **Corrections to apply when reopened (found by that discovery):**
-> - The required check lives in **legacy branch protection**, not the rulesets: both rulesets have no status-check rule. The live check is `gh api repos/lmmoreira/ikaro/branches/main/protection/required_status_checks`, which lists `Backend Integration Tests` literally.
-> - Matrix legs carry their own literal `--shard=i/N` arguments. `strategy.job-total` (used by the e2e job) would count the gcs leg too.
-> - Shard legs run through the orchestrator, not the two scripts directly: extend `scripts/integration-run.cjs` with `--shard=i/N` and `--only=gcs` (so the report flags stay in one tested place) and rewrite `scripts/integration-run.spec.cjs:70`, which asserts `--shard=1/4` is rejected (keep rejecting paths). A new `test:integration:shard` script at 4096 MB is chosen by `--shard`, while the whole-suite scripts keep their ceiling (the local single process peaks at 3.3 to 3.7 GB).
-> - The test-count floor is a constant at the top of the union script (suites and tests recomputed from `main` then), lowered only in a reviewed diff.
-> - The throwaway "drop a suite" check uses `--testPathIgnorePatterns=<suite>` in one leg's arguments; deleting the spec would also remove it from the disk set.
-> - Files the story missed: `scripts/integration-run.cjs` and its spec, `scripts/integration-report.cjs` (export `readInvocations`), root `package.json` (`integration-tooling:test` must list the new spec), and the `detect-changes` filter in `pr-tests.yml` (add `scripts/integration-*.cjs`).
-> - Stale-reference sweep: the artifact is renamed per leg (`backend-integration-report-<leg>`), so grep `docs/ENGINEERING_RULES_TESTING.md`, `docs/CI_TRAPS.md`, `.claude/commands/`, `.agents/skills/` for the old name and for the single-job wording. Jest shards by path hash, so a suite's shard changes when files are added; a per-shard budget must not compare shard 2 across PRs.
-> - `actionlint` and `zizmor` are not installed locally; the PR's CI is their proof.
+> **Reopened 2026-12-31.** Deferred on 2026-11-28 after Story 1 (5m17s, peak 3,736 MB). The trigger fired: run 52903114629 peaked at 6,598 MB of 8,240 MB (80%, warns at 60%) with 239 main and 3 gcs suites. The discovery block below replaces the 2026-11-28 correction notes.
 
 **Agent:** `devops`
 **Complexity:** M
@@ -263,24 +251,39 @@ Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own run
 **IAM / permissions:** none (workflow permissions unchanged; the shard job keeps `contents: read`; artifact upload and download use the existing token).
 
 **Files to create/modify:**
-- `.github/workflows/pr-tests.yml` (modify: the matrix, the aggregator job named `Backend Integration Tests`, `fail-fast: false`, `timeout-minutes`, artifact upload and download)
+- `.github/workflows/pr-tests.yml` (modify: the `backend-integration-shard` matrix, the `backend-integration` aggregator, artifacts, timeout, drop `TESTCONTAINERS_REUSE_ENABLE`)
+- `scripts/integration-run.cjs`, `scripts/integration-run.spec.cjs` (modify: `--shard=i/N` and `--gcs`)
 - `scripts/integration-shard-union-check.cjs`, `scripts/integration-shard-union-check.spec.cjs` (new)
-- `apps/backend/package.json` (modify only if a shard-aware script is needed)
-- `docs/CI_TRAPS.md`, `docs/ENGINEERING_RULES_TESTING.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (modify: the shard layout, the aggregator's name and why, the new ceiling)
+- `scripts/integration-report.cjs`, `scripts/integration-report.spec.cjs` (modify: the budget warning no longer says to reopen this story)
+- `package.json` (modify: `integration-tooling:test` lists the new spec)
+- `docs/ENGINEERING_RULES_TESTING.md` (heap budget section and the container-reuse sentence), `docs/DEFINITION_OF_DONE.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/TESTING_STRATEGY.md`, `docs/CI_TRAPS.md` (modify)
+- `.claude/commands/implement-story.md` and its `.agents` mirror (modify)
+- `apps/backend/jest.config.ts` (modify only its comments, if the new invocations make them false)
 - `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`)
+- verify-only: `apps/backend/package.json` (the shard argument is appended to the existing script)
 
 **Acceptance criteria — product:**
 - [ ] The backend integration check on a PR finishes in about the time of its slowest shard instead of the whole suite, and no longer depends on a single worker's heap.
 - [ ] Nothing a contributor or the ruleset relies on changes: the check is still called `Backend Integration Tests`, and `All Checks Passed` still gates on it.
 
 **Acceptance criteria — technical:**
-- [ ] **No test coverage lost:** the union check passes on the PR's own CI run (the suite set across the shards plus the `integration-gcs` run equals the files on disk, test count at least the baseline), and its spec proves it fails on a missing suite, a duplicated suite, an empty shard and a lower test count.
+- [ ] **No test coverage lost:** the union check passes on the PR's own run, and suite and test totals before and after are in the PR body
 - Unit:
-  - [ ] `integration-shard-union-check.spec.cjs`: the four failure cases above and the passing case
-- Integration: the job itself is the test (see the live check below)
+  - [ ] `integration-shard-union-check.spec.cjs`: fails on a suite missing from all reports, a suite run twice, an unexpected suite path, a missing shard report, a missing, corrupt or field-less `jest-main.json` or `jest-gcs.json`, an empty shard, a suite with no tests, a pending or todo test, a failed test, and a total below the suite or test floor; passes on a complete run of both projects
+  - [ ] `integration-run.spec.cjs`: `--shard=2/4` reaches the main project only; gcs runs only with `--gcs`; a path or a malformed shard is rejected; no arguments behaves as today; `--report` is forwarded; a failure of either invocation fails the run
+  - [ ] `integration-report.spec.cjs`: the warning says to add a shard
+- Integration: none (the job is the test)
 - E2E: none
-- [ ] `actionlint` and `zizmor` clean on the workflow change
-- [ ] **Live-verification check, before the merge review:** on the PR's CI run, `gh pr checks <N>` lists `Backend Integration Tests` as a passing check and `gh api repos/lmmoreira/ikaro/rulesets` shows it still among the required contexts; the shard jobs show their own durations and heap (Story 0's report); then break one shard on a throwaway branch (a deliberately failing spec) and confirm the aggregator and `Test Suite Passed` go red; and drop one suite from a throwaway shard run and confirm the union check goes red. Pass = all four observations are in the PR as a comment with the commands and output.
+- [ ] `actionlint` and `zizmor` clean
+- [ ] **Live-verification check, before the merge review:** (a) `gh api repos/lmmoreira/ikaro/branches/main/protection/required_status_checks` lists `Backend Integration Tests` and `gh pr checks <N>` shows it passing; (b) per-shard durations and heap are recorded against the baseline; (c) on a throwaway branch, a failing spec in one shard turns `Backend Integration Tests` and `Test Suite Passed` red; (d) on a throwaway run, one suite excluded with `--testPathIgnorePatterns` turns the union check red; (e) a PR with no app change still reports the required check and is mergeable. All results go in a PR comment with the commands.
+
+**Resolved during story-discovery (2026-12-31):**
+- **Pattern:** matrix fan-out with an aggregator job. Force: one worker's heap grows with every suite.
+- **Decisions:** 1. Shards → 4 (user; simulated slowest-shard suite time 180 to 275 s against 525 to 845 s today, not measured). 2. Heap ceiling → stays 8,192 MB per shard, replacing the "lower it" text above (user; reviewer preferred 4,096 MB; at 4,096 the 60% warning would return at about 360 suites). 3. The storage specs → run on shard 1, after main (user). 4. Test-count floor → kept, with the no-tests and pending checks added; suite and test floors are constants in the union script, recomputed from `main` at implementation and lowered only in a reviewed diff (reviewer-accepted). 5. The aggregator keeps job id `backend-integration` and the name `Backend Integration Tests`, needs the matrix and `detect-changes`, and runs with `if: always()`: it passes on a successful no-app classification, otherwise only when every shard succeeded and the union check passes (evidence: a skipped required job counts as passing). 6. The required check is in legacy branch protection, not the rulesets (evidence: the live API).
+- **Design review:** union check is its own script reusing the disk enumeration of `integration-projects-check.cjs`; it validates the raw Jest JSON strictly and normalizes `apps/backend/src/...` and `src/...`, because the report reader tolerates missing files. No port. A new Jest project needs `jest.config.ts`, `PROJECTS`, `INVOCATIONS`, the matrix and the check updated together.
+- **Out of scope / Non-goals:** moving the test jobs into a reusable workflow, web unit and Playwright sharding, and test selection (all TD84).
+- **Independent review:** Codex, 1 round, `BLOCKED_NEEDS_DECISION` (1 critical, 3 important, 1 minor); all findings accepted except the 4,096 MB preference, settled by the user.
+- **Not verified:** real sharded durations; whether any spec depends on rows another suite leaves behind once the assignment changes; `actionlint` and `zizmor` are not installed locally.
 
 **PR sequence:** 1 PR (workflow, script and docs only; no Terraform, no `infra-app-mix-ok` needed). It lands after Story 0 so the report it consumes exists.
 
