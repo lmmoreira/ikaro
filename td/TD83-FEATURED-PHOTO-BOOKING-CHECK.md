@@ -45,6 +45,8 @@ The hotsite itself is still updated by Platform, unchanged: the picker puts the 
 
 **Removed from Platform:** the use case, its spec and its DTO; the `featureBookingPhoto` handler in `hotsite-admin.controller.ts` and its provider in `platform.module.ts`; its cases in the controller spec, the controller integration spec and `platform-tenant-access.integration.spec.ts`; its four request examples in `apps/backend/http/platform/hotsite-admin.http`. `extractTenantIdFromPath`, `IStorageService` and the gallery schemas stay.
 
+**Removed with it:** the path/bookingId format rule in the BFF and backend schemas and its code `PLATFORM_FEATURED_PHOTO_PATH_MISMATCH` (`packages/types/src/error-codes.ts`, both `errors.json`, `docs/API_CONTRACTS.md`). The membership check (step 3) refuses the same requests and more, with the new Booking code.
+
 **Files to create/modify:**
 - create, under `apps/backend/src/contexts/booking/`: `application/use-cases/feature-booking-photo.use-case.ts` and `.spec.ts`; `application/dtos/feature-booking-photo.dto.ts` (from the shared schema); `infrastructure/controllers/booking-hotsite-gallery.controller.ts`, `.spec.ts` and `.integration.spec.ts`
 - delete: the three Platform files named above
@@ -68,12 +70,13 @@ The hotsite itself is still updated by Platform, unchanged: the picker puts the 
   - [ ] the returned label is the one of the list the path was found in, with no label in the input
   - [ ] path not on the booking, booking with no photos, path in both lists: new error, no copy
   - [ ] path twice in one list succeeds
+  - [ ] a path under another booking's folder: the new not-on-this-booking error, no copy
   - [ ] unknown booking: not found, no copy
   - [ ] listed photo whose object is missing, and foreign-tenant path: 400 `BOOKING_PHOTO_NOT_UPLOADED` before any booking read
   - [ ] a booking that is not COMPLETED is accepted
   - [ ] controller spec: the three access protections are declared
-  - [ ] controller spec: the moved backend schema still refuses a path/bookingId mismatch with `PLATFORM_FEATURED_PHOTO_PATH_MISMATCH`, and has no `photoType` field
-  - [ ] BFF specs: `{ bookingId, filePath }` is accepted and forwarded; path/bookingId mismatch still refused
+  - [ ] controller spec: the moved backend schema has no `photoType` field and no path/bookingId rule
+  - [ ] BFF specs: `{ bookingId, filePath }` is accepted and forwarded; a path of another booking is forwarded too, and the backend refuses it
   - [ ] web specs: the picker and the API call send `{ bookingId, filePath }`, and the gallery entry takes `photoType` from the response
 - Integration (`booking-hotsite-gallery.controller.integration.spec.ts`):
   - [ ] before and after succeed with a public copy, for a guest booking and a customer booking
@@ -92,7 +95,7 @@ The hotsite itself is still updated by Platform, unchanged: the picker puts the 
 
 **Resolved during story-discovery (2026-12-31):**
 - **Pattern:** none, plain composition.
-- **Decisions:** 1. Booking serves the operation (user). Rejected: a Platform port into Booking (a first pair of direct calls in both directions, and every harness loading `PlatformModule` would boot Booking); a BFF-only check (backend still trusts its input). 2. `photoType` removed from the request, no compatibility field: the project takes no workarounds and there is no production to roll over (user). 3. Tenant path and existence checks first, then booking 404, then membership 400; both lists is 400 (user). 4. No booking-status rule: the documented intended rule has none, the picker just lists COMPLETED (user accepted). 5. The missing or foreign file answers with `BOOKING_PHOTO_NOT_UPLOADED`, replacing `PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED` for this route (user): keeping the old code would need a special error class in Booking, and no web or BFF code was found branching on it. 6. One shared request schema, not two identical copies (user).
+- **Decisions:** 1. Booking serves the operation (user). Rejected: a Platform port into Booking (a first pair of direct calls in both directions, and every harness loading `PlatformModule` would boot Booking); a BFF-only check (backend still trusts its input). 2. `photoType` removed from the request, no compatibility field: the project takes no workarounds and there is no production to roll over (user). 3. Tenant path and existence checks first, then booking 404, then membership 400; both lists is 400 (user). 4. No booking-status rule: the documented intended rule has none, the picker just lists COMPLETED (user accepted). 5. The missing or foreign file answers with `BOOKING_PHOTO_NOT_UPLOADED`, replacing `PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED` for this route (user): keeping the old code would need a special error class in Booking, and no web or BFF code was found branching on it. 6. One shared request schema, not two identical copies (user). 7. The path/bookingId format rule and its Platform code are removed, not renamed: the membership check covers them (user).
 - **Design review:** no new port or adapter; one use case and one controller in Booking. Not a hot path.
 - **Accepted exception:** `CLAUDE.md` §11 places hotsite logic in Platform; this one action lives in Booking because the data it checks is Booking's.
 - **Out of scope:** public copies already made are not verified or relabelled; `PATCH /tenants/hotsite` still saves whatever `bookingId`/`photoType` the manager's draft carries (editorial data, like the caption); no visible web change.
