@@ -546,7 +546,6 @@ Content-Type: application/json
 
 ###
 
-###
 
 ### 400 — Delete with a filePath belonging to another tenant
 POST {{baseUrl}}/tenants/hotsite/images/delete
