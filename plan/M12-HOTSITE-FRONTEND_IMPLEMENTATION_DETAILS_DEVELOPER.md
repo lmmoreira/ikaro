@@ -254,20 +254,17 @@ getPublicUrl(storagePath: string): string {
 
 `GenerateHotsiteImageSignedUrlUseCase` issues the **upload** signed URL against the public bucket — a signed URL is cryptographically bound to a bucket+path, so this is the *only* point where "hotsite images live in the public bucket" is decided. Everything downstream (`GetHotsiteManifestUseCase`/`GetHotsiteContentUseCase` calling `getPublicUrl()` on every stored `filePath`) just needs that static fact, not a per-request branch.
 
-**The "feature a booking photo" use case** (`FeatureBookingPhotoUseCase`, `POST /v1/tenants/hotsite/gallery/feature-booking-photo`, `MANAGER`-only) is the interesting cross-context piece: an admin wants to put a *customer's before/after photo* (private bucket, booking-owned) into the *public gallery* (public bucket, hotsite-owned). Rather than a live reference (which would re-create the caching problem and couple the gallery's lifecycle to the booking's), the use case **copies** the object:
+**The "feature a booking photo" use case** (`FeatureBookingPhotoUseCase`, `POST /v1/tenants/hotsite/gallery/feature-booking-photo`, `MANAGER`-only) takes a *customer's before/after photo* (private bucket, booking-owned) into the *public gallery* (public bucket). Rather than a live reference (which would re-create the caching problem and couple the gallery's lifecycle to the booking's), the use case **copies** the object. It lives in the **Booking** context, which owns the photos (moved there from Platform by TD83), so it needs no cross-context call:
 
 ```typescript
-// 1. Look up the booking via a port — Platform context doesn't own Booking
-const booking = await this.bookingLookup.findById(tenantId, bookingId);
-// 2. Derive photoType server-side — never trust the client's label
-const photoType = booking.beforeServicePhotoUrls.includes(photoUrl) ? 'before'
-                : booking.afterServicePhotoUrls.includes(photoUrl) ? 'after'
-                : throwBadRequest();
-// 3. Copy private → public bucket
-await storage.copy(photoUrl, `tenants/${tenantId}/hotsite/gallery/${uuid}/${fileName}`);
+// 1. The path must be under the caller's tenant and the object must exist
+// 2. Booking reads its own aggregate
+const booking = await this.bookingRepo.findById(bookingId, tenantId); // 404 if missing
+// 3. The path must be in exactly one of the two lists; that list is the photoType
+// 4. Copy private → public bucket
 ```
 
-`IBookingLookupPort` → `BookingLookupAdapter` injecting `BookingQueryService` is the cross-context "query service" pattern (`docs/AGENT_PATTERNS.md` §8): Platform's adapter depends on a *service* the Booking context explicitly exports for this purpose, never on Booking's repository. The resulting `GalleryImage` (`{ url, source: 'booking', bookingId, photoType }`) is a snapshot — archiving the source booking later doesn't break the gallery entry, because the public-bucket copy is independent.
+The client sends `{ bookingId, filePath }` and never a label. The resulting `GalleryImage` (`{ url, source: 'booking', bookingId, photoType }`) is a snapshot: archiving the source booking later doesn't break the gallery entry, because the public-bucket copy is independent. Platform still owns the hotsite configuration and saves the entry on the next `PATCH /v1/tenants/hotsite`.
 
 Finally, **publish/unpublish now trigger on-demand revalidation** (`IFrontendRevalidationPort` → `FrontendRevalidationAdapter` → `GET ${FRONTEND_URL}/api/revalidate?slug=...`), so a published change is visible immediately instead of waiting up to 5 minutes for ISR. The adapter **always** catches and logs failures — a `404` (route not deployed yet) or network error must never fail the publish/unpublish operation itself; ISR's timeout is the fallback.
 
