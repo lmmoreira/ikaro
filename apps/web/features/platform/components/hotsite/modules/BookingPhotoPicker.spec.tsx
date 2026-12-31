@@ -95,7 +95,6 @@ describe('BookingPhotoPicker', () => {
     await waitFor(() => {
       expect(featureBookingPhoto).toHaveBeenCalledWith({
         bookingId: 'b-1',
-        photoType: 'before',
         filePath: 'tenants/tenant-1/bookings/b-1/before-1.jpg',
       });
     });
@@ -179,7 +178,7 @@ describe('BookingPhotoPicker', () => {
     vi.mocked(listBookings).mockResolvedValue(LIST_RESPONSE);
     vi.mocked(getBooking).mockResolvedValue(DETAIL_RESPONSE as StaffBookingDetailResponse);
     vi.mocked(featureBookingPhoto).mockRejectedValue(
-      new ApiError(422, 'Mismatch', { code: 'PLATFORM_FEATURED_PHOTO_PATH_MISMATCH' }),
+      new ApiError(400, 'Not on booking', { code: 'BOOKING_PHOTO_NOT_ON_BOOKING' }),
     );
     const onPick = vi.fn();
 
@@ -195,7 +194,7 @@ describe('BookingPhotoPicker', () => {
 
     const error = await screen.findByTestId('booking-photo-picker-error');
     expect(error).toHaveAttribute('role', 'alert');
-    expect(error).toHaveTextContent('A foto não pertence ao agendamento informado.');
+    expect(error).toHaveTextContent('A foto não é uma das fotos do serviço deste agendamento.');
     expect(onPick).not.toHaveBeenCalled();
   });
 
@@ -207,7 +206,7 @@ describe('BookingPhotoPicker', () => {
     expect(await screen.findByText(/nenhum agendamento/i)).toBeInTheDocument();
   });
 
-  it('picking an "after" photo calls featureBookingPhoto with photoType "after"', async () => {
+  it('picking an "after" photo calls featureBookingPhoto and takes photoType "after" from the response', async () => {
     const user = userEvent.setup();
     vi.mocked(listBookings).mockResolvedValue(LIST_RESPONSE);
     vi.mocked(getBooking).mockResolvedValue(DETAIL_RESPONSE as StaffBookingDetailResponse);
@@ -232,7 +231,6 @@ describe('BookingPhotoPicker', () => {
     await waitFor(() => {
       expect(featureBookingPhoto).toHaveBeenCalledWith({
         bookingId: 'b-1',
-        photoType: 'after',
         filePath: 'tenants/tenant-1/bookings/b-1/after-1.jpg',
       });
     });

@@ -175,3 +175,12 @@ export const HotsiteSeoSchema = z
     ogImageUrl: z.string().regex(HOTSITE_LOGO_URL_REGEX, HOTSITE_OG_IMAGE_URL_MESSAGE),
   })
   .partial();
+
+// Only the shape: the backend proves the photo is one of the booking's own (docs/API_CONTRACTS.md
+// § Feature booking photo), and derives before/after from it.
+export const FeatureBookingPhotoSchema = z.object({
+  bookingId: z.uuid(),
+  filePath: z.string().regex(/^tenants\/[^/]+\/bookings\/[^/]+\/.+$/),
+});
+
+export type FeatureBookingPhoto = z.infer<typeof FeatureBookingPhotoSchema>;

@@ -445,7 +445,7 @@ Lets the admin curate the GALLERY module's "before/after" showcase by selecting 
 
 - **Request body:**
   ```json
-  { "bookingId": "uuid", "filePath": "tenants/<tenantId>/bookings/<bookingId>/car-front.jpg", "photoType": "before" }
+  { "bookingId": "uuid", "filePath": "tenants/<tenantId>/bookings/<bookingId>/car-front.jpg" }
   ```
 
 - **Response (201 Created):**
@@ -457,18 +457,18 @@ Lets the admin curate the GALLERY module's "before/after" showcase by selecting 
   }
   ```
 
-**What happens server-side:**
-1. The BFF requires `filePath` to contain `/bookings/<bookingId>/` (`400 PLATFORM_FEATURED_PHOTO_PATH_MISMATCH`)
-2. The backend requires `filePath` to be under the caller's tenant and the object to exist (`400 PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED`), and returns the request's `photoType`
-3. Copies the object from the private booking-photos path to `tenants/<tenantId>/hotsite/gallery/<uuid>/<fileName>` in the **public** hotsite bucket via `IStorageService.copy()` — a copy, not a live reference, so the featured image survives independently of whatever later happens to the source booking (archival, an LGPD erasure request, a dispute, etc.)
-
-**Intended rule:** the server loads the `Booking` by `(tenantId, bookingId)` (`404` if it doesn't belong to the caller's tenant) and derives `photoType` by checking whether the photo is present in `booking.beforeServicePhotoUrls` (→ `"before"`) or `booking.afterServicePhotoUrls` (→ `"after"`) — **never** trusts a client-supplied type; a photo absent from both → `400` (the integrity check confirming the photo genuinely belongs to that booking). **Not enforced today:** `FeatureBookingPhotoUseCase` (`apps/backend/src/contexts/platform/application/use-cases/feature-booking-photo.use-case.ts`) loads no booking and uses the client's `photoType`.
+**What happens server-side** (served by the Booking context, which owns the photos; every rejection happens before anything is copied):
+1. `filePath` must be under the caller's tenant and the object must exist (`400 BOOKING_PHOTO_NOT_UPLOADED`)
+2. The booking is loaded by `(tenantId, bookingId)` (`404 BOOKING_NOT_FOUND`); its status is not checked
+3. `filePath` must be in exactly one of `beforeServicePhotoUrls` (→ `"before"`) or `afterServicePhotoUrls` (→ `"after"`), else `400 BOOKING_PHOTO_NOT_ON_BOOKING`. `photoType` comes only from the booking; the client does not send one
+4. Copies the object from the private booking-photos path to `tenants/<tenantId>/hotsite/gallery/<uuid>/<fileName>` in the **public** hotsite bucket via `IStorageService.copy()` — a copy, not a live reference, so the featured image survives independently of whatever later happens to the source booking (archival, an LGPD erasure request, a dispute, etc.)
 
 The frontend then includes the returned `{ url, photoType }` (plus `bookingId` and an optional `caption`) as a `GalleryImage` entry in the next `PATCH /v1/tenants/hotsite` call — see `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` §4.
 
 **Error responses:**
-- `400 PLATFORM_FEATURED_PHOTO_PATH_MISMATCH` — `filePath` is not under the given `bookingId`
-- `400 PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED` — `filePath` is another tenant's or no object exists there
+- `400 BOOKING_PHOTO_NOT_UPLOADED` — `filePath` is another tenant's or no object exists there
+- `400 BOOKING_PHOTO_NOT_ON_BOOKING` — the photo is not a service photo of that booking, or is listed as both before and after
+- `404 BOOKING_NOT_FOUND` — no such booking in the caller's tenant
 - `403` — caller is `STAFF`, not `MANAGER`
 
 ### **Service Management (Admin - UC-012, UC-013)**

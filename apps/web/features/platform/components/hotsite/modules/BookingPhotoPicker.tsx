@@ -139,7 +139,6 @@ export function BookingPhotoPicker({
     try {
       const result = await featureBookingPhoto({
         bookingId: selectedBookingId,
-        photoType,
         filePath,
       });
       onPick(

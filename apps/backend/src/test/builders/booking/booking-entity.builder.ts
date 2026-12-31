@@ -20,8 +20,8 @@ export class BookingEntityBuilder {
   private readonly totalActualPriceAmount: string | null = null;
   private readonly discountPointsUsed: number | null = null;
   private readonly discountAmount: string | null = null;
-  private readonly beforeServicePhotoUrls: string[] = [];
-  private readonly afterServicePhotoUrls: string[] = [];
+  private beforeServicePhotoUrls: string[] = [];
+  private afterServicePhotoUrls: string[] = [];
   private readonly adminNotes: string | null = null;
   private readonly infoRequestMessage: string | null = null;
   private readonly infoRequestedAt: Date | null = null;
@@ -50,6 +50,14 @@ export class BookingEntityBuilder {
   }
   withTenantId(tenantId: string): this {
     this.tenantId = tenantId;
+    return this;
+  }
+  withBeforeServicePhotoUrls(urls: string[]): this {
+    this.beforeServicePhotoUrls = urls;
+    return this;
+  }
+  withAfterServicePhotoUrls(urls: string[]): this {
+    this.afterServicePhotoUrls = urls;
     return this;
   }
   withStatus(status: string): this {

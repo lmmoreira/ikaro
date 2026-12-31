@@ -91,9 +91,7 @@ describe('useGenerateHotsiteImageSignedUrl', () => {
 describe('useFeatureBookingPhoto', () => {
   it('mutates successfully', async () => {
     const { result } = renderHook(() => useFeatureBookingPhoto(), { wrapper });
-    act(() =>
-      result.current.mutate({ bookingId: 'b-1', photoType: 'after', filePath: 'path/photo.jpg' }),
-    );
+    act(() => result.current.mutate({ bookingId: 'b-1', filePath: 'path/photo.jpg' }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 });

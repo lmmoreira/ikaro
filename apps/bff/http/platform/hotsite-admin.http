@@ -166,7 +166,7 @@ Content-Type: application/json
 
 {
   "bookingId": "{{bookingId}}",
-  "photoUrl": "tenants/{{tenantId}}/bookings/{{bookingId}}/after-1.jpg"
+  "filePath": "tenants/{{tenantId}}/bookings/{{bookingId}}/after-1.jpg"
 }
 
 ###
@@ -306,7 +306,7 @@ Content-Type: application/json
 
 ###
 
-### 400 — feature-booking-photo with a photoUrl that doesn't match the booking-photo path shape
+### 400 — feature-booking-photo with a filePath that doesn't match the booking-photo path shape
 POST {{bffUrl}}/v1/tenants/hotsite/gallery/feature-booking-photo
 X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
@@ -314,7 +314,7 @@ Content-Type: application/json
 
 {
   "bookingId": "{{bookingId}}",
-  "photoUrl": "not-a-valid-booking-photo-path.jpg"
+  "filePath": "not-a-valid-booking-photo-path.jpg"
 }
 
 ###

@@ -362,7 +362,6 @@ describe('HotsiteAdminController', () => {
       bookingId: '20000000-0000-4000-8000-000000000001',
       filePath:
         'tenants/10000000-0000-4000-8000-000000000001/bookings/20000000-0000-4000-8000-000000000001/after-1.jpg',
-      photoType: 'after' as const,
     };
 
     it('calls POST /tenants/hotsite/gallery/feature-booking-photo with the parsed body and returns the featured photo', async () => {
@@ -389,14 +388,13 @@ describe('HotsiteAdminController', () => {
   });
 
   describe('FeatureBookingPhotoBodySchema', () => {
-    it('rejects a filePath that does not belong to the provided bookingId', () => {
+    it("accepts another booking's path: the backend refuses it", () => {
       const result = FeatureBookingPhotoBodySchema.safeParse({
         bookingId: '20000000-0000-4000-8000-000000000001',
         filePath: 'tenants/10000000-0000-4000-8000-000000000001/bookings/other-booking/after-1.jpg',
-        photoType: 'after',
       });
 
-      expect(result.success).toBe(false);
+      expect(result.success).toBe(true);
     });
   });
 

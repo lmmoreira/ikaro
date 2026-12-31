@@ -10,8 +10,6 @@ import { InMemoryTenantRepository } from '../../../../test/repositories/platform
 import { PlatformOwnerPolicy } from '../../domain/platform-owner.policy';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
-import { FeatureBookingPhotoUseCase } from '../../application/use-cases/feature-booking-photo.use-case';
-import { FeatureBookingPhotoSchema } from '../../application/dtos/feature-booking-photo.dto';
 import { ApplyHotsiteTemplateUseCase } from '../../application/use-cases/apply-hotsite-template.use-case';
 import { ListHotsiteTemplatesUseCase } from '../../application/use-cases/list-hotsite-templates.use-case';
 import { HotsiteTemplateMaterializer } from '../../application/services/hotsite-template-materializer.service';
@@ -92,7 +90,6 @@ describe('HotsiteAdminController', () => {
       new UnpublishHotsiteUseCase(repo, tenantRepo, frontendRevalidation, txManager),
       new GenerateHotsiteImageSignedUrlUseCase(storageService),
       new GenerateHotsiteImageReadSignedUrlUseCase(storageService),
-      new FeatureBookingPhotoUseCase(storageService),
       new DeleteHotsiteImageUseCase(storageService),
       new ListHotsiteTemplatesUseCase(new PackageTemplateCatalogueAdapter(), storageService),
       new ApplyHotsiteTemplateUseCase(
@@ -302,64 +299,6 @@ describe('HotsiteAdminController', () => {
 
       expect(err).toBeInstanceOf(HttpException);
       expect((err as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
-    });
-  });
-
-  describe('featureBookingPhoto', () => {
-    const AFTER_PHOTO = `tenants/${TENANT_A}/bookings/${BOOKING_ID}/after-1.jpg`;
-    const OTHER_TENANT_PHOTO = `tenants/20000000-0000-4000-8000-000000000002/bookings/${BOOKING_ID}/after-1.jpg`;
-
-    it('copies the booking photo into the public bucket and returns filePath, url, photoType', async () => {
-      storageService.markAsUploaded(AFTER_PHOTO);
-
-      const result = await controller.featureBookingPhoto({
-        bookingId: BOOKING_ID,
-        filePath: AFTER_PHOTO,
-        photoType: 'after',
-      });
-
-      expect(result.photoType).toBe('after');
-      expect(result.filePath.startsWith(`tenants/${TENANT_A}/hotsite/gallery/`)).toBe(true);
-      expect(result.url).toBe(storageService.getPublicUrl(result.filePath));
-    });
-
-    it('maps HotsiteImageNotUploadedError to 400 when the source photo does not exist', async () => {
-      const err = await controller
-        .featureBookingPhoto({
-          bookingId: BOOKING_ID,
-          filePath: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/missing.jpg`,
-          photoType: 'after',
-        })
-        .catch((e: unknown) => e);
-
-      expect(err).toBeInstanceOf(HttpException);
-      expect((err as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
-    });
-
-    it('maps HotsiteImageNotUploadedError to 400 when the photo path belongs to another tenant', async () => {
-      storageService.markAsUploaded(OTHER_TENANT_PHOTO);
-      const err = await controller
-        .featureBookingPhoto({
-          bookingId: BOOKING_ID,
-          filePath: OTHER_TENANT_PHOTO,
-          photoType: 'after',
-        })
-        .catch((e: unknown) => e);
-
-      expect(err).toBeInstanceOf(HttpException);
-      expect((err as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
-    });
-  });
-
-  describe('FeatureBookingPhotoSchema', () => {
-    it('rejects a filePath that does not belong to the provided bookingId', () => {
-      const result = FeatureBookingPhotoSchema.safeParse({
-        bookingId: BOOKING_ID,
-        filePath: `tenants/${TENANT_A}/bookings/another-booking/after-1.jpg`,
-        photoType: 'after',
-      });
-
-      expect(result.success).toBe(false);
     });
   });
 

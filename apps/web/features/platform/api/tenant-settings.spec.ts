@@ -218,10 +218,13 @@ describe('featureBookingPhoto', () => {
     mock.onPost('/tenants/hotsite/gallery/feature-booking-photo').reply(200, { success: true });
     const res = await featureBookingPhoto({
       bookingId: 'b-1',
-      photoType: 'after',
       filePath: 'tenants/t-1/bookings/b-1/photo.jpg',
     });
     expect(res).toMatchObject({ success: true });
+    expect(JSON.parse(mock.history.post[0]!.data as string)).toEqual({
+      bookingId: 'b-1',
+      filePath: 'tenants/t-1/bookings/b-1/photo.jpg',
+    });
   });
 });
 

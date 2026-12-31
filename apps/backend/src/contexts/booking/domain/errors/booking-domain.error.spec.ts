@@ -14,6 +14,7 @@ import {
   BookingInfoMessageTooShortError,
   BookingLineRequiredError,
   BookingNotFoundError,
+  BookingPhotoNotOnBookingError,
   BookingPhotoNotUploadedError,
   BookingRejectionReasonTooShortError,
   BookingScheduledAtInvalidError,
@@ -269,6 +270,11 @@ describe('booking domain error subclasses', () => {
       label: 'BookingPhotoNotUploadedError',
       build: () => new BookingPhotoNotUploadedError('tenants/t1/x.jpg'),
       code: BookingErrorCode.PHOTO_NOT_UPLOADED,
+    },
+    {
+      label: 'BookingPhotoNotOnBookingError',
+      build: () => new BookingPhotoNotOnBookingError('tenants/t1/x.jpg', 'b1'),
+      code: BookingErrorCode.PHOTO_NOT_ON_BOOKING,
     },
     {
       label: 'BookingDiscountNotAvailableError',

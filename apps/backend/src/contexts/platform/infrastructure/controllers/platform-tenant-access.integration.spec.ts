@@ -67,12 +67,6 @@ const ROUTES: PlatformRoute[] = [
     role: 'MANAGER',
     feature: 'HOTSITE',
   },
-  {
-    method: 'post',
-    path: '/tenants/hotsite/gallery/feature-booking-photo',
-    role: 'MANAGER',
-    feature: 'HOTSITE',
-  },
   { method: 'post', path: '/tenants/hotsite/images/delete', role: 'MANAGER', feature: 'HOTSITE' },
   { method: 'patch', path: '/tenants', role: 'MANAGER', feature: 'HOTSITE' },
   { method: 'get', path: '/tenants/settings', role: 'MANAGER', feature: 'HOTSITE' },

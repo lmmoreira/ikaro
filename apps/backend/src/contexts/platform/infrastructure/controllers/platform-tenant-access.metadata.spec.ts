@@ -33,7 +33,7 @@ const MAPPING: ControllerMapping[] = [
   {
     controller: HotsiteAdminController,
     default: { feature: 'HOTSITE', policy: 'DEFAULT_DENY' },
-    minRoutes: 10,
+    minRoutes: 9,
   },
   {
     // The manifest: reachable while suspended so "Página não publicada" can render (UC-122).

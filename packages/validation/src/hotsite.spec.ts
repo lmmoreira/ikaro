@@ -6,6 +6,7 @@ import {
   SeoErrorCode,
 } from '@ikaro/types';
 import {
+  FeatureBookingPhotoSchema,
   HotsiteBrandingSchema,
   HOTSITE_MODULE_TYPES,
   HotsiteSeoSchema,
@@ -172,5 +173,23 @@ describe('HOTSITE_MODULE_TYPES', () => {
 
   it('has no duplicates', () => {
     expect(new Set(HOTSITE_MODULE_TYPES).size).toBe(HOTSITE_MODULE_TYPES.length);
+  });
+});
+
+describe('FeatureBookingPhotoSchema', () => {
+  const bookingId = '20000000-0000-4000-8000-000000000001';
+
+  it('accepts a booking photo path, whichever booking folder it names', () => {
+    expect(
+      FeatureBookingPhotoSchema.safeParse({ bookingId, filePath: 'tenants/t/bookings/x/a.jpg' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('rejects a path that is not a booking photo path', () => {
+    expect(
+      FeatureBookingPhotoSchema.safeParse({ bookingId, filePath: 'tenants/t/hotsite/a.jpg' })
+        .success,
+    ).toBe(false);
   });
 });
