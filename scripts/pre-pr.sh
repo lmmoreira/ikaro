@@ -3,7 +3,7 @@
 # Mechanical pre-PR checks — grep and file-existence based.
 # Run from repo root. Exits with issue count (0 = all clear).
 #
-# Covers: checks 1,5,6,7,11,12,14,15,16,17,18,22,23,24,25,26,27,28,29
+# Covers: checks 1,5,6,7,11,12,14,15,17,18,22,23,24,25,26,27,28,29
 #         W1 (web vitest setup entrypoint)
 #         WEB-1/WEB-4/WEB-5/WEB-6/WEB-7
 #         BE-2/BE-3/BE-4/BE-5/BE-7 (changed files only — bad-smell-audit covers full codebase)

@@ -57,10 +57,9 @@ function DeactivateActions({
 }
 
 // No discovery-stage prototype for this screen — built from manager/prototypes/equipe/
-// 03-deactivate-confirm.html's shape per dev-notes.md's own flagged gap. Future approved
-// appointments/materialized sessions this resource is referenced by would be listed here as
-// explicit commitments — empty until Cluster 2+ wires Service.resourceRequirements
-// (docs/DOMAIN_MODEL.md § Resource; matches UC-047 step 1's own Cluster-1-scope deferral).
+// 03-deactivate-confirm.html's shape per dev-notes.md's own flagged gap. It shows warnings only:
+// the commitments that reference the resource are not listed here, deactivation raises them in the
+// scheduling-exceptions worklist.
 export function ResourceDeactivateConfirm({
   resource,
 }: ResourceDeactivateConfirmProps): React.JSX.Element {

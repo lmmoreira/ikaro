@@ -62,12 +62,11 @@ name: App — Production Promote Pipeline
 # script text — same zizmor template-injection discipline as
 # deploy-staging.yml and infra-deploy.yml.
 #
-# Rollback: re-run this workflow with the previous SHA (printed by
-# `validate-and-summarize` into its job summary, and again by `smoke` on
-# failure) for the thorough path, or run the companion
-# `rollback-production.yml` (per-service instant traffic-shift to the
-# previous Cloud Run revision, same WIF auth, no local gcloud needed) if a
-# full re-run isn't fast enough. Migrations follow expand/contract (repo
+# Rollback: run the companion `rollback-production.yml` first (per-service
+# instant traffic-shift to the previous Cloud Run revision, same WIF auth, no
+# local gcloud needed). For the thorough path, revert on main, let staging
+# deploy it, and run this workflow with image_sha blank. A previous SHA can
+# be promoted again only while staging still runs it. Migrations follow expand/contract (repo
 # rule), so rolling back code without reverting schema is safe by
 # construction; `migration:revert` is the documented last resort.
 # Full procedure: `docs/RUNBOOKS.md` § Rollback.
@@ -538,7 +537,7 @@ jobs:
           if [ -z "$PROD_CURRENT_SHA" ]; then
             echo "::error::No single previous SHA to roll back to — either this was the first-ever real promote, or prod's three services were already inconsistent before this run started (check validate-and-summarize's job summary for which one). Either way, verify each service's actual current image individually before deciding next steps; don't assume a clean rollback target exists."
           else
-            echo "::error::Rollback: re-run this workflow with image_sha=${PROD_CURRENT_SHA} to bring every service back to the same known-good SHA, or run rollback-production.yml per service for an instant traffic-shift fallback. Full procedure: docs/RUNBOOKS.md § Rollback."
+            echo "::error::Rollback: no traffic change is needed if no service was deployed. Otherwise run rollback-production.yml only for each service that now runs a new image, with the revision that served ${PROD_CURRENT_SHA}, then revert on main and promote the new SHA. image_sha=${PROD_CURRENT_SHA} is accepted only while staging still runs it. Full procedure: docs/RUNBOOKS.md § Rollback."
           fi
 
   # ---------------------------------------------------------------------
@@ -630,5 +629,5 @@ jobs:
           if [ -z "$PROD_CURRENT_SHA" ]; then
             echo "::error::Smoke failed with no single previous SHA to roll back to — either this was the first-ever real promote (fix forward, or manually redeploy the bootstrap placeholder), or prod's three services were already inconsistent before this run started (check validate-and-summarize's job summary for which one, and verify each service's actual current image before deciding next steps)."
           else
-            echo "::error::Smoke failed. Rollback: re-run this workflow with image_sha=${PROD_CURRENT_SHA}, or run rollback-production.yml per service for an instant traffic-shift fallback. Full procedure: docs/RUNBOOKS.md § Rollback."
+            echo "::error::Smoke failed. Rollback: run rollback-production.yml per service for an instant traffic-shift (previous SHA: ${PROD_CURRENT_SHA}), then revert on main and promote the new SHA. image_sha=${PROD_CURRENT_SHA} is accepted only while staging still runs it. Full procedure: docs/RUNBOOKS.md § Rollback."
           fi
