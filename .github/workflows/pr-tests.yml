@@ -297,17 +297,17 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    # Two parallel legs (TD59): Playwright splits the 321 tests by file (161 and 160), each leg runs
+    # Four parallel legs (TD59 started with two): Playwright splits the tests by file, each leg runs
     # its share against its own stack, database and seed, and the shard total comes from the matrix
     # (`strategy.job-total`), so the flag cannot disagree with the number of legs. `test-suite-passed`
-    # needs every leg to be "success". fail-fast stops the sibling as soon as one leg fails: the PR
-    # has to be fixed locally anyway, so finishing the other leg is wasted time (the cost is that a
+    # needs every leg to be "success". fail-fast stops the other legs as soon as one fails: the PR
+    # has to be fixed locally anyway, so finishing them is wasted time (the cost is that a
     # round shows only the first failing leg's failures).
     strategy:
       fail-fast: true
       matrix:
-        shard: [1, 2]
-    # 20: a leg takes about 11 minutes (about 2 of setup, the rest tests); the single job it
+        shard: [1, 2, 3, 4]
+    # 20: a leg took about 11 to 14 minutes with two legs (about 2 of setup); the single job they
     # replaced took 16-18 (22-23 before the TD59-S01 trim, and one run hit the old 30-minute cap
     # because the browser install stalled, TD59-S00). The cap history is in docs/CI_TRAPS.md.
     timeout-minutes: 20
