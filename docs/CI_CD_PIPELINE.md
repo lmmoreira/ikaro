@@ -28,7 +28,7 @@ The exact job list can evolve; do not duplicate it in milestone plans. Read the 
 
 `.github/workflows/deploy-staging.yml` is the application staging pipeline. Its implemented sequence is:
 
-1. run the whole test suite (`app-tests.yml`), in parallel with the next two steps;
+1. run the whole test suite (`app-tests.yml`), in parallel with the next three steps (deployment waits for both);
 2. build immutable application images;
 3. scan the images;
 4. push them to Artifact Registry;

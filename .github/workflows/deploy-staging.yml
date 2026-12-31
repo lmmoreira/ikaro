@@ -196,6 +196,7 @@ jobs:
           docker buildx build \
             --cache-from "type=gha,scope=deploy-staging-${SERVICE}" \
             --cache-to "type=gha,scope=deploy-staging-${SERVICE},mode=max" \
+            --cache-to "type=gha,scope=deploy-staging-${SERVICE}-${GITHUB_RUN_ID},mode=max" \
             --load \
             -f "$DOCKERFILE" \
             -t "$IMAGE" \
@@ -295,6 +296,8 @@ jobs:
       - name: Set up Docker Buildx
         run: docker buildx create --use --driver docker-container
 
+      # The scope is this run's own: runs can overlap, and a later export to
+      # the shared scope would replace the layers that were scanned.
       # Cache hit from build-scan's --cache-to above — this reconstructs
       # the already-scanned image (not a real re-compile) since a Docker
       # image can't otherwise cross a job boundary without a registry
@@ -302,7 +305,7 @@ jobs:
       - name: Rebuild ${{ matrix.service }} image (cache hit)
         run: |
           docker buildx build \
-            --cache-from "type=gha,scope=deploy-staging-${SERVICE}" \
+            --cache-from "type=gha,scope=deploy-staging-${SERVICE}-${GITHUB_RUN_ID}" \
             --load \
             -f "$DOCKERFILE" \
             -t "$IMAGE" \

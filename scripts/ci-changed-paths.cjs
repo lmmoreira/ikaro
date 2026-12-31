@@ -75,17 +75,21 @@ function changedFiles(cwd, base, head) {
   }
   // Throws when `base` is unknown or not an ancestor of `head`.
   git(cwd, ['merge-base', '--is-ancestor', base, head]);
-  // `-m` lists what a merge commit changed against each parent, so a conflict resolution counts.
-  const output = git(cwd, [
+  const names = ['--no-renames', '--name-only', '-z'];
+  // Commit by commit, so a change and its revert both count. A merge lists only what differs from
+  // every parent (a conflict resolution); what it took whole from one side is that side's commit,
+  // or history `base` already has.
+  const perCommit = git(cwd, [
     'log',
-    '-m',
-    '--no-renames',
-    '--name-only',
+    '--diff-merges=combined',
     '--format=',
-    '-z',
+    ...names,
     `${base}..${head}`,
   ]);
-  return [...new Set(output.split('\0').map((entry) => entry.replace(/^\n+/, '')))].filter(Boolean);
+  // The net difference also catches a merge that dropped a change `base` already had.
+  const net = git(cwd, ['diff', ...names, base, head]);
+  const paths = `${perCommit}\0${net}`.split('\0').map((entry) => entry.replace(/^\n+/, ''));
+  return [...new Set(paths)].filter(Boolean);
 }
 
 function detect({ cwd, lists, base, head, force }) {
