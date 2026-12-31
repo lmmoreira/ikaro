@@ -23,6 +23,7 @@ flowchart TD
     Waitlist -.->|"já inscrito"| Duplicate["❓ GAP: erro<br/>(03b)"]
     Access -->|"Sou cliente"| SignIn["❓ GAP: entrar<br/>(02f)"]
     SignIn --> Contract["❓ GAP: com contrato<br/>(02b2)"]
+    Contract --> ContractConfirmed["❓ GAP: confirmada<br/>(02b6)"]
     SignIn -->|"sem contrato"| PayPerClass["❓ GAP: aula avulsa<br/>(02b3)"]
     PayPerClass -->|"no limite ou acima"| Received["❓ GAP: aguardando a equipe<br/>(02b4)"]
     PayPerClass -->|"abaixo do limite"| MemberConfirmed["❓ GAP: confirmada<br/>(02b5)"]
@@ -32,7 +33,7 @@ flowchart TD
     Verify -->|"cabe, mas acima do trialSlots"| Pending["❓ GAP: aguardando aprovação<br/>(02c2)"]
     Verify -->|"token expirado"| Expired["❓ GAP: link expirado<br/>(02d)"]
     Verify -->|"lotou durante a verificação"| Filled["❓ GAP: turma lotou<br/>(02e)"]
-    Filled -->|"entra"| Waitlist
+    Filled -->|"entra"| FilledWaitlist["❓ GAP: fila da turma que lotou<br/>(03d)"]
 
     Confirmed -.-> Profile["❓ GAP: perfil do estúdio<br/>(04, sem caso de uso)"]
 
@@ -81,6 +82,7 @@ Folder: `prototypes/guest/book-a-class/`, generated from the real components by 
 | `02b3-class-access-pay-per-class.html` | Cliente sem contrato pede aula avulsa | UC-087 | ❓ GAP |
 | `02b4-pay-per-class-received.html` | Pedido de aula avulsa no limite, aguardando aprovação | UC-087 | ❓ GAP |
 | `02b5-pay-per-class-confirmed.html` | Pedido abaixo do limite, confirmado | UC-087 | ❓ GAP |
+| `02b6-contract-confirmed.html` | Cliente com contrato, vaga confirmada | UC-086 | ❓ GAP |
 | `02c-guest-verified.html` | Link verificado, vagas confirmadas | UC-097 step 3 | ❓ GAP |
 | `02c2-guest-pending-approval.html` | Link verificado, aguardando a equipe | UC-097 step 3 | ❓ GAP |
 | `02d-guest-verification-expired.html` | Link de verificação expirado | UC-097 A1 | ❓ GAP |
@@ -88,6 +90,7 @@ Folder: `prototypes/guest/book-a-class/`, generated from the real components by 
 | `03-waitlist.html` | Cliente na fila, uma vaga | UC-090 | ❓ GAP |
 | `03b-waitlist-error.html` | Segunda entrada na mesma turma | UC-090 A1 | ❓ GAP |
 | `03c-waitlist-login-required.html` | Visitante precisa entrar para usar a fila | UC-090 A3 | ❓ GAP |
+| `03d-waitlist-filled-session.html` | Entrada na fila da turma que lotou durante a verificação | UC-097 | ❓ GAP |
 | `04-business-profile.html` | Perfil do negócio, escopo em aberto (sem caso de uso) | — | ❓ GAP |
 <!-- journey:prototype:end -->
 
@@ -102,6 +105,7 @@ Folder: `prototypes/guest/book-a-class/`, generated from the real components by 
 
 ## Open questions / gaps
 
+- [ ] The customer's waitlist offer page (`minha-conta/12-waitlist-offer.html`) offers two seats; UC-090 allows one. The waitlist screens do not link to it until that journey is migrated.
 - [ ] Flows with no screen yet, for `M24-S19` to draw or decide: a session filling while a contract customer submits (UC-086 A1), a service without guest access (UC-087 A1), the choice between contract and pay-per-class when joining a waitlist (UC-090 step 1) and a customer with neither (UC-090 A2).
 - [ ] Stories exist: `M24-S19` (Guest Book-a-Class frontend), `M24-S20` (class entry point) — each still begins with `/story-discovery`.
 - [ ] `04-business-profile.html` has no corresponding CAND/UC — the implementing story confirms whether it is in scope for this milestone or a separate hotsite feature.

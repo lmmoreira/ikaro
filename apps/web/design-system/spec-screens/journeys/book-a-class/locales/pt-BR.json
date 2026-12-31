@@ -50,7 +50,9 @@
     "receivedHeading": "Solicitação recebida",
     "receivedBody": "A equipe vai analisar e você recebe a resposta por e-mail e na sua conta.",
     "confirmedHeading": "Vaga confirmada!",
-    "confirmedBody": "Sua aula avulsa está confirmada. O pagamento é feito presencialmente."
+    "confirmedBody": "Sua aula avulsa está confirmada. O pagamento é feito presencialmente.",
+    "contacts": "Confirme seus contatos: {email} · {phone}",
+    "contractConfirmedBody": "Sua vaga está confirmada pelo seu contrato."
   },
   "outcome": {
     "confirmedHeading": "Vagas confirmadas!",

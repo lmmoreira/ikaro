@@ -2,7 +2,12 @@ import type { SpecFrame, SpecJourney, SpecScreen } from '../spec-journey';
 import { GuestAccessScreen, SignInScreen } from './book-a-class/access';
 import { AgendaScreen } from './book-a-class/agenda';
 import { JourneyCopy } from './book-a-class/copy';
-import { AGENDA_PATH, FULL_WAITLIST_PATH, OPEN_ACCESS_PATH } from './book-a-class/studio.fixture';
+import {
+  AGENDA_PATH,
+  FULL_WAITLIST_PATH,
+  OPEN_ACCESS_PATH,
+  OPEN_SESSION,
+} from './book-a-class/studio.fixture';
 import {
   MemberAccessScreen,
   MemberConfirmedScreen,
@@ -32,6 +37,7 @@ const AGENDA = '01-class-agenda.html';
 const ACCESS = '02-class-access.html';
 const SIGN_IN = '02f-class-access-sign-in.html';
 const WAITLIST = '03-waitlist.html';
+const FILLED_WAITLIST = '03d-waitlist-filled-session.html';
 const LOGIN_REQUIRED = '03c-waitlist-login-required.html';
 
 const AGENDA_PAGE = 'GuestClassAgendaPage';
@@ -137,7 +143,7 @@ const ACCESS_SCREENS: readonly Definition[] = [
     gap: ACCESS_FLOW,
     actions: {
       [on('back')]: AGENDA,
-      [on('confirm')]: '../../../journeys/customer/prototypes/reservar-aula/05-success-ativo.html',
+      [on('confirm')]: '02b6-contract-confirmed.html',
     },
     screen: () => <MemberAccessScreen contract />,
   },
@@ -166,6 +172,13 @@ const ACCESS_SCREENS: readonly Definition[] = [
     frame: CUSTOMER,
     gap: ACCESS_FLOW,
     screen: () => <MemberConfirmedScreen />,
+  },
+  {
+    file: '02b6-contract-confirmed.html',
+    title: 'Vaga confirmada: com contrato',
+    frame: CUSTOMER,
+    gap: ACCESS_FLOW,
+    screen: () => <MemberConfirmedScreen contract />,
   },
 ];
 
@@ -210,7 +223,7 @@ const VERIFICATION_SCREENS: readonly Definition[] = [
     title: 'A turma lotou',
     frame: GUEST,
     gap: VERIFICATION,
-    actions: { [on('back')]: AGENDA, [on('sign-in')]: WAITLIST },
+    actions: { [on('back')]: AGENDA, [on('sign-in')]: FILLED_WAITLIST },
     screen: () => <FilledScreen />,
   },
 ];
@@ -239,6 +252,14 @@ const OTHER_SCREENS: readonly Definition[] = [
     gap: WAITLIST_STATUS,
     actions: { [on('sign-in')]: WAITLIST, [on('other-classes')]: AGENDA },
     screen: () => <WaitlistLoginScreen />,
+  },
+  {
+    file: FILLED_WAITLIST,
+    title: 'Fila de espera: turma que lotou',
+    frame: CUSTOMER,
+    gap: WAITLIST_STATUS,
+    actions: { [on('other-classes')]: AGENDA },
+    screen: () => <WaitlistJoinedScreen session={OPEN_SESSION} />,
   },
   {
     file: '04-business-profile.html',

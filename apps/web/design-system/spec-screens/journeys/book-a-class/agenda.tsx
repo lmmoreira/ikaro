@@ -7,10 +7,10 @@ import { BrandedMutedText } from '@/shared/components/hotsite/branded-muted-text
 import { BrandedPanel } from '@/shared/components/hotsite/branded-panel';
 import { brandedSkeletonStyle } from '@/shared/components/hotsite/branded-surface-style';
 import {
+  AGENDA_PATH,
   DAYS,
   FILTERS,
   FULL_WAITLIST_PATH,
-  OPEN_ACCESS_PATH,
   SELECTED_DATE,
   SESSIONS,
   type ClassSessionFixture,
@@ -29,7 +29,7 @@ function SessionCard({ session }: { readonly session: ClassSessionFixture }): Re
   const full = remaining === 0;
   return (
     <a
-      href={full ? FULL_WAITLIST_PATH : OPEN_ACCESS_PATH}
+      href={full ? FULL_WAITLIST_PATH : `${AGENDA_PATH}/${session.id}/access`}
       className="block"
       data-testid="class-session"
       data-session={session.id}
@@ -78,7 +78,11 @@ function Skeletons(): React.JSX.Element {
   return (
     <output className="grid gap-4" aria-label={t('loading')}>
       {[0, 1, 2].map((index) => (
-        <span key={index} className="block h-24 animate-pulse" style={brandedSkeletonStyle} />
+        <span
+          key={index}
+          className="block h-24 animate-pulse motion-reduce:animate-none"
+          style={brandedSkeletonStyle}
+        />
       ))}
     </output>
   );

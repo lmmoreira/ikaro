@@ -33,6 +33,7 @@ const CLASS_SCREENS = [
   '02b3-class-access-pay-per-class.html',
   '02b4-pay-per-class-received.html',
   '02b5-pay-per-class-confirmed.html',
+  '02b6-contract-confirmed.html',
   '02c-guest-verified.html',
   '02c2-guest-pending-approval.html',
   '02d-guest-verification-expired.html',
@@ -40,6 +41,7 @@ const CLASS_SCREENS = [
   '03-waitlist.html',
   '03b-waitlist-error.html',
   '03c-waitlist-login-required.html',
+  '03d-waitlist-filled-session.html',
   '04-business-profile.html',
 ];
 
@@ -80,7 +82,7 @@ const CLASS_BRANCHES: readonly (readonly [string, string, string])[] = [
   ['02-class-access.html', '[data-testid="way-member"]', '02f-class-access-sign-in.html'],
   ['02f-class-access-sign-in.html', '[data-testid="way-guest"]', '02-class-access.html'],
   ['02f-class-access-sign-in.html', '[data-testid="sign-in"]', '02b2-class-access-contract.html'],
-  ['02b2-class-access-contract.html', '[data-testid="confirm"]', '05-success-ativo.html'],
+  ['02b2-class-access-contract.html', '[data-testid="confirm"]', '02b6-contract-confirmed.html'],
   [
     '02b3-class-access-pay-per-class.html',
     '[data-testid="confirm"]',
@@ -102,7 +104,7 @@ const CLASS_BRANCHES: readonly (readonly [string, string, string])[] = [
   ['02b-verification-sent.html', '[data-result="expired"]', '02d-guest-verification-expired.html'],
   ['02b-verification-sent.html', '[data-result="filled"]', '02e-guest-session-filled.html'],
   ['02d-guest-verification-expired.html', '[data-testid="back"]', '01-class-agenda.html'],
-  ['02e-guest-session-filled.html', '[data-testid="sign-in"]', '03-waitlist.html'],
+  ['02e-guest-session-filled.html', '[data-testid="sign-in"]', '03d-waitlist-filled-session.html'],
   ['03c-waitlist-login-required.html', '[data-testid="sign-in"]', '03-waitlist.html'],
   ['03-waitlist.html', '[data-testid="other-classes"]', '01-class-agenda.html'],
   ['04-business-profile.html', '[data-testid="see-agenda"]', '01-class-agenda.html'],
@@ -121,6 +123,19 @@ test('marks the controls of the agenda that are not simulated', async ({ page })
   const unmarked = await page.locator('main button:not([data-ds-not-simulated])').count();
   expect(unmarked).toBe(0);
   expect(await page.locator('main button[data-ds-not-simulated]').count()).toBeGreaterThan(5);
+});
+
+// An outline or ghost tenant keeps the resting fill transparent and paints only the hover one.
+test('gives the primary button the tenant hover fill', async ({ page }) => {
+  await open(page, '02-class-access.html', CLASS_HUB);
+  await page.addStyleTag({
+    content:
+      '* { --ba-btn-bg: transparent !important; --ba-btn-hover-bg: rgb(1, 2, 3) !important; transition: none !important; }',
+  });
+  const button = page.getByTestId('send-link');
+  await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await button.hover();
+  await expect(button).toHaveCSS('background-color', 'rgb(1, 2, 3)');
 });
 
 test('goes from the list to invite and back, and cancels a deactivation', async ({ page }) => {

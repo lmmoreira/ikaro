@@ -6,6 +6,7 @@ import { JourneyLocaleContext, type JourneyLocale } from './journeys/book-a-clas
 import en from './journeys/book-a-class/locales/en.json';
 import ptBR from './journeys/book-a-class/locales/pt-BR.json';
 import { canAddAttendee, paymentNoticeKey, remainingSpots } from './journeys/book-a-class/rules';
+import { FULL_SESSION, MEMBER, OPEN_SESSION } from './journeys/book-a-class/studio.fixture';
 import { GUEST_BOOK_A_CLASS } from './journeys/guest-book-a-class';
 
 vi.mock('next/navigation', async () => (await import('../shells/navigation-mock')).navigationMock);
@@ -84,6 +85,52 @@ describe('the booking rules the screens draw', () => {
   });
 });
 
+describe('the class a visitor follows', () => {
+  const open = [
+    '02-class-access.html',
+    '02a-class-access-invalid.html',
+    '02a2-class-access-submitting.html',
+    '02f-class-access-sign-in.html',
+    '02b2-class-access-contract.html',
+    '02b3-class-access-pay-per-class.html',
+    '02b4-pay-per-class-received.html',
+    '02b5-pay-per-class-confirmed.html',
+    '02b6-contract-confirmed.html',
+    '02c-guest-verified.html',
+    '02c2-guest-pending-approval.html',
+    '03d-waitlist-filled-session.html',
+  ];
+  const full = ['03-waitlist.html', '03b-waitlist-error.html', '03c-waitlist-login-required.html'];
+
+  it.each([
+    ...open.map((file) => [file, OPEN_SESSION.instructor] as const),
+    ...full.map((file) => [file, FULL_SESSION.instructor] as const),
+  ])('%s is about the class of %s', (file, instructor) => {
+    expect(text(file)).toContain(instructor);
+  });
+
+  it('keeps that class across every way out of the access and waitlist screens', () => {
+    const actions = (file: string): string[] =>
+      Object.values(GUEST_BOOK_A_CLASS.screens.find((s) => s.file === file)?.actions ?? {});
+    expect(actions('02b2-class-access-contract.html')).toContain('02b6-contract-confirmed.html');
+    expect(actions('02e-guest-session-filled.html')).toContain('03d-waitlist-filled-session.html');
+  });
+
+  it('opens no other class from a card whose screen is not exported', () => {
+    const card = show('01-class-agenda.html').querySelector('[data-session="s-yoga"]');
+    expect(GUEST_BOOK_A_CLASS.routes[card?.getAttribute('href') ?? '']).toBeUndefined();
+  });
+
+  it('tells a waiting customer their position, and a member which contacts to confirm', () => {
+    expect(text('03-waitlist.html')).toContain(ptBR.waitlist.position);
+    expect(text('02b2-class-access-contract.html')).toContain(MEMBER.email);
+  });
+
+  it('writes the date in the language of the screen', () => {
+    expect(text('02-class-access.html', 'en')).toContain('Monday');
+  });
+});
+
 describe('the journey copy', () => {
   it('has the same keys in both locales', () => {
     expect(keysOf(en).sort()).toEqual(keysOf(ptBR).sort());
@@ -96,7 +143,7 @@ describe('the journey copy', () => {
         expect(text(file, locale), locale).not.toContain('bookAClass.');
         expect(text(file, locale), locale).not.toMatch(/\b(booking|common)\.[a-zA-Z]+\.[a-zA-Z]+/);
       }
-      expect(show(file, 'en').querySelector('h1')?.textContent).not.toBe('');
+      expect(show(file, 'en').querySelector('h1')?.textContent).toBeTruthy();
     },
   );
 

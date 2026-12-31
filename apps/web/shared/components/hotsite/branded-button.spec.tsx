@@ -9,7 +9,9 @@ describe('BrandedButton', () => {
     render(<BrandedButton>Confirmar vaga</BrandedButton>);
     const button = screen.getByRole('button', { name: 'Confirmar vaga' });
     expect(button).toHaveAttribute('type', 'button');
-    expect(button.style.backgroundColor).toBe('var(--ba-btn-bg)');
+    // A class, not an inline style: an inline fill would beat the hover one.
+    expect(button).toHaveClass('bg-[var(--ba-btn-bg)]', 'hover:bg-[var(--ba-btn-hover-bg)]');
+    expect(button.style.backgroundColor).toBe('');
     expect(button.style.color).toBe('var(--ba-btn-text)');
   });
 

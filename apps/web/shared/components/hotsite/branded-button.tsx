@@ -9,13 +9,13 @@ export type BrandedButtonProps = Omit<React.ComponentPropsWithoutRef<'button'>, 
 };
 
 const VARIANT_CLASS: Record<BrandedButtonVariant, string> = {
-  primary: 'border-2 px-8 py-3 font-semibold hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90',
+  primary:
+    'border-2 bg-[var(--ba-btn-bg)] px-8 py-3 font-semibold hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90',
   secondary: 'border px-6 py-3 hover:opacity-80',
 };
 
 const VARIANT_STYLE: Record<BrandedButtonVariant, React.CSSProperties> = {
   primary: {
-    backgroundColor: 'var(--ba-btn-bg)',
     color: 'var(--ba-btn-text)',
     borderColor: 'var(--ba-btn-border)',
     borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',

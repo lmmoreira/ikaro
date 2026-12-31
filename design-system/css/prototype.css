@@ -1821,6 +1821,9 @@
   .bg-\[oklch\(100\%_0_0\/0\.2\)\] {
     background-color: oklch(100% 0 0/0.2);
   }
+  .bg-\[var\(--ba-btn-bg\)\] {
+    background-color: var(--ba-btn-bg);
+  }
   .bg-\[var\(--ba-secondary\,rgb\(239\,246\,255\)\)\] {
     background-color: var(--ba-secondary,rgb(239,246,255));
   }

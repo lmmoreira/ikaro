@@ -70,4 +70,10 @@ export const FILTERS = ['Pilates', 'Yoga', 'Camila Duarte', 'Ana Beatriz', 'Rena
 export const TEAM = ['Camila Duarte', 'Ana Beatriz', 'Renata Souza', 'Marina Fontes'];
 export const GUEST = { name: 'Ana Costa', email: 'ana@example.com', phone: '11987654321' };
 export const SECOND_ATTENDEE = 'Bia Santos';
-export const MEMBER_NAME = 'Ana Souza';
+export const MEMBER = {
+  name: 'Ana Souza',
+  email: 'ana.souza@example.com',
+  phone: '+55 11 91234-5678',
+};
+// The customer's offer page is not exported: the hand-written one offers two seats of another request.
+export const OFFER_PATH = `${TENANT_PATH}/my-account/waitlist-offer`;

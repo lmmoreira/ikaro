@@ -4,6 +4,7 @@ import enWeb from '@ikaro/i18n/locales/en/web.json';
 import ptBRWeb from '@ikaro/i18n/locales/pt-BR/web.json';
 import en from './locales/en.json';
 import ptBR from './locales/pt-BR.json';
+import { FormattingProvider } from '@/providers/formatting-provider';
 
 // The copy of screens whose components are not built yet stays beside them: no key reaches
 // `packages/i18n` before the product has the component (TD78 Story 15b). The real components the
@@ -30,7 +31,15 @@ export function JourneyCopy({
       messages={MESSAGES[locale]}
       timeZone="America/Sao_Paulo"
     >
-      {children}
+      <FormattingProvider
+        locale={locale}
+        currency="BRL"
+        timezone="America/Sao_Paulo"
+        dateFormat="DD/MM/YYYY"
+        timeFormat="24h"
+      >
+        {children}
+      </FormattingProvider>
     </NextIntlClientProvider>
   );
 }

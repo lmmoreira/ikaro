@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { BrandedButton } from '@/shared/components/hotsite/branded-button';
-import { MEMBER_NAME, OPEN_SESSION } from './studio.fixture';
+import { MEMBER, OPEN_SESSION } from './studio.fixture';
 import { ClassPage, ExploreLinks, PrototypeControls, SessionSummary, TextPanel } from './layout';
 
 // The logged-in ways in: with a contract (UC-086) and pay-per-class (UC-087). Neither verifies an
@@ -17,7 +17,8 @@ export function MemberAccessScreen({
   return (
     <ClassPage heading={access('heading')}>
       <TextPanel>
-        <p className="font-semibold">{MEMBER_NAME}</p>
+        <p className="font-semibold">{MEMBER.name}</p>
+        <p>{t('contacts', { email: MEMBER.email, phone: MEMBER.phone })}</p>
         <p>{contract ? t('contract') : t('noContract')}</p>
         {!contract && <p>{t('payPerClass')}</p>}
       </TextPanel>
@@ -54,12 +55,16 @@ export function RequestReceivedScreen(): React.JSX.Element {
   );
 }
 
-export function MemberConfirmedScreen(): React.JSX.Element {
+export function MemberConfirmedScreen({
+  contract,
+}: {
+  readonly contract?: boolean;
+}): React.JSX.Element {
   const t = useTranslations('bookAClass.member');
   return (
     <ClassPage heading={t('confirmedHeading')}>
       <TextPanel>
-        <p>{t('confirmedBody')}</p>
+        <p>{contract ? t('contractConfirmedBody') : t('confirmedBody')}</p>
       </TextPanel>
       <SessionSummary session={OPEN_SESSION} />
       <ExploreLinks member />

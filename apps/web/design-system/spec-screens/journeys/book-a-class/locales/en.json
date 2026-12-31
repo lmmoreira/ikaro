@@ -50,7 +50,9 @@
     "receivedHeading": "Request received",
     "receivedBody": "Staff will review it and you get the answer by e-mail and in your account.",
     "confirmedHeading": "Spot confirmed!",
-    "confirmedBody": "Your single class is confirmed. You pay in person."
+    "confirmedBody": "Your single class is confirmed. You pay in person.",
+    "contacts": "Confirm your contact details: {email} · {phone}",
+    "contractConfirmedBody": "Your spot is confirmed under your contract."
   },
   "outcome": {
     "confirmedHeading": "Spots confirmed!",

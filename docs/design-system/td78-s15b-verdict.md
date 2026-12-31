@@ -16,7 +16,7 @@ There is no app to compare with, so the comparison is with the old hand-written 
 | Old screen | New screens | What changed and why |
 |---|---|---|
 | `01-class-agenda` | `01`, `01a`, `01b`, `01c` | Loading, empty and fetch-error states added. The day strip is the hotsite's own component. One day is shown; the day strip and filters are marked as not simulated |
-| `02-class-access` (one page, three states behind a switcher) | `02`, `02a`, `02a2`, `02f`, `02b2`, `02b3`, `02b4`, `02b5` | One page per state. A customer without a contract pays in person and gets no free class (UC-087); the old page offered it |
+| `02-class-access` (one page, three states behind a switcher) | `02`, `02a`, `02a2`, `02f`, `02b2`, `02b3`, `02b4`, `02b5`, `02b6` | One page per state. A customer without a contract pays in person and gets no free class (UC-087); the old page offered it |
 | link sent (inside `02`) | `02b` | The four outcomes are prototype controls on the page |
 | `02c-guest-verified` | `02c`, `02c2`, `02e` | Confirmed, pending approval and session filled are separate (UC-097) |
 | `02d-guest-verification-expired` | `02d` | Same |
@@ -40,3 +40,7 @@ Navigation: every branch of the old pages is reachable by click, plus the two ac
 - A new tenant-branded journey needs a definition, fixtures, two locale files and its manifest; a new tenant needs two shell variants in `shells/hotsite-frame.tsx` and `shells/variants.ts`.
 - Name fixture files `*.fixture.ts`: the stylesheet scan reads journey screens and skips specs and fixtures.
 - A class used only in `render-screens.tsx` is not compiled; screens' classes belong in the journey folder.
+
+## Why `journey-integrity` skips colours on exported pages
+
+The shipped components emit fixed colours (the feedback message's palette, the day strip's shadow). Replacing them with tokens would change the tenant hotsite, which this story does not do, and copying the values into the detector would break on the next component. So the colour rule skips only a `prototypes/` page that carries the exporter's header, and a spec fails a page that claims the header outside a listed journey. Every other rule still runs on those pages.
