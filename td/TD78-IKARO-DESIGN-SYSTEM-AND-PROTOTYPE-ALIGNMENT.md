@@ -9,6 +9,7 @@
 - **Reviewed**: 2026-12-23 (maturity review against the repo: doc location, check coverage, screenshot infrastructure, foundations, catalog freshness gate, story dependencies and sizing; Stories 6a and 6b added, numbering of 1–20 unchanged)
 - **Revised**: 2026-12-30 (Story 15 split into 15a, built pilot, and 15b, planned pilot, so the method is checked against the app)
 - **Revised**: 2026-12-31 (user decision: every journey is migrated to the new prototypes and the old HTML is deleted, replacing "freeze shipped prototypes"; Stories 17–20 rewritten, Story 18a added; where a completed story's record still says frozen, this revision wins)
+- **Revised**: 2027-01-01 (user decisions at Story 16 discovery: until its journey is migrated, old prototype HTML may be edited in place and is never a source for a new journey, replacing "not hand-edited" in approach 3; an approved new journey is exported from the real components, and hand-written HTML is a throwaway exploration except where the exporter has no frame yet)
 - **Discovered**: User-reported drift between prototypes and the built UI; review of the journeys workflow.
 - **Decision status**: Ready for story discovery in the dependency order below; each story still begins with `/story-discovery`. Story 19 is cut into per-journey stories from Story 17's manifests before it is discovered.
 - **Related**: `journeys/README.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § The `--ba-*` exception, § Reuse the repo's UI primitives; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`; `.claude/commands/prototype.md`; `.agents/skills/prototype/SKILL.md`; `.agents/skills/create-discovery/SKILL.md`.
@@ -37,7 +38,7 @@ Decided with the user (2026-12-22):
    - `prototypes/` (new, target path confirmed in Story 2/3) holds the prototypes built from the design system: every new one and every migrated one.
    - `docs/DESIGN_SYSTEM.md` (new) is the entry point agents load. It lives in the repo's top-level docs folder, the only place the `doc-orientation` mechanism recognises (`ORIENTATION_DOC_REGEX` in `packages/architecture-check/src/doc-tags.ts` matches only that folder's top-level `.md` files and `journeys/README.md`): a file anywhere else would get no `When to load`/`Tags` contract and no `docs-for` routing. Story 3 created it and every citation uses the full path.
    - `doc-link-integrity` checks paths that start with `docs`, `plan`, `td`, `journeys`, `infra` or `design-system` (`detectors/doc-link-integrity.ts`). `prototypes/` is not added to that prefix list: journey docs cite their own `prototypes/<name>/` folders relative to the journey (12 such citations in `journeys/` and `plan/`), and a root-anchored check flags those as missing. Story 4 creates both roots (each with a short README) and adds `design-system` to the prefix list in the same change.
-3. **Migrate every journey, then delete the old HTML** (decided with the user 2026-12-31). The prototypes are a living reference of the whole product, shipped and planned, so every journey is rebuilt in `prototypes/` from the design system. No old screen is hand-aligned. The old HTML of a journey is deleted in the same change that passes its replacement, never later, so two versions do not live side by side; git history keeps it. Until a journey is migrated its old HTML is not hand-edited or copied from, and a built one carries the generated "the code is the reference" banner. Each migrated screen is then maintained: the drift check fails when a component, copy or shell change leaves an export stale.
+3. **Migrate every journey, then delete the old HTML** (decided with the user 2026-12-31). The prototypes are a living reference of the whole product, shipped and planned, so every journey is rebuilt in `prototypes/` from the design system. No old screen is hand-aligned. The old HTML of a journey is deleted in the same change that passes its replacement, never later, so two versions do not live side by side; git history keeps it. Until a journey is migrated its old HTML may be edited in place for a story's changes, is never copied into a new journey (revised 2027-01-01), and a built one carries the generated "the code is the reference" banner. Each migrated screen is then maintained: the drift check fails when a component, copy or shell change leaves an export stale.
 4. **Lifecycle.** Every journey is `Exploration` → `Approved` → `Built` → `Retired`, recorded in its manifest.
 5. **Two prototype tiers, decided by a spike.** (a) low-fidelity HTML explorations, disposable, written against the generated CSS and shell partials; (b) spec screens composed from the real React components with fixtures. If the spike (Story 2) shows rendering real screens is too costly, tier (b) is dropped and tier (a) is the only path; the TD then still removes hex, inline-style and shell copy-paste drift, but its prototypes are not literally built from components. The decision record states which.
 6. **Parity is enforced mechanically, not by prose.** A journey manifest plus a `journey-integrity` check in `packages/architecture-check` with a ratchet baseline (the baseline of files not yet in a manifest may shrink, never grow; new prototype files must be clean, and edits to existing `journeys/` files are not checked for colour or shell rules, per Story 14). No claim that skill text alone prevents drift.
@@ -169,7 +170,7 @@ Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-ba
 - **Decisions:** 1. Home → `packages/architecture-check` TS CLI, not `scripts/*.cjs` (decided by: user; evidence: its Jest suite already runs in `pr-quality.yml`, Story 14 reuses it). 2. Status classification → combine Status line, pages table and story links; any conflict → `unknown`; markers never decide (user; 320 of 592 files carry markers and shipped screens still say GAP). 3. Outputs → generated JSON + md committed in the new `design-system` folder under `docs` as a snapshot, no staleness gate; package.json script approved (user). 4. Overlap → citation-based (user; only 2 TDs and 0 ANTI_PATTERNS rows cite `journeys/`). 5. Cross-feature component = ≥2 distinct importer groups, owner counted when a sibling file imports it (author). 6. Coverage AC reworded: Sonar does not cover this package (reviewer-independent, `sonar-project.properties`).
 - **Design review:** inventory generator — `InventoryReader` port → fs reader (CLI) · second adapter = in-memory/temp-tree reader in the spec · likely next changes: Story 14 detector reuses the scanner (2 files); new status keyword or context (1 file + a spec row). Not a hot path.
 - **Out of scope / Non-goals:** editing any prototype, freeze banner (Story 17), manifest (13), renames (18), CI gate on the snapshot (Story 14's ratchet).
-- **Independent review:** Codex, 1 round, partial (the report says it is incomplete), `VERDICT: BLOCKED_NEEDS_DECISION` — 2 Important accepted (pages-table/story-link signals, UC/story extraction and manifest-ready flag), 1 decision resolved by the user (conflict → unknown).
+- **Independent review:** Codex through `/external-review`, 2 rounds, both `BLOCKED_NEEDS_DECISION` (draft: 0 critical, 5 important, 1 minor; written story: 0 critical, 6 important, 1 minor). Settled by decisions 1 to 3 and 8 to 10. The reviewer preferred keeping the no-edit rule (decision 1) and covering only edited skill pairs (decision 7). The final change to decision 2 was not re-reviewed.
 - **Not verified:** the full status-keyword set (28 of 75 journey `.md` sampled; implementation extends it from the full run and leaves the rest `unknown`); that the new `design-system` folder under `docs` collides with no tool glob (run `pnpm architecture-check` first); scan runtime over 9.7 MB.
 
 ### Story 2 — Spike and decision record: render from real components, token pipeline, catalog tool ✅ Done
@@ -1063,17 +1064,48 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Prototype references:** none.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- `.claude/commands/prototype.md` and `.agents/skills/prototype/SKILL.md`, `.agents/skills/create-discovery/SKILL.md` — today these are separate files of identical size, not symlinks. Verify which is canonical; either make one a symlink of the other or add a check that fails when the pair differs, and edit both in the same change.
-- `journeys/README.md`; `.copilot/context.md`; `docs/DEFINITION_OF_DONE.md`; `docs/DESIGN_SYSTEM.md` §§ 5 and 7 (approach 3 replaces "Built (frozen)").
+- modify: `docs/DESIGN_SYSTEM.md` (the one canonical home of the prototype workflow rules: §§ 5, 7, 13, 14, 15 and one short section on building a prototype screen), `journeys/README.md` (short spec; the `When to load`/`Tags` header and the Index table stay).
+- create: `LEGACY_PROTOTYPES.md` in `journeys/` (rules still needed to edit old pages; deleted by Story 20).
+- modify: `.claude/commands/prototype.md`, `create-discovery.md`, `discovery-to-milestone.md` (§ 2c and the prototype-references line), `docs-audit.md`, `implement-story.md`, `story-discovery.md` (4k), `pre-pr.md` (the screen review row); verify-only or small: `pr-review.md`.
+- modify: the matching `.agents/skills/*/SKILL.md`, only by running `bash scripts/codex-skill.sh`.
+- modify: `.copilot/context.md` (§§ 10, 15, 17), `packages/architecture-check/agent-context-policy.json` (budgets; needs the user's explicit yes).
+- modify: `docs/DEFINITION_OF_DONE.md`, `docs/ANTI_PATTERNS.md` (the `tokens.css` class-name row), `docs/ENGINEERING_RULES_FRONTEND.md` (the feedback reference that names an old prototype), `design-system/README.md`, `prototypes/README.md`.
+- create: `packages/architecture-check/src/detectors/skill-mirror.ts` and `skill-mirror.spec.ts`; modify: `packages/architecture-check/src/cli.ts`, `src/index.ts`.
+- modify: this TD file.
 
 **Acceptance criteria — product:**
 - [ ] An agent asked for a new prototype finds `docs/DESIGN_SYSTEM.md`, builds in `prototypes/`, flags a missing component and does not copy from a not-yet-migrated prototype.
 - [ ] `journeys/README.md` is a short spec; nothing rule-bearing is lost (every removed rule is either moved, made obsolete with a reason, or enforced by Story 14).
 **Acceptance criteria — technical:**
-- Unit: none — docs and skills; `architecture-check` guard of `.copilot/context.md` (section budgets, symlinks in sync) passes.
+- Unit (`skill-mirror.spec.ts`):
+  - [ ] A `.claude/commands/<name>.md` whose `.agents/skills/<name>/SKILL.md` differs is a finding.
+  - [ ] A command with no mirror is a finding.
+  - [ ] Identical pairs, and a Codex-only skill with no command, give no finding.
+- [ ] The detector is registered in the CLI and `pnpm architecture-check` passes on the real tree, including the `.copilot/context.md` guard (budgets, anchors, symlinks).
 - E2E: none.
-- [ ] The `.claude/commands` and `.agents/skills` copies of each edited skill cannot diverge (symlink or an enforced equality check).
-- [ ] The workflow is exercised once on a throwaway journey end to end; what the checks cannot prove is documented.
+- [ ] One throwaway journey is run end to end and then removed: manifest, hand-built page with `ds:include` and catalog markup, `design-system:pages`, `journey-manifest`, `architecture-check`, screenshots at 390 and 1280; the discovery-promotion path of `discovery-to-milestone.md` § 2c is walked too. Result in the PR body.
+- [ ] The same run walks a screen added to an unmigrated journey (manifest written first, old screens and links kept) and a screen added to an exported journey through its screen definition, and runs `pnpm design-system:screens:check`.
+- [ ] A fresh agent asked to prototype one screen, given only the docs, follows the new workflow. Result in the PR body.
+- [ ] The PR body lists each rule removed from `journeys/README.md` as moved, obsolete (with reason) or enforced.
+- [ ] `docs/DESIGN_SYSTEM.md` states what the checks cannot prove.
+
+**Resolved during story-discovery (2027-01-01):**
+- **Pattern:** one canonical doc per concern; `docs/DESIGN_SYSTEM.md` owns the prototype workflow rules, `journeys/README.md` owns the journey spec, skills point and do not restate.
+- **Decisions:**
+  1. Old prototype HTML before migration → may be edited in place for a story's changes; never copied into a new journey; readable as a reference for flow and states only when a story or journey cites it (not in default context) (decided by: user; the reviewer preferred keeping the no-edit rule).
+  2. Hand-written HTML is a throwaway exploration; from `Approved` on, a new journey is spec screens exported from the real components, with a `GAP` notice for an unbuilt piece, so nothing is converted at ship. `/discovery-to-milestone` promotion authors the screen definitions and may write them, their fixtures and their locale files, the same code exception `/prototype` has. A context the exporter cannot draw yet (customer account, login) stays hand-written under `prototypes/` until Story 18a, and a story shipping such a screen depends on Story 18a and exports it. The shipping story of an exported `GAP` screen swaps the drafted piece for the real component. No generator change (decided by: user at the second review, replacing "export when the feature ships").
+  3. Undefined CSS class on a hand-built page → no check: the pages are throwaway, exported pages are already checked (`generate-screen-files.spec.tsx`), and the screenshot step shows it. The limit is documented (decided by: user).
+  4. Every new prototype goes to `prototypes/`, including discovery promotion of a new journey; `/create-discovery` output stays in `docs/discovery/<NAME>/prototype/` (evidence: Chosen approach 2; this story's audit note).
+  5. Content of a hand-written page (a sketch, or a context awaiting Story 18a): markup from `design-system/catalog/`, only classes `design-system/css/prototype.css` defines, never `journeys/shared/tokens.css` (evidence: its classes are absent from the compiled stylesheet).
+  6. Exported or hand-built → an exported page is the one with the exporter header; only those are never hand-edited (evidence: `journey-integrity.ts` `EXPORTED_PAGE`).
+  7. Skill copies cannot diverge → a detector over every command and its mirror; vendored skill folders are out of scope. Symlinks are out: `scripts/codex-skill.sh` replaces them with copies (evidence; the reviewer would cover only edited pairs).
+  8. A journey is authored one way at a time, because its manifest has one `prototypeDir`: a screen added to an unmigrated journey goes in its old folder (new-file rules: `ds:include`, design-system classes, listed in the manifest, which is written for all its screens first if missing); a screen added to an exported journey goes through its screen definition, never by hand (evidence: `journey-manifest.ts`, `generate-screen-files.spec.tsx` "no more and no less").
+  9. A journey becomes `built` only when all its screens have shipped; until then each screen's `EXISTS`/`GAP` in the manifest says which is real (evidence: manifest per-screen status).
+  10. The rules for screens that ship are review-enforced, so they are written at every entry point: `story-discovery.md` 4k, `implement-story.md`, `pre-pr.md`, `docs/DEFINITION_OF_DONE.md` (look up the shipped route in the manifests, not only the story's references).
+- **Design review:** skill-mirror detector, sibling of `detectors/agent-context-file.ts`; no port, not a hot path.
+- **Out of scope / Non-goals:** manifests for the other journeys (17), path renames and the pt-BR naming note in `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (18), exporter frames (18a), migration (19), a stylesheet class check, a banner for hand-built hubs.
+- **Independent review:** Codex through `/external-review`, 1 round on the draft, `BLOCKED_NEEDS_DECISION` (0 critical, 5 important, 1 minor); decisions 1 to 3 settle it.
+- **Not verified:** whether catalog HTML sits cleanly in a `ds:include` slot (check in the throwaway run first); that the stale-mention sweep is exhaustive (redo it by meaning at implementation).
 
 ---
 
@@ -1185,6 +1217,8 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
 - `docs/DESIGN_SYSTEM.md` and the generated inventory; `journeys/README.md`; leftover shared assets removed; `apps/web/` only for fixes reconciliation proves.
+- Delete `LEGACY_PROTOTYPES.md` in `journeys/` (added by Story 16) once no old prototype is left.
+- Removing the empty Story 14 baseline also needs the CLI change: `packages/architecture-check/src/cli.ts` reads the file unconditionally (found at Story 16 discovery).
 - Delete `journeys/shared/` (hand-written CSS and HTML masters, including `reschedule-picker.css`) once no old prototype links it, and the Story 14 baseline once it is empty.
 - Retire the Story 1 inventory tooling once the final reconciliation run is recorded in the handoff: delete `packages/architecture-check/src/journey-inventory-cli.ts`, its `journey-inventory` script in `packages/architecture-check/package.json`, and the committed snapshot under `docs/design-system/` (`inventory.json`, `inventory.md`); keep only the scanner and builder code that Story 14's `journey-integrity` check imports (`journey-inventory-scan.ts`, and what of `journey-inventory.ts` it uses), renamed if its name no longer fits. The inventory is a migration tool, so nothing may keep reading the snapshot after this (added after TD78-S01 merged).
 
