@@ -130,6 +130,9 @@ describe('the class a visitor follows', () => {
     '02c-guest-verified.html',
     '02c2-guest-pending-approval.html',
     '03d-waitlist-filled-session.html',
+    '03h-waitlist-confirm-filled-session.html',
+    '03i-waitlist-confirm-pay-per-class-filled-session.html',
+    '03j-waitlist-unavailable-filled-session.html',
     '02f2-class-access-members-only.html',
     '02b7-contract-session-filled.html',
     '02b8-class-access-contract-required.html',
@@ -154,7 +157,18 @@ describe('the class a visitor follows', () => {
     const actions = (file: string): string[] =>
       Object.values(GUEST_BOOK_A_CLASS.screens.find((s) => s.file === file)?.actions ?? {});
     expect(actions('02b2-class-access-contract.html')).toContain('02b6-contract-confirmed.html');
-    expect(actions('02e-guest-session-filled.html')).toContain('03d-waitlist-filled-session.html');
+    expect(actions('02e-guest-session-filled.html')).toContain(
+      '03h-waitlist-confirm-filled-session.html',
+    );
+    expect(actions('02e-guest-session-filled.html')).not.toContain(
+      '03d-waitlist-filled-session.html',
+    );
+    expect(actions('03h-waitlist-confirm-filled-session.html')).toEqual(
+      expect.arrayContaining([
+        '03d-waitlist-filled-session.html',
+        '03j-waitlist-unavailable-filled-session.html',
+      ]),
+    );
   });
 
   it('opens no other class from a card whose screen is not exported', () => {

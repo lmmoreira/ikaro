@@ -1,4 +1,12 @@
-import { AGENDA, CUSTOMER, FILLED_WAITLIST, GUEST, on, type Definition } from './define';
+import {
+  AGENDA,
+  CUSTOMER,
+  FILLED_CONFIRM,
+  FILLED_WAITLIST,
+  GUEST,
+  on,
+  type Definition,
+} from './define';
 import { OPEN_SESSION } from './studio.fixture';
 import {
   WaitlistConfirmScreen,
@@ -76,5 +84,34 @@ export const WAITLIST_SCREENS: readonly Definition[] = [
     gap: WAITLIST_STATUS,
     actions: { [on('other-classes')]: AGENDA },
     screen: () => <WaitlistJoinedScreen session={OPEN_SESSION} />,
+  },
+  {
+    file: FILLED_CONFIRM,
+    title: 'Fila de espera: confirmar, turma que lotou',
+    frame: CUSTOMER,
+    gap: WAITLIST_STATUS,
+    actions: {
+      [on('join')]: FILLED_WAITLIST,
+      [on('other-classes')]: AGENDA,
+      [on('without-contract')]: '03i-waitlist-confirm-pay-per-class-filled-session.html',
+      [on('without-any')]: '03j-waitlist-unavailable-filled-session.html',
+    },
+    screen: () => <WaitlistConfirmScreen contract session={OPEN_SESSION} />,
+  },
+  {
+    file: '03i-waitlist-confirm-pay-per-class-filled-session.html',
+    title: 'Fila de espera: confirmar aula avulsa, turma que lotou',
+    frame: CUSTOMER,
+    gap: WAITLIST_STATUS,
+    actions: { [on('join')]: FILLED_WAITLIST, [on('other-classes')]: AGENDA },
+    screen: () => <WaitlistConfirmScreen contract={false} session={OPEN_SESSION} />,
+  },
+  {
+    file: '03j-waitlist-unavailable-filled-session.html',
+    title: 'Fila de espera: indisponível, turma que lotou',
+    frame: CUSTOMER,
+    gap: WAITLIST_STATUS,
+    actions: { [on('other-classes')]: AGENDA },
+    screen: () => <WaitlistUnavailableScreen session={OPEN_SESSION} />,
   },
 ];

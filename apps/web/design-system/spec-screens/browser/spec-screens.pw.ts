@@ -48,6 +48,9 @@ const CLASS_SCREENS = [
   '03e-waitlist-confirm.html',
   '03f-waitlist-confirm-pay-per-class.html',
   '03g-waitlist-unavailable.html',
+  '03h-waitlist-confirm-filled-session.html',
+  '03i-waitlist-confirm-pay-per-class-filled-session.html',
+  '03j-waitlist-unavailable-filled-session.html',
 ];
 
 async function open(page: Page, file: string, hub = TEAM_HUB): Promise<void> {
@@ -109,7 +112,31 @@ const CLASS_BRANCHES: readonly (readonly [string, string, string])[] = [
   ['02b-verification-sent.html', '[data-result="expired"]', '02d-guest-verification-expired.html'],
   ['02b-verification-sent.html', '[data-result="filled"]', '02e-guest-session-filled.html'],
   ['02d-guest-verification-expired.html', '[data-testid="back"]', '01-class-agenda.html'],
-  ['02e-guest-session-filled.html', '[data-testid="sign-in"]', '03d-waitlist-filled-session.html'],
+  [
+    '02e-guest-session-filled.html',
+    '[data-testid="sign-in"]',
+    '03h-waitlist-confirm-filled-session.html',
+  ],
+  [
+    '03h-waitlist-confirm-filled-session.html',
+    '[data-testid="join"]',
+    '03d-waitlist-filled-session.html',
+  ],
+  [
+    '03h-waitlist-confirm-filled-session.html',
+    '[data-testid="without-contract"]',
+    '03i-waitlist-confirm-pay-per-class-filled-session.html',
+  ],
+  [
+    '03h-waitlist-confirm-filled-session.html',
+    '[data-testid="without-any"]',
+    '03j-waitlist-unavailable-filled-session.html',
+  ],
+  [
+    '03i-waitlist-confirm-pay-per-class-filled-session.html',
+    '[data-testid="join"]',
+    '03d-waitlist-filled-session.html',
+  ],
   ['03c-waitlist-login-required.html', '[data-testid="sign-in"]', '03e-waitlist-confirm.html'],
   ['03e-waitlist-confirm.html', '[data-testid="join"]', '03-waitlist.html'],
   [

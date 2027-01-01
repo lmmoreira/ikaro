@@ -9,6 +9,8 @@ export const CUSTOMER: SpecFrame = { session: 'customer', tenant: 'studio', rout
 
 export const AGENDA = '01-class-agenda.html';
 export const FILLED_WAITLIST = '03d-waitlist-filled-session.html';
+// Where a guest signs in after their class filled: the same access step, for that class.
+export const FILLED_CONFIRM = '03h-waitlist-confirm-filled-session.html';
 
 export const on = (testId: string): string => `[data-testid="${testId}"]`;
 

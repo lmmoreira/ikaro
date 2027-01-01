@@ -42,7 +42,11 @@ flowchart TD
     Verify -->|"cabe, mas acima do trialSlots"| Pending["❓ GAP: aguardando aprovação<br/>(02c2)"]
     Verify -->|"token expirado"| Expired["❓ GAP: link expirado<br/>(02d)"]
     Verify -->|"lotou durante a verificação"| Filled["❓ GAP: turma lotou<br/>(02e)"]
-    Filled -->|"entra"| FilledWaitlist["❓ GAP: fila da turma que lotou<br/>(03d)"]
+    Filled -->|"entra"| FilledConfirm["❓ GAP: confirmar fila da turma que lotou<br/>(03h)"]
+    FilledConfirm --> FilledWaitlist["❓ GAP: fila da turma que lotou<br/>(03d)"]
+    FilledConfirm -->|"sem contrato"| FilledPay["❓ GAP: confirmar avulsa<br/>(03i)"]
+    FilledPay --> FilledWaitlist
+    FilledConfirm -->|"sem contrato nem avulsa"| FilledNone["❓ GAP: fila indisponível<br/>(03j)"]
     MemberFilled -->|"entrar na fila"| FilledWaitlist
     Expired -->|"recomeça"| Agenda
 
@@ -106,6 +110,9 @@ Folder: `prototypes/guest/book-a-class/`, generated from the real components by 
 | `03e-waitlist-confirm.html` | Cliente com contrato confirma a entrada na fila | UC-090 | ❓ GAP |
 | `03f-waitlist-confirm-pay-per-class.html` | Cliente sem contrato entra na fila como aula avulsa | UC-090 | ❓ GAP |
 | `03g-waitlist-unavailable.html` | Sem contrato e sem aula avulsa | UC-090 A2 | ❓ GAP |
+| `03h-waitlist-confirm-filled-session.html` | Confirmação da fila depois que a turma lotou na verificação | UC-097 A3 / UC-090 | ❓ GAP |
+| `03i-waitlist-confirm-pay-per-class-filled-session.html` | Mesma confirmação, sem contrato | UC-097 A3 / UC-090 | ❓ GAP |
+| `03j-waitlist-unavailable-filled-session.html` | Sem contrato e sem aula avulsa, depois que a turma lotou | UC-097 A3 / UC-090 A2 | ❓ GAP |
 <!-- journey:prototype:end -->
 
 **Not relocated, superseded reference only:** `public-02-class-session-picker.html` — superseded by agenda-first `01-class-agenda.html`; must not be presented as a parallel public route (`docs/discovery/multivertical-booking/prototype/ROUTE_MAP.md`).
@@ -122,4 +129,5 @@ Folder: `prototypes/guest/book-a-class/`, generated from the real components by 
 ## Open questions / gaps
 
 - [ ] The customer's waitlist offer page (`minha-conta/12-waitlist-offer.html`) offers two seats; UC-090 allows one. The waitlist screens do not link to it until that journey is migrated.
+- [ ] Visual review at `M24-S19` discovery: these screens fix the flow, states and copy, not the final look. Review there the faint outline of the secondary button, the single full-width buttons, the link list under an outcome and the spacing of the status icon.
 - [ ] Stories exist: `M24-S19` (Guest Book-a-Class frontend), `M24-S20` (class entry point) — each still begins with `/story-discovery`.

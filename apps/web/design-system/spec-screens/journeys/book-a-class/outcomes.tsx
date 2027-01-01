@@ -78,7 +78,7 @@ export function FilledScreen(): React.JSX.Element {
       <TextPanel>
         <p>{t('filledBody')}</p>
       </TextPanel>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex gap-3">
         <BrandedButton variant="secondary" data-testid="back">
           {t('backToAgenda')}
         </BrandedButton>

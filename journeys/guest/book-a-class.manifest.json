@@ -55,7 +55,10 @@
           "03d-waitlist-filled-session.html",
           "03e-waitlist-confirm.html",
           "03f-waitlist-confirm-pay-per-class.html",
-          "03g-waitlist-unavailable.html"
+          "03g-waitlist-unavailable.html",
+          "03h-waitlist-confirm-filled-session.html",
+          "03i-waitlist-confirm-pay-per-class-filled-session.html",
+          "03j-waitlist-unavailable-filled-session.html"
         ]
       }
     ],
@@ -406,6 +409,42 @@
       "label": "Fila indisponível",
       "summary": "Sem contrato e sem aula avulsa",
       "uc": "UC-090 A2",
+      "components": [
+        {
+          "name": "GuestClassWaitlistStatus"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "03h-waitlist-confirm-filled-session.html",
+      "label": "Confirmar fila da turma que lotou",
+      "summary": "Confirmação da fila depois que a turma lotou na verificação",
+      "uc": "UC-097 A3 / UC-090",
+      "components": [
+        {
+          "name": "GuestClassWaitlistStatus"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "03i-waitlist-confirm-pay-per-class-filled-session.html",
+      "label": "Confirmar avulsa da turma que lotou",
+      "summary": "Mesma confirmação, sem contrato",
+      "uc": "UC-097 A3 / UC-090",
+      "components": [
+        {
+          "name": "GuestClassWaitlistStatus"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "03j-waitlist-unavailable-filled-session.html",
+      "label": "Indisponível na turma que lotou",
+      "summary": "Sem contrato e sem aula avulsa, depois que a turma lotou",
+      "uc": "UC-097 A3 / UC-090 A2",
       "components": [
         {
           "name": "GuestClassWaitlistStatus"

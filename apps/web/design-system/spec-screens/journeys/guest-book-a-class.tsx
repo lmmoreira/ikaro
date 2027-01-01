@@ -5,6 +5,7 @@ import {
   AGENDA,
   CUSTOMER,
   define,
+  FILLED_CONFIRM,
   FILLED_WAITLIST,
   GUEST,
   on,
@@ -221,7 +222,7 @@ const VERIFICATION_SCREENS: readonly Definition[] = [
     title: 'Link expirado',
     frame: GUEST,
     gap: VERIFICATION,
-    actions: { [on('back')]: AGENDA, [on('sign-in')]: FILLED_WAITLIST },
+    actions: { [on('back')]: AGENDA },
     screen: () => <ExpiredScreen />,
   },
   {
@@ -229,7 +230,7 @@ const VERIFICATION_SCREENS: readonly Definition[] = [
     title: 'A turma lotou',
     frame: GUEST,
     gap: VERIFICATION,
-    actions: { [on('back')]: AGENDA, [on('sign-in')]: FILLED_WAITLIST },
+    actions: { [on('back')]: AGENDA, [on('sign-in')]: FILLED_CONFIRM },
     screen: () => <FilledScreen />,
   },
 ];

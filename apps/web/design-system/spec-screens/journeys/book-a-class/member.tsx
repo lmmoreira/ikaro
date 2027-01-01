@@ -95,7 +95,7 @@ export function MemberSessionFilledScreen(): React.JSX.Element {
       </TextPanel>
       <BrandedFeedbackMessage variant="success" title={t('contract')} />
       <SessionSummary session={OPEN_SESSION} />
-      <div className="flex flex-wrap gap-3">
+      <div className="flex gap-3">
         <BrandedButton variant="secondary" data-testid="back">
           {access('back')}
         </BrandedButton>
@@ -115,9 +115,11 @@ export function ContractRequiredScreen(): React.JSX.Element {
         {t('contractRequired')}
       </BrandedFeedbackMessage>
       <SessionSummary session={OPEN_SESSION} />
-      <BrandedButton variant="secondary" data-testid="back">
-        {access('back')}
-      </BrandedButton>
+      <div className="flex gap-3">
+        <BrandedButton variant="secondary" data-testid="back">
+          {access('back')}
+        </BrandedButton>
+      </div>
     </ClassPage>
   );
 }
