@@ -2,11 +2,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { execFileSync, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { select, loadCatalog } = require('./test-select.cjs');
+const { readMap, select } = require('./test-select.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const CLI = path.join(__dirname, 'test-select.cjs');
@@ -16,6 +16,7 @@ const E2E_NESTED = 'apps/web/e2e/helpers/billing/nested.spec.ts';
 const E2E_CRITICAL = 'apps/web/e2e/critical.spec.ts';
 const BACKEND_SPEC = 'apps/backend/src/contexts/a/a.integration.spec.ts';
 const DISK_SPEC = 'apps/backend/src/test/disk.integration.spec.ts';
+const DISK_SPEC_2 = 'apps/backend/src/test/other-disk.integration.spec.ts';
 const BFF_SPEC = 'apps/bff/src/features/a/a.component.spec.ts';
 const ALL_E2E = [E2E_CRITICAL, E2E_NESTED, E2E_TOP];
 
@@ -28,10 +29,11 @@ const MAP = {
     '.github/**',
     'apps/*/jest.config.ts',
     'docs/run-everything.md',
+    'apps/web/app/booking/layout.tsx',
   ],
   skip: ['docs/**'],
   e2eShared: ['apps/web/shared/**'],
-  alwaysOnBackendChange: [DISK_SPEC],
+  alwaysOnBackendChange: [DISK_SPEC, DISK_SPEC_2],
   areas: {
     booking: ['apps/web/app/booking/**', 'apps/web/shared/overlap.ts'],
     billing: ['apps/web/app/billing/**'],
@@ -50,13 +52,16 @@ function fixture(t, { map = MAP } = {}) {
   write(root, E2E_TOP, '// @tier standard\n// @area booking\n');
   write(root, E2E_NESTED, '// @tier standard\n// @area billing\n');
   write(root, E2E_CRITICAL, '// @tier critical\n// @area billing\n');
-  for (const file of [BACKEND_SPEC, DISK_SPEC, BFF_SPEC]) write(root, file, '// @tier standard\n');
+  for (const file of [BACKEND_SPEC, DISK_SPEC, DISK_SPEC_2, BFF_SPEC]) {
+    write(root, file, '// @tier standard\n');
+  }
   for (const app of ['backend', 'bff']) {
     write(root, `apps/${app}/node_modules/.bin/jest`, FAKE_JEST);
     fs.chmodSync(path.join(root, `apps/${app}/node_modules/.bin/jest`), 0o755);
   }
   for (const file of [
     'apps/web/app/booking/page.tsx',
+    'apps/web/app/booking/layout.tsx',
     'apps/web/app/billing/page.tsx',
     'apps/web/shared/overlap.ts',
     'apps/web/other/thing.ts',
@@ -130,6 +135,12 @@ test('an unknown path and shared code select every E2E spec, even inside an area
     assert.ok(e2e.all, file);
     assert.deepEqual(e2e.specs, ALL_E2E);
   }
+});
+
+test('a run-everything path selects every spec even when an area matches it', (t) => {
+  const { e2e } = run(fixture(t), ['apps/web/app/booking/layout.tsx']);
+  assert.ok(e2e.all);
+  assert.deepEqual(e2e.specs, ALL_E2E);
 });
 
 test('a skipped path selects nothing and does not hide a run-everything path', (t) => {
@@ -208,7 +219,7 @@ test('backend source changes trace imports and add the specs that read files', (
       ],
     ],
   ]);
-  assert.deepEqual(backend.specs, [BACKEND_SPEC, DISK_SPEC]);
+  assert.deepEqual(backend.specs, [BACKEND_SPEC, DISK_SPEC, DISK_SPEC_2]);
   const unitOnly = run(root, ['apps/backend/src/contexts/a/a.spec.ts']);
   assert.deepEqual(unitOnly.backend.specs, []);
   assert.deepEqual(unitOnly.e2e, { all: null, specs: [] });
@@ -235,32 +246,27 @@ test('specs of every suite are found at the top level and in subfolders', (t) =>
   const more = ['apps/backend/src/top.integration.spec.ts', 'apps/bff/src/top.component.spec.ts'];
   for (const file of more) write(root, file, '// @tier standard\n');
   const files = spawnCli(root, ['list']).stdout.trim().split('\n');
-  assert.deepEqual(files, [BACKEND_SPEC, DISK_SPEC, BFF_SPEC, ...more, ...ALL_E2E].sort());
+  assert.deepEqual(
+    files,
+    [BACKEND_SPEC, DISK_SPEC, DISK_SPEC_2, BFF_SPEC, ...more, ...ALL_E2E].sort(),
+  );
 });
 
 const noRelated = () => [];
 
-function cli(...args) {
-  return execFileSync(process.execPath, [CLI, ...args], { cwd: ROOT, encoding: 'utf8' })
-    .trim()
-    .split('\n')
-    .filter(Boolean);
-}
-
-test('the command line lists the real catalog by tier and by area', () => {
-  const { specs } = loadCatalog(ROOT);
-  const expected = (wanted) => specs.filter(wanted).map((spec) => spec.file);
+test('the command line lists by tier and by area with exact membership', (t) => {
+  const root = fixture(t);
+  const list = (...args) =>
+    spawnCli(root, ['list', ...args])
+      .stdout.trim()
+      .split('\n');
+  assert.deepEqual(list('--tier', 'critical'), [E2E_CRITICAL]);
+  assert.deepEqual(list('--area', 'billing'), [E2E_CRITICAL, E2E_NESTED]);
+  assert.deepEqual(list('--area', 'booking'), [E2E_TOP]);
+  assert.deepEqual(list('--area', 'billing', '--tier', 'standard'), [E2E_NESTED]);
   assert.deepEqual(
-    cli('list'),
-    expected(() => true),
-  );
-  assert.deepEqual(
-    cli('list', '--tier', 'critical'),
-    expected((s) => s.tier === 'critical'),
-  );
-  assert.deepEqual(
-    cli('list', '--area', 'loyalty'),
-    expected((s) => s.areas.includes('loyalty')),
+    list('--tier', 'standard'),
+    [BACKEND_SPEC, DISK_SPEC, DISK_SPEC_2, BFF_SPEC, E2E_NESTED, E2E_TOP].sort(),
   );
 });
 
@@ -296,6 +302,13 @@ test('real Jest finds related specs in both backend projects and only component 
 });
 
 // Paths another area imports, pinned on the real map: a narrower mapping would skip these specs.
+test('the real map names both disk-reading specs', () => {
+  assert.deepEqual(readMap(ROOT).alwaysOnBackendChange, [
+    'apps/backend/src/contexts/billing/application/use-cases/tenant-purge.end-to-end.integration.spec.ts',
+    'apps/backend/src/test/entity-column-types.integration.spec.ts',
+  ]);
+});
+
 test('the real map keeps cross-area changes covered', () => {
   const e2e = (file) => select(ROOT, [file], { findRelated: noRelated }).e2e;
   const covers = (file, ...names) => {
