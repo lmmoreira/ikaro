@@ -81,7 +81,6 @@ export function SessionSummary({
   readonly showSpots?: boolean;
 }): React.JSX.Element {
   const t = useTranslations('bookAClass.session');
-  const agenda = useTranslations('bookAClass.agenda');
   const { formatCalendarDateLong } = useFormatting();
   const times = useSessionTimes(session);
   return (
@@ -94,9 +93,7 @@ export function SessionSummary({
         {t('with', { room: session.room, instructor: session.instructor })}
       </BrandedMutedText>
       {showSpots && (
-        <BrandedMutedText>
-          {agenda('spotsLeft', { count: remainingSpots(session) })}
-        </BrandedMutedText>
+        <BrandedMutedText>{t('spotsLeft', { count: remainingSpots(session) })}</BrandedMutedText>
       )}
     </BrandedPanel>
   );

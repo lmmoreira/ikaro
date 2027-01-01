@@ -74,8 +74,6 @@ export const MEMBER = {
   email: 'ana.souza@example.com',
   phone: '+55 11 91234-5678',
 };
-// The customer's offer page is not exported: the hand-written one offers two seats of another request.
-export const OFFER_PATH = `${TENANT_PATH}/my-account/waitlist-offer`;
 
 // A reserved domain: the studio is fictional.
 export const STUDIO_INSTAGRAM = 'https://instagram.example/vittastudio';

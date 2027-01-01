@@ -14,6 +14,7 @@
     "retry": "Try again"
   },
   "session": {
+    "spotsLeft": "{count, plural, one {# spot left} other {# spots left}}",
     "selected": "Selected class",
     "with": "{room} · with {instructor}"
   },
@@ -80,7 +81,6 @@
     "oneSeat": "Each person joins with one spot. Guest groups cannot join a waitlist.",
     "offerLabel": "When a spot opens",
     "offerBody": "You get a temporary offer. Confirm before it ends to complete the booking.",
-    "seeOffer": "See the offer in my account",
     "duplicateTitle": "You are already on the waitlist for this class",
     "duplicateBody": "The same account cannot join twice.",
     "position": "Your position: 3rd in line, by arrival order.",

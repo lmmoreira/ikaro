@@ -14,6 +14,7 @@
     "retry": "Tentar novamente"
   },
   "session": {
+    "spotsLeft": "{count, plural, one {# vaga restante} other {# vagas restantes}}",
     "selected": "Turma selecionada",
     "with": "{room} · com {instructor}"
   },
@@ -80,7 +81,6 @@
     "oneSeat": "Cada pessoa entra na fila com uma vaga. Grupos de convidados não entram na fila.",
     "offerLabel": "Quando uma vaga abre",
     "offerBody": "Você recebe uma oferta temporária. Confirme até o prazo para concluir a reserva.",
-    "seeOffer": "Ver oferta na minha conta",
     "duplicateTitle": "Você já está na fila desta turma",
     "duplicateBody": "Não é possível entrar duas vezes com a mesma conta.",
     "position": "Sua posição: 3ª na fila, pela ordem de chegada.",

@@ -76,6 +76,20 @@ describe('the booking rules the screens draw', () => {
     expect(GUEST_BOOK_A_CLASS.routes[href]).toBe('03c-waitlist-login-required.html');
   });
 
+  it.each(['02b2-class-access-contract.html', '02b3-class-access-pay-per-class.html'])(
+    '%s states the seats left in the class, not seats being booked',
+    (file) => {
+      expect(text(file)).toContain('2 vagas restantes');
+    },
+  );
+
+  it.each(['03-waitlist.html', '03d-waitlist-filled-session.html'])(
+    '%s links to no offer before one exists',
+    (file) => {
+      expect(show(file).querySelector('a[href*="waitlist-offer"]')).toBeNull();
+    },
+  );
+
   it.each([
     ['02c-guest-verified.html', ptBR.outcome.confirmedHeading],
     ['02c2-guest-pending-approval.html', ptBR.outcome.pendingHeading],

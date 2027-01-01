@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { BrandedButton } from '@/shared/components/hotsite/branded-button';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
-import { FULL_SESSION, OFFER_PATH, type ClassSessionFixture } from './studio.fixture';
+import { FULL_SESSION, type ClassSessionFixture } from './studio.fixture';
 import { ClassPage, PageLink, PrototypeControls, SessionSummary, TextPanel } from './layout';
 
 // The waitlist is one seat of an authenticated customer (UC-090).
@@ -30,7 +30,6 @@ export function WaitlistJoinedScreen({
       <TextPanel label={t('offerLabel')}>
         <p>{t('offerBody')}</p>
       </TextPanel>
-      <PageLink href={OFFER_PATH}>{t('seeOffer')}</PageLink>
       <BrandedButton data-testid="other-classes">{t('others')}</BrandedButton>
       {canRejoin && (
         <PrototypeControls label={proto('rejoinLabel')}>
