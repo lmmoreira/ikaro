@@ -13,7 +13,7 @@
 | Artifact | Location | Notes |
 |---|---|---|
 | Quality gates workflow | `.github/workflows/pr-quality.yml` | lint, format, type-check (M01-era list: it also had SonarCloud; the `sonar` job now lives in `pr-tests.yml`, and `pr-quality.yml` has since gained the architecture, dependency, knip and env-contract jobs) |
-| Test workflow | `.github/workflows/pr-tests.yml` | unit tests + integration tests (Testcontainers) |
+| Test workflow | `.github/workflows/app-tests.yml` | the app test jobs, called by `pr-tests.yml` (PRs) and `deploy-staging.yml` (`main`) |
 | Security workflow | `.github/workflows/pr-tests.yml` (jobs `gitleaks`, `trivy-scan`, `checkov`) and `.github/workflows/weekly-jobs.yml` (job `snyk-sca`, weekly) | Gitleaks, Trivy, Checkov per PR; Snyk SCA weekly. Originally one file, `.github/workflows/pr-security.yml`, which no longer exists |
 | Backend Dockerfile | `apps/backend/Dockerfile` | multi-stage builder/runner, port 3001 |
 | BFF Dockerfile | `apps/bff/Dockerfile` | multi-stage builder/runner, port 3002 |
@@ -39,7 +39,7 @@ pr-tests.yml
   ├── backend-unit          (pnpm --filter @ikaro/backend test:cov → uploads lcov.info artifact)
   └── backend-integration   (pnpm --filter @ikaro/backend test:integration + TESTCONTAINERS_REUSE_ENABLE=true)
                                (M01-era; now four `backend-integration-shard` jobs plus the
-                               `backend-integration` aggregator, without reuse: see pr-tests.yml)
+                               `backend-integration` aggregator, without reuse: see app-tests.yml)
 
 pr-security.yml  (historical: its jobs now live in pr-tests.yml, except snyk-sca in weekly-jobs.yml)
   ├── gitleaks      (gitleaks/gitleaks-action@v2 — fetch-depth: 0 required)
@@ -137,7 +137,7 @@ The SARIF upload uses `&& always()` so it runs even when Checkov fails — GitHu
 - `sonar.javascript.lcov.reportPaths=apps/backend/coverage/lcov.info` *(M01-era value; `sonar-project.properties` now lists 7 reports: backend, bff, web, and the observability, env-validation, validation and hotsite-templates packages)*
 - `sonar.newCode.referenceBranch=main` ← differential coverage on changed code only
 
-**Coverage flow (M01-era; the unit jobs and the `sonar` job are now in `pr-tests.yml`):** `test:cov` (pr-quality.yml) → `apps/backend/coverage/lcov.info` → SonarCloud reads via `sonar-project.properties`. The same lcov file is also uploaded as artifact in `pr-tests.yml`.
+**Coverage flow (M01-era; the unit jobs are now in `app-tests.yml`, the `sonar` job in `pr-tests.yml`):** `test:cov` (pr-quality.yml) → `apps/backend/coverage/lcov.info` → SonarCloud reads via `sonar-project.properties`. The same lcov file is also uploaded as artifact in `app-tests.yml`.
 
 **`fetch-depth: 0` is required** for SonarCloud PR analysis. Without it, SonarCloud cannot compute the diff against `main`.
 
@@ -315,7 +315,7 @@ throw new Error(`Unexpected error: ${String(err)}`);
 
 Branch protection was enabled on `main` after M02-S01. All 12 CI checks are required status checks:
 
-> **Superseded:** Snyk SCA is no longer a per-PR required check; it runs weekly (`.github/workflows/weekly-jobs.yml`). The list below is the M02-era one.
+> **Superseded:** Snyk SCA is no longer a per-PR required check; it runs weekly (`.github/workflows/weekly-jobs.yml`), and `Test Suite Passed` replaced `Backend Unit Tests` and `Backend Integration Tests`. The list below is the M02-era one.
 
 ```
 ESLint, Prettier, TypeScript, Backend Unit Tests, Backend Integration Tests,
