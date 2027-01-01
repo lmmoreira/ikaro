@@ -145,6 +145,21 @@ Three changes, one branch, one PR. (1) `trivy-scan` needs only `detect-changes`,
 **Live-verification check:** the PR's own run shows the counts, the merged coverage, the per-leg durations and the wall time, plus the throwaway runs above.
 **PR sequence:** 1 PR.
 
+## Findings
+
+**Story 1, measured 2027-01-01 (PR #1031).** This replaces the Story 1 block's "Not verified" line and is the newer baseline for Story 4.
+
+| | Before (12 runs) | After (2 runs of the PR) |
+|---|---|---|
+| Whole PR run | 23.2 min | 14.1 and 15.2 min |
+| Web unit tests (with shards: first shard start to merge end) | 14.8 min | 6.6 min |
+| Slowest Playwright leg | 13.4 min | 9.8 min |
+
+- The 23.2 is the baseline recorded at discovery; the two per-job "before" figures are medians of 12 later runs, and the "after" ones of the 2 runs.
+- Full-suite equality (run 53155428076): 995 files and 12622 tests, and 1272 `lcov.info` files, identical unsharded and merged. The weighted Playwright legs ran 59, 152, 97 and 104 tests, their listings.
+- After the merge, a docs-only (#1037) and an infra-only (#1038) PR reported all three Trivy checks, passed, and were blocked only by the required review.
+- Two runs are a small sample: take the median again from later PR runs before relying on it.
+
 ### Story 2 — Test catalog: label every integration and E2E spec
 
 **Agent:** devops + backend-ts + web-ts
