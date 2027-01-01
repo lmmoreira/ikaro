@@ -46,6 +46,8 @@ jobs:
       # the check fails when an integration spec belongs to no Jest project (it would never run).
       - run: pnpm integration-tooling:test
       - run: pnpm integration-projects:check
+      # The check that the web unit shards together ran the whole suite (TD84-S1).
+      - run: pnpm web-shard-union-check:test
       # The PR-round status script's own spec had a root script and no workflow that ran it.
       - run: pnpm pr-round-status:test
       # The reviewer-dispatch script (Codex first, Claude fallback) that /pre-pr, /pr-land and

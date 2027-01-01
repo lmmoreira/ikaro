@@ -27,6 +27,8 @@ app:
   # that exercises it, not only their own node:test specs.
   - 'scripts/integration-*.cjs'
   - 'scripts/jest-cache-directory.cjs'
+  # The script the web unit aggregator runs (TD84-S1).
+  - 'scripts/web-shard-*.cjs'
   - 'scripts/ci-changed-paths.cjs'
   - '.github/app-paths.yml'
   - '.github/workflows/app-tests.yml'

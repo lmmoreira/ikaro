@@ -155,9 +155,19 @@ jobs:
           path: apps/bff/coverage/lcov.info
           retention-days: 7
 
-  web-unit:
-    name: Web Unit Tests
+  # The web unit suite in four shards (TD84-S1). Each writes a blob report with its coverage; the
+  # aggregator below, `Web Unit Tests`, merges them. The thresholds are zero here because a quarter
+  # of the suite cannot meet them; the merge applies the ones in vitest.config.ts.
+  web-unit-shard:
+    name: Web Unit Shard (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # A failing shard must not hide the results of the others.
+      fail-fast: false
+      matrix:
+        # The aggregator's `SHARDS` names the same number.
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -174,8 +184,79 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The blobs go to a folder that is not hidden: upload-artifact skips hidden files. No `--`
+      # before the flags: pnpm would pass it on and Vitest would ignore --shard.
       - name: Run unit tests with coverage
-        run: pnpm --filter @ikaro/web test:cov
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: >-
+          pnpm --filter @ikaro/web test:cov --shard="$SHARD/$SHARD_TOTAL"
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob="vitest-blobs/blob-$SHARD.json"
+
+      - name: Upload blob report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-unit-blob-${{ matrix.shard }}
+          path: apps/web/vitest-blobs/
+          if-no-files-found: error
+          retention-days: 7
+
+  # One result for the four shards, and the one coverage report Sonar reads. It always runs, so a
+  # failed shard is reported here. A merge with a blob missing exits 0, so the union check decides
+  # whether the merged run held the whole suite.
+  web-unit:
+    name: Web Unit Tests
+    needs: [web-unit-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the shard results
+        env:
+          SHARD_RESULT: ${{ needs.web-unit-shard.result }}
+        run: |
+          if [ "$SHARD_RESULT" != "success" ]; then
+            echo "shards: $SHARD_RESULT"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Download the blob reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: web-unit-blob-*
+          path: apps/web/vitest-blobs
+          merge-multiple: true
+
+      - name: Merge the reports and apply the coverage thresholds
+        run: >-
+          pnpm --filter @ikaro/web test:cov --merge-reports=vitest-blobs
+          --reporter=default --reporter=json --outputFile.json=vitest-merged.json
+
+      - name: Verify the shards ran every spec once
+        env:
+          SHARDS: '4'
+        run: |
+          pnpm --filter @ikaro/web exec vitest list --filesOnly > web-spec-files.txt
+          node scripts/web-shard-union-check.cjs --blobs apps/web/vitest-blobs --shards "$SHARDS" \
+            --report apps/web/vitest-merged.json --files web-spec-files.txt
 
       - name: Upload coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -427,11 +508,14 @@ jobs:
         run: pnpm --filter @ikaro/web exec playwright install chromium
 
       # No `--` before the flag: it makes Playwright ignore --shard and run every test.
+      # PWTEST_SHARD_WEIGHTS (TD84-S1), one weight per leg, moves where the file list is cut so the
+      # legs take similar time. It is not in Playwright's docs: docs/TESTING_STRATEGY.md.
       - name: Run Playwright E2E
         run: pnpm --filter @ikaro/web e2e:ci --shard="${SHARD_INDEX}/${SHARD_TOTAL}"
         env:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
+          PWTEST_SHARD_WEIGHTS: '59:152:97:104'
           PLAYWRIGHT_BASE_URL: 'http://localhost:3000'
           INTERNAL_API_KEY: 'e2e-ci-internal-api-key-must-be-32-chars!!'
           JWT_SECRET: 'e2e-ci-jwt-secret-must-be-at-least-64-characters-long-xxxxxxxxxxxxx'
