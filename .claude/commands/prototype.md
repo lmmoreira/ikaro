@@ -15,7 +15,7 @@ Read `docs/DESIGN_SYSTEM.md` § 5, § 9 and § 13 (which authoring path, what ma
 
 Any new screen needs `/docs-audit` clean first; a new or restructured journey then goes: journey `<actor>/<slug>.md` → `<actor>/use-cases.md` → `journeys/README.md` index → only then screens. A one-sentence factual sync of an existing screen needs only the normal doc-gate yes. Everything in a prototype that code will receive (file names, route segments, `data-testid`s, i18n key names) is English; only the visible copy is localized.
 
-**Pick the path now (`docs/DESIGN_SYSTEM.md` § 13), and say which.** An exported journey, and any new journey once approved (except a frame the exporter cannot draw: customer account, login), is a screen definition (a new journey is also listed in `spec-screens/journeys.ts`) plus `pnpm design-system:screens` (`design-system/README.md`); a page with the exporter header is never hand-edited, and a `historyDir` folder is never edited (its migration story deletes it). A hand-written page is a sketch, a frame the exporter cannot draw, or a change to an old unmigrated journey. Steps 3 and 4 apply to both paths; the `ds:include` bullet only to hand-written pages.
+**Pick the path now (`docs/DESIGN_SYSTEM.md` § 13), and say which.** An exported journey, and any new journey once approved (except one with any frame the exporter cannot draw: customer account, login, which is hand-written as a whole), is a screen definition (a new journey is also listed in `spec-screens/journeys.ts`) plus `pnpm design-system:screens` (`design-system/README.md`); a page with the exporter header is never hand-edited, and a `historyDir` folder is never edited (its migration story deletes it). A hand-written page is a sketch, part of such a journey, or a change to an old unmigrated journey. Steps 3 and 4 apply to both paths; the `ds:include` bullet only to hand-written pages.
 
 **A new design that is not built** needs no story of its own: the user's request and the doc-gate yes cover its definition, fixtures and copy. Promoting a `docs/discovery/` doc goes through `/discovery-to-milestone` Step 2c instead.
 
@@ -44,7 +44,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 
 ## Step 2 — The code is the source of truth
 
-- A screen whose feature is **built**: the prototype describes what the code renders. If the prototype and the code differ, change the prototype and its `dev-notes.md`; never the other way round. List every difference you found for the user.
+- A screen whose feature is **built**: the prototype describes what the code renders. If the prototype and the code differ, change the prototype and its screen notes (`journeys/README.md` § `dev-notes.md` template); never the other way round. List every difference you found for the user.
 - A screen whose story is **not built**: the story spec wins, but only where the code has no equivalent. A control the product already has (a filter, a pagination bar, an avatar row, a badge, a dialog) is drawn the way the code draws it.
 - When code and a still-intended spec disagree, ask. Do not choose.
 
@@ -106,4 +106,4 @@ Then run `/docs-audit journeys/<actor>` (or the journey path) and fix what it re
 - Add a layout, a colour or a class "because it looks better".
 - Copy an old prototype into new work.
 - Skip the references table because the screen looks simple.
-- Leave the journey `.md`, `dev-notes.md`, the README index or the story describing a screen the way it used to be.
+- Leave the journey `.md`, the screen notes, the README index or the story describing a screen the way it used to be.
