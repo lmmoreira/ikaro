@@ -94,7 +94,7 @@ Also load unconditionally:
 
 For each entry in "Prototype references":
 1. Verify the file path exists.
-2. Also load that folder's `dev-notes.md` and `index.html` — even if not explicitly cited, they're the canonical implementation-handoff and screen-inventory files for the prototype. An exported journey (`prototypes/<actor>/<slug>/`) has `index.html` and, in `journeys/<actor>/`, its manifest and journey `.md` instead; one never built has no `dev-notes.md`.
+2. Also load that folder's `dev-notes.md` and `index.html` — even if not explicitly cited, they're the canonical implementation-handoff and screen-inventory files for the prototype. An exported journey (`prototypes/<actor>/<slug>/`) has `index.html` and, in `journeys/<actor>/`, its manifest and journey `.md` instead; one exported as new has no `dev-notes.md` (its screen notes are in the journey `.md`). Where the bullets below say `dev-notes.md`, read the journey `.md` for such a journey.
 3. Load the parent journey `.md` spec (e.g. `journeys/staff/agenda.md` for a prototype under `staff/prototypes/agenda/`).
 
 Flag any path that doesn't resolve as a **BLOCKER**.

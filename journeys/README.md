@@ -34,6 +34,7 @@ prototypes/<actor>/<journey-slug>/    ← exported and new screens (prototypes/R
 
 - A journey belongs in `staff/` if both `STAFF` and `MANAGER` can perform it.
 - A journey belongs in `manager/` only if the use case explicitly restricts it to the `MANAGER` role.
+- Some older journeys sit elsewhere (`manager/lead-form-submissions`, which staff also open); a migration keeps the folder.
 
 ### Why `platform/`
 
@@ -87,6 +88,8 @@ flowchart TD
 ## Open questions / gaps
 
 - [ ] ...
+
+## Screen notes   <!-- exported journeys only: what each screen needs that the code does not say -->
 ```
 
 ### Mermaid conventions

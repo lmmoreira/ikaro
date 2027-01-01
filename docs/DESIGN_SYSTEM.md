@@ -167,6 +167,8 @@ Start with `/prototype`. The journey hard stop applies first: `/docs-audit` base
 | **new, in a frame the exporter cannot draw** (customer account, login; TD78 Story 18a) | hand-written in `prototypes/` until Story 18a. A story that ships such a screen depends on Story 18a and exports it |
 | **old, not yet migrated** (under `journeys/*/prototypes/`) | edited in place, in its old folder (`journeys/LEGACY_PROTOTYPES.md`). An edited page keeps its old stylesheet. A **new** page there uses `ds:include` and the rules below, and must be listed in the journey's manifest; a journey with no manifest gets one first, listing all its screens (its generated hub replaces the hand-written `index.html`, so carry that hub's checklist, notes and links into the manifest; the fields are the schema in `packages/architecture-check/src/journeys/journey-manifest.ts`) |
 
+**Migrating** an old journey is a story per journey, in the order of `/prototype` § Migrating a built journey. **Writing a screen definition**, including which frame an unbuilt route borrows, is `design-system/README.md` § Writing spec screens.
+
 **A hand-written page** links `design-system/css/prototype.css`, takes its chrome from `<!-- ds:include … -->` (`dashboard`, `customer` or `hotsite`; `design-system/README.md`) and its content from the real markup in `design-system/catalog/<entry>/<story>.html`. Use only classes that stylesheet defines, never `journeys/shared/tokens.css`. A missing component is recorded as a `GAP`, never drawn as a look-alike.
 
 **Old prototypes are not a source.** Read one only when a story or journey cites it, for flow and states; never copy its markup or classes into new work.

@@ -7,7 +7,7 @@ metadata:
 
 Create or change prototype screens so they look and behave like the product that exists, not like a fresh design. A prototype is a picture of what the code does (or will do, for an unbuilt story) in the shared design system; it is never a place to invent a new look.
 
-> **HARD RULE — NO PRODUCT CODE CHANGES:** this command writes `journeys/`, `prototypes/`, the screen definitions, fixtures and journey-local copy under `apps/web/design-system/spec-screens/journeys/`, the registry `apps/web/design-system/spec-screens/journeys.ts`, the regenerated output, and a removed or renamed row of `packages/architecture-check/journey-integrity-baseline.json` when the check asks (never a new row). Nothing else. A shared component, `packages/i18n` or a doc outside `journeys/` is changed by a story.
+> **HARD RULE — NO PRODUCT CODE CHANGES:** this command writes `journeys/`, `prototypes/`, the screen definitions, fixtures and journey-local copy under `apps/web/design-system/spec-screens/journeys/`, the registry `apps/web/design-system/spec-screens/journeys.ts`, a migration story's click-through smoke in `spec-screens/browser/spec-screens.pw.ts`, the regenerated output (stylesheet and route map included), and a removed or renamed row of `packages/architecture-check/journey-integrity-baseline.json` when the check asks (never a new row). Nothing else. A shared component or `packages/i18n` is changed by a story. A doc outside `journeys/` (a `plan/` or `td/` story, a `docs/` mention) is edited only with its own doc-gate yes. A migration story also deletes the old folder it replaces.
 
 Read `docs/DESIGN_SYSTEM.md` § 5, § 9 and § 13 (which authoring path, what may be edited) and `journeys/README.md` (journey documents, unhappy-path screens, `dev-notes.md`). Editing an old page under `journeys/*/prototypes/` also needs `journeys/LEGACY_PROTOTYPES.md`. This command is the order of work and the pattern checklist; it does not restate them.
 
@@ -15,7 +15,19 @@ Read `docs/DESIGN_SYSTEM.md` § 5, § 9 and § 13 (which authoring path, what ma
 
 Any new screen needs `/docs-audit` clean first; a new or restructured journey then goes: journey `<actor>/<slug>.md` → `<actor>/use-cases.md` → `journeys/README.md` index → only then screens. A one-sentence factual sync of an existing screen needs only the normal doc-gate yes. Everything in a prototype that code will receive (file names, route segments, `data-testid`s, i18n key names) is English; only the visible copy is localized.
 
-**Pick the path now (`docs/DESIGN_SYSTEM.md` § 13), and say which.** An exported journey, and any new design once approved (except a frame the exporter cannot draw: customer account, login), is a screen definition (a new journey is also listed in `spec-screens/journeys.ts`) plus `pnpm design-system:screens` (`design-system/README.md`); a page with the exporter header is never hand-edited, and a `historyDir` folder is never changed. A hand-written page is a sketch, a frame the exporter cannot draw, or a change to an old unmigrated journey. Steps 3 and 4 apply to both paths; the `ds:include` bullet only to hand-written pages.
+**Pick the path now (`docs/DESIGN_SYSTEM.md` § 13), and say which.** An exported journey, and any new design once approved (except a frame the exporter cannot draw: customer account, login), is a screen definition (a new journey is also listed in `spec-screens/journeys.ts`) plus `pnpm design-system:screens` (`design-system/README.md`); a page with the exporter header is never hand-edited, and a `historyDir` folder is never edited (its migration story deletes it). A hand-written page is a sketch, a frame the exporter cannot draw, or a change to an old unmigrated journey. Steps 3 and 4 apply to both paths; the `ds:include` bullet only to hand-written pages.
+
+**A new design that is not built** needs no story of its own: the user's request and the doc-gate yes cover its definition, fixtures and copy. Promoting a `docs/discovery/` doc goes through `/discovery-to-milestone` Step 2c instead.
+
+## Migrating a built journey
+
+Only on request, and only as a story: TD78 Story 19 is a container, cut per journey with `/create-story` and run through `/story-discovery`. If its dependencies are not done, say so and let the user decide. Order, after `/docs-audit` is clean:
+
+1. The running app is the reference (a planned journey: the old pages and the journey `.md`). List every old screen and state, and map each to a new one or say why it is dropped.
+2. Write the manifest and definitions (`design-system/README.md` § Writing spec screens), `prototypeDir` under `prototypes/<actor>/<english-slug>/`, and generate.
+3. Move the screen notes of `dev-notes.md` into the journey `.md` under "Screen notes", keeping what the code does not say; drop what is stale.
+4. Delete the old prototype folder in the same change. Repoint every link and citation to it (`git grep`), and drop its `journey-integrity-baseline.json` rows.
+5. Compare with the app at 1280 and 390 px, then Steps 5 and 6. Add the story's click-through smoke to `spec-screens/browser/spec-screens.pw.ts` (`pnpm design-system:screens:browser`).
 
 ## Step 1 — Find the references before drawing anything (mandatory, print it)
 
