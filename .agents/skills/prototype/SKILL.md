@@ -7,7 +7,7 @@ metadata:
 
 Create or change prototype screens so they look and behave like the product that exists, not like a fresh design. A prototype is a picture of what the code does (or will do, for an unbuilt story) in the shared design system; it is never a place to invent a new look.
 
-> **HARD RULE — NO PRODUCT CODE CHANGES:** this command writes `journeys/`, `prototypes/`, the screen definitions, fixtures and journey-local copy under `apps/web/design-system/spec-screens/journeys/`, the registry `apps/web/design-system/spec-screens/journeys.ts`, a migration story's click-through smoke in `spec-screens/browser/spec-screens.pw.ts`, the regenerated output (stylesheet and route map included), and a removed or renamed row of `packages/architecture-check/journey-integrity-baseline.json` when the check asks (never a new row). Nothing else. A shared component or `packages/i18n` is changed by a story. A doc outside `journeys/` (a `plan/` or `td/` story, a `docs/` mention) is edited only with its own doc-gate yes. A migration story also deletes the old folder it replaces.
+> **HARD RULE — NO PRODUCT CODE CHANGES:** this command writes `journeys/`, `prototypes/`, the screen definitions, fixtures and journey-local copy under `apps/web/design-system/spec-screens/journeys/`, the registry `apps/web/design-system/spec-screens/journeys.ts`, a migration story's click-through smoke in `spec-screens/browser/spec-screens.pw.ts` and, for a new hotsite tenant, its entries in `shells/hotsite-frame.tsx` and `shells/variants.ts`, the regenerated output (stylesheet and route map included), and a removed or renamed row of `packages/architecture-check/journey-integrity-baseline.json` when the check asks (never a new row). Nothing else. A shared component or `packages/i18n` is changed by a story. A doc outside `journeys/` (a `plan/` or `td/` story, a `docs/` mention) is edited only with its own doc-gate yes. A migration story also deletes the old folder it replaces.
 
 Read `docs/DESIGN_SYSTEM.md` § 5, § 9 and § 13 (which authoring path, what may be edited) and `journeys/README.md` (journey documents, unhappy-path screens, `dev-notes.md`). Editing an old page under `journeys/*/prototypes/` also needs `journeys/LEGACY_PROTOTYPES.md`. This command is the order of work and the pattern checklist; it does not restate them.
 
@@ -27,7 +27,7 @@ Only on request, and only as a story: TD78 Story 19 is a container, cut per jour
 2. Write the manifest and definitions (`design-system/README.md` § Writing spec screens), `prototypeDir` under `prototypes/<actor>/<english-slug>/`, and generate.
 3. Move the screen notes of `dev-notes.md` into the journey `.md` under "Screen notes", keeping what the code does not say; drop what is stale.
 4. Delete the old prototype folder in the same change. Repoint every link and citation to it (`git grep`), and drop its `journey-integrity-baseline.json` rows.
-5. Compare with the app at 1280 and 390 px, then Steps 5 and 6. Add the story's click-through smoke to `spec-screens/browser/spec-screens.pw.ts` (`pnpm design-system:screens:browser`).
+5. Compare with the app at 1280 and 390 px, then Steps 5 and 6. Add the story's click-through smoke to `spec-screens/browser/spec-screens.pw.ts` (run it only as `pnpm local:e2e --exec pnpm design-system:screens:browser`).
 
 ## Step 1 — Find the references before drawing anything (mandatory, print it)
 

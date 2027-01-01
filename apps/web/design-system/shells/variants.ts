@@ -1,3 +1,4 @@
+import type { HotsiteTenantKey } from './hotsite-frame';
 import { DASHBOARD_NAV, type DashboardNavRole } from '@/shells/dashboard/model/dashboard-nav';
 import { getCustomerNavItems } from '@/features/customer/components/customer-nav-items';
 import { FIXTURE_TENANT_SLUG } from './harness';
@@ -166,8 +167,12 @@ export function customerVariants(): ShellVariant[] {
 export const HOTSITE_SESSION_STATES = ['loading', 'signed-out', 'customer', 'staff'] as const;
 export type HotsiteSessionState = (typeof HOTSITE_SESSION_STATES)[number];
 
-// The studio tenant only needs the sessions its journeys show.
-const STUDIO_SESSION_STATES = ['signed-out', 'customer'] as const;
+// A tenant other than the default one only needs the sessions its journeys show.
+const TENANT_SESSION_STATES: Readonly<
+  Record<Exclude<HotsiteTenantKey, 'default'>, readonly HotsiteSessionState[]>
+> = {
+  studio: ['signed-out', 'customer'],
+};
 
 // The hotsite page frame: the tenant layout's root, the header in one session state, the page
 // content, the footer.
@@ -178,13 +183,15 @@ export function hotsiteVariants(): ShellVariant[] {
     slot: true,
     file: `hotsite/${state}.html`,
   }));
-  const studio = STUDIO_SESSION_STATES.map((state): ShellVariant => ({
-    name: 'hotsite',
-    attrs: { state, tenant: 'studio' },
-    slot: true,
-    file: `hotsite/studio-${state}.html`,
-  }));
-  return [...defaults, ...studio];
+  const tenants = Object.entries(TENANT_SESSION_STATES).flatMap(([tenant, states]) =>
+    states.map((state): ShellVariant => ({
+      name: 'hotsite',
+      attrs: { state, tenant },
+      slot: true,
+      file: `hotsite/${tenant}-${state}.html`,
+    })),
+  );
+  return [...defaults, ...tenants];
 }
 
 export function allVariants(): ShellVariant[] {

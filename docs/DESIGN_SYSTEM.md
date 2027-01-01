@@ -146,7 +146,7 @@ Dates, money, durations and numbers are formatted by the helpers in `apps/web/sh
 | Pointer modes            | a hover colour applies with a mouse and leaves nothing behind after a tap on a touch screen                                                                                                                                   |
 | Contrast of colour pairs | `apps/web/design-system/tokens/contrast.spec.ts` measures every token pair the primitives draw                                                                                                                                |
 
-These browser checks are **local only**: no CI job runs them (user decision, TD78 Story 6), so run `pnpm design-system:catalog:check` before a PR that touches a catalogued component. CI runs the jsdom smoke spec (`catalog.spec.tsx`: every story renders and passes axe without contrast; a pattern story or any story with a `play` is checked after its play ran and the page stopped changing, so the state it names is the state checked), the entry-field spec and the generated-HTML spec.
+These browser checks are **local only**: no CI job runs them (user decision, TD78 Story 6), so run `pnpm local:e2e --exec pnpm design-system:catalog:check` before a PR that touches a catalogued component. CI runs the jsdom smoke spec (`catalog.spec.tsx`: every story renders and passes axe without contrast; a pattern story or any story with a `play` is checked after its play ran and the page stopped changing, so the state it names is the state checked), the entry-field spec and the generated-HTML spec.
 
 ## 12. Display modes
 
@@ -200,7 +200,7 @@ The catalog is Storybook 11 with `@storybook/nextjs-vite` (`docs/design-system/s
 | ---------------------------------- | ----------------------------------------------------------------------- |
 | `pnpm design-system:catalog`       | starts the gallery on port 6006                                         |
 | `pnpm design-system:catalog:build` | builds the static gallery into `apps/web/storybook-static` (gitignored) |
-| `pnpm design-system:catalog:check` | builds it and runs the real-browser checks of § 11                      |
+| `pnpm local:e2e --exec pnpm design-system:catalog:check` | builds it and runs the real-browser checks of § 11                      |
 | `pnpm design-system:catalog-html`  | rewrites the HTML equivalents; `...:check` compares them                |
 
 **One entry per component**, two files in `apps/web/design-system/catalog/entries/`:
