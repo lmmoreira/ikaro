@@ -52,7 +52,7 @@ Find the plan file: `plan/<milestone>-*.md` — exclude `*_IMPLEMENTATION_DETAIL
 Grep the **entire file** (not just "Docs to load" lines — story blocks cite paths under inconsistent labels: "Docs to load", "Prototype references:", "Prototype reference:", "Journey prototype:", or as bare filenames inside a list) for:
 - `UC-\d+` → UC scope
 - `docs/[A-Z0-9_-]+\.md` → doc scope
-- `(journeys|prototypes)/[a-z]+/.*\.(md|html|css)` → journey scope (the `css` case matters specifically for `journeys/shared/tokens.css` — a bare `.md`/`.html` pattern misses it entirely)
+- `(journeys|prototypes)/[a-z]+/.*\.(md|html|css)`, or a prototype folder such as `prototypes/<actor>/<slug>/` → journey scope (the `css` case matters specifically for `journeys/shared/tokens.css` — a bare `.md`/`.html` pattern misses it entirely)
 - `plan/M\d+.*\.md` → other-milestone scope (e.g. a "Depends on M08" reference)
 
 **Bare-filename rule:** within one citation list/line, a filename with no directory prefix (e.g. `dev-notes.md`, `05-reschedule.html`) inherits the most recent fully-qualified `journeys/.../` directory mentioned earlier in the same field.
@@ -73,7 +73,7 @@ Also note any prose-only mentions outside story blocks (e.g. an "Architecture & 
 ### If the argument is a folder (an existing directory path)
 Verify it exists and is under the repo; if it doesn't exist, or contains no `.md`/journey files, STOP and report that instead of guessing. Otherwise expand recursively and classify each file by the normal rules:
 - `journeys` → every actor folder (`guest`, `customer`, `staff`, `manager`) as journeys, plus `shared/`, plus `README.md`'s index.
-- `journeys/<actor>` → every journey of that actor (each `<slug>.md` + `prototypes/<slug>/`), that actor's `use-cases.md`, plus the README index rows for those journeys, and `journeys/shared/` and `journeys/LEGACY_PROTOTYPES.md` while any of them is unmigrated.
+- `journeys/<actor>` → every journey of that actor (each `<slug>.md` + its prototype folder: the manifest's `prototypeDir`, else `journeys/<actor>/prototypes/<slug>/`), that actor's `use-cases.md`, plus the README index rows for those journeys, and `journeys/shared/` and `journeys/LEGACY_PROTOTYPES.md` while any of them is unmigrated.
 - `docs` → equivalent to the blank scope's docs portion (every top-level doc, depth from its tags).
 - `docs/discovery/<name>` → light-check each file, plus a structure check: a discovery folder should match the shape `/discovery-to-milestone` expects (see `.claude/commands/create-discovery.md`); report missing or out-of-pattern files.
 - `td` → every `td/TD*.md` per the TD rules below.
@@ -90,7 +90,7 @@ Find `td/<TDNN>-*.md`; zero or multiple matches → STOP and surface it as a fin
 Split the argument's names on commas and run `docs-for --tag <name> <name>…` (separate arguments, not one comma-joined string); scope = the docs it lists, each at its `deep`/`light` depth, forming one pool for Step 3b/3g/3h. An unknown tag makes the helper exit non-zero: report the known tags it prints and stop. When the tag is `prototypes`, also add the journeys under the globs that tag covers in the policy (`journeys/**`, or its new location after the journeys move) with the Step 2c journey-vs-code check.
 
 ### If the argument is a journey path (e.g. `staff/agenda`)
-Scope = `journeys/<actor>/<slug>.md`, `journeys/<actor>/prototypes/<slug>/` (all files), `journeys/<actor>/use-cases.md`, `journeys/README.md`'s index row for this journey, **plus, for an unmigrated journey only, `journeys/shared/` in full** and `journeys/LEGACY_PROTOTYPES.md`. A journey under `prototypes/<actor>/<slug>/` depends on neither: its manifest, its pages and, for exported pages, its screen definitions are in scope.
+Scope = `journeys/<actor>/<slug>.md`, its prototype folder (all files; the manifest's `prototypeDir`, else `journeys/<actor>/prototypes/<slug>/`), `journeys/<actor>/use-cases.md`, `journeys/README.md`'s index row for this journey, **plus, for an unmigrated journey only, `journeys/shared/` in full** and `journeys/LEGACY_PROTOTYPES.md`. A journey under `prototypes/<actor>/<slug>/` depends on neither: its manifest, its pages and, for exported pages, its screen definitions are in scope.
 
 ### If the argument is one or more doc/journey paths (comma-separated)
 Scope = exactly those files/journeys, each depth-classified from its tags (a doc path) or per the journey-path rules above (a journey path) — mixing both kinds in one invocation is expected, not a special case. With 2+ items in scope, Step 3b's cross-doc consistency check treats the whole batch as one pool to cross-reference, not independent single-doc passes — this is what a `/discovery-to-milestone` promotion-verification call relies on.

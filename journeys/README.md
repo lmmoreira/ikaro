@@ -173,7 +173,7 @@ The hub lists them under "Estados alternativos (unhappy paths)" (generated from 
 
 This file is the bridge between prototype and implementation. A future agent reading it must be able to write production React + TypeScript without asking questions.
 
-**Scope of the template:** it applies to a new `dev-notes.md` of a hand-written prototype. An exported journey has none: its screen notes are in the journey `.md`. Prototypes that shipped before it existed may lack some of its sections (Overview, File map, per-screen sections, Known limitations); they are not backfilled, and a missing section is not a defect to fix unless the prototype is being changed.
+**Scope of the template:** it applies to a new `dev-notes.md` of a hand-written prototype. An exported journey gets none: its screen notes are in the journey `.md` (one exported from an older prototype, such as `manager/equipe`, still links its historical `dev-notes.md`). Prototypes that shipped before it existed may lack some of its sections (Overview, File map, per-screen sections, Known limitations); they are not backfilled, and a missing section is not a defect to fix unless the prototype is being changed.
 
 ```markdown
 # Dev Notes — <ROLE>: <Journey Title>
