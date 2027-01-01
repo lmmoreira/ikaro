@@ -329,7 +329,7 @@ The customer topbar has its own provider (`customer-topbar-status-context`) and 
 
 ## A form's error or success message lives in the action pane, never at the bottom of the form
 
-Every dashboard and customer-account screen reports a save, submit or action result through one shared pattern (TD57). Inline only — no toast, no new dependency. Build it from `ui/feedback-message`, `ui/action-pane`, `ui/field-feedback` and `shared/lib/feedback/use-form-feedback`; never draw a new `role="alert"` box. Reference: `journeys/manager/prototypes/feedback-pane/`.
+Every dashboard and customer-account screen reports a save, submit or action result through one shared pattern (TD57). Inline only — no toast, no new dependency. Build it from `ui/feedback-message`, `ui/action-pane`, `ui/field-feedback` and `shared/lib/feedback/use-form-feedback`; never draw a new `role="alert"` box. Reference: the built form screens that use those primitives and their catalog entries (`apps/web/design-system/catalog/entries/`).
 
 | Surface | Rule |
 |---|---|

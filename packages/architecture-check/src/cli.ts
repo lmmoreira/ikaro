@@ -28,6 +28,7 @@ import {
   checkPrimitiveFieldsValidatedAtConstruction,
   checkPrototypeChainSafety,
   checkReverseDiAlias,
+  checkSkillMirrors,
   checkSharedValueObjectErrorMapperCoverage,
   checkEventHandlerSuspensionDeclaration,
   checkTenantAccessRouteMetadata,
@@ -269,6 +270,7 @@ process.stdout.write(
 const results = [
   journeyIntegrity,
   checkAgentContextFile(root, agentContextPolicy),
+  checkSkillMirrors(root),
   checkDocLinkIntegrity(root, docLinkIntegrity, repositoryFiles),
   checkDocOrientation(root, docOrientation, repositoryFiles),
   checkJestCacheDirectory(root, repositoryFiles, jestCacheDirectoryExceptions),

@@ -18,6 +18,8 @@ Regenerate after changing any source: `pnpm design-system:tokens`. Check without
 
 Compiled CSS and fonts: `pnpm design-system:css` (check: `pnpm design-system:css:check`). Shell partials: `pnpm design-system:shells` (check: `pnpm design-system:shells:check`). The specs `css.spec.ts` and `generate-shell-files.spec.tsx` fail when a committed file differs from the generator's output, and also fail on a class a partial uses that the stylesheet lacks.
 
+Which pages are hand-written and which are exported, and what may be edited: `docs/DESIGN_SYSTEM.md` § 13.
+
 **Using the partials in a page.** Link `design-system/css/prototype.css`, then write the page's own content between include markers and run `pnpm design-system:pages <page.html>` (`--check` to verify without writing):
 
 ```html
