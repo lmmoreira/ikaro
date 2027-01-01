@@ -1072,6 +1072,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - modify: `docs/DEFINITION_OF_DONE.md`, `docs/ANTI_PATTERNS.md` (the `tokens.css` class-name row), `docs/ENGINEERING_RULES_FRONTEND.md` (the feedback reference that names an old prototype), `design-system/README.md`, `prototypes/README.md`.
 - create: `packages/architecture-check/src/detectors/skill-mirror.ts` and `skill-mirror.spec.ts`; modify: `packages/architecture-check/src/cli.ts`, `src/index.ts`.
 - modify: this TD file.
+- **Added at implementation (user's request, 2027-01-01):** the whole of `.copilot/context.md` was trimmed, not only §§ 10, 15 and 17, and every size budget lowered. Its review-time traps moved to `.claude/commands/pr-land.md` and `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § 7, with `docs/AGENT_CONTEXT_TRAP_SCENARIOS.md` repointed; the detector is also listed there and in `docs/ENGINEERING_RULES_SHARED.md`.
 
 **Acceptance criteria — product:**
 - [ ] An agent asked for a new prototype finds `docs/DESIGN_SYSTEM.md`, builds in `prototypes/`, flags a missing component and does not copy from a not-yet-migrated prototype.
