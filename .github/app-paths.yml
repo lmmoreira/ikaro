@@ -1,7 +1,7 @@
 # The paths that decide what CI does with a change. `app`: run the test suite (pr-tests.yml through
 # dorny/paths-filter, deploy-staging.yml through scripts/ci-changed-paths.cjs). `deploy`: build,
 # push and deploy to staging, and make an older staging run stale. A deploy path always also runs
-# the tests, listed under `app` or not.
+# the tests, listed under `app` or not. A range holding a merge commit counts as touching both lists.
 #
 # Both readers must agree, so a pattern is an exact path or uses only `*` and `**`; the script
 # rejects anything else.

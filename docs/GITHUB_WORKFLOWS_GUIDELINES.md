@@ -130,7 +130,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 
 ## 6. Release Management
 
-- **Continuous Deployment:** Merges to `main` that touch a `deploy` path of `.github/app-paths.yml` are automatically deployed to **Staging** once the whole test suite passes on `main`; other merges (docs, `plan/`, `infra/`-only) do not deploy. `deploy-staging.yml` also has a manual `workflow_dispatch` that tests and redeploys `main`'s current tip with no code change.
+- **Continuous Deployment:** Merges to `main` that touch a `deploy` path of `.github/app-paths.yml` are automatically deployed to **Staging** once the whole test suite passes on `main`; other merges (docs, `plan/`, `infra/`-only) do not deploy, unless the push holds a merge commit, which always deploys. `deploy-staging.yml` also has a manual `workflow_dispatch` that tests and redeploys `main`'s current tip with no code change.
 - **Production Promotion:** Staging deploys as above. **Production** is promoted manually through `deploy-production.yml` (`workflow_dispatch`); its `migrate-and-deploy` job needs the `production` environment's required-reviewer approval, and the smoke test runs after the deploy.
 
 ---

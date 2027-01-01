@@ -51,9 +51,10 @@ name: App — Staging Deploy Pipeline
 # run (review finding, 2026-07-22; TD84-S0): two pushes close together start
 # two independent runs, and an older one could otherwise deploy after the
 # newer one and clobber it. A run is stale when a newer commit on main touched
-# a `deploy` path; that commit's own run deploys. Newer commits outside those
-# paths cannot change the images, so the older run continues. A deploy already
-# running is never cancelled.
+# a `deploy` path, or the newer commits include a merge commit (its changes are
+# not listed, so all are assumed); the newer run then deploys. Other newer
+# commits cannot change the images, so the older run continues. A deploy
+# already running is never cancelled.
 #
 # Migrate and deploy are deliberately ONE job, not two (review finding,
 # 2026-07-22): two separate jobs would each acquire and then release
@@ -90,7 +91,7 @@ on:
     branches: [main]
   # Manual redeploy of main's current tip with no code change needed (M17-S27).
   # It always runs the whole suite and deploys. `gh run rerun` on a past run is
-  # not a substitute once a newer deploy path has landed: that run is stale.
+  # not a substitute once that run is stale (see check-current).
   workflow_dispatch: {}
 
 permissions:
