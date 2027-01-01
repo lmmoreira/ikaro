@@ -95,29 +95,54 @@ Move the six app test jobs (backend unit, backend integration with its four shar
 **Complexity:** M
 **Docs to load:** `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure
 **Dependencies:** Story 0 (the jobs it edits move there)
-**Pattern:** matrix fan-out with an aggregator job
+**Pattern:** matrix fan-out with an aggregator job, as `backend-integration` in `app-tests.yml`
 
 **Description:**
-Three changes. (1) `trivy-scan` needs only `detect-changes`, so scans run beside tests (its step-level `if:` expressions that read `needs.test-suite-passed.result` are changed too, or every scan step is silently skipped); `all-checks-passed` still needs both. (2) Web Unit Tests run as a Vitest shard matrix with blob reports; an aggregator job named `Web Unit Tests` merges them, applies the coverage thresholds (`apps/web/vitest.config.ts` sets global thresholds that a single shard would fail) and uploads the same `web-coverage` `lcov.info` for Sonar. (3) Playwright goes from 2 to 4 shards (done ahead of this story, in its own PR). Integration sharding is TD62 Story 2 and is not repeated here. Shard counts are confirmed by measurement in discovery. Discovery first proves that the installed Vitest merges V8 coverage from blob reports into the same `lcov.info`, zero-coverage files included; if it does not, coverage stays one unsharded job and the speed-up is re-measured before web unit sharding is kept. Estimate, not measured: wall time about 11 to 13 minutes with TD62 Story 2 (landed, PR #1020) included.
+Three changes, one branch, one PR. (1) `trivy-scan` needs only `detect-changes`, so scans run beside tests; its job and step `if:` expressions stop reading `needs.test-suite-passed.result`; `all-checks-passed` still needs both. (2) Web Unit Tests run as a four-shard Vitest matrix with blob reports; an aggregator job named `Web Unit Tests` checks completeness, merges the blobs, applies the coverage thresholds and uploads the same `web-coverage` `lcov.info` for Sonar. (3) The four Playwright legs (added in their own PR) are rebalanced with shard weights. Integration sharding is TD62 Story 2 and is not repeated here. Estimate from past timings, not measured: a PR run of about 13 minutes against a median of 23.2 (12 runs, 2026-12-31 to 2027-01-01), assuming no job waits for a runner.
 
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
-- `.github/workflows/app-tests.yml`, `.github/workflows/pr-tests.yml` (modify)
-- `apps/web/vitest.config.ts` (modify: thresholds off per shard)
-- `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md` (modify)
+- `.github/workflows/app-tests.yml` (modify: `web-unit-shard` matrix, `Web Unit Tests` aggregator, shard weights on the Playwright run step)
+- `.github/workflows/pr-tests.yml` (modify: `trivy-scan` needs and `if:`)
+- `scripts/web-shard-union-check.cjs`, `scripts/web-shard-union-check.spec.cjs` (new)
+- `package.json`, `.github/workflows/pr-quality.yml` (modify: run the new spec)
+- `.github/app-paths.yml` (modify: add `scripts/web-shard-*.cjs` to `app`)
+- `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md` (modify), `docs/CI_CD_PIPELINE.md` (modify if it states what changed)
+- verify-only: `scripts/pr-round-status.sh`, `.github/workflows/deploy-staging.yml` (reads the reusable workflow), `apps/web/vitest.config.ts` (thresholds are zeroed per shard on the command line)
 
 **Acceptance criteria — product:**
-- [ ] A PR run's median wall time drops, comparing several runs after the change with a baseline re-measured after PRs #1020 and #1024.
+- [ ] A PR run's median wall time drops, comparing several runs after the change with the 23.2-minute baseline.
 
 **Acceptance criteria — technical:**
-- [ ] No test lost: the union of test names across shards equals the unsharded list, with no duplicate; a missing, failed or cancelled shard fails the aggregator
-- [ ] Trivy scan steps run on an app PR
-- [ ] Merged web coverage equals the unsharded figure, the thresholds still fail a run below them, and the Sonar gate passes
-- [ ] `actionlint` and `zizmor` clean
+- Unit (`scripts/web-shard-union-check.spec.cjs`):
+  - [ ] fails on a spec file missing from, repeated in or extra to the merged report
+  - [ ] fails on a skipped, todo or failed test, and on a file with no tests
+  - [ ] fails on a missing, extra, misnamed or unreadable blob or report
+  - [ ] passes a complete run
+- Integration: none. Tenant isolation: n/a (CI only). E2E: none new
+- Implementation gate, before web sharding is kept:
+  - [ ] on one commit, unsharded and sharded-then-merged full-suite runs hold the same tests (multiset by file and full name) and the same `lcov.info` (files, zero-coverage ones included, and line, branch and function hits); otherwise web coverage stays unsharded and the speed-up is re-measured
+- Workflow (on the PR and throwaway pushes):
+  - [ ] a failed, cancelled or missing web shard fails `Web Unit Tests`, `Test Verdict` and `Test Suite Passed`
+  - [ ] lowered coverage fails `Web Unit Tests`; SonarCloud passes on the merged `lcov.info`
+  - [ ] on an app PR all three Trivy legs run the build, scan, `.env` leak check and boot smoke test (none skipped); a deliberately bad image fails `All Checks Passed` (put the `.env` into the built image: `.dockerignore` keeps it out of the context)
+  - [ ] docs-only and infra-only PRs report all three Trivy checks and stay mergeable; what GitHub reports when change detection fails is recorded, and the merge is blocked
+  - [ ] the weighted Playwright listings (`CI=1`, `--list --shard=i/4`), taken together, equal the unsharded listing by test identity, and the tests each leg executed equal its listing; per-leg durations are recorded; all four legs are green
+  - [ ] `actionlint` and `zizmor` clean
+
+**Resolved during story-discovery (2027-01-01):**
+- **Pattern:** matrix fan-out with an aggregator; force: one long job sets the wall time.
+- **Decisions:** 1. Playwright rebalance is part of this story and PR (user). 2. shard weights `PWTEST_SHARD_WEIGHTS=59:152:97:104` on the "Run Playwright E2E" step, not 7 equal legs (user), which add 3 jobs. 3. `trivy-scan` uses `if: always() && needs.detect-changes.result == 'success'`, steps gate on the app output (reviewer-accepted). 4. completeness is checked on the report merged from the downloaded blobs: every file of `vitest list --filesOnly` exactly once, every test passed, blob count equal to the shard count; test identities are compared once, at the gate, because a full `vitest list` did not finish in 580 s locally (evidence; reviewer-accepted problem, fix not re-reviewed). 5. thresholds are zeroed per shard with `--coverage.thresholds.*=0`, no config edit (evidence).
+- **Design review:** `web-shard-union-check.cjs` is a small sibling of `integration-shard-union-check.cjs`, not a generalisation (different report shape). A new shard count edits `app-tests.yml` only; a Playwright leg count change also needs the same number of weights.
+- **Implementation notes:** blobs go to a non-hidden folder (`upload-artifact` skips hidden files); no `--` before `--shard`. A merge with one blob missing exits 0, hence the check. On a 56-file subset the merged coverage equalled the unsharded one.
+- **Risks:** `PWTEST_SHARD_WEIGHTS` is not in the official Playwright docs (Playwright 1.66.1 code: `lib/runner/index.js`), so an upgrade can change or drop it; the weights drift as specs are added and are retuned by hand; a test that depended on sharing a leg's database with another file can fail after the move, and is fixed, not retried. The local command that reproduces a CI leg (`docs/TESTING_STRATEGY.md`) must set the same weights. About 18 jobs can run at once in `pr-tests.yml`, against 20 on a GitHub Free account (plan not checked), so jobs can queue.
+- **Out of scope / Non-goals:** more Playwright legs, automatic weight tuning, integration sharding, `deploy-staging.yml`'s own build and scan.
+- **Independent review:** Codex, 3 rounds, each `CHANGES_REQUESTED`; round 3 had 0 Critical, 2 Important and 1 Minor, applied here and not re-reviewed.
+- **Not verified:** full-suite merge equality and real timings with four web shards; live effect of the weights (listing only: 59, 152, 97, 104 of 412 tests, union complete); the simulated 11.4 to 7.2 minutes on the slowest leg.
 
 **IAM / permissions:** none.
-**Live-verification check:** the PR's own run shows the counts, the merged coverage and the wall time; a throwaway lowered-coverage run fails the aggregator.
+**Live-verification check:** the PR's own run shows the counts, the merged coverage, the per-leg durations and the wall time, plus the throwaway runs above.
 **PR sequence:** 1 PR.
 
 ### Story 2 — Test catalog: label every integration and E2E spec
