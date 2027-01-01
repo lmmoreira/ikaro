@@ -1,5 +1,5 @@
 // @tier standard
-// @area staff-agenda
+// @area staff-agenda, catalog
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';

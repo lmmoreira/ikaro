@@ -1,5 +1,5 @@
 // @tier standard
-// @area billing
+// @area billing, staff-agenda
 
 import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';

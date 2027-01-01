@@ -1,5 +1,5 @@
 // @tier critical
-// @area auth-team
+// @area auth-team, staff-agenda
 
 import { test, expect } from '@playwright/test';
 

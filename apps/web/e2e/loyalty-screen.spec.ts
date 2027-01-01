@@ -1,5 +1,5 @@
 // @tier standard
-// @area loyalty
+// @area loyalty, staff-agenda
 
 import { expect, test } from '@playwright/test';
 import { loginAsStaff, uniqueTestEmail } from './helpers/auth';

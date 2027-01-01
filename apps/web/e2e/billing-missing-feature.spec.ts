@@ -1,5 +1,5 @@
 // @tier critical
-// @area billing, booking, hotsite, leads, loyalty, platform
+// @area billing, booking, hotsite, leads, loyalty, platform, staff-agenda
 
 import { expect, test, type Page } from '@playwright/test';
 import { HOTSITE_MODULE_FEATURE, type FeatureKey, type HotsiteModuleType } from '@ikaro/types';

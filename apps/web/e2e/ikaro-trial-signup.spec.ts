@@ -1,5 +1,5 @@
 // @tier critical
-// @area billing
+// @area billing, staff-agenda
 
 import { expect, test } from '@playwright/test';
 import { loginAsCustomer, uniqueTestEmail } from './helpers/auth';

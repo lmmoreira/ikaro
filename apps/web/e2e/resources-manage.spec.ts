@@ -1,5 +1,5 @@
 // @tier standard
-// @area catalog
+// @area catalog, auth-team, platform, staff-agenda
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
