@@ -171,6 +171,8 @@ Three changes, one branch, one PR. (1) `trivy-scan` needs only `detect-changes`,
 **Description:**
 Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the BFF's integration tier) and Playwright spec (86 files, 412 tests) starts with a header comment: `@tier critical` or `@tier standard`. Playwright specs also carry `@area <name>[, <name>]`; integration and component specs carry no area, because Jest already finds related ones by import tracing (`--findRelatedTests`) while a browser test's imports do not show which app code it exercises. Labels are per file, so Jest (which has no tags) and Playwright use the same mechanism. One checked-in area map lists, for each E2E area, the source paths it covers. An `architecture-check` detector fails on a spec with no header, an unknown area or tier, or an area-map path that no longer exists; the required `Architecture validation` check runs it. Critical means a failure would lose data or money, cross a tenant boundary, break sign-in, or stop a customer from booking. The detector also rejects a duplicated or empty header. It proves spelling and existence, not that a map is complete, so shared paths map to everything and an uncertain case selects everything; a changed spec is always selected, a deleted or renamed source path selects everything (import tracing walks only files that still exist), and an unreadable catalog is a hard error, never an empty selection. A selector script, `scripts/test-select.cjs`, takes a list of changed paths and prints the specs: E2E by area, integration and component by `--findRelatedTests`. A migration, a seed, `packages/**`, the lockfile or test or CI configuration selects everything, and so does, for E2E, an app path that no area covers.
 
+**Documentation (owner requirement, 2027-01-01):** agents must be able to see each group of tests, its tier and area, and exactly what runs when. A new, short, hand-written `TEST_CATALOG.md` in `docs/` holds: what `critical` and `standard` mean, with examples; each area, what it covers and when a change touches it; a table of which groups run in local self-verify, `/pre-pr`, PR CI and on `main`; and the commands that list specs by tier or area. It lists no spec files: the headers are the source and the command prints the current list. Each area's source paths stay in `scripts/test-areas.json`. `.copilot/context.md` gets a row in its loading table, and `docs/TESTING_STRATEGY.md` links to the catalog.
+
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
@@ -179,17 +181,19 @@ Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the B
 - `.github/workflows/pr-tests.yml` (modify: the selector and catalog in the change filter)
 - `packages/architecture-check/src/detectors/test-catalog.ts` and its spec (new), plus its registration (exact files found in discovery); the detector scans all three spec roots and the real area map
 - `.github/workflows/pr-quality.yml`, `package.json` (modify: run the selector spec)
-- `docs/TESTING_STRATEGY.md`, `.copilot/context.md` (modify)
+- `TEST_CATALOG.md` (new, in `docs/`), `docs/TESTING_STRATEGY.md`, `.copilot/context.md` (modify)
 
 **Acceptance criteria — product:**
 - [ ] A contributor can list the critical specs and the E2E specs of one area with one command.
 - [ ] A new spec without a label fails CI with a message saying how to label it.
 
+- [ ] An agent can read, in `TEST_CATALOG.md`, what each tier and area means and which groups run at each point.
+
 **Acceptance criteria — technical:**
 - Unit:
   - [ ] listing by tier and by area through the real command line
   - [ ] through the real selector entry point: unreadable or malformed map fails, a shared or unmapped path selects all, a deleted and a renamed source select all, and real `--findRelatedTests` output for backend and BFF
-  - [ ] detector spec: duplicate or empty header, missing header, unknown area, unknown tier, stale map path, and a passing case
+  - [ ] detector spec: duplicate or empty header, missing header, unknown area, unknown tier, stale map path, an area in the map but not in `TEST_CATALOG.md` and the reverse, and a passing case
   - [ ] `test-select.spec.cjs`: one area, several areas, unmapped path selects all, migration selects all, `packages/**` selects all, critical always included when asked
 - Integration: none. E2E: none
 - [ ] No test behaviour changes: the list of test names is identical
@@ -214,11 +218,13 @@ Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the B
 **Files to create/modify:**
 - `scripts/local-e2e.sh`, `scripts/local-e2e.spec.cjs` (modify)
 - `scripts/web-related.cjs`, `scripts/web-related.spec.cjs` (new), `apps/web/package.json`, root `package.json` (modify)
-- `.claude/commands/implement-story.md`, `.claude/commands/pre-pr.md` and their `.agents` mirrors, `docs/TESTING_STRATEGY.md` (modify)
+- `.claude/commands/implement-story.md`, `.claude/commands/pre-pr.md` and their `.agents` mirrors, `docs/TESTING_STRATEGY.md`, `TEST_CATALOG.md` (modify)
 
 **Acceptance criteria — product:**
 - [ ] One command runs the E2E specs related to the current change.
 - [ ] One command runs the web unit tests related to the current change.
+
+- [ ] The "what runs when" table in `TEST_CATALOG.md` (Story 2) matches the new local commands.
 
 **Acceptance criteria — technical:**
 - Unit:
@@ -251,11 +257,13 @@ First collect: per-spec durations for integration, component and Playwright are 
 - `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: its "CI set does not shrink" and whole-suite union statements)
 - `scripts/integration-run.cjs`, `scripts/integration-run.spec.cjs` (modify: accept a file list)
 - TD62 Story 2's union-check script and spec (modify)
-- `docs/TESTING_STRATEGY.md`, `docs/CI_CD_PIPELINE.md`, `.claude/commands/pre-pr.md`, `.claude/commands/implement-story.md` and mirrors (modify: "CI runs the full suites" statements)
+- `docs/TESTING_STRATEGY.md`, `TEST_CATALOG.md`, `docs/CI_CD_PIPELINE.md`, `.claude/commands/pre-pr.md`, `.claude/commands/implement-story.md` and mirrors (modify: "CI runs the full suites" statements)
 
 **Acceptance criteria — product:**
 - [ ] The adopt-or-drop decision is recorded with the measured numbers.
 - [ ] If adopted, a PR reports which specs it skipped, and `main` still runs all of them before staging.
+
+- [ ] If adopted, the "what runs when" table in `TEST_CATALOG.md` (Story 2) shows what a PR and `main` run.
 
 **Acceptance criteria — technical:**
 - Unit:
