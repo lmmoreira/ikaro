@@ -341,6 +341,9 @@ test('the real map keeps cross-area changes covered', () => {
     'apps/web/features/customer/components/SwitchTenantClient.tsx',
     'apps/web/app/dashboard/page.tsx',
     'apps/web/app/[slug]/page.tsx',
+    'apps/web/app/[slug]/booking/page.tsx',
+    'apps/web/app/[slug]/my-account/page.tsx',
+    'apps/web/app/[slug]/lead-form/page.tsx',
   ]) {
     assert.ok(e2e(file).all, file);
   }

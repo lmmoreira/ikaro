@@ -28,8 +28,7 @@
     "apps/web/shared/**",
     "apps/web/providers/**",
     "apps/web/proxy.ts",
-    "apps/web/app/dashboard/page.tsx",
-    "apps/web/app/*/page.tsx"
+    "apps/web/app/dashboard/page.tsx"
   ],
   "alwaysOnBackendChange": [
     "apps/backend/src/contexts/billing/application/use-cases/tenant-purge.end-to-end.integration.spec.ts",
@@ -37,15 +36,12 @@
   ],
   "areas": {
     "booking": [
-      "apps/web/app/*/booking/**",
-      "apps/web/app/*/services/**",
       "apps/web/app/bookings/**",
       "apps/backend/src/contexts/booking/**",
       "apps/bff/src/features/booking/**",
       "apps/web/features/booking/components/**"
     ],
     "customer-account": [
-      "apps/web/app/*/my-account/**",
       "apps/backend/src/contexts/booking/**",
       "apps/bff/src/features/booking/**",
       "apps/web/features/customer/components/my-account/**",
@@ -74,14 +70,12 @@
       "apps/bff/src/features/platform/chatbot*"
     ],
     "leads": [
-      "apps/web/app/*/lead-form/**",
       "apps/web/app/dashboard/leads/**",
       "apps/web/features/platform/components/leads/**",
       "apps/bff/src/features/platform/lead-form*",
       "apps/web/features/platform/components/public/**"
     ],
     "loyalty": [
-      "apps/web/app/*/my-account/loyalty/**",
       "apps/web/app/dashboard/loyalty/**",
       "apps/web/features/loyalty/**",
       "apps/backend/src/contexts/loyalty/**",
@@ -89,7 +83,6 @@
       "apps/bff/src/features/loyalty/**"
     ],
     "billing": [
-      "apps/web/app/*/ikaro-trial/**",
       "apps/web/app/dashboard/billing/**",
       "apps/web/app/dashboard/suspended/**",
       "apps/web/features/billing/**",
@@ -97,7 +90,6 @@
       "apps/bff/src/features/billing/**"
     ],
     "auth-team": [
-      "apps/web/app/*/login/**",
       "apps/web/app/auth/**",
       "apps/web/app/dashboard/login/**",
       "apps/web/app/dashboard/team/**",

@@ -67,4 +67,6 @@ The header is the first lines of the file, before the imports:
 
 ## Changing an area
 
-Edit `scripts/test-areas.json`, the Areas table and the specs' headers in one change. Map a path only when it clearly belongs to the area: an unmapped path selects everything, which is safe, while a wrong mapping skips a test. The matcher supports `*` and `**` only, so write a Next.js dynamic segment as `*`.
+Public tenant pages (`apps/web/app/[slug]/**`) belong to no area on purpose: journeys cross them, so a change there selects every spec. Do not map them. The map is not proven complete anywhere: a change to a mapped component, feature or context can still reach a spec of another area, so a consumer that runs only the selection must allow for that.
+
+Edit `scripts/test-areas.json`, the Areas table and the specs' headers in one change. Map a path only when it clearly belongs to the area: an unmapped path selects everything, which is safe, while a wrong mapping skips a test. The matcher supports `*` and `**` only, so a Next.js dynamic segment is written as `*`.
