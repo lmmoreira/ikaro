@@ -169,19 +169,24 @@ Three changes, one branch, one PR. (1) `trivy-scan` needs only `detect-changes`,
 **Pattern:** declarative tags read by one selector (no per-runner mechanism)
 
 **Description:**
-Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the BFF's integration tier) and Playwright spec (86 files, 412 tests) starts with a header comment: `@tier critical` or `@tier standard`. Playwright specs also carry `@area <name>[, <name>]`; integration and component specs carry no area, because Jest already finds related ones by import tracing (`--findRelatedTests`) while a browser test's imports do not show which app code it exercises. Labels are per file, so Jest (which has no tags) and Playwright use the same mechanism. One checked-in area map lists, for each E2E area, the source paths it covers. An `architecture-check` detector fails on a spec with no header, an unknown area or tier, or an area-map path that no longer exists; the required `Architecture validation` check runs it. Critical means a failure would lose data or money, cross a tenant boundary, break sign-in, or stop a customer from booking. The detector also rejects a duplicated or empty header. It proves spelling and existence, not that a map is complete, so shared paths map to everything and an uncertain case selects everything; a changed spec is always selected, a deleted or renamed source path selects everything (import tracing walks only files that still exist), and an unreadable catalog is a hard error, never an empty selection. A selector script, `scripts/test-select.cjs`, takes a list of changed paths and prints the specs: E2E by area, integration and component by `--findRelatedTests`. A migration, a seed, `packages/**`, the lockfile or test or CI configuration selects everything, and so does, for E2E, an app path that no area covers.
+Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the BFF's integration tier) and Playwright spec (86 files, 412 tests) starts with a header comment: `@tier critical` or `@tier standard`. Playwright specs also carry `@area <name>[, <name>]`; integration and component specs carry no area, because Jest already finds related ones by import tracing (`--findRelatedTests`) while a browser test's imports do not show which app code it exercises. Labels are per file, so Jest (which has no tags) and Playwright use the same mechanism. One checked-in area map lists, for each E2E area, the source paths it covers. An `architecture-check` detector fails on a spec with no header, an unknown area or tier, or an area-map path that no longer exists; the required `Architecture validation` check runs it. Critical means a failure would lose data or money, cross a tenant boundary, break sign-in, or stop a customer from booking. The detector also rejects a duplicated or empty header. It proves spelling and existence, not that a map is complete, so shared paths map to everything and an uncertain case selects everything; a changed spec is always selected, a deleted or renamed source path selects everything (import tracing walks only files that still exist), and an unreadable catalog is a hard error, never an empty selection. A selector script, `scripts/test-select.cjs`, takes a list of changed paths and prints the specs: E2E by area, integration and component by `--findRelatedTests`. A migration, a seed, `packages/**`, the lockfile or test or CI configuration selects everything, and so does, for E2E, a path that is neither covered by an area nor on the skip list below.
+
+Selector precedence, first match wins: a changed integration, component or E2E spec is always selected; a path on the map's run-everything list (shared code and the triggers above) selects everything, even when an area also matches it; a path on the skip list selects nothing; a path covered by areas selects those areas; anything else selects everything. The skip list holds only `docs/`, `td/`, `plan/`, `journeys/`, `prototypes/`, `design-system/` and unit specs. A deleted or renamed source and a changed non-`.ts` file under the backend or BFF select everything. Two backend specs read source files from disk (`tenant-purge.end-to-end.integration.spec.ts`, `entity-column-types.integration.spec.ts`), so any backend source change selects them by name.
 
 **Documentation (owner requirement, 2027-01-01):** agents must be able to see each group of tests, its tier and area, and exactly what runs when. A new, short, hand-written `TEST_CATALOG.md` in `docs/` holds: what `critical` and `standard` mean, with examples; each area, what it covers and when a change touches it; a table of which groups run in local self-verify, `/pre-pr`, PR CI and on `main`; and the commands that list specs by tier or area. It lists no spec files: the headers are the source and the command prints the current list. Each area's source paths stay in `scripts/test-areas.json`. `.copilot/context.md` gets a row in its loading table, and `docs/TESTING_STRATEGY.md` links to the catalog.
 
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
-- every spec named above (header comment only)
-- `scripts/test-areas.json`, `scripts/test-select.cjs`, `scripts/test-select.spec.cjs` (new)
-- `.github/workflows/pr-tests.yml` (modify: the selector and catalog in the change filter)
-- `packages/architecture-check/src/detectors/test-catalog.ts` and its spec (new), plus its registration (exact files found in discovery); the detector scans all three spec roots and the real area map
-- `.github/workflows/pr-quality.yml`, `package.json` (modify: run the selector spec)
-- `TEST_CATALOG.md` (new, in `docs/`), `docs/TESTING_STRATEGY.md`, `.copilot/context.md` (modify)
+- modify (header only): 242 `apps/backend/src/**/*.integration.spec.ts`, 36 `apps/bff/src/**/*.component.spec.ts`, 86 Playwright specs under `apps/web/e2e/` (5 of them helper specs in subfolders, labelled `standard`)
+- create: `scripts/test-areas.json`, `scripts/test-select.cjs`, `scripts/test-select.d.cts`, `scripts/test-select.spec.cjs`
+- create: `packages/architecture-check/src/detectors/test-catalog.ts` and `test-catalog.spec.ts`
+- create: `TEST_CATALOG.md` in `docs/`, with the `When to load` and `Tags` header
+- modify: `packages/architecture-check/src/cli.ts`, `src/index.ts`
+- modify: `package.json` (list command and selector spec script), `.github/workflows/pr-quality.yml` (run the spec after `build:test-deps`)
+- modify: `.github/app-paths.yml` (add the selector and area map to `app`, not to `deploy`)
+- modify: `docs/TESTING_STRATEGY.md`, `docs/ENGINEERING_RULES_SHARED.md` (detector list), `.copilot/context.md` (loading table row)
+- verify-only: `scripts/ci-changed-paths.cjs`, `scripts/integration-projects-check.cjs`, `apps/backend/jest.config.ts`, `apps/bff/jest.config.ts`
 
 **Acceptance criteria — product:**
 - [ ] A contributor can list the critical specs and the E2E specs of one area with one command.
@@ -190,17 +195,40 @@ Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the B
 - [ ] An agent can read, in `TEST_CATALOG.md`, what each tier and area means and which groups run at each point.
 
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] listing by tier and by area through the real command line
-  - [ ] through the real selector entry point: unreadable or malformed map fails, a shared or unmapped path selects all, a deleted and a renamed source select all, and real `--findRelatedTests` output for backend and BFF
-  - [ ] detector spec: duplicate or empty header, missing header, unknown area, unknown tier, stale map path, an area in the map but not in `TEST_CATALOG.md` and the reverse, and a passing case
-  - [ ] `test-select.spec.cjs`: one area, several areas, unmapped path selects all, migration selects all, `packages/**` selects all, critical always included when asked
-- Integration: none. E2E: none
-- [ ] No test behaviour changes: the list of test names is identical
-- [ ] Every Playwright spec is edited, so the whole suite is run once with `pnpm local:e2e --all` (`docs/TESTING_STRATEGY.md` rule 4)
+- Unit (`scripts/test-select.spec.cjs`, through the real command line):
+  - [ ] lists by tier and by area with exact membership
+  - [ ] one area selects only its specs; several areas select the union
+  - [ ] an unknown path selects all; a run-everything path selects all even when an area matches it
+  - [ ] a skipped path selects nothing and does not hide a run-everything path beside it
+  - [ ] migration, seed, `packages/**`, lockfile, CI or test configuration, a deleted source, a renamed source and a non-`.ts` backend or BFF file each select all
+  - [ ] a changed spec is selected even under the skip list; `--include-critical` adds the critical set
+  - [ ] a backend source change selects the two disk-reading specs
+  - [ ] an unreadable or malformed map and a failed Jest run are errors, never an empty selection; zero related specs is a valid result
+  - [ ] real `--findRelatedTests` output: both backend Jest projects (a GCS spec included), and BFF component specs without its unit specs
+  - [ ] specs are found by folder and suffix at both depths (top-level and nested)
+- Unit (`test-catalog.spec.ts`):
+  - [ ] missing, duplicate or empty header, unknown tier, unknown area, E2E spec without an area, area on an integration or component spec, each at both depths
+  - [ ] a map path matching no file, an area with no spec, an area in the map but not in `TEST_CATALOG.md` and the reverse
+  - [ ] no spec found is a failure; a correct tree passes
+- Integration: none. Tenant isolation: n/a (tooling only). E2E: none new
+- [ ] The detector follows `docs/ENGINEERING_RULES_SHARED.md` on new detectors: decidable from source text, corpus first, limits documented
+- [ ] No test behaviour changes: Playwright test names are identical before and after, and each spec's diff adds only header lines
+- [ ] Every Playwright spec is edited, so the whole suite is run once with `pnpm local:e2e --all`
+- [ ] `tsc --noEmit` clean, lint clean
 
 **Live-verification check:** on the PR, a throwaway unlabelled spec fails `Architecture validation`.
-- [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2027-01-01):**
+- **Pattern:** declarative header tags with one parser; force: Jest has no tags, and the selector and the CI check must not disagree.
+- **Decisions:** 1. areas (user): `booking` (public booking and service pages), `customer-account` (my-account, profile prompt), `staff-agenda` (dashboard bookings, schedule, approvals), `catalog` (services, resources), `hotsite` (editor, templates, chatbot, localization, not-found), `leads`, `loyalty`, `billing` (with trial signup), `auth-team` (logins, tenant switch, team), `platform` (platform owner, tenant purge, settings); a spec may carry several. 2. the selector skips only the paths listed in the description (user). 3. headers are `// @tier …` and `// @area …` as the first lines (evidence: no spec has a leading comment). 4. the implementer assigns tiers; a file is `critical` if any test in it protects against data loss, money errors, cross-tenant access, broken sign-in or a blocked booking; the PR body lists every `critical` file (reviewer-accepted).
+- **Design review:** `test-select.cjs` owns header and map parsing and the detector imports it, as `jest-cache-directory` does. A new area edits the map, the catalog doc and headers; a new test root edits the selector only. Specs are not found with `matchesAny` and a `**/` pattern, which misses top-level files.
+- **Out of scope / Non-goals:** running fewer tests anywhere (Stories 3 and 4); labels on unit or web unit specs.
+- **Risks:** the TD78-S16 story also adds a detector and edits `context.md`, so merge `main` before the PR; a `context.md` row must fit its section budget (trim in the same section, or ask) and needs the trap scenarios re-run.
+- **Independent review:** Codex, 1 round, `BLOCKED_NEEDS_DECISION` (2 Critical, 4 Important, 1 Minor); all accepted, the two open choices decided by the user; the reworked text was not re-reviewed.
+- **Not verified:** how many specs a one-context change reaches (matters for Story 4); TD78-S16's pending edits; the exact current test count.
+
+**IAM / permissions:** none.
+**PR sequence:** 1 PR.
 
 ### Story 3 — Run only related E2E and web unit tests locally
 
