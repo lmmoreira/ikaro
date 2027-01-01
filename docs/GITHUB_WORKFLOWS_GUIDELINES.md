@@ -138,6 +138,11 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 
 ## 7. CI Implementation Conventions
 
+**Traps to check before writing pipeline config:**
+- A gate that proves a prerequisite was done (a manual apply, another workflow) checks live state, never a path diff (`dorny/paths-filter`, `on.push.paths`): a rerun reuses the same diff and a later push has none (`docs/CI_TRAPS.md`, the path-diff gate row).
+- `sonar.exclusions` does not stop a file being analysed as a test: `sonar.test.inclusions` is a separate path (`docs/CI_TRAPS.md` § SonarCloud's `sonar.tests`/`sonar.test.inclusions`).
+- A security dependency override is temporary: drop it once the fixed upstream release is adopted (`docs/CI_TRAPS.md` § Snyk SCA failures).
+
 ### Action version pinning (supply-chain security)
 
 All GitHub Actions — including GitHub-owned ones (`actions/checkout`, `actions/setup-node`, `actions/upload-artifact`, `actions/download-artifact`) — must be pinned to an **immutable full commit SHA**, never a floating tag (`@v4`, `@main`). Established for third-party actions in AUD-009; extended to all actions in AUD-024.

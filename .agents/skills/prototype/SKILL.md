@@ -13,7 +13,7 @@ Read `docs/DESIGN_SYSTEM.md` § 5, § 9 and § 13 (which authoring path, what ma
 
 ## Step 0 — Preconditions (CLAUDE.md §15)
 
-A new or restructured journey needs `/docs-audit` clean first, then: journey `<actor>/<slug>.md` → `<actor>/use-cases.md` → `journeys/README.md` index → only then screens. A one-sentence factual sync of an existing screen needs only the normal doc-gate yes. Everything in a prototype that code will receive (file names, route segments, `data-testid`s, i18n key names) is English; only the visible copy is localized.
+Any new screen needs `/docs-audit` clean first; a new or restructured journey then goes: journey `<actor>/<slug>.md` → `<actor>/use-cases.md` → `journeys/README.md` index → only then screens. A one-sentence factual sync of an existing screen needs only the normal doc-gate yes. Everything in a prototype that code will receive (file names, route segments, `data-testid`s, i18n key names) is English; only the visible copy is localized.
 
 **Pick the path now (`docs/DESIGN_SYSTEM.md` § 13), and say which.** An exported journey, and any new design once approved, is a screen definition plus `pnpm design-system:screens` (`design-system/README.md`); a page with the exporter header is never hand-edited, and a `historyDir` folder is never changed. A hand-written page is a sketch, a frame the exporter cannot draw, or a change to an old unmigrated journey. Steps 3 and 4 apply to both paths; the `ds:include` bullet only to hand-written pages.
 
@@ -25,7 +25,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 |---|---|---|
 
 - **Screen type** is one of: list, form with an action pane, detail, confirmation, empty/loading/error variant, shell/nav.
-- **Real component:** `ls apps/web/shared/components/ui/`, read `apps/web/design-system/catalog/entries/` (`docs/DESIGN_SYSTEM.md` § 15) and grep `apps/web/features/**/components/**` for the nearest screen of that type (a list: `ResourceListPage`; a filter row: `ui/filter-chip.tsx`; a form: `ui/action-pane.tsx`; an empty state: `ui/empty-state.tsx`). "None built yet" is a valid answer, never a guess.
+- **Real component:** `ls apps/web/shared/components/ui/`, read `apps/web/design-system/catalog/entries/` (`docs/DESIGN_SYSTEM.md` § 15) and grep `apps/web/features/**/components/**` for the nearest screen of that type (a list: `ResourceListPage`; a filter row: `ui/filter-chip.tsx`; a form: `ui/action-pane.tsx`; an empty dashboard list: `ListCardEmpty` in `ui/list-card.tsx`; `ui/empty-state.tsx` is the customer account's). "None built yet" is a valid answer, never a guess.
 - **Read the built component's JSX, not only its name:** where the filters sit (inside or above the card), what the row is made of, which `ui/` components it composes, where the action pane and the topbar badge sit. A screenshot of the running page beats a description from memory, and setting up the local stack for it needs no ask (CLAUDE.md §0, Local verification gate, which also says how Playwright runs and never to stop a `pnpm dev` you did not start).
 - **Never copy an old prototype's markup or classes.** Read one only when the story or journey cites it, for flow and states.
 - No row may stay empty. If nothing fits, record a `GAP` and ask before inventing one.
@@ -50,7 +50,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 - A row = initials avatar (`ui/initials-avatar`, colours cycled by row index) + bold name + grey meta line, status badges on the right, actions as text links. Not a table with column headers.
 - Pagination = the numbered bar `‹ 1 2 3 … N ›`, current page filled, previous disabled on page 1.
 - Create = a button in the topbar on desktop and the floating `+` on mobile.
-- Loading = skeleton rows in the same row shape. Empty = a centred card with a clear action. Error = a `FeedbackMessage` with a retry.
+- Loading = skeleton rows in the same row shape. Empty = what the built list draws (`ListCardEmpty`), with an action only if the code has one. Error = a `FeedbackMessage` with a retry.
 
 **Forms and actions**
 - The desktop action pane sits to the right; the first content card starts at the same height as the pane. The page heading and intro live inside that first card, not above it.
