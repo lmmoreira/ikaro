@@ -183,3 +183,5 @@ The architecture enforces tenant isolation at the **Adapter Layer**:
 
 **Status:** Phase 2 - Technical Architecture  
 **Next:** `DATABASE_SCHEMA.md` (Multi-tenant Table Design)
+
+Probe line.
