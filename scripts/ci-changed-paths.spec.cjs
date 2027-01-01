@@ -136,35 +136,16 @@ test('a newer commit outside the deploy paths does not make a run stale', (t) =>
   assert.equal(staleAt(repo, mine), false);
 });
 
-for (const mergeInto of ['main', 'side']) {
-  test(`a docs-only merge is not stale when merged into ${mergeInto}`, (t) => {
-    const repo = repository(t);
-    repo.git('checkout', '-q', '-b', 'side');
-    repo.write('docs/note.md');
-    repo.commit('docs on a branch');
-    repo.git('checkout', '-q', 'main');
-    repo.write('apps/a.ts');
-    const mine = repo.commit('mine');
-    if (mergeInto === 'side') repo.git('checkout', '-q', 'side');
-    repo.git('merge', '-q', '--no-ff', '-m', 'merge', mergeInto === 'side' ? 'main' : 'side');
-    if (mergeInto === 'side') repo.git('branch', '-f', 'main', 'side');
-    assert.equal(staleAt(repo, mine), false);
-  });
-}
-
-test('a merge that drops a change the run has is stale', (t) => {
+test('any merge commit in the range gives test and deploy, and makes a run stale', (t) => {
   const repo = repository(t);
-  repo.git('checkout', '-q', '-b', 'side');
+  repo.git('switch', '-q', '-c', 'side');
   repo.write('docs/note.md');
   repo.commit('docs on a branch');
-  repo.git('checkout', '-q', 'main');
-  repo.write('apps/a.ts');
-  const mine = repo.commit('mine');
-  repo.git('checkout', '-q', 'side');
-  repo.git('merge', '-q', '--no-ff', '--no-commit', 'main');
-  repo.git('rm', '-q', '-f', 'apps/a.ts');
-  repo.git('commit', '-q', '-m', 'merge, discarding the app change');
-  repo.git('branch', '-f', 'main', 'side');
+  repo.git('switch', '-q', 'main');
+  repo.write('docs/other.md');
+  const mine = repo.commit('main moves');
+  repo.git('merge', '-q', '--no-ff', '-m', 'merge', 'side');
+  assert.deepEqual(resultFor(repo), BOTH);
   assert.equal(staleAt(repo, mine), true);
 });
 

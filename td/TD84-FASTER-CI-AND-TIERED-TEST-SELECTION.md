@@ -75,6 +75,7 @@ Move the six app test jobs (backend unit, backend integration with its four shar
 
 **Resolved during story-discovery (2026-12-31):**
 - **Pattern:** reusable workflow and plain `needs` gating; force: one test definition for PR and deploy.
+- **Changed at PR review (2027-01-01, user):** a range holding a merge commit gives test and deploy, and makes an older run stale, whatever the merge touched.
 - **Decisions:** 1. a run is stale only when a newer commit touched a deploy path; no auto-dispatch (user). 2. require `Test Suite Passed` and remove `Backend Unit Tests` and `Backend Integration Tests` (user). 3. no `queue: max` (user). 4. builds are no longer auto-cancelled; push detection reads the whole commit range; `.nvmrc` is a deploy input (reviewer-accepted).
 - **Accepted risks:** an infra or foundation job in `staging-mutations` can replace a pending app deploy (true today; run the workflow by hand). A flaky test blocks staging (re-run failed jobs; no skip switch). A revert rollback now waits for the suite (move Cloud Run traffic for urgent cases). `[skip ci]` on a newer deploy-path commit leaves nothing deployed until a manual run. The push-to-staging window grows, so more runs go stale.
 - **Design review:** `app-tests.yml`: a new test job is added there and to its verdict job. `ci-changed-paths.cjs`: a new path edits only `app-paths.yml`.

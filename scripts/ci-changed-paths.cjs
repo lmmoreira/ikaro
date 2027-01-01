@@ -68,40 +68,36 @@ function git(cwd, args) {
   });
 }
 
-/** Every path any commit in `base..head` touched, both sides of a rename included. */
+/**
+ * Every path any commit in `base..head` touched, both sides of a rename included. Returns null
+ * when the range holds a merge commit: a merge's changes cannot be listed without either missing
+ * some or repeating history `base` already has, so the caller assumes everything changed.
+ */
 function changedFiles(cwd, base, head) {
   if (git(cwd, ['rev-parse', '--is-shallow-repository']).trim() !== 'false') {
     throw new Error('the checkout is shallow, so the history is incomplete');
   }
   // Throws when `base` is unknown or not an ancestor of `head`.
   git(cwd, ['merge-base', '--is-ancestor', base, head]);
-  const names = ['--no-renames', '--name-only', '-z'];
-  // Commit by commit, so a change and its revert both count. A merge lists only what differs from
-  // every parent (a conflict resolution); what it took whole from one side is that side's commit,
-  // or history `base` already has.
-  const perCommit = git(cwd, [
-    'log',
-    '--diff-merges=combined',
-    '--format=',
-    ...names,
-    `${base}..${head}`,
-  ]);
-  // The net difference also catches a merge that dropped a change `base` already had.
-  const net = git(cwd, ['diff', ...names, base, head]);
-  const paths = `${perCommit}\0${net}`.split('\0').map((entry) => entry.replace(/^\n+/, ''));
-  return [...new Set(paths)].filter(Boolean);
+  const range = `${base}..${head}`;
+  if (git(cwd, ['rev-list', '--merges', '--max-count=1', range]).trim()) return null;
+  const output = git(cwd, ['log', '--no-renames', '--name-only', '--format=', '-z', range]);
+  return [...new Set(output.split('\0').map((entry) => entry.replace(/^\n+/, '')))].filter(Boolean);
 }
 
 function detect({ cwd, lists, base, head, force }) {
   if (force) return { test: true, deploy: true };
   const files = changedFiles(cwd, base, head);
+  if (!files) return { test: true, deploy: true };
   const deploy = matchesAny(files, lists.deploy);
   return { test: deploy || matchesAny(files, lists.app), deploy };
 }
 
 function isStale({ cwd, lists, head, tip }) {
   try {
-    return { stale: matchesAny(changedFiles(cwd, head, tip), lists.deploy) };
+    const files = changedFiles(cwd, head, tip);
+    // The newer run sees the same merge commit, so it deploys.
+    return { stale: !files || matchesAny(files, lists.deploy) };
   } catch (error) {
     return { stale: true, reason: error.message };
   }

@@ -31,7 +31,7 @@ This document provides a step-by-step operational guide for the entire lifecycle
 
 ### **Step 3: Merge to Main & Staging**
 1. **Merge:** Once approved and CI is green, merge (Squash & Merge) into `main`.
-2. **CD Trigger (Staging):** `deploy-staging.yml` runs on every merge to `main`; it tests and deploys when the merge touches a `deploy` path of `.github/app-paths.yml`, so a docs-, `plan/`- or `infra/`-only merge does not deploy. A failing test stops the deploy. It can also be started manually (`workflow_dispatch`) to test and redeploy `main`'s current tip. It then:
+2. **CD Trigger (Staging):** `deploy-staging.yml` runs on every merge to `main`; it tests and deploys when the merge touches a `deploy` path of `.github/app-paths.yml`, so a docs-, `plan/`- or `infra/`-only merge does not deploy. A merge that touches only `app` (test) paths, such as `journeys/**`, runs the suite without deploying. A range holding a merge commit counts as touching both. A failing test stops the deploy. It can also be started manually (`workflow_dispatch`) to test and redeploy `main`'s current tip. It then:
    - Build Docker images for the backend, BFF and web.
    - Push to Artifact Registry.
    - Run Database Migrations in the Staging environment.
