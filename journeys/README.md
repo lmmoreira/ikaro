@@ -165,7 +165,7 @@ For each step/screen, ask whether it fetches data on mount, can show empty data,
 
 ### IA gaps vs. known limitations
 
-- **IA gap** — a route/page does not yet exist: show as a dashed-red `classDef gap` node in the journey `.md` flowchart. Do not create a prototype screen until the story is approved.
+- **IA gap** — a route/page does not yet exist: show as a dashed-red `classDef gap` node in the journey `.md` flowchart. Its exported screen is drawn once the user approves the design (before that, only a throwaway sketch); no story is needed (`/prototype`), and the screen carries a `GAP` box.
 - **Known limitation** — a route/page exists but a component behaves incompletely in a given state (e.g. no retry button, no empty-state copy): create the variant screen anyway, tag it ⚠, and add a bullet in `dev-notes.md` "Known limitations" with a proposed fix and a reference to the screen file.
 
 The hub lists them under "Estados alternativos (unhappy paths)" (generated from the manifest for a journey that has one), and its "what this prototype validates" list asks 4 to 6 yes/no questions that cover them.
