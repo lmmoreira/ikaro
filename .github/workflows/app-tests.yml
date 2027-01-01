@@ -161,7 +161,7 @@ jobs:
   web-unit-shard:
     name: Web Unit Shard (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.shard == 2 && 1 || 20 }}
     strategy:
       # A failing shard must not hide the results of the others.
       fail-fast: false
