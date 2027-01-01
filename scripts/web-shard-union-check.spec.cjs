@@ -27,11 +27,11 @@ function suite(file, statuses = ['passed'], status = 'passed') {
 
 const COMPLETE = [suite('shared/a.spec.ts'), suite('features/b.spec.tsx', ['passed', 'passed'])];
 
-function check({ suites = COMPLETE, blobs = BLOBS, sizeOf = () => 10, report, listing } = {}) {
+function check({ suites = COMPLETE, blobs = BLOBS, readBlob = () => '[]', report, listing } = {}) {
   return checkShards({
     shards: 2,
     blobs,
-    sizeOf,
+    readBlob,
     report: report ?? JSON.stringify({ testResults: suites }),
     listing: listing ?? LISTING,
   });
@@ -72,7 +72,8 @@ const FAILURES = [
   ['a missing blob', { blobs: ['blob-1.json'] }, /blob-2\.json: missing blob/],
   ['an extra blob', { blobs: [...BLOBS, 'blob-3.json'] }, /blob-3\.json: unexpected blob/],
   ['a misnamed blob', { blobs: ['blob-1.json', 'blob.json'] }, /blob\.json: unexpected blob/],
-  ['an empty blob', { sizeOf: () => 0 }, /blob-1\.json: empty blob/],
+  ['an empty blob', { readBlob: () => '' }, /blob-1\.json: unreadable blob/],
+  ['a truncated blob', { readBlob: () => '[{"a"' }, /blob-1\.json: unreadable blob/],
   ['an unreadable report', { report: '{' }, /merged report cannot be read/],
   ['a report of another shape', { report: '{}' }, /not a JSON test report/],
   ['an empty file list', { listing: '\n' }, /the spec file list is empty/],
@@ -105,7 +106,7 @@ test('reads the files from disk and exits by the result', () => {
   const report = path.join(root, 'merged.json');
   const files = path.join(root, 'files.txt');
   fs.mkdirSync(blobs);
-  for (const name of BLOBS) fs.writeFileSync(path.join(blobs, name), 'x');
+  for (const name of BLOBS) fs.writeFileSync(path.join(blobs, name), '[]');
   fs.writeFileSync(report, JSON.stringify({ testResults: COMPLETE }));
   fs.writeFileSync(files, LISTING);
   const argv = ['--blobs', blobs, '--shards', '2', '--report', report, '--files', files];

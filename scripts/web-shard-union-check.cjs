@@ -14,14 +14,23 @@ const fs = require('node:fs');
 
 const WEB_MARKER = '/apps/web/';
 
-function blobProblems(names, shards, sizeOf) {
+function readable(text) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function blobProblems(names, shards, readBlob) {
   const expected = Array.from({ length: shards }, (_, index) => `blob-${index + 1}.json`);
   return [
     ...expected.filter((name) => !names.includes(name)).map((name) => `${name}: missing blob`),
     ...names.filter((name) => !expected.includes(name)).map((name) => `${name}: unexpected blob`),
     ...expected
-      .filter((name) => names.includes(name) && sizeOf(name) === 0)
-      .map((name) => `${name}: empty blob`),
+      .filter((name) => names.includes(name) && !readable(readBlob(name)))
+      .map((name) => `${name}: unreadable blob`),
   ];
 }
 
@@ -84,12 +93,12 @@ function readReport(text) {
   return { suites: results, problems: [] };
 }
 
-function checkShards({ shards, blobs, sizeOf, report, listing }) {
+function checkShards({ shards, blobs, readBlob, report, listing }) {
   const { suites, problems: reportProblems } = readReport(report);
   const listed = specFiles(listing);
   const tests = suites.reduce((sum, suite) => sum + (suite.assertionResults?.length ?? 0), 0);
   const problems = [
-    ...blobProblems(blobs, shards, sizeOf),
+    ...blobProblems(blobs, shards, readBlob),
     ...reportProblems,
     ...(listed.length === 0 ? ['the spec file list is empty'] : []),
     ...suites.flatMap(suiteProblems),
@@ -122,7 +131,7 @@ function main(argv, write) {
   const result = checkShards({
     shards,
     blobs: fs.existsSync(dir) ? fs.readdirSync(dir) : [],
-    sizeOf: (name) => fs.statSync(`${dir}/${name}`).size,
+    readBlob: (name) => fs.readFileSync(`${dir}/${name}`, 'utf8'),
     report: fs.readFileSync(report, 'utf8'),
     listing: fs.readFileSync(files, 'utf8'),
   });
