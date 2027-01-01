@@ -981,7 +981,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Independent review:** Codex, 1 round, `VERDICT: BLOCKED_NEEDS_DECISION` (0 critical, 4 important, 1 minor); all findings accepted, the open decisions settled by the user.
 - **Not verified:** that serialisation keeps controlled input values and checked state; that the four screens render with only the navigation mock and BFF stub; topbar actions of other sections; no export or app comparison has been run; the standards docs were not read in full.
 
-### Story 15b — Pilot the authoring path on one planned journey
+### Story 15b — Pilot the authoring path on one planned journey ✅ Done
 **Agent:** frontend-ts
 **Complexity:** L
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 15a's authoring path and recorded differences; Stories 11–12 patterns and shells; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § The `--ba-*` exception, § Hotsite full-page components.
