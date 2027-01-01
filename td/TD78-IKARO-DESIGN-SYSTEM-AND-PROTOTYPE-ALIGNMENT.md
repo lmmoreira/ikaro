@@ -990,7 +990,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Description:** Write the screens of the **planned** journey `guest/book-a-class` with the path Story 15a delivers. Each screen keeps the old prototype's layout and flow, is built from existing components (plus the three new branded ones below) and labels the unbuilt M24 component with a `GAP` notice. The Use Cases win where an old screen contradicts them. There is no running app to compare with, so compare with the old prototype for screens, states and navigation. Close with a verdict on the method: whether it works for built and planned journeys and which limits remain, for Stories 16 and 19. The old prototype folder is then deleted (approach 3).
 
-**Prototype references:** `journeys/guest/prototypes/book-a-class/` (deleted by this story).
+**Prototype references:** the old `book-a-class` prototype folder of the guest journeys (deleted by this story).
 **New migration / i18n keys / env vars / feature flags:** none. Copy for unbuilt screens is journey-local `pt-BR` and `en` JSON beside the screen definitions; no key is added to `packages/i18n`.
 
 **Screens** (numbering may be adjusted, names stay English): `01-class-agenda` (includes a full session, UC-085), `01a` loading, `01b` empty (UC-085 A1), `01c` fetch error; `02-class-access` (anonymous guest, group of 2), `02a` invalid, `02a2` submitting, `02b` verification sent, `02b2` customer with contract (UC-086), `02b3` customer pay-per-class (UC-087); `02c-guest-verified`, `02c2` pending approval, `02d-guest-verification-expired`, `02e` session filled during verification (UC-097 A3); `03-waitlist` (one seat), `03b-waitlist-error` (duplicate, UC-090 A1), `03c` login required (UC-090 A3); `04-business-profile` (marked open scope).
@@ -1004,7 +1004,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - Modify: `apps/web/design-system/css/build-prototype-css.ts` and `css.spec.ts` (scan the journey screen files only, specs and fixtures excluded); regenerate the prototype stylesheet.
 - Create (generated): `prototypes/guest/book-a-class/`.
 - Modify: `journeys/guest/book-a-class.manifest.json` (prototype folder, screens, hub links), `journeys/guest/book-a-class.md` (flow, folder text, open questions, the three screen notes from `dev-notes.md`), `journeys/README.md` (index row).
-- Delete: `journeys/guest/prototypes/book-a-class/`, `dev-notes.md` included.
+- Delete: the old `book-a-class` prototype folder of the guest journeys, `dev-notes.md` included.
 - Modify (hrefs only): `journeys/customer/prototypes/minha-conta/08-turmas-lista.html`, `09c-turma-detail-serie.html`, `journeys/guest/prototypes/book-a-service/15-login-required.html`.
 - Modify: `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md` (references to the old folder), `docs/DESIGN_SYSTEM.md` (the planned-journey exception to "not drawn as a look-alike", the deleted-folder and `dev-notes.md` lifecycle text, the authoring path), `docs/ENGINEERING_RULES_FRONTEND.md` (the three primitives).
 - Create: a verdict note for this story in the `docs` design-system folder.
@@ -1038,6 +1038,12 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Out of scope / Non-goals:** building the M24 class components or routes; new keys in `packages/i18n`; migrating existing hotsite pages to the new components; simulating the day strip or filters; skills and README split (16); other journeys (17, 19).
 - **Independent review:** Codex, 2 rounds; round 1 `BLOCKED_NEEDS_DECISION` (settled by the user), round 2 `CHANGES_REQUESTED` (0 critical, 4 important, 1 minor), all accepted and reflected here.
 - **Not verified:** nothing has been rendered, so hotsite components inside the exporter, axe results and the new components' palette contrast are unknown; the `/docs-audit` baseline for this journey has not run (run it before editing `journeys/`, and use `/prototype`).
+
+**As shipped (differences from the locked contract):**
+- Added screens `02b4` (awaiting staff), `02b5` (confirmed below the threshold), `02f` (sign in) and `03c`, so every branch is reachable by click and both UC-087 outcomes are shown.
+- `journey-integrity` no longer judges the colours of a page under `prototypes/` that carries the exporter's header, because the product's own components emit fixed colours; `generate-screen-files.spec.tsx` fails a page that claims the header outside a listed journey.
+- Also modified: `.prettierignore` (the generated folder), `design-system/README.md`, and two citations of the deleted folder in this document.
+- Changed after the PR opened, on the user's review of old against new screens: decision 5 is reversed (`04-business-profile` dropped, no use case or story covers it); the cases without a screen were drawn (`02b7` UC-086 A1, `02b8` and `02f2` UC-087 A1, `03e` and `03f` UC-090 step 1, `03g` UC-090 A2, `03h` to `03j` the same choice after a class fills during verification, `02b9` UC-087 A2); success, waiting and warning states are told apart, through a `warning` variant of `BrandedFeedbackMessage`.
 
 ### Story 16 — Skills, README split and agent-context updates
 **Agent:** frontend-ts

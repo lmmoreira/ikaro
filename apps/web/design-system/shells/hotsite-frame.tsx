@@ -27,24 +27,61 @@ export function HotsiteRoot({
   );
 }
 
-const HOTSITE_NAVIGATION: HotsiteNavigationItem[] = [
-  { label: 'Início', target: 'home' },
-  { label: 'Serviços', target: 'service-list' },
-  { label: 'Sobre', target: 'about' },
-];
+// The tenant a hotsite frame is drawn for. `default` is the shell fixtures' car wash; `studio` is the
+// class studio of the journeys about classes, so their header and footer match their content.
+export interface HotsiteTenant {
+  readonly slug: string;
+  readonly name: string;
+  readonly tagline: string;
+  readonly navigation: HotsiteNavigationItem[];
+  readonly business: HotsiteBusinessInfoResponse;
+}
 
-const HOTSITE_BUSINESS: HotsiteBusinessInfoResponse = {
-  phone: '+5511999990000',
-  email: 'oi@lavarapido.example',
-  address: null,
-  socialLinks: null,
+export const HOTSITE_TENANT_KEYS = ['default', 'studio'] as const;
+export type HotsiteTenantKey = (typeof HOTSITE_TENANT_KEYS)[number];
+
+export const HOTSITE_TENANTS: Record<HotsiteTenantKey, HotsiteTenant> = {
+  default: {
+    slug: FIXTURE_TENANT_SLUG,
+    name: FIXTURE_TENANT_NAME,
+    tagline: 'Seu carro brilhando',
+    navigation: [
+      { label: 'Início', target: 'home' },
+      { label: 'Serviços', target: 'service-list' },
+      { label: 'Sobre', target: 'about' },
+    ],
+    business: {
+      phone: '+5511999990000',
+      email: 'oi@lavarapido.example',
+      address: null,
+      socialLinks: null,
+    },
+  },
+  studio: {
+    slug: 'vitta-studio',
+    name: 'Vitta Studio',
+    tagline: 'Movimento com cuidado e atenção',
+    navigation: [
+      { label: 'Início', target: 'home' },
+      { label: 'Turmas', target: 'service-list' },
+      { label: 'Sobre', target: 'about' },
+    ],
+    business: {
+      phone: '+5511988887777',
+      email: 'oi@vittastudio.example',
+      address: null,
+      socialLinks: null,
+    },
+  },
 };
 
 export function HotsiteFrame({
   children,
-  slug = FIXTURE_TENANT_SLUG,
+  tenant = HOTSITE_TENANTS.default,
+  slug = tenant.slug,
 }: {
   readonly children: React.ReactNode;
+  readonly tenant?: HotsiteTenant;
   // The tenant slug the header asks the session of: the catalog answers per slug.
   readonly slug?: string;
 }): React.JSX.Element {
@@ -53,16 +90,16 @@ export function HotsiteFrame({
       <HotsiteAuthBar
         slug={slug}
         logoUrl=""
-        tenantName={FIXTURE_TENANT_NAME}
-        navigation={HOTSITE_NAVIGATION}
+        tenantName={tenant.name}
+        navigation={tenant.navigation}
       />
       {children}
       <Footer
         slug={slug}
-        tenantName={FIXTURE_TENANT_NAME}
+        tenantName={tenant.name}
         logoUrl=""
-        data={{ tagline: 'Seu carro brilhando', showWhatsapp: false }}
-        business={HOTSITE_BUSINESS}
+        data={{ tagline: tenant.tagline, showWhatsapp: false }}
+        business={tenant.business}
       />
     </HotsiteRoot>
   );

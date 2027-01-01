@@ -382,6 +382,24 @@
         "state": "staff"
       },
       "slot": true
+    },
+    {
+      "file": "hotsite/studio-signed-out.html",
+      "name": "hotsite",
+      "attrs": {
+        "state": "signed-out",
+        "tenant": "studio"
+      },
+      "slot": true
+    },
+    {
+      "file": "hotsite/studio-customer.html",
+      "name": "hotsite",
+      "attrs": {
+        "state": "customer",
+        "tenant": "studio"
+      },
+      "slot": true
     }
   ]
 }

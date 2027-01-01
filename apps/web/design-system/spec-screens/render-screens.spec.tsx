@@ -93,6 +93,25 @@ describe('the authoring path', () => {
     expect(page.body.children).toHaveLength(1);
   });
 
+  it('shows the content under its notice when a screen has both', async () => {
+    const page = parse(await renderContent({ ...FIXTURE_SCREEN, gap: 'ClassAgendaPage' }));
+    expect(page.querySelector('[data-ds-gap]')?.textContent).toBe('GAP: ClassAgendaPage');
+    expect(page.body.textContent).toContain('Cancelar');
+  });
+
+  it.each([
+    ['signed-out', 'hotsite-login-link'],
+    ['customer', 'hotsite-customer-logout-link'],
+  ] as const)('puts a %s screen in the studio hotsite shell', (session, control) => {
+    const screen: SpecScreen = {
+      ...FIXTURE_SCREEN,
+      frame: { session, tenant: 'studio', route: '/vitta-studio' },
+    };
+    const page = parse(pageFor(MANAGER_TEAM, screen, '<p>content</p>'));
+    expect(page.querySelector(`[data-testid="${control}"]`)).not.toBeNull();
+    expect(page.querySelector('footer')?.textContent).toContain('Vitta Studio');
+  });
+
   it('puts the content in the generated frame of its route', async () => {
     const page = pageFor(MANAGER_TEAM, FIXTURE_SCREEN, '<p>content</p>');
     expect(page).toContain('<!-- ds:content -->\n<p>content</p>\n<!-- /ds:content -->');

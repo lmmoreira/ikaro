@@ -197,7 +197,7 @@ describe('the component catalog', () => {
         .replaceAll(/^-|-$/g, ''),
     );
 
-    it('has the 7 primitives, the 14 hotsite pieces and the 2 picker looks', () => {
+    it('has the 10 primitives, the 14 hotsite pieces and the 2 picker looks', () => {
       expect(
         branded.map(([file]) => file.replace('./entries/', '').replace('.entry.ts', '')).sort(),
       ).toEqual(
@@ -206,6 +206,9 @@ describe('the component catalog', () => {
           'availability-carousel-hotsite',
           'booking-cta-module',
           'brand-card',
+          'branded-button',
+          'branded-capacity-bar',
+          'branded-choice-chip',
           'branded-feedback-message',
           'branded-field-feedback',
           'branded-input',

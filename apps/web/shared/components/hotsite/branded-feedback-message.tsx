@@ -8,7 +8,7 @@ import {
 } from './branded-feedback-palette';
 
 interface BrandedFeedbackMessageBaseProps {
-  readonly variant?: 'error' | 'success';
+  readonly variant?: 'error' | 'success' | 'warning';
   readonly title: string;
   readonly children?: React.ReactNode;
   readonly hint?: string;

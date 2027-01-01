@@ -933,7 +933,7 @@ Extend the existing `apps/web/features/customer/components/my-account/` surface 
 **Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`
 **Dependencies:** M24-S03, M24-S07, M24-S08
 **Pattern:** plain composition.
-**Prototype references:** `journeys/guest/book-a-class.md`, `journeys/guest/prototypes/book-a-class/*.html`, `dev-notes.md`.
+**Prototype references:** `journeys/guest/book-a-class.md`, `prototypes/guest/book-a-class/*.html`.
 
 **Description:**
 Anonymous visitor browses a tenant's class agenda, verifies email, and requests a trial/drop-in seat (solo or named group) without an account — exactly per `journeys/guest/book-a-class.md`'s already-drafted flow.
@@ -946,7 +946,7 @@ Anonymous visitor browses a tenant's class agenda, verifies email, and requests 
 - `apps/web/features/booking/components/public/GuestClassWaitlistStatus.tsx` (+ `.spec.tsx`) (new)
 
 **Acceptance criteria — product:**
-- [ ] Guest browses the agenda, verifies email, and books a solo or group trial seat, matching the prototype's 3 auth-state screen (`02-class-access.html`).
+- [ ] Guest browses the agenda, verifies email, and books a solo or group trial seat, matching the prototype's three auth states (`02-class-access.html` guest, `02b2-class-access-contract.html` contract customer, `02b3-class-access-pay-per-class.html` customer without a contract).
 - [ ] `guestAccessEnabled=false` services never surface the guest path.
 
 **Acceptance criteria — technical:**
@@ -963,7 +963,7 @@ Anonymous visitor browses a tenant's class agenda, verifies email, and requests 
 **Docs to load:** `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`, `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (hotsite equivalent conventions), `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer, `docs/ENGINEERING_RULES_FRONTEND.md` § Hotsite full-page components
 **Dependencies:** M24-S17, M24-S19 (the class-agenda routes this story links to), M23-S11a (the Step 1 service list this story extends), M23-S29 (the public service list exposes `bookingModel`)
 **Pattern:** plain composition — one extra card variant in the existing `ServiceSelectionStep`; no new pattern.
-**Prototype references:** `journeys/guest/prototypes/book-a-service/` is unchanged by this story; the destination screens are `journeys/guest/prototypes/book-a-class/01-class-agenda.html` and `journeys/customer/prototypes/reservar-aula/`. This story needs one new prototype variant of the booking-page Step 1 showing a class card (drafted at its own `/story-discovery`, per `journeys/README.md`).
+**Prototype references:** `journeys/guest/prototypes/book-a-service/` is unchanged by this story; the destination screens are `prototypes/guest/book-a-class/01-class-agenda.html` and `journeys/customer/prototypes/reservar-aula/`. This story needs one new prototype variant of the booking-page Step 1 showing a class card (drafted at its own `/story-discovery`, per `journeys/README.md`).
 
 **Description:**
 `POST /bookings` rejects any service whose `bookingModel` is not `APPOINTMENT` (`booking-request-subject.helpers.ts`), so the appointment flow's Step 1 (M23-S11a) lists only `APPOINTMENT` services — a `SESSION` (class) service must never be selectable there. Without this story a tenant that offers classes has no way to reach them from the booking page: the class agenda routes (`/[slug]/classes`, M24-S17 for customers; `/[slug]/classes/agenda`, M24-S19 for guests) exist but nothing links to them. This story adds the entry point: the Step 1 list shows each `SESSION` service as a non-selectable "Ver turmas" card, below the appointment services, that routes to the class agenda for that service (`serviceId` retained). It replaces the type-selector screen (16) that was removed from M23 — a class is just another service in the same list, rendered differently by `bookingModel`.

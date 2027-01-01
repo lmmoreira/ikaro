@@ -12,9 +12,17 @@ const AUTO_DETECT_OFF = "@import 'tailwindcss' source(none);";
 
 // Where utilities are collected from: the production source of the app. `source(none)` turns the
 // automatic scan of the whole project off, so a class string written in a spec, an e2e test, a
-// fixture or this folder never changes what a prototype receives (a spec adding `p-[13px]` must not
+// fixture or this folder (the journey screens apart) never changes what a prototype receives (a spec adding `p-[13px]` must not
 // make the generated file stale). Paths are relative to `app/globals.css`.
-const SOURCE_DIRECTORIES = ['.', '../features', '../shared', '../shells', '../providers'] as const;
+const SOURCE_DIRECTORIES = [
+  '.',
+  '../features',
+  '../shared',
+  '../shells',
+  '../providers',
+  // The screens of journeys not built yet compose their layout here (TD78-S15b).
+  '../design-system/spec-screens/journeys',
+] as const;
 const EXCLUDED_SOURCES = [
   '../**/*.spec.{ts,tsx}',
   '../**/*.fixture.{ts,tsx}',
