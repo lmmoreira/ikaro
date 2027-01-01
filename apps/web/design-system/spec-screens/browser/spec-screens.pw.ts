@@ -51,6 +51,7 @@ const CLASS_SCREENS = [
   '03h-waitlist-confirm-filled-session.html',
   '03i-waitlist-confirm-pay-per-class-filled-session.html',
   '03j-waitlist-unavailable-filled-session.html',
+  '02b9-pay-per-class-session-filled.html',
 ];
 
 async function open(page: Page, file: string, hub = TEAM_HUB): Promise<void> {
@@ -116,6 +117,16 @@ const CLASS_BRANCHES: readonly (readonly [string, string, string])[] = [
     '02e-guest-session-filled.html',
     '[data-testid="sign-in"]',
     '03h-waitlist-confirm-filled-session.html',
+  ],
+  [
+    '02b3-class-access-pay-per-class.html',
+    '[data-testid="session-filled"]',
+    '02b9-pay-per-class-session-filled.html',
+  ],
+  [
+    '02b9-pay-per-class-session-filled.html',
+    '[data-testid="join"]',
+    '03d-waitlist-filled-session.html',
   ],
   [
     '03h-waitlist-confirm-filled-session.html',

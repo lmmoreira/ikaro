@@ -36,13 +36,11 @@ export function MemberAccessScreen({
           {contract ? t('confirm') : t('request')}
         </BrandedButton>
       </div>
-      {contract && (
-        <PrototypeControls label={proto('submitLabel')}>
-          <BrandedButton variant="secondary" data-testid="session-filled">
-            {proto('filled')}
-          </BrandedButton>
-        </PrototypeControls>
-      )}
+      <PrototypeControls label={proto('submitLabel')}>
+        <BrandedButton variant="secondary" data-testid="session-filled">
+          {proto('filled')}
+        </BrandedButton>
+      </PrototypeControls>
       {!contract && (
         <PrototypeControls label={proto('thresholdLabel')}>
           <BrandedButton variant="secondary" data-testid="below-threshold">
@@ -84,8 +82,13 @@ export function MemberConfirmedScreen({
   );
 }
 
-// The last seat went while a contract customer was confirming: the waitlist takes over (UC-086 A1).
-export function MemberSessionFilledScreen(): React.JSX.Element {
+// The last seat went while a logged-in customer was confirming: the waitlist takes over
+// (UC-086 A1, UC-087 A2).
+export function MemberSessionFilledScreen({
+  contract,
+}: {
+  readonly contract?: boolean;
+}): React.JSX.Element {
   const t = useTranslations('bookAClass.member');
   const access = useTranslations('bookAClass.access');
   return (
@@ -93,7 +96,12 @@ export function MemberSessionFilledScreen(): React.JSX.Element {
       <TextPanel>
         <p>{t('filledBody')}</p>
       </TextPanel>
-      <BrandedFeedbackMessage variant="success" title={t('contract')} />
+      <BrandedFeedbackMessage
+        variant={contract ? 'success' : 'warning'}
+        title={contract ? t('contract') : t('noContract')}
+      >
+        {contract ? undefined : t('payPerClass')}
+      </BrandedFeedbackMessage>
       <SessionSummary session={OPEN_SESSION} />
       <div className="flex gap-3">
         <BrandedButton variant="secondary" data-testid="back">

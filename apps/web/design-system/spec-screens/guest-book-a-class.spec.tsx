@@ -130,6 +130,7 @@ describe('the class a visitor follows', () => {
     '02c-guest-verified.html',
     '02c2-guest-pending-approval.html',
     '03d-waitlist-filled-session.html',
+    '02b9-pay-per-class-session-filled.html',
     '03h-waitlist-confirm-filled-session.html',
     '03i-waitlist-confirm-pay-per-class-filled-session.html',
     '03j-waitlist-unavailable-filled-session.html',
@@ -157,6 +158,12 @@ describe('the class a visitor follows', () => {
     const actions = (file: string): string[] =>
       Object.values(GUEST_BOOK_A_CLASS.screens.find((s) => s.file === file)?.actions ?? {});
     expect(actions('02b2-class-access-contract.html')).toContain('02b6-contract-confirmed.html');
+    expect(actions('02b3-class-access-pay-per-class.html')).toContain(
+      '02b9-pay-per-class-session-filled.html',
+    );
+    expect(actions('02b9-pay-per-class-session-filled.html')).toContain(
+      '03d-waitlist-filled-session.html',
+    );
     expect(actions('02e-guest-session-filled.html')).toContain(
       '03h-waitlist-confirm-filled-session.html',
     );

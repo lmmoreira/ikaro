@@ -20,7 +20,7 @@ There is no app to compare with, so the comparison is with the old hand-written 
 | link sent (inside `02`) | `02b` | The four outcomes are prototype controls on the page |
 | `02c-guest-verified` | `02c`, `02c2`, `02e` | Confirmed, pending approval and session filled are separate (UC-097) |
 | `02d-guest-verification-expired` | `02d` | Restart only: the old page also offered the waitlist, which UC-097 A1 does not |
-| `03-waitlist` | `03`, `03c`, `03e`, `03f`, `03g`, `03h`, `03i`, `03j` | One seat per customer; the old page queued a group of two (UC-090). The login boundary is its own page |
+| `03-waitlist` | `03`, `03c`, `03e`, `03f`, `03g`, `03h`, `03i`, `03j`, `02b9` | One seat per customer; the old page queued a group of two (UC-090). The login boundary is its own page |
 | `03b-waitlist-erro` | `03b` | Renamed to English |
 | `04-business-profile` | none | Dropped: no use case or story, and the hotsite already shows the same information |
 

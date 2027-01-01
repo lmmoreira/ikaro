@@ -44,6 +44,8 @@ flowchart TD
     Verify -->|"lotou durante a verificação"| Filled["❓ GAP: turma lotou<br/>(02e)"]
     Filled -->|"entra"| FilledConfirm["❓ GAP: confirmar fila da turma que lotou<br/>(03h)"]
     FilledConfirm --> FilledWaitlist["❓ GAP: fila da turma que lotou<br/>(03d)"]
+    PayPerClass -->|"turma lotou"| PayFilled["❓ GAP: lotou ao confirmar avulsa<br/>(02b9)"]
+    PayFilled -->|"entra"| FilledWaitlist
     FilledConfirm -->|"sem contrato"| FilledPay["❓ GAP: confirmar avulsa<br/>(03i)"]
     FilledPay --> FilledWaitlist
     FilledConfirm -->|"sem contrato nem avulsa"| FilledNone["❓ GAP: fila indisponível<br/>(03j)"]
@@ -99,6 +101,7 @@ Folder: `prototypes/guest/book-a-class/`, generated from the real components by 
 | `02b6-contract-confirmed.html` | Cliente com contrato, vaga confirmada | UC-086 | ❓ GAP |
 | `02b7-contract-session-filled.html` | Turma lotou enquanto o cliente confirmava | UC-086 A1 | ❓ GAP |
 | `02b8-class-access-contract-required.html` | Cliente sem contrato e sem aula avulsa | UC-087 A1 | ❓ GAP |
+| `02b9-pay-per-class-session-filled.html` | A última vaga saiu enquanto o cliente sem contrato confirmava | UC-087 A2 | ❓ GAP |
 | `02c-guest-verified.html` | Link verificado, vagas confirmadas | UC-097 step 3 | ❓ GAP |
 | `02c2-guest-pending-approval.html` | Link verificado, aguardando a equipe | UC-097 step 3 | ❓ GAP |
 | `02d-guest-verification-expired.html` | Link de verificação expirado | UC-097 A1 | ❓ GAP |

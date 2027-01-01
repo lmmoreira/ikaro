@@ -147,6 +147,7 @@ const ACCESS_SCREENS: readonly Definition[] = [
       [on('back')]: AGENDA,
       [on('confirm')]: '02b4-pay-per-class-received.html',
       [on('below-threshold')]: '02b5-pay-per-class-confirmed.html',
+      [on('session-filled')]: '02b9-pay-per-class-session-filled.html',
     },
     screen: () => <MemberAccessScreen contract={false} />,
   },
@@ -177,7 +178,7 @@ const ACCESS_SCREENS: readonly Definition[] = [
     frame: CUSTOMER,
     gap: ACCESS_FLOW,
     actions: { [on('back')]: AGENDA, [on('join')]: FILLED_WAITLIST },
-    screen: () => <MemberSessionFilledScreen />,
+    screen: () => <MemberSessionFilledScreen contract />,
   },
   {
     file: '02b8-class-access-contract-required.html',
@@ -186,6 +187,14 @@ const ACCESS_SCREENS: readonly Definition[] = [
     gap: ACCESS_FLOW,
     actions: { [on('back')]: AGENDA },
     screen: () => <ContractRequiredScreen />,
+  },
+  {
+    file: '02b9-pay-per-class-session-filled.html',
+    title: 'A turma lotou: aula avulsa',
+    frame: CUSTOMER,
+    gap: ACCESS_FLOW,
+    actions: { [on('back')]: AGENDA, [on('join')]: FILLED_WAITLIST },
+    screen: () => <MemberSessionFilledScreen />,
   },
 ];
 

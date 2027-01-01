@@ -45,6 +45,7 @@
           "02b6-contract-confirmed.html",
           "02b7-contract-session-filled.html",
           "02b8-class-access-contract-required.html",
+          "02b9-pay-per-class-session-filled.html",
           "02c-guest-verified.html",
           "02c2-guest-pending-approval.html",
           "02d-guest-verification-expired.html",
@@ -275,6 +276,18 @@
       "label": "Precisa de contrato",
       "summary": "Cliente sem contrato e sem aula avulsa",
       "uc": "UC-087 A1",
+      "components": [
+        {
+          "name": "GuestClassAccessFlow"
+        }
+      ],
+      "status": "GAP"
+    },
+    {
+      "file": "02b9-pay-per-class-session-filled.html",
+      "label": "Lotou ao confirmar aula avulsa",
+      "summary": "A última vaga saiu enquanto o cliente sem contrato confirmava",
+      "uc": "UC-087 A2",
       "components": [
         {
           "name": "GuestClassAccessFlow"
