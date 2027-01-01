@@ -398,7 +398,7 @@ Three slice types, consistent across all three apps:
 > ❗ **HARD STOP — READ BEFORE TOUCHING ANY `journeys/` FILE**
 > `/docs-audit` MUST run and report a clean baseline first. Then: (1) write `<actor>/<slug>.md`, (2) update `<actor>/use-cases.md`, (3) update `journeys/README.md`'s index, (4) **only then** create prototype screens. A one-sentence factual sync of an existing `journeys/**` file needs only the doc-gate yes.
 
-**Any new journey or prototype, or a prototype screen change, starts with `/prototype`.** Built code is the source of truth. Hand-written HTML is a throwaway sketch: an approved design is exported from the real components into `prototypes/` (exported pages are never hand-edited). Rules: `docs/DESIGN_SYSTEM.md`; journey spec: `journeys/README.md`.
+**Any new journey or prototype, or a prototype screen change, starts with `/prototype`.** Built code is the source of truth. Hand-written HTML is a throwaway sketch: an approved design is exported from the real components into `prototypes/` (exported pages are never hand-edited; a frame the exporter cannot draw stays hand-written). Rules: `docs/DESIGN_SYSTEM.md`; journey spec: `journeys/README.md`.
 
 ---
 

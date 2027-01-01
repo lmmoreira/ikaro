@@ -161,7 +161,7 @@ Start with `/prototype`. The journey hard stop applies first: `/docs-audit` base
 
 | The journey | A new or changed screen is |
 | --- | --- |
-| **exported** (`prototypeDir` under `prototypes/`, pages carry the exporter header) | a screen definition under `apps/web/design-system/spec-screens/journeys/` plus the manifest, then `pnpm design-system:screens`. Never a hand-written or hand-edited page: the exporter spec requires the folder to hold exactly the defined screens |
+| **exported** (`prototypeDir` under `prototypes/`, pages carry the exporter header) | a screen definition under `apps/web/design-system/spec-screens/journeys/` (a new journey is also listed in `spec-screens/journeys.ts`) plus the manifest, then `pnpm design-system:screens`. Never a hand-written or hand-edited page: the exporter spec requires the folder to hold exactly the defined screens |
 | **new and approved** | the same: spec screens. Copy of an unbuilt screen is journey-local `pt-BR` and `en` JSON beside the definition; no key reaches `packages/i18n` before the component exists. An unbuilt piece is composed from shipped ones under a `GAP` notice (§ 9) |
 | **a sketch** (Exploration) | hand-written HTML in `prototypes/`, thrown away once the design is approved |
 | **new, in a frame the exporter cannot draw** (customer account, login; TD78 Story 18a) | hand-written in `prototypes/` until Story 18a. A story that ships such a screen depends on Story 18a and exports it |

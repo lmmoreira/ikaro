@@ -7,7 +7,7 @@ metadata:
 
 Create or change prototype screens so they look and behave like the product that exists, not like a fresh design. A prototype is a picture of what the code does (or will do, for an unbuilt story) in the shared design system; it is never a place to invent a new look.
 
-> **HARD RULE — NO PRODUCT CODE CHANGES:** this command writes `journeys/`, `prototypes/`, the screen definitions, fixtures and journey-local copy under `apps/web/design-system/spec-screens/journeys/`, the regenerated output, and a removed or renamed row of `packages/architecture-check/journey-integrity-baseline.json` when the check asks (never a new row). Nothing else. A shared component, `packages/i18n` or a doc outside `journeys/` is changed by a story.
+> **HARD RULE — NO PRODUCT CODE CHANGES:** this command writes `journeys/`, `prototypes/`, the screen definitions, fixtures and journey-local copy under `apps/web/design-system/spec-screens/journeys/`, the registry `apps/web/design-system/spec-screens/journeys.ts`, the regenerated output, and a removed or renamed row of `packages/architecture-check/journey-integrity-baseline.json` when the check asks (never a new row). Nothing else. A shared component, `packages/i18n` or a doc outside `journeys/` is changed by a story.
 
 Read `docs/DESIGN_SYSTEM.md` § 5, § 9 and § 13 (which authoring path, what may be edited) and `journeys/README.md` (journey documents, unhappy-path screens, `dev-notes.md`). Editing an old page under `journeys/*/prototypes/` also needs `journeys/LEGACY_PROTOTYPES.md`. This command is the order of work and the pattern checklist; it does not restate them.
 
@@ -15,7 +15,7 @@ Read `docs/DESIGN_SYSTEM.md` § 5, § 9 and § 13 (which authoring path, what ma
 
 Any new screen needs `/docs-audit` clean first; a new or restructured journey then goes: journey `<actor>/<slug>.md` → `<actor>/use-cases.md` → `journeys/README.md` index → only then screens. A one-sentence factual sync of an existing screen needs only the normal doc-gate yes. Everything in a prototype that code will receive (file names, route segments, `data-testid`s, i18n key names) is English; only the visible copy is localized.
 
-**Pick the path now (`docs/DESIGN_SYSTEM.md` § 13), and say which.** An exported journey, and any new design once approved, is a screen definition plus `pnpm design-system:screens` (`design-system/README.md`); a page with the exporter header is never hand-edited, and a `historyDir` folder is never changed. A hand-written page is a sketch, a frame the exporter cannot draw, or a change to an old unmigrated journey. Steps 3 and 4 apply to both paths; the `ds:include` bullet only to hand-written pages.
+**Pick the path now (`docs/DESIGN_SYSTEM.md` § 13), and say which.** An exported journey, and any new design once approved (except a frame the exporter cannot draw: customer account, login), is a screen definition (a new journey is also listed in `spec-screens/journeys.ts`) plus `pnpm design-system:screens` (`design-system/README.md`); a page with the exporter header is never hand-edited, and a `historyDir` folder is never changed. A hand-written page is a sketch, a frame the exporter cannot draw, or a change to an old unmigrated journey. Steps 3 and 4 apply to both paths; the `ds:include` bullet only to hand-written pages.
 
 ## Step 1 — Find the references before drawing anything (mandatory, print it)
 
@@ -40,7 +40,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 
 - **Exported path:** compose the shipped `ui/` and feature components; an unbuilt piece goes under a `GAP` notice (`docs/DESIGN_SYSTEM.md` § 9).
 - **Hand-written path:** copy the markup from `design-system/catalog/<entry>/<story>.html`; use only classes `design-system/css/prototype.css` defines, never `journeys/shared/tokens.css` (an old page you are editing keeps its own stylesheet).
-- Draw the shell (sidebar, bottom nav, "Mais" sheet, customer or hotsite frame) with `<!-- ds:include dashboard role=… route=… -->` … `<!-- /ds:include -->`, then run `pnpm design-system:pages <page.html>` (`design-system/README.md`); never retype, paste or edit the generated chrome. Links you write yourself are real, never `href="#"` or a self-loop.
+- Draw the frame with its own include, `dashboard role=… route=…`, `customer tab=…` or `hotsite tenant=… state=…` (`design-system/shells/shells.manifest.json`), between `<!-- ds:include … -->` and `<!-- /ds:include -->`, then run `pnpm design-system:pages <page.html>` (`design-system/README.md`); never retype, paste or edit the generated chrome. Links you write yourself are real, never `href="#"` or a self-loop.
 - `--ba-*` is hotsite-only. Never invent or hand-copy a token value (`pnpm design-system:tokens` generates them).
 
 ## Step 4 — Screen-pattern checklist (each line is a rule the product already follows)
@@ -66,7 +66,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 
 ## Step 5 — Verify before declaring it done
 
-1. Open the finished screen and its Step 1 sibling at desktop (1280 px) and mobile (390 px) with Playwright (`file://` URLs; the repo's `@playwright/test` and the installed headless Chromium are enough) and look at both screenshots side by side. Check: the filter row, the avatar rows, the pagination, the pane alignment, the topbar badge, and that nothing is unstyled (no check catches a class the stylesheet lacks).
+1. Open the finished screen and its Step 1 sibling at desktop (1280 px) and mobile (390 px) with Playwright (a `file://` URL for the prototype; the running route for a built sibling that is a component, not a page file; the repo's `@playwright/test` and the installed headless Chromium are enough) and look at both screenshots side by side. Check: the filter row, the avatar rows, the pagination, the pane alignment, the topbar badge, and that nothing is unstyled (no check catches a class the stylesheet lacks).
 2. Grep the folder for `href="#"` and for Portuguese in file names, ids and classes.
 3. Make sure `index.html` lists every screen; a hand-written journey's `dev-notes.md` names the real component from Step 1 with its status (`EXISTS` or `GAP — <story>`). For an exported journey run `pnpm design-system:screens:check`. Then `pnpm architecture-check`.
 4. Do Step 6 (the documents), then report what you drew, which references you followed, every code-versus-prototype difference you corrected, which documents you updated, and anything you could not verify.

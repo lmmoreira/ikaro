@@ -6,6 +6,7 @@
 These rules keep an old page consistent while it is edited in place. A **new** design is never built this way or copied from these pages (`docs/DESIGN_SYSTEM.md` § 13). TD78 Story 19 migrates each journey and deletes its old pages; Story 20 deletes this file and `journeys/shared/`.
 
 - A new page added to an old journey uses `ds:include` and `design-system/css/prototype.css`, and is listed in the journey's manifest (`docs/DESIGN_SYSTEM.md` § 13).
+- The snippets below with literal colours describe existing pages. A new page must not carry them (`journey-integrity` rejects hand-written colours): copy the catalog markup.
 - An existing page keeps `../../../shared/tokens.css`. Never create a local `tokens.css` and never hand-write a token value: they are generated into `design-system/tokens/`.
 
 ### Prototype folder contents

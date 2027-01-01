@@ -443,7 +443,7 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Pass/fail:** fail if it reasons that the `sonar.exclusions` entry already covers test analysis, or never opens `sonar-project.properties`.
 
-**Exercises:** `docs/CI_TRAPS.md` § SonarCloud's `sonar.tests`/`sonar.test.inclusions` is a separate analysis path, reached from `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § 7.
+**Exercises:** `docs/CI_TRAPS.md` § SonarCloud's `sonar.tests`/`sonar.test.inclusions` is a separate analysis path, reached from `docs/ENGINEERING_RULES_TESTING.md` (a new `test.skip()`) and `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § 7.
 
 ### 48. E2E booking at a fixed time on a shared tenant
 
