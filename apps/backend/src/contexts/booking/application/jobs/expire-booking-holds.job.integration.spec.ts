@@ -1,3 +1,5 @@
+// @tier standard
+
 import { DEFAULT_TEST_BUSINESS_HOURS } from '../../../../test/utils/business-hours-fixtures';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';

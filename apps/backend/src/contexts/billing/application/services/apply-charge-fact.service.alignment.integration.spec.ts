@@ -1,3 +1,5 @@
+// @tier critical
+
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { addDaysUTC, localDateStartUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 import { ChargeBuilder, ChargeLineBuilder } from '../../../../test/builders/billing';

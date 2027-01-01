@@ -1,3 +1,5 @@
+// @tier standard
+
 import { DataSource } from 'typeorm';
 import { FutureCommitmentExceptionBuilder } from '../../../../test/builders/booking/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';

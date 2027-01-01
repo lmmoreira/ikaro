@@ -1,3 +1,5 @@
+// @tier standard
+
 import { DataSource } from 'typeorm';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';

@@ -1,3 +1,6 @@
+// @tier standard
+// @area customer-account
+
 import { test, expect } from '@playwright/test';
 import { loginAsCustomer, uniqueTestEmail } from './helpers/auth';
 import { fillValidAddress } from './helpers/customer';

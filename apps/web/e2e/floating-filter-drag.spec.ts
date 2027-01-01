@@ -1,3 +1,6 @@
+// @tier standard
+// @area staff-agenda
+
 import { expect, test } from '@playwright/test';
 import { loginAsScheduleStaff } from '@/e2e/helpers/schedule';
 import {

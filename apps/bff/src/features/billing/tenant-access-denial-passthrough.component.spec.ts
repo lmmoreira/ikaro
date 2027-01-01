@@ -1,3 +1,5 @@
+// @tier critical
+
 import { HttpException, INestApplication } from '@nestjs/common';
 import { AxiosError } from 'axios';
 import { JwtService } from '@nestjs/jwt';

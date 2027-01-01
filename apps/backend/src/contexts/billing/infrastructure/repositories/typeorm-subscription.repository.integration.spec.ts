@@ -1,3 +1,5 @@
+// @tier critical
+
 import { DataSource, QueryFailedError } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';

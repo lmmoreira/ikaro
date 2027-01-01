@@ -1,3 +1,6 @@
+// @tier critical
+// @area billing
+
 import { expect, test } from '@playwright/test';
 import { loginAsCustomer, uniqueTestEmail } from './helpers/auth';
 import {

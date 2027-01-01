@@ -422,6 +422,8 @@ npx @stoplight/spectral-cli lint docs/api/openapi.yaml --fail-severity warn
 
 ## Layer 5 — End-to-End Tests (Playwright)
 
+Which specs belong to which tier and area, and how to label a new one: `docs/TEST_CATALOG.md`.
+
 **Scope:** Full user journeys from browser to database, through the real BFF and backend.
 
 **Rules:**

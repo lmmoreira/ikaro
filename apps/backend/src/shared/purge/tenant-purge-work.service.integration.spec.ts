@@ -1,3 +1,5 @@
+// @tier critical
+
 import {
   createTenantPurgeWorkWorld,
   type TenantPurgeWorkWorld,

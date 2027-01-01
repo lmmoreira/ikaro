@@ -1,3 +1,5 @@
+// @tier standard
+
 import { INestApplication } from '@nestjs/common';
 import { DataSource, Repository } from 'typeorm';
 import { TenantEntityBuilder } from '../../../../test/builders/platform/tenant-entity.builder';

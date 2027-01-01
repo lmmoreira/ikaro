@@ -1,3 +1,6 @@
+// @tier critical
+// @area billing
+
 import { expect } from '@playwright/test';
 import {
   addDays,

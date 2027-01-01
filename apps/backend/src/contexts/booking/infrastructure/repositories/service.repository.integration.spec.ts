@@ -1,3 +1,5 @@
+// @tier standard
+
 import { DataSource } from 'typeorm';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { ServiceBuilder } from '../../../../test/builders/booking/index';

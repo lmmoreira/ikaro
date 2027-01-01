@@ -1,3 +1,5 @@
+// @tier critical
+
 import { HttpException, INestApplication, Type } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, Reflector } from '@nestjs/core';
 import request from 'supertest';

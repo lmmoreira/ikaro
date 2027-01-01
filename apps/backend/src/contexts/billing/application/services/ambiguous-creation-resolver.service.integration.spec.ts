@@ -1,3 +1,5 @@
+// @tier standard
+
 import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 import { ChargeBuilder } from '../../../../test/builders/billing';
 import {

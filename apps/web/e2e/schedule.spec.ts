@@ -1,3 +1,6 @@
+// @tier standard
+// @area staff-agenda
+
 import { expect, test, type Page } from '@playwright/test';
 import {
   createScheduleClosureAt,

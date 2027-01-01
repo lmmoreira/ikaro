@@ -1,3 +1,6 @@
+// @tier critical
+// @area booking
+
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import { deactivateResource } from './helpers/booking';

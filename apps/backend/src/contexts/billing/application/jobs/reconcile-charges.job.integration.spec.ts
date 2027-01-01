@@ -1,3 +1,5 @@
+// @tier critical
+
 import { addDaysUTC, todayInTimezone, todayUTC } from '../../../../shared/utils/calendar-date';
 import {
   createReconcileWorld,

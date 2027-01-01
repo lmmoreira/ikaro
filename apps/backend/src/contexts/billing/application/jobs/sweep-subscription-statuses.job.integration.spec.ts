@@ -1,3 +1,5 @@
+// @tier critical
+
 import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { createSweepWorld, type SweepWorld } from '../../../../test/utils/billing-sweep-world';

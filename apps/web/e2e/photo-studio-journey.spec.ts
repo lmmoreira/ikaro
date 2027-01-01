@@ -1,3 +1,6 @@
+// @tier standard
+// @area booking, catalog
+
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import { approveBookingAsStaff, bookAsNewCustomer, deactivateResource } from './helpers/booking';

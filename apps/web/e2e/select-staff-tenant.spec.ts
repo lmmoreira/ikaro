@@ -1,3 +1,6 @@
+// @tier critical
+// @area auth-team
+
 import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 

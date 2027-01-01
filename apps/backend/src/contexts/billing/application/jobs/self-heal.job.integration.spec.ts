@@ -1,3 +1,5 @@
+// @tier critical
+
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';

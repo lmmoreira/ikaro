@@ -1,3 +1,6 @@
+// @tier standard
+// @area platform, billing
+
 import { expect, test } from '@playwright/test';
 import {
   erasedTablesHoldingRows,

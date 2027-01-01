@@ -1,3 +1,5 @@
+// @tier critical
+
 import { INestApplication } from '@nestjs/common';
 import { runBillingProviderContract } from '../../../../test/contracts/billing-provider.contract';
 import {

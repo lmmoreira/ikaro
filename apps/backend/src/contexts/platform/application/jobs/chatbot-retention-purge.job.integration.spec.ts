@@ -1,3 +1,5 @@
+// @tier critical
+
 import { DataSource } from 'typeorm';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';

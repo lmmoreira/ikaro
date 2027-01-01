@@ -1,3 +1,5 @@
+// @tier critical
+
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { LogDomainEventUseCase } from '../../../../shared/application/use-cases/log-domain-event.use-case';

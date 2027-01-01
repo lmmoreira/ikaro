@@ -1,3 +1,6 @@
+// @tier standard
+// @area booking, customer-account
+
 import { expect, test } from '@playwright/test';
 import { loginAsCustomer, loginAsStaff, uniqueTestEmail } from './helpers/auth';
 import {

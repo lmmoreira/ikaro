@@ -1,3 +1,5 @@
+// @tier standard
+
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { IEventBus } from '../../../../shared/ports/event-bus.port';

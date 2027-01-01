@@ -1,3 +1,5 @@
+// @tier standard
+
 import { DataSource } from 'typeorm';
 import { PLATFORM_SCOPED_TEMPLATE_KEYS } from '../../contexts/notification/domain/notification-template-key.mapping';
 import { uuidv7 } from '../domain/uuid-v7';

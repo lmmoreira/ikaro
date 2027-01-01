@@ -1,3 +1,6 @@
+// @tier standard
+// @area auth-team
+
 import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import { deactivateStaff, getMemberRow, seedStaffMember } from './helpers/staff';

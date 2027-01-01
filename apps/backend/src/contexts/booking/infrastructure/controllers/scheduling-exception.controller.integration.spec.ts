@@ -1,3 +1,5 @@
+// @tier standard
+
 import { ScheduleClosureEntityBuilder } from '../../../../test/builders/booking/index';
 import { DEFAULT_TEST_BUSINESS_HOURS } from '../../../../test/utils/business-hours-fixtures';
 import { addDaysUTC, utcDateToLocalDate } from '../../../../shared/utils/calendar-date';

@@ -1,3 +1,6 @@
+// @tier standard
+// @area booking
+
 import { test, expect } from '@playwright/test';
 import {
   createGuestInfoRequestedBooking,

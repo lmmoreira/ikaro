@@ -1,3 +1,5 @@
+// @tier critical
+
 import { CURRENT_TERMS_VERSION } from '@ikaro/types';
 import { INestApplication } from '@nestjs/common';
 import { FEATURE_KEYS } from '@ikaro/validation';

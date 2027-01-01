@@ -1,3 +1,5 @@
+// @tier standard
+
 import { DataSource } from 'typeorm';
 import { ExpirySweepStateEntityBuilder } from '../../../../test/builders/loyalty/index';
 import { createTestDataSource } from '../../../../test/test-datasource';

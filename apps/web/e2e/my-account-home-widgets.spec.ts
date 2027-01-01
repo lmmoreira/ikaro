@@ -1,3 +1,6 @@
+// @tier standard
+// @area customer-account
+
 import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import { MANAGER_EMAIL, TENANT_SLUG } from './helpers/booking-form';

@@ -1,3 +1,6 @@
+// @tier standard
+// @area booking, catalog
+
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';

@@ -1,3 +1,5 @@
+// @tier critical
+
 import { HttpException, INestApplication } from '@nestjs/common';
 import { HotsiteServiceListResponse } from '@ikaro/types';
 import { MockBackendHttpService, createTestApp, request } from '../../test/component-test.helpers';

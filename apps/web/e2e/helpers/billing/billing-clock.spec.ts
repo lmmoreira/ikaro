@@ -1,3 +1,6 @@
+// @tier standard
+// @area billing
+
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';

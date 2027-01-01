@@ -55,6 +55,8 @@
     "attw-check": "node scripts/attw-check.cjs",
     "attw-check:runtime": "node scripts/attw-runtime-smoke.cjs",
     "attw-check:test": "node --test scripts/attw-check-config.spec.cjs",
+    "test:catalog": "node scripts/test-select.cjs",
+    "test-select:test": "node --test scripts/test-select.spec.cjs",
     "pr-round-status:test": "node --test scripts/pr-round-status.spec.cjs",
     "external-review:test": "node --test scripts/external-review.spec.cjs",
     "jest-cache-directory:test": "node --test scripts/jest-cache-directory.spec.cjs",

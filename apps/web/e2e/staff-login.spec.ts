@@ -1,3 +1,6 @@
+// @tier critical
+// @area auth-team
+
 import { test, expect } from '@playwright/test';
 
 test.describe('Staff login (proxy regression)', () => {

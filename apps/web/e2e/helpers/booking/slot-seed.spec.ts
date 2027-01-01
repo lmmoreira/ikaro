@@ -1,3 +1,6 @@
+// @tier standard
+// @area booking
+
 import { expect, test } from '@playwright/test';
 import { daySlotCandidates, parseSoonestSlot, soonestSlotCandidates } from './slot-seed';
 

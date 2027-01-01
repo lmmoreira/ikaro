@@ -1,0 +1,120 @@
+{
+  "runEverything": [
+    "apps/**/migrations/**",
+    "apps/backend/src/shared/database/seed*",
+    "apps/backend/src/test/integration-*",
+    "apps/bff/src/test/component-lock-guard.ts",
+    "apps/*/package.json",
+    "apps/*/tsconfig*.json",
+    "apps/*/jest.config.ts",
+    "apps/web/playwright.config.ts",
+    "apps/web/next.config.ts",
+    "packages/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc",
+    ".nvmrc",
+    ".github/**",
+    "docker/**",
+    "scripts/**"
+  ],
+  "skip": ["docs/**", "td/**", "plan/**", "journeys/**", "prototypes/**", "design-system/**"],
+  "e2eShared": [
+    "apps/*/src/shared/**",
+    "apps/web/shared/**",
+    "apps/web/providers/**",
+    "apps/web/proxy.ts",
+    "apps/web/app/dashboard/page.tsx"
+  ],
+  "alwaysOnBackendChange": [
+    "apps/backend/src/contexts/billing/application/use-cases/tenant-purge.end-to-end.integration.spec.ts",
+    "apps/backend/src/test/entity-column-types.integration.spec.ts"
+  ],
+  "areas": {
+    "booking": [
+      "apps/web/app/*/booking/**",
+      "apps/web/app/*/services/**",
+      "apps/web/app/bookings/**",
+      "apps/web/features/booking/components/public/**",
+      "apps/backend/src/contexts/booking/**",
+      "apps/bff/src/features/booking/**"
+    ],
+    "customer-account": [
+      "apps/web/app/*/my-account/**",
+      "apps/web/features/booking/components/recurring/**",
+      "apps/backend/src/contexts/booking/**",
+      "apps/bff/src/features/booking/**",
+      "apps/web/features/customer/components/my-account/**",
+      "apps/web/features/booking/components/public/**",
+      "apps/web/features/booking/components/booking-detail/**",
+      "apps/web/features/loyalty/**"
+    ],
+    "staff-agenda": [
+      "apps/web/app/dashboard/bookings/**",
+      "apps/web/app/dashboard/schedule/**",
+      "apps/web/app/dashboard/scheduling-exceptions/**",
+      "apps/web/features/booking/components/dashboard/**",
+      "apps/web/features/booking/components/booking-detail/**",
+      "apps/web/features/booking/components/recurring/**",
+      "apps/backend/src/contexts/booking/**",
+      "apps/bff/src/features/booking/**",
+      "apps/web/features/booking/components/public/**"
+    ],
+    "catalog": [
+      "apps/web/app/dashboard/services/**",
+      "apps/web/app/dashboard/resources/**",
+      "apps/web/features/booking/components/dashboard/**",
+      "apps/backend/src/contexts/booking/**",
+      "apps/bff/src/features/booking/**"
+    ],
+    "hotsite": [
+      "apps/web/app/*/page.tsx",
+      "apps/web/app/dashboard/hotsite/**",
+      "apps/web/features/platform/components/hotsite/**",
+      "apps/bff/src/features/platform/hotsite-*",
+      "apps/bff/src/features/platform/chatbot*"
+    ],
+    "leads": [
+      "apps/web/app/*/lead-form/**",
+      "apps/web/app/dashboard/leads/**",
+      "apps/web/features/platform/components/leads/**",
+      "apps/bff/src/features/platform/lead-form*",
+      "apps/web/features/platform/components/public/**"
+    ],
+    "loyalty": [
+      "apps/web/app/*/my-account/loyalty/**",
+      "apps/web/app/dashboard/loyalty/**",
+      "apps/web/features/loyalty/**",
+      "apps/backend/src/contexts/loyalty/**",
+      "apps/backend/src/contexts/booking/**",
+      "apps/bff/src/features/loyalty/**"
+    ],
+    "billing": [
+      "apps/web/app/*/ikaro-trial/**",
+      "apps/web/app/dashboard/billing/**",
+      "apps/web/app/dashboard/suspended/**",
+      "apps/web/features/billing/**",
+      "apps/backend/src/contexts/billing/**",
+      "apps/bff/src/features/billing/**"
+    ],
+    "auth-team": [
+      "apps/web/app/*/login/**",
+      "apps/web/app/auth/**",
+      "apps/web/app/dashboard/login/**",
+      "apps/web/app/dashboard/team/**",
+      "apps/web/app/select-staff-tenant/**",
+      "apps/web/app/switch-tenant/**",
+      "apps/web/features/staff/**",
+      "apps/bff/src/features/staff/**"
+    ],
+    "platform": [
+      "apps/web/app/dashboard/platform/**",
+      "apps/web/app/dashboard/settings/**",
+      "apps/web/features/platform/components/settings/**",
+      "apps/web/features/billing/components/operator/**",
+      "apps/backend/src/contexts/billing/**",
+      "apps/bff/src/features/billing/**"
+    ]
+  }
+}

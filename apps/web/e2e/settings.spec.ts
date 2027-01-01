@@ -1,3 +1,6 @@
+// @tier standard
+// @area platform
+
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { TenantSettingsResponse } from '@ikaro/types';

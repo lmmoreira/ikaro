@@ -1,3 +1,5 @@
+// @tier standard
+
 import { DataSource } from 'typeorm';
 import { InboxRecordEntity } from '../../../../../shared/infrastructure/inbox/inbox-record.entity';
 import { TypeOrmInboxRepository } from '../../../../../shared/infrastructure/inbox/typeorm-inbox.repository';

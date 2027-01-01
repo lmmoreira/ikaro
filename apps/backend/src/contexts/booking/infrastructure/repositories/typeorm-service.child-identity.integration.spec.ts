@@ -1,3 +1,5 @@
+// @tier standard
+
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ResourceEntityBuilder, ServiceBuilder } from '../../../../test/builders/booking/index';
