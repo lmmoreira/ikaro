@@ -1,5 +1,5 @@
 // @tier standard
-// @area booking, catalog
+// @area booking, catalog, customer-account, staff-agenda
 
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';

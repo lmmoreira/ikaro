@@ -8,6 +8,9 @@
     "apps/*/tsconfig*.json",
     "apps/*/jest.config.ts",
     "apps/web/playwright.config.ts",
+    "apps/web/vitest.config.ts",
+    "apps/web/vitest.setup.ts",
+    "apps/web/e2e/global-setup.cjs",
     "apps/web/next.config.ts",
     "packages/**",
     "package.json",
@@ -25,7 +28,8 @@
     "apps/web/shared/**",
     "apps/web/providers/**",
     "apps/web/proxy.ts",
-    "apps/web/app/dashboard/page.tsx"
+    "apps/web/app/dashboard/page.tsx",
+    "apps/web/app/*/page.tsx"
   ],
   "alwaysOnBackendChange": [
     "apps/backend/src/contexts/billing/application/use-cases/tenant-purge.end-to-end.integration.spec.ts",
@@ -36,30 +40,25 @@
       "apps/web/app/*/booking/**",
       "apps/web/app/*/services/**",
       "apps/web/app/bookings/**",
-      "apps/web/features/booking/components/public/**",
       "apps/backend/src/contexts/booking/**",
-      "apps/bff/src/features/booking/**"
+      "apps/bff/src/features/booking/**",
+      "apps/web/features/booking/components/**"
     ],
     "customer-account": [
       "apps/web/app/*/my-account/**",
-      "apps/web/features/booking/components/recurring/**",
       "apps/backend/src/contexts/booking/**",
       "apps/bff/src/features/booking/**",
       "apps/web/features/customer/components/my-account/**",
-      "apps/web/features/booking/components/public/**",
-      "apps/web/features/booking/components/booking-detail/**",
-      "apps/web/features/loyalty/**"
+      "apps/web/features/loyalty/**",
+      "apps/web/features/booking/components/**"
     ],
     "staff-agenda": [
       "apps/web/app/dashboard/bookings/**",
       "apps/web/app/dashboard/schedule/**",
       "apps/web/app/dashboard/scheduling-exceptions/**",
-      "apps/web/features/booking/components/dashboard/**",
-      "apps/web/features/booking/components/booking-detail/**",
-      "apps/web/features/booking/components/recurring/**",
       "apps/backend/src/contexts/booking/**",
       "apps/bff/src/features/booking/**",
-      "apps/web/features/booking/components/public/**"
+      "apps/web/features/booking/components/**"
     ],
     "catalog": [
       "apps/web/app/dashboard/services/**",
@@ -69,7 +68,6 @@
       "apps/bff/src/features/booking/**"
     ],
     "hotsite": [
-      "apps/web/app/*/page.tsx",
       "apps/web/app/dashboard/hotsite/**",
       "apps/web/features/platform/components/hotsite/**",
       "apps/bff/src/features/platform/hotsite-*",

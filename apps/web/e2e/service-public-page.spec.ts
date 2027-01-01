@@ -1,5 +1,5 @@
 // @tier standard
-// @area booking, catalog
+// @area booking, catalog, hotsite
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';

@@ -6,7 +6,10 @@ import { checkTestCatalog } from './test-catalog';
 const E2E_TOP = 'apps/web/e2e/top.spec.ts';
 const E2E_NESTED = 'apps/web/e2e/helpers/a/nested.spec.ts';
 const BACKEND = 'apps/backend/src/a.integration.spec.ts';
+const BACKEND_NESTED = 'apps/backend/src/contexts/a/b.integration.spec.ts';
+const BFF_TOP = 'apps/bff/src/top.component.spec.ts';
 const BFF = 'apps/bff/src/features/a/a.component.spec.ts';
+const JEST_SPECS = [BACKEND, BACKEND_NESTED, BFF_TOP, BFF];
 const MAP_FILE = 'scripts/test-areas.json';
 const DOC = 'docs/TEST_CATALOG.md';
 
@@ -26,6 +29,8 @@ const TREE: Record<string, string> = {
   [E2E_TOP]: E2E_HEADER,
   [E2E_NESTED]: E2E_HEADER,
   [BACKEND]: JEST_HEADER,
+  [BACKEND_NESTED]: JEST_HEADER,
+  [BFF_TOP]: JEST_HEADER,
   [BFF]: JEST_HEADER,
   'apps/web/app/[slug]/booking/page.tsx': '',
   'apps/web/shared/a.ts': '',
@@ -60,7 +65,7 @@ describe('checkTestCatalog', () => {
   it('passes a correct tree and counts every spec', () => {
     const result = check();
     expect(result.findings).toEqual([]);
-    expect(result.scannedTargets).toBe(4);
+    expect(result.scannedTargets).toBe(6);
   });
 
   it.each([
@@ -72,7 +77,7 @@ describe('checkTestCatalog', () => {
     ['an unknown tag', `${'// @tier critical'}\n// @owner me\n`, 'unknown header tag'],
     ['an area on a Jest spec', '// @tier critical\n// @area booking\n', 'only on a Playwright'],
   ])('fails %s', (_name, source, expected) => {
-    for (const file of [BACKEND, BFF]) {
+    for (const file of JEST_SPECS) {
       expect(messages({ [file]: source })).toEqual([
         expect.stringMatching(new RegExp(`^${file}: .*${expected}`)),
       ]);
@@ -80,6 +85,10 @@ describe('checkTestCatalog', () => {
   });
 
   it.each([
+    ['a missing tier', '// @area booking\n', 'exactly one "// @tier"'],
+    ['a duplicate tier', `// @tier critical\n${E2E_HEADER}`, 'found 2'],
+    ['an empty tier', '// @tier\n// @area booking\n', 'is not one of'],
+    ['an unknown tier', '// @tier slow\n// @area booking\n', '"@tier slow" is not one of'],
     ['no area', '// @tier standard\n', 'non-empty "// @area'],
     ['an empty area', '// @tier standard\n// @area\n', 'non-empty "// @area'],
     ['two area lines', `// @tier standard\n// @area booking\n// @area booking\n`, 'exactly one'],
@@ -116,7 +125,9 @@ describe('checkTestCatalog', () => {
   });
 
   it('scans nothing when there is no spec, which the runner treats as a failure', () => {
-    const none = { [E2E_TOP]: null, [E2E_NESTED]: null, [BACKEND]: null, [BFF]: null };
+    const none = Object.fromEntries(
+      [E2E_TOP, E2E_NESTED, ...JEST_SPECS].map((file) => [file, null]),
+    );
     expect(check(none).scannedTargets).toBe(0);
   });
 });

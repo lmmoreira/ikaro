@@ -51,6 +51,10 @@ function fixture(t, { map = MAP } = {}) {
   write(root, E2E_NESTED, '// @tier standard\n// @area billing\n');
   write(root, E2E_CRITICAL, '// @tier critical\n// @area billing\n');
   for (const file of [BACKEND_SPEC, DISK_SPEC, BFF_SPEC]) write(root, file, '// @tier standard\n');
+  for (const app of ['backend', 'bff']) {
+    write(root, `apps/${app}/node_modules/.bin/jest`, FAKE_JEST);
+    fs.chmodSync(path.join(root, `apps/${app}/node_modules/.bin/jest`), 0o755);
+  }
   for (const file of [
     'apps/web/app/booking/page.tsx',
     'apps/web/app/billing/page.tsx',
@@ -68,10 +72,43 @@ function fixture(t, { map = MAP } = {}) {
   return root;
 }
 
-const noRelated = () => [];
+// Stands in for each app's Jest: records how it was called and answers what the test wrote.
+const FAKE_JEST = `#!/usr/bin/env node
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '../../../..');
+const call = [path.basename(process.cwd()), process.argv.slice(2)];
+fs.appendFileSync(path.join(root, 'jest-calls.jsonl'), JSON.stringify(call) + '\\n');
+const reply = path.join(root, 'jest-reply.json');
+const { fail, found = [] } = fs.existsSync(reply) ? JSON.parse(fs.readFileSync(reply)) : {};
+if (fail) {
+  console.error('jest failed');
+  process.exit(1);
+}
+console.log(JSON.stringify(found.map((file) => path.join(root, file))));
+`;
 
-function run(root, changed, options) {
-  return select(root, changed, { findRelated: noRelated, ...options });
+function spawnCli(cwd, args) {
+  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });
+}
+
+function run(root, changed, flags = []) {
+  const result = spawnCli(root, ['select', ...flags, '--', ...changed]);
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+function fails(root, changed, message) {
+  const result = spawnCli(root, ['select', ...changed]);
+  assert.equal(result.status, 1, result.stdout);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, message);
+}
+
+function jestCalls(root) {
+  const log = path.join(root, 'jest-calls.jsonl');
+  if (!fs.existsSync(log)) return [];
+  return fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse);
 }
 
 test('one area selects only its specs, several areas select the union', (t) => {
@@ -128,7 +165,11 @@ test('a deleted or renamed source and a non-TypeScript file cannot be traced', (
   assert.ok(run(root, ['apps/backend/src/contexts/a/gone.ts']).backend.all);
   assert.ok(run(root, ['apps/bff/src/features/a/gone.ts']).bff.all);
   assert.ok(run(root, ['apps/web/app/booking/gone.tsx']).e2e.all);
+  const renamed = ['apps/backend/src/contexts/a/old.ts', 'apps/backend/src/contexts/a/a.ts'];
+  assert.ok(run(root, renamed).backend.all);
   assert.ok(run(root, ['apps/backend/src/contexts/a/template.json']).backend.all);
+  write(root, 'apps/bff/src/features/a/template.json');
+  assert.ok(run(root, ['apps/bff/src/features/a/template.json']).bff.all);
   assert.equal(run(root, ['apps/backend/src/contexts/a/gone.ts']).bff.all, null);
 });
 
@@ -141,55 +182,63 @@ test('a changed spec is selected even when skipped, and a deleted one selects no
 
 test('--include-critical adds the critical set', (t) => {
   const root = fixture(t);
-  const { e2e } = run(root, ['docs/a.md'], { includeCritical: true });
+  const { e2e } = run(root, ['docs/a.md'], ['--include-critical']);
   assert.deepEqual(e2e.specs, [E2E_CRITICAL]);
 });
 
 test('backend source changes trace imports and add the specs that read files', (t) => {
   const root = fixture(t);
-  const calls = [];
-  const findRelated = (cwd, suite, files) => {
-    calls.push([suite, files]);
-    return [
-      path.join(root, BACKEND_SPEC),
-      path.join(root, 'apps/backend/src/contexts/a/a.spec.ts'),
-    ];
-  };
-  const { backend } = select(root, ['apps/backend/src/contexts/a/a.ts'], { findRelated });
-  assert.deepEqual(calls, [['backend', ['src/contexts/a/a.ts']]]);
+  write(
+    root,
+    'jest-reply.json',
+    JSON.stringify({ found: [BACKEND_SPEC, 'apps/backend/src/contexts/a/a.spec.ts'] }),
+  );
+  const { backend } = run(root, ['apps/backend/src/contexts/a/a.ts']);
+  assert.deepEqual(jestCalls(root), [
+    [
+      'backend',
+      [
+        '--selectProjects',
+        'integration',
+        'integration-gcs',
+        '--listTests',
+        '--json',
+        '--findRelatedTests',
+        'src/contexts/a/a.ts',
+      ],
+    ],
+  ]);
   assert.deepEqual(backend.specs, [BACKEND_SPEC, DISK_SPEC]);
-  assert.deepEqual(run(root, ['apps/backend/src/contexts/a/a.spec.ts']).backend.specs, []);
-  assert.deepEqual(run(root, ['apps/backend/src/contexts/a/a.spec.ts']).e2e, {
-    all: null,
-    specs: [],
-  });
+  const unitOnly = run(root, ['apps/backend/src/contexts/a/a.spec.ts']);
+  assert.deepEqual(unitOnly.backend.specs, []);
+  assert.deepEqual(unitOnly.e2e, { all: null, specs: [] });
 });
 
 test('zero related specs is a result; a failing Jest run is an error', (t) => {
   const root = fixture(t);
   assert.deepEqual(run(root, ['apps/bff/src/features/a/a.ts']).bff, { all: null, specs: [] });
-  const findRelated = () => {
-    throw new Error('jest failed');
-  };
-  assert.throws(
-    () => select(root, ['apps/bff/src/features/a/a.ts'], { findRelated }),
-    /jest failed/,
-  );
+  write(root, 'jest-reply.json', JSON.stringify({ fail: true }));
+  fails(root, ['apps/bff/src/features/a/a.ts'], /jest failed/);
 });
 
 test('an unreadable or malformed map and an invalid header are errors', (t) => {
-  assert.throws(() => run(fixture(t, { map: '{' }), ['docs/a.md']), /cannot be read/);
-  assert.throws(() => run(fixture(t, { map: { ...MAP, skip: [] } }), ['docs/a.md']), /"skip"/);
-  assert.throws(() => run(fixture(t, { map: { ...MAP, areas: {} } }), ['docs/a.md']), /no areas/);
+  fails(fixture(t, { map: '{' }), ['docs/a.md'], /cannot be read/);
+  fails(fixture(t, { map: { ...MAP, skip: [] } }), ['docs/a.md'], /"skip"/);
+  fails(fixture(t, { map: { ...MAP, areas: {} } }), ['docs/a.md'], /no areas/);
   const root = fixture(t);
   write(root, E2E_NESTED, 'import x from "y";\n');
-  assert.throws(() => run(root, ['docs/a.md']), /nested\.spec\.ts: needs exactly one/);
+  fails(root, ['docs/a.md'], /nested\.spec\.ts: needs exactly one/);
 });
 
-test('specs are found at the top level and in subfolders', (t) => {
-  const files = loadCatalog(fixture(t)).specs.map((spec) => spec.file);
-  assert.deepEqual(files, [BACKEND_SPEC, DISK_SPEC, BFF_SPEC, ...ALL_E2E].sort());
+test('specs of every suite are found at the top level and in subfolders', (t) => {
+  const root = fixture(t);
+  const more = ['apps/backend/src/top.integration.spec.ts', 'apps/bff/src/top.component.spec.ts'];
+  for (const file of more) write(root, file, '// @tier standard\n');
+  const files = spawnCli(root, ['list']).stdout.trim().split('\n');
+  assert.deepEqual(files, [BACKEND_SPEC, DISK_SPEC, BFF_SPEC, ...more, ...ALL_E2E].sort());
 });
+
+const noRelated = () => [];
 
 function cli(...args) {
   return execFileSync(process.execPath, [CLI, ...args], { cwd: ROOT, encoding: 'utf8' })
@@ -224,7 +273,7 @@ test('the command line rejects unknown arguments', () => {
 });
 
 test('real Jest finds related specs in both backend projects and only component specs in BFF', () => {
-  const { backend, bff } = select(ROOT, [
+  const { backend, bff } = run(ROOT, [
     'apps/backend/src/shared/infrastructure/gcs/gcs-signed-url.adapter.ts',
     'apps/backend/src/contexts/loyalty/infrastructure/controllers/loyalty.controller.ts',
     'apps/bff/src/features/loyalty/loyalty.controller.ts',
@@ -271,10 +320,32 @@ test('the real map keeps cross-area changes covered', () => {
     'my-account-detail-cancel',
   );
   covers('apps/web/features/platform/components/public/LeadFormWidget.tsx', 'guest-lead-form');
+  covers(
+    'apps/web/features/booking/components/dashboard/bookings/new-booking/NewBookingDurationStep.tsx',
+    'booking-variable-duration',
+  );
   for (const file of [
     'apps/web/features/customer/components/SwitchTenantClient.tsx',
     'apps/web/app/dashboard/page.tsx',
+    'apps/web/app/[slug]/page.tsx',
   ]) {
     assert.ok(e2e(file).all, file);
+  }
+});
+
+test('the real map sends every test configuration change to every suite', () => {
+  for (const file of [
+    'apps/backend/jest.config.ts',
+    'apps/backend/src/test/integration-gcs-setup.ts',
+    'apps/bff/jest.config.ts',
+    'apps/bff/src/test/component-lock-guard.ts',
+    'apps/web/playwright.config.ts',
+    'apps/web/vitest.config.ts',
+    'apps/web/vitest.setup.ts',
+    'apps/web/e2e/global-setup.cjs',
+  ]) {
+    for (const [name, suite] of Object.entries(select(ROOT, [file], { findRelated: noRelated }))) {
+      assert.ok(suite.all, `${file} -> ${name}`);
+    }
   }
 });

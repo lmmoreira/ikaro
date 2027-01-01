@@ -1,5 +1,5 @@
 // @tier critical
-// @area billing, booking
+// @area billing, booking, customer-account, auth-team, loyalty
 
 import { expect, test } from '@playwright/test';
 import { loginAsCustomer, loginAsStaff, uniqueTestEmail } from './helpers/auth';
