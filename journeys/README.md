@@ -161,18 +161,20 @@ They are listed in `index.html` under a dedicated **"Estados alternativos (unhap
 For each step/screen, ask whether it fetches data on mount, can show empty data, is a form with validation, submits to an API, or can end half done, and create one variant for every named state that applies (a screen that fetches needs both its loading and its fetch-error variant; one that submits needs submitting, server error and success). The questions and the state each "yes" names (loading, fetch error, empty, validation error, submitting, server error, success, partial success) are the design-system catalog's **`Patterns/Screen states`** entry (`apps/web/design-system/catalog/entries/pattern-screen-states.entry.ts`), where every state is a real built screen; the catalog is the source, this section keeps only what a prototype owes:
 
 - one letter-suffixed variant per applicable named state, listed in `index.html` under "Estados alternativos";
-- for a stuck or partially-broken state of a built component, a gap variant tagged ⚠ in `index.html`, documented in `dev-notes.md` Known limitations.
+- for a stuck or partially-broken state of a built component, a gap variant tagged ⚠ in `index.html`, documented under "Known limitations" in the screen notes.
 
 ### IA gaps vs. known limitations
 
-- **IA gap** — a route/page does not yet exist: show as a dashed-red `classDef gap` node in the journey `.md` flowchart. Its exported screen is drawn once the user approves the design (before that, only a throwaway sketch); no story is needed (`/prototype`), and the screen carries a `GAP` box.
-- **Known limitation** — a route/page exists but a component behaves incompletely in a given state (e.g. no retry button, no empty-state copy): create the variant screen anyway, tag it ⚠, and add a bullet in `dev-notes.md` "Known limitations" with a proposed fix and a reference to the screen file.
+- **IA gap** — a route/page does not yet exist: a dashed-red `classDef gap` node in the journey `.md` flowchart, kept until the route is built, whether or not a prototype screen exists. When and how that screen is drawn: `docs/DESIGN_SYSTEM.md` § 13.
+- **Known limitation** — a route/page exists but a component behaves incompletely in a given state (e.g. no retry button, no empty-state copy): create the variant screen anyway, tag it ⚠, and add a bullet in the screen notes' "Known limitations" with a proposed fix and a reference to the screen file.
 
 The hub lists them under "Estados alternativos (unhappy paths)" (generated from the manifest for a journey that has one), and its "what this prototype validates" list asks 4 to 6 yes/no questions that cover them.
 
 ---
 
 ## `dev-notes.md` template
+
+**Screen notes**, wherever this file or a command says them: `dev-notes.md` for a hand-written folder, the "Screen notes" section of the journey `.md` for an exported one (Known limitations included).
 
 This file is the bridge between prototype and implementation. A future agent reading it must be able to write production React + TypeScript without asking questions.
 

@@ -198,10 +198,10 @@ Tables and lists that enumerate files, exports, constraints, locks, routes, erro
 ### 3d. Journey/prototype internal consistency — only if journey(s) in scope
 Direct-read pass per in-scope journey. Only promote to a real subagent — bounded to one per **actor folder** (max 4: guest/customer/staff/manager) — if the in-scope journey set is large enough to risk blowing the context budget in one pass; otherwise stay in this direct-read step:
 - Sidebar/bottom-nav/bottom-sheet items linking to `#` or self-looping instead of the real cross-journey path (see `journeys/LEGACY_PROTOTYPES.md` § Pitfalls — grep `href="#"` and same-file self-links on `sidebar-nav-item`/`bottom-nav-item`/`bottom-sheet-item` classes)
-- The journey `.md`'s mermaid flow matches what the prototype folder actually contains (no node marked `gap` that's actually fully prototyped, and vice versa)
-- `dev-notes.md` has the mandatory sections per `journeys/README.md`'s template (file map, props, BFF call, validation table, state machine) for every screen that needs them
+- The journey `.md`'s mermaid flow matches what the prototype folder actually contains (a `gap` node marks a route that is not built, prototyped or not: flag one whose route is built, and an unbuilt route without it)
+- The screen notes of an exported journey are its journey `.md` "Screen notes" section (no `dev-notes.md` to require); a hand-written folder's `dev-notes.md` has the mandatory sections per `journeys/README.md`'s template (file map, props, BFF call, validation table, state machine) for every screen that needs them
 - `index.html`'s screen list matches the files actually on disk; every lettered variant follows the `01b`/`01c` naming convention with no collisions
-- Every "Known limitations" bullet in `dev-notes.md` is either still accurate or stale
+- Every "Known limitations" bullet in the screen notes is either still accurate or stale
 - `journeys/shared/` consistency: every `var(--...)` custom property or shared class this journey's prototype references actually exists in `shared/tokens.css` or the generated `design-system/tokens/*.css` it imports (the `--ba-*` and `--ik-*` values live only there); every shared HTML fragment (`dashboard-shell.html`, `hotsite.html`, `login.html`, etc.) this journey's screens include/reference still exists and hasn't drifted in a way that breaks the reference
 
 ### 3e. `CLAUDE.md`/`.copilot/context.md` self-consistency — always runs (cheap, one file, no agent spawn)
