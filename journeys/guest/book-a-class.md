@@ -38,8 +38,8 @@ flowchart TD
     PayPerClass -->|"abaixo do limite"| MemberConfirmed["❓ GAP: confirmada<br/>(02b5)"]
 
     Access -->|"Envia e-mail para verificação"| Verify["❓ GAP: link enviado<br/>(02b)"]
-    Verify -->|"abaixo do trialSlots"| Confirmed["❓ GAP: confirmada<br/>(02c)"]
-    Verify -->|"cabe, mas acima do trialSlots"| Pending["❓ GAP: aguardando aprovação<br/>(02c2)"]
+    Verify -->|"não convidados + pedidos ≤ trialSlots"| Confirmed["❓ GAP: confirmada<br/>(02c)"]
+    Verify -->|"cabe na turma, mas passa do trialSlots"| Pending["❓ GAP: aguardando aprovação<br/>(02c2)"]
     Verify -->|"token expirado"| Expired["❓ GAP: link expirado<br/>(02d)"]
     Verify -->|"lotou durante a verificação"| Filled["❓ GAP: turma lotou<br/>(02e)"]
     Filled -->|"entra"| FilledConfirm["❓ GAP: confirmar fila da turma que lotou<br/>(03h)"]
@@ -72,6 +72,7 @@ flowchart TD
 | `GET /v1/class-sessions?serviceId=&from=` | Agenda de turmas (UC-085) | Guest |
 | `POST /v1/class-session-bookings/guest-verification` | Envia e-mail de verificação (UC-097 step 1) | Guest |
 | `POST /v1/class-session-bookings/guest-verification/:token/confirm` | Confirma e-mail (UC-097 step 2–3) | Guest |
+| `POST /v1/class-session-bookings` | Cliente logado confirma ou pede a vaga (UC-086, UC-087) | Customer only |
 | `POST /v1/class-sessions/:id/waitlist` | Entrar na fila — requer autenticação (UC-090 A3) | Customer only |
 
 Full request/response shapes: `docs/API_CONTRACTS.md` § Classes & Sessions.
