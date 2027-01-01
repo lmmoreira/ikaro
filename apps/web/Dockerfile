@@ -43,6 +43,7 @@ COPY --from=builder --chown=nodeapp:nodejs /standalone .
 # Copy Next.js build output (.next/ is gitignored so pnpm deploy excludes it)
 COPY --from=builder --chown=nodeapp:nodejs /app/apps/web/.next ./.next
 
+RUN touch /app/.env
 USER nodeapp
 
 EXPOSE 3000
