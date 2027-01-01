@@ -32,7 +32,9 @@ graph TD
 
 ## Stories
 
-### Story 0 — Run the full suite on `main` and gate the staging deploy on it 🔴
+### Story 0 — Run the full suite on `main` and gate the staging deploy on it 🔴 ✅ Done
+
+- ⚠️ Live checks (e) and (g), stale-run behaviour during an in-flight deploy, are covered by unit tests but not yet observed live, 2027-01-01
 
 **Agent:** devops
 **Complexity:** M
