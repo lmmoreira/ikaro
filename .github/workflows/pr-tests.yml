@@ -211,33 +211,13 @@ jobs:
 
   trivy-scan:
     name: Trivy Image Scan (${{ matrix.service }})
-    needs: [detect-changes, test-suite-passed]
-    # CORRECTED 2026-07-23 (superseding the 2026-07-22 fix comment this
-    # replaces): the original theory — "a job-level if: combined with a
-    # matrix collapses the whole strategy into one synthetic skipped check,
-    # because if: is evaluated before matrix expansion" — was a
-    # misdiagnosis. Proof: this job has had NO job-level `if:` at all since
-    # that 2026-07-22 fix, yet the exact same collapse into
-    # "Trivy Image Scan (${{ matrix.service }})" was reconfirmed live on PR
-    # #192 (2026-07-23), with no job-level if present. The real mechanism:
-    # the implicit default `if: success()` (what a job gets when no if: is
-    # specified) doesn't just check this job's DIRECT needs — a "skipped"
-    # status from further back in the graph (backend-unit etc., skipped on
-    # an infra-only PR) propagates through test-suite-passed to this job
-    # too, DESPITE test-suite-passed's own if: always() resolving its own
-    # conclusion to genuine "success". The job never starts at all, so the
-    # matrix never gets a chance to expand — same root cause as
-    # gitleaks/checkov/snyk-sca above, just with a worse symptom (a
-    # collapsed matrix name instead of a single missing check) because a
-    # matrix job's identity IS the substituted name. The actual fix: an
-    # EXPLICIT `always() && needs.test-suite-passed.result == 'success'`
-    # breaks the propagation (mirrors the other jobs above) — this runs the
-    # job (and expands the matrix into three correctly-named checks)
-    # whenever test-suite-passed genuinely succeeded, regardless of what
-    # its own ancestors did. Each step's existing
-    # `detect-changes.outputs.app` check still correctly no-ops the real
-    # work on an infra-only PR.
-    if: always() && needs.test-suite-passed.result == 'success'
+    needs: [detect-changes]
+    # Runs beside the tests (TD84-S1): it builds and scans images and uses nothing the tests make.
+    # `All Checks Passed` needs both. Keep the explicit job-level `if:` with `always()`: a matrix
+    # job that never starts collapses into one check with an unexpanded name, and the three
+    # required checks then never report (confirmed on PR #192). If change detection fails the
+    # job does not run, which leaves the merge blocked. Each step still no-ops on a non-app PR.
+    if: always() && needs.detect-changes.result == 'success'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -263,15 +243,15 @@ jobs:
       # M17-S25 — this job had the same gap deploy-staging.yml's build
       # jobs were caught with).
       - name: Expose GitHub Actions runtime for GHA cache backend
-        if: needs.test-suite-passed.result == 'success' && needs.detect-changes.outputs.app == 'true'
+        if: needs.detect-changes.outputs.app == 'true'
         uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
 
       - name: Set up Docker Buildx
-        if: needs.test-suite-passed.result == 'success' && needs.detect-changes.outputs.app == 'true'
+        if: needs.detect-changes.outputs.app == 'true'
         run: docker buildx create --use --driver docker-container
 
       - name: Build ${{ matrix.service }} image
-        if: needs.test-suite-passed.result == 'success' && needs.detect-changes.outputs.app == 'true'
+        if: needs.detect-changes.outputs.app == 'true'
         run: |
           docker buildx build \
             --cache-from type=gha,scope=trivy-${{ matrix.service }} \
@@ -282,7 +262,7 @@ jobs:
             .
 
       - name: Trivy scan — ${{ matrix.service }}
-        if: needs.test-suite-passed.result == 'success' && needs.detect-changes.outputs.app == 'true'
+        if: needs.detect-changes.outputs.app == 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ikaro-${{ matrix.service }}:scan
@@ -294,7 +274,7 @@ jobs:
           trivyignores: .trivyignore
 
       - name: Env-leak check — ${{ matrix.service }}
-        if: needs.test-suite-passed.result == 'success' && needs.detect-changes.outputs.app == 'true'
+        if: needs.detect-changes.outputs.app == 'true'
         run: |
           LEAKED=$(docker run --rm --entrypoint sh "ikaro-${{ matrix.service }}:scan" \
             -c 'find /app -name ".env*" -not -name ".env.example" 2>/dev/null || true')
@@ -306,7 +286,7 @@ jobs:
           echo "✅ No .env* files found inside the ${{ matrix.service }} image"
 
       - name: Boot smoke test — ${{ matrix.service }}
-        if: needs.test-suite-passed.result == 'success' && needs.detect-changes.outputs.app == 'true'
+        if: needs.detect-changes.outputs.app == 'true'
         run: |
           ARGS=(--name "smoke-${{ matrix.service }}" -d)
           case "${{ matrix.service }}" in

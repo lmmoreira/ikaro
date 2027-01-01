@@ -897,7 +897,9 @@ describe('the patterns (TD78 Story 11)', () => {
     });
   });
 
-  describe('the form screen', () => {
+  // These render a whole settings page and drive it: 5 to 8 s on a CI runner, and past the suite-wide
+  // 10 s on a slow one.
+  describe('the form screen', { timeout: 30_000 }, () => {
     it('leaves through Cancelar to the list and resets a settings form in place with Descartar alterações', async () => {
       await show('patterns-form-screen--create-pristine');
       const [cancel] = screen.getAllByRole('link', { name: 'Cancelar' });
