@@ -281,3 +281,5 @@ First collect: per-spec durations for integration, component and Playwright are 
 ## Review record
 
 Two independent Codex rounds in draft mode (2026-12-31), both `BLOCKED_NEEDS_DECISION`; confirmed findings are applied and the decisions are answered above. The text after round 2 was not reviewed again.
+
+<!-- probe -->
