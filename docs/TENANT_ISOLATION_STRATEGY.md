@@ -5,7 +5,7 @@
 
 ## Overview
 
-Ikaro is a **multi-tenant SaaS platform** designed for absolute data isolation and professional scalability. This document defines how we separate car wash companies (tenants) at both the **Business Logic** level (User-Tenant Model) and the **Infrastructure** level (Data Isolation).
+Ikaro is a **multi-tenant SaaS platform** designed for absolute data isolation and professional scalability. This document defines how we separate service businesses (tenants) at both the **Business Logic** level (User-Tenant Model) and the **Infrastructure** level (Data Isolation).
 
 ---
 
@@ -14,10 +14,10 @@ Ikaro is a **multi-tenant SaaS platform** designed for absolute data isolation a
 We distinguish between two types of users to balance flexibility for customers and security for staff.
 
 ### **Customers: Multi-Tenant ✓**
-- **Person:** `maria@email.com` can use multiple car wash companies.
+- **Person:** `maria@email.com` can use multiple businesses.
 - **Isolation:** Each company = separate `Customer` record + separate `Loyalty` record.
 - **Login:** Every customer login starts from one tenant's hotsite, which supplies the tenant slug, so login always targets that tenant. The pre-login tenant chooser was removed in `M13-S14`; only the post-login switch below remains.
-- **Switching:** Customers can switch between their tenants via a "Switch Car Wash" button.
+- **Switching:** Customers can switch between their tenants via the "Switch company" button ("Trocar empresa" in pt-BR).
 
 ### **Staff: Multi-Tenant ✓** (updated `M13-S13`/`M13-S22`)
 - **Person:** `john@autowash.com` can work for multiple companies — same model as customers, not a single-tenant restriction.

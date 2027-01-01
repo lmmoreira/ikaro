@@ -39,7 +39,7 @@
 ├── docs/                 # source of truth documentation (see CLAUDE.md §10)
 ├── journeys/             # canonical journeys + HTML prototypes per actor (guest/customer/staff/manager/shared); index: journeys/README.md
 ├── design-system/        # generated output for prototypes, never hand-edited: token CSS, compiled `css/prototype.css`, shell partials, catalog HTML equivalents (`pnpm design-system:*`); see design-system/README.md and docs/DESIGN_SYSTEM.md
-├── prototypes/           # new prototypes built from the design system (none yet); see prototypes/README.md
+├── prototypes/           # prototypes built from the design system, including journeys exported from the real components; see prototypes/README.md
 ├── plan/                 # milestone plans (M*.md) and their IMPLEMENTATION_DETAILS files
 ├── td/                   # technical-debt files (TD*.md), stories in the same schema as milestones
 └── archive/              # superseded docs — never load

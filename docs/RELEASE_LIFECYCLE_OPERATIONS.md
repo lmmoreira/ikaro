@@ -16,7 +16,7 @@ This document provides a step-by-step operational guide for the entire lifecycle
 2. **Environment:** Run `pnpm infra:up` (`docker/docker-compose.yml`, plus the template-image seed into the GCS emulator) for a local PostgreSQL, GCP Pub/Sub Emulator, GCS emulator, and Mailhog. No Prometheus/Grafana/Loki stack exists locally or otherwise (`package.json`'s `obs:up` script was removed 2026-08-04 — it pointed at a compose file that never existed). To see real traces locally, see `docs/OBSERVABILITY_STRATEGY.md` § Local development.
 3. **TDD:** Write a failing test in the `domain` or `application` layer.
 4. **Implement:** Write the minimal code to pass the test.
-5. **Verify:** Run `pnpm ci:fast` locally (lint, type-check, architecture-check and unit tests; the pre-push hook runs it too).
+5. **Verify:** Run `pnpm ci:fast` locally (lint, Prettier check, type-check, architecture-check, and the backend, BFF and hotsite-templates unit tests, not the web tests; the pre-push hook runs it too).
 
 ### **Step 2: The Pull Request (PR)**
 1. **Push:** Push to GitHub. The pre-push hook runs `ci:fast` (never bypassed with `--no-verify`).
@@ -45,7 +45,7 @@ This document provides a step-by-step operational guide for the entire lifecycle
    - **Production Migrations:** Run migrations against the Prod DB.
    - **Cloud Run revisions:** the deploy creates a new revision and points `latestRevision` traffic at it; the previous revisions stay available for rollback (the 5 most recent per service are retained).
 3. **Production smoke test** (`smoke` job, through the edge domains, not `*.run.app`): BFF `/v1/health/ready`; web `/api/health/ready`; when `smoke_tenant_slug` is set, a public read of `/v1/public/platform/manifest/<slug>` (skipped with a notice otherwise); and a check that the root page's served HTML carries `window.__PUBLIC_ENV__` with `NEXT_PUBLIC_BFF_URL` = `/v1` and no `run.app` origin. There is no login-flow check.
-4. **Verification:** No Grafana/Loki stack is deployed (see `docs/OBSERVABILITY_STRATEGY.md`'s file-level banner) — check Cloud Trace for latency/error spans and Cloud Logging for `ERROR`-level entries instead. Dashboards/alerts-as-code (M17-S35) is implemented (`infra/terraform/modules/monitoring`) — see `docs/OBSERVABILITY_STRATEGY.md`'s Dashboards/Alerting Rules sections. The dashboard, uptime checks and alert policies, including the three `error_rate_5xx` policies (their MQL type bug is fixed and was live-verified in staging on 2026-08-09), are live in staging.
+4. **Verification:** No Grafana/Loki stack is deployed (see `docs/OBSERVABILITY_STRATEGY.md`'s file-level banner) — check Cloud Trace for latency/error spans and Cloud Logging for `ERROR`-level entries instead. Dashboards/alerts-as-code (M17-S35) is implemented (`infra/terraform/modules/monitoring`) — see `docs/OBSERVABILITY_STRATEGY.md` § Dashboards, alerts and uptime checks. The dashboard, uptime checks and alert policies, including the three `error_rate_5xx` policies (their MQL type bug is fixed and was live-verified in staging on 2026-08-09), are live in staging.
 
 ---
 

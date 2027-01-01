@@ -7,7 +7,7 @@ metadata:
 
 Create or change prototype screens so they look and behave like the product that exists, not like a fresh design. A prototype is a picture of what the code does (or will do, for an unbuilt story) in the shared design system; it is never a place to invent a new look.
 
-> **HARD RULE — NO CODE CHANGES:** this command writes only under `journeys/` (HTML, `dev-notes.md`, `index.html`), plus removing (or renaming with its file) a row of `packages/architecture-check/journey-integrity-baseline.json` when the check asks for it; never add a row. It never edits `apps/`, other `packages/` files or a doc outside `journeys/`.
+> **HARD RULE — NO CODE CHANGES:** this command writes only under `journeys/` (HTML, `dev-notes.md`, `index.html`), plus removing (or renaming with its file) a row of `packages/architecture-check/journey-integrity-baseline.json` when the check asks for it; never add a row. It never edits `apps/`, other `packages/` files or a doc outside `journeys/`. One exception, for an exported journey: its screen definitions under `apps/web/design-system/spec-screens/journeys/` and the regenerated `prototypes/` output. A shared product component is changed by a story, never from this command.
 
 Read `journeys/README.md` Part 2 (Shared assets, Screen HTML conventions, State checklist) and Part 4 (pitfalls) for the file rules. This command is the order of work and the pattern checklist; it does not restate them.
 
@@ -15,7 +15,7 @@ Read `journeys/README.md` Part 2 (Shared assets, Screen HTML conventions, State 
 
 A new or restructured journey needs `/docs-audit` clean first, then: journey `<actor>/<slug>.md` → `<actor>/use-cases.md` → `journeys/README.md` index → only then `<actor>/prototypes/<slug>/`. A one-sentence factual sync of an existing screen needs only the normal doc-gate yes. Everything in a prototype that code will receive (file names, route segments, `data-testid`s, i18n key names, class names the story calls "exact") is English; only the visible copy is pt-BR.
 
-**Exported journeys are not drawn by hand.** When the journey manifest's `prototypeDir` is under `prototypes/`, its pages are generated from the real components. Change the component, or the journey's screen definitions in `apps/web/design-system/spec-screens/journeys/`, then run `pnpm design-system:screens` (`design-system/README.md`) and commit the result. Never edit those pages, and never change the `historyDir` folder: it is history. The `journeys/` documents and the manifest are still kept in step (Step 6); Steps 3 and 4 are for hand-written screens.
+**Exported journeys are not drawn by hand.** When the journey manifest's `prototypeDir` is under `prototypes/`, its pages are generated from the real components. Change the journey's screen definitions in `apps/web/design-system/spec-screens/journeys/`, then run `pnpm design-system:screens` (`design-system/README.md`) and commit the result. Never edit those pages, and never change the `historyDir` folder: it is the old version, which TD78 Story 19 deletes. The `journeys/` documents and the manifest are still kept in step (Step 6); Steps 3 and 4 are for hand-written screens.
 
 ## Step 1 — Find the references before drawing anything (mandatory, print it)
 

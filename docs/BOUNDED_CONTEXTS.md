@@ -11,7 +11,7 @@ This document describes how the independent bounded contexts in Ikaro interact a
 
 ### **Tenant Isolation Principle**
 
-Every bounded context is **tenant-scoped**. No context can ever access or modify data from another tenant:
+Every bounded context is **tenant-scoped**. No context can ever access or modify data from another tenant (the tree shows examples, not the full list: Platform and Billing are contexts too):
 
 ```
 Tenant A (AutoWash Pro)
@@ -733,7 +733,7 @@ If two contexts represent the same real-world data, each owns its own copy. Data
 
 | Context | Owns | Reads | Watches |
 |---------|------|-------|---------|
-| Booking | Bookings, BookingLines, Services, ServiceBookingIntakeSchemas, ScheduleClosures, ScheduleOpenings, Resources, RecurringBookingSchedules, AvailabilityAlerts, FutureCommitmentExceptions | Customer, Staff, Platform settings (via the `booking-*` cross-context adapters) | `StaffDeactivated`, `TenantProvisioned`, its own cancel/reject/reschedule events and the `cron-reminders` trigger |
+| Booking | Bookings, BookingLines, Services, ServiceBookingIntakeSchemas, ScheduleClosures, ScheduleOpenings, Resources, RecurringBookingSchedules, AvailabilityAlerts, FutureCommitmentExceptions | Customer, Staff, Platform settings (via the `booking-*` cross-context adapters) | `StaffDeactivated`, `TenantProvisioned`, `SubscriptionSuspended`, its own cancel/reject/reschedule events and the `cron-reminders` trigger |
 | Customer | Customers | — | — |
 | Staff | Staff members | — | `TenantProvisioned` (creates the first MANAGER) |
 | Loyalty | LoyaltyEntry (append-only, insert only), LoyaltyBalance, LoyaltyRedemption (append-only) | Customer, Booking and Platform: events for completions, plus synchronous reads through three Port+Adapters (`loyalty-booking`, `loyalty-customer`, `loyalty-platform` in `contexts/loyalty/infrastructure/cross-context/`) | `BookingCompleted` only — inserts one `LoyaltyEntry` per line; idempotent on `UNIQUE(tenant_id, booking_line_id)` |

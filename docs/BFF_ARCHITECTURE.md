@@ -580,7 +580,8 @@ The BFF has no workflow of its own; it runs through the shared pipelines describ
 | Stage | Workflow | What runs |
 |---|---|---|
 | PR gate | `pr-quality.yml`, `pr-tests.yml` | ESLint, `tsc --noEmit`, unit and component tests, Gitleaks and the other quality/security gates |
-| Merge to `main` | `deploy-staging.yml`, `deploy-production.yml` | Build the images, deploy staging, then production |
+| Merge to `main` | `deploy-staging.yml` | Run the test suite (`app-tests.yml`), build the images, deploy staging |
+| Production | `deploy-production.yml` | Manual promotion (`workflow_dispatch`) of an image staging already runs |
 
 **Testing in CI:**
 - Unit tests: NestJS test module with mocked `BackendHttpService`

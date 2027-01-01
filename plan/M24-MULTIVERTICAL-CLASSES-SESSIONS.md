@@ -903,7 +903,7 @@ Authenticated customer browses upcoming sessions for a SESSION service, books dr
 **Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`
 **Dependencies:** M24-S08, M24-S11, M24-S12
 **Pattern:** plain composition — extends the existing, shipped Minha Conta bookings list.
-**Prototype references:** `journeys/customer/minha-conta.md` (extension section), `journeys/customer/prototypes/minha-conta/08-turmas-lista.html` through `12b-waitlist-confirmed.html`, `dev-notes.md`.
+**Prototype references:** `journeys/customer/minha-conta.md` (extension section), `journeys/customer/prototypes/minha-conta/08-turmas-lista.html` through `12b-waitlist-confirmed.html`, `dev-notes.md`. A waitlist offer is one seat (UC-090).
 
 **Description:**
 Extend the existing `apps/web/features/customer/components/my-account/` surface with class-booking management: view upcoming class bookings/enrollments, cancel, skip an occurrence, reschedule ("reposição"), edit attendees, manage a waitlist offer.
@@ -934,6 +934,7 @@ Extend the existing `apps/web/features/customer/components/my-account/` surface 
 **Dependencies:** M24-S03, M24-S07, M24-S08
 **Pattern:** plain composition.
 **Prototype references:** `journeys/guest/book-a-class.md`, `prototypes/guest/book-a-class/*.html`.
+**To settle at `/story-discovery M24-S19`:** the reference draws more states than the criteria below name (waitlist, loading, empty, error, expired link, pending approval, class filled), so each needs a criterion or an explicit exclusion; the story also replaces the drafted markup in `apps/web/design-system/spec-screens/journeys/book-a-class/`, regenerates the export and updates the journey's manifest and `GAP` status.
 
 **Description:**
 Anonymous visitor browses a tenant's class agenda, verifies email, and requests a trial/drop-in seat (solo or named group) without an account — exactly per `journeys/guest/book-a-class.md`'s already-drafted flow.
@@ -963,7 +964,7 @@ Anonymous visitor browses a tenant's class agenda, verifies email, and requests 
 **Docs to load:** `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`, `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (hotsite equivalent conventions), `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer, `docs/ENGINEERING_RULES_FRONTEND.md` § Hotsite full-page components
 **Dependencies:** M24-S17, M24-S19 (the class-agenda routes this story links to), M23-S11a (the Step 1 service list this story extends), M23-S29 (the public service list exposes `bookingModel`)
 **Pattern:** plain composition — one extra card variant in the existing `ServiceSelectionStep`; no new pattern.
-**Prototype references:** `journeys/guest/prototypes/book-a-service/` is unchanged by this story; the destination screens are `prototypes/guest/book-a-class/01-class-agenda.html` and `journeys/customer/prototypes/reservar-aula/`. This story needs one new prototype variant of the booking-page Step 1 showing a class card (drafted at its own `/story-discovery`, per `journeys/README.md`).
+**Prototype references:** the existing screens of `journeys/guest/prototypes/book-a-service/` do not change; the destination screens are `prototypes/guest/book-a-class/01-class-agenda.html` and `journeys/customer/prototypes/reservar-aula/`. This story needs one new prototype variant of the booking-page Step 1 showing a class card (drafted at its own `/story-discovery`, per `journeys/README.md`).
 
 **Description:**
 `POST /bookings` rejects any service whose `bookingModel` is not `APPOINTMENT` (`booking-request-subject.helpers.ts`), so the appointment flow's Step 1 (M23-S11a) lists only `APPOINTMENT` services — a `SESSION` (class) service must never be selectable there. Without this story a tenant that offers classes has no way to reach them from the booking page: the class agenda routes (`/[slug]/classes`, M24-S17 for customers; `/[slug]/classes/agenda`, M24-S19 for guests) exist but nothing links to them. This story adds the entry point: the Step 1 list shows each `SESSION` service as a non-selectable "Ver turmas" card, below the appointment services, that routes to the class agenda for that service (`serviceId` retained). It replaces the type-selector screen (16) that was removed from M23 — a class is just another service in the same list, rendered differently by `bookingModel`.

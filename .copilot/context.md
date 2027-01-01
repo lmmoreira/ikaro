@@ -356,7 +356,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | BFF implementation | `docs/BFF_ARCHITECTURE.md` (58 KB) — the task's own section only (a new controller: § Module & Controller Naming Conventions) + `docs/API_CONTRACTS.md` § Base Standards + the resource's numbered section + `docs/ENGINEERING_RULES_BACKEND.md` § Backend read use cases for cross-context access (also § Express `Request.user` typing) |
 | Web → BFF transport | `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer |
 | Architecture question; repo layout / new file location | `docs/ARCHITECTURE.md` (10 KB) + `docs/BOUNDED_CONTEXTS.md` § Context Descriptions (the context concerned) + `docs/REPOSITORY_STRUCTURE.md` § Web target structure (or the Backend / BFF one); §11 below has the quick summary |
-| Multi-tenancy / isolation; access gate | `docs/TENANT_ISOLATION_STRATEGY.md` (22 KB) + `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement |
+| Multi-tenancy / isolation; access gate | `docs/TENANT_ISOLATION_STRATEGY.md` (24 KB) + `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement |
 | Testing patterns | `docs/TESTING_STRATEGY.md` § Mandatory Patterns (+ the layer's section) + `docs/ENGINEERING_RULES_TESTING.md` (98 KB, read whole); billing: § Testing the billing provider |
 | apps/web test infrastructure | `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure |
 | Value objects / mappers | `docs/VALUE_OBJECTS_REFERENCE.md` + `docs/ENGINEERING_RULES_SHARED.md` (62 KB) |
@@ -431,7 +431,7 @@ Three slice types, consistent across all three apps:
 
 **Any request for a new journey or prototype, or to change a prototype screen, starts with `/prototype`** — it finds the real component and the nearest sibling prototype first, treats built code as the source of truth (the prototype is updated, never the code), and keeps the journey `.md`, `dev-notes.md`, README index and story in step.
 
-Full rules, folder structure, and CSS gotchas (`.topbar-avatar`, `.week-nav`, `padding-bottom`, floating toast, etc.): `journeys/README.md` — load whenever working on any journey file or prototype folder.
+Exported journeys live in `prototypes/`, never hand-edited. Rules and CSS gotchas: `journeys/README.md` — load for any journey or prototype work.
 
 ---
 

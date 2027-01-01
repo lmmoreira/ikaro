@@ -1819,7 +1819,7 @@
       },
       "prototypes": {
         "description": "The validated UX journeys and HTML prototypes the UI is built from.",
-        "globs": ["journeys/**"]
+        "globs": ["journeys/**", "prototypes/**", "design-system/**"]
       },
       "product": {
         "description": "Business context, product rules and cost: topics with no code to diff against.",

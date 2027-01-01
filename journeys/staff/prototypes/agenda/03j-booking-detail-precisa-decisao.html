@@ -102,7 +102,7 @@
     ACTIONS of the normal APPROVED branch (not drawn here; bottom of page on mobile / right panel on desktop):
       UC-009: Marcar concluído → 04-mark-complete.html       (full screen, not a sheet — per-line price + photos + notes)
       UC-008 A1: Reagendar     → 05-reschedule.html           (full screen — calendar)
-      UC-008: Cancelar         → inline bottom sheet (this page) → PATCH /bookings/:id/cancel-admin { reason? }
+      UC-008: Cancelar         → inline bottom sheet (this page) → PATCH /bookings/:id/cancel { reason? }
       UC-074: Marcar não compareceu → inline bottom sheet (this page) → POST /bookings/:id/no-show { reason? }
               Only enabled once the appointment's end time has passed; before that it is DISABLED with a
               hint (see 03c-no-show-not-yet-ended.html). STAFF and MANAGER both see it.
@@ -189,7 +189,7 @@
           <svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
           Recursos
         </a>
-        <a class="sidebar-nav-item" href="../../../manager/prototypes/equipe/01-team-list.html">
+        <a class="sidebar-nav-item" href="../../../../prototypes/manager/team/01-team-list.html">
           <svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
           </svg>

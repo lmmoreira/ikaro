@@ -108,7 +108,7 @@ No dedicated screen — an inactive row in `TeamListPage` gets a one-click "Ativ
 
 ## Resend invite (pending-invite row, as built)
 
-`MemberRow.tsx` renders "Reenviar convite" as a one-click **button**, not a link to the invite form (`01-team-list.html` draws a link to `02-invite-form.html`; the prototype was not redrawn). It re-calls `POST /staff/invite` with the row's existing name and email, and shows an inline `FeedbackMessage` under the row: success `data-testid="resend-invite-success"`, failure `resend-invite-error`; a failed "Ativar" shows `activate-member-error` the same way (`MemberRow.tsx:97,101,145`).
+`MemberRow.tsx` renders "Reenviar convite" as a one-click **button**, not a link to the invite form (the history page `01-team-list.html` in this folder draws a link to `02-invite-form.html`; the exported page is correct). It re-calls `POST /staff/invite` with the row's existing name and email, and shows an inline `FeedbackMessage` under the row: success `data-testid="resend-invite-success"`, failure `resend-invite-error`; a failed "Ativar" shows `activate-member-error` the same way (`MemberRow.tsx:97,101,145`).
 
 ## Feature gating
 
@@ -116,8 +116,8 @@ No dedicated screen — an inactive row in `TeamListPage` gets a one-click "Ativ
 
 ## Known limitations (prototype vs code)
 
-- `01-team-list.html`: the filter tabs (Todos / Ativos / Convites pendentes / Inativos) are `href="#"` placeholders with no handler; the real list filters client-side with `FilterChip`s and a `filter` state in `TeamListPage.tsx:42,84`.
-- `01-team-list.html` draws "Reenviar convite" as a link; see "Resend invite" above.
+- History pages only. `01-team-list.html`: the filter tabs (Todos / Ativos / Convites pendentes / Inativos) are `href="#"` placeholders with no handler; the real list filters client-side with `FilterChip`s and a `filter` state in `TeamListPage.tsx:42,84`.
+- History pages only. `01-team-list.html` draws "Reenviar convite" as a link; see "Resend invite" above.
 
 ## Types
 

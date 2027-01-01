@@ -132,6 +132,6 @@ Folder: `prototypes/guest/book-a-class/`, generated from the real components by 
 
 ## Open questions / gaps
 
-- [ ] The customer's waitlist offer page (`minha-conta/12-waitlist-offer.html`) offers two seats; UC-090 allows one. The waitlist screens do not link to it until that journey is migrated.
+- [x] The customer's waitlist offer page (`minha-conta/12-waitlist-offer.html`) now offers one seat, as UC-090 requires (2027-01-01). The waitlist screens do not link to it until that journey is migrated.
 - [ ] Visual review at `M24-S19` discovery: these screens fix the flow, states and copy, not the final look. Review there the faint outline of the secondary button, the single full-width buttons, the link list under an outcome and the spacing of the status icon.
 - [ ] Stories exist: `M24-S19` (Guest Book-a-Class frontend), `M24-S20` (class entry point) — each still begins with `/story-discovery`.

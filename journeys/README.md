@@ -15,6 +15,8 @@ A **prototype** is a folder of static HTML files that makes the journey clickabl
 
 ## Folder structure
 
+Journeys exported from the real components keep their journey `.md` and manifest here, and their generated screens under the root `prototypes/` (`prototypes/README.md`). An exported journey that was never built has no `dev-notes.md`: its screen notes are in the journey `.md`.
+
 ```
 journeys/
 ├── README.md                        ← this file
@@ -781,7 +783,7 @@ A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its S
 | MANAGER — Onboarding Preset Wizard | `manager/onboarding.md` | `manager/prototypes/onboarding/` | Draft (M24 Cluster 4) |
 | PLATFORM — Contas (operator actions on tenant subscriptions) | `platform/accounts.md` | `platform/prototypes/accounts/` | Built (M26-S42; UC-111, UC-137; 21 screens; use cases built in M25-S15b); M27 extension (UC-147, UC-149; M27-S19: `01e`, `01f`, `09`, `10` and variants, 20 more screens, 41 in all) built |
 | PLATFORM — Preços (list prices, adjustments, scheduled changes) | `platform/prices.md` | `platform/prototypes/prices/` | Built (M26-S42; UC-112; 20 screens; routes are built, M26-S38) |
-| MANAGER — Assinatura (Billing, Plan & Payment) | `manager/billing.md` | `manager/prototypes/billing/` | Draft (M26: BFF and backend built in S14 to S20, cancel and reactivate included; manager web screens built: the page shell, Resumo and Cobranças (S27), payment (S28), identity (S29), plan (S30), the cancel and reactivate pages (S31) and the banner (S32); the Cobrança automática tab stays a deferred "Em breve" preview) |
+| MANAGER — Assinatura (Billing, Plan & Payment) | `manager/billing.md` | `manager/prototypes/billing/` | Built, Cobrança automática tab deferred (M26: BFF and backend built in S14 to S20, cancel and reactivate included; manager web screens built: the page shell, Resumo and Cobranças (S27), payment (S28), identity (S29), plan (S30), the cancel and reactivate pages (S31) and the banner (S32); the Cobrança automática tab stays a deferred "Em breve" preview) |
 | CUSTOMER — Reservar Aula (Turmas) | `customer/reservar-aula.md` | `customer/prototypes/reservar-aula/` | Draft (M24 Cluster 4) |
 | MANAGER — Turmas (Class Configuration & Enrollment Management) | `manager/turmas.md` | `manager/prototypes/turmas/` | Draft (M24 Cluster 4) |
 | STAFF — Turmas (Daily Class Operations) | `staff/turmas.md` | `staff/prototypes/turmas/` | Draft (M24 Cluster 4) |

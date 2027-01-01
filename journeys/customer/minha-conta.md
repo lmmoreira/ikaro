@@ -293,7 +293,7 @@ flowchart TD
     CancelMatriculaCall -->|"erro rede/5xx"| CancelMatriculaErro["❓ GAP: mesma rota, erro<br/>(11b-cancelar-matricula-erro)"]
 ```
 
-**BFF calls (new endpoints — see `docs/API_CONTRACTS.md` § Classes & Sessions; the two `GET /v1/enrollments` routes are not in that document, contract to confirm in M24-S18):**
+**BFF calls (new endpoints — see `docs/API_CONTRACTS.md` § Classes & Sessions; the two `GET /v1/enrollments` routes are not in that document, contract to confirm in M24-S18. The handoff comments in the old prototype pages still name `/v1/enrollments` routes for other calls too: `docs/API_CONTRACTS.md` wins):**
 ```
 GET /v1/enrollments?status=CONFIRMED,WAITLISTED,PROMOTION_PENDING   -- Minhas Turmas list (composed from RecurringEnrollment + ClassSessionBooking)
 GET /v1/enrollments/:id                                              -- detail, ownership enforced (404 if customerId != JWT.sub)

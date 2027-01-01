@@ -25,7 +25,7 @@ For a small startup, being **finance conscious** means maximizing the value of e
 | Category | Recommended Tool | Cost (per month) | Why? |
 |----------|------------------|------------------|------|
 | **Source Control** | GitHub Free/Team | $0 - $4/user | Industry standard, excellent free tier. |
-| **CI/CD** | GitHub Actions | $0 (Free minutes) | Generous free tier for private repos. |
+| **CI/CD** | GitHub Actions | $0 (Free minutes) | Free for public repositories. |
 | **Quality/Security**| SonarCloud + Snyk (weekly scan only) | $0 (Free tiers) | Use "SaaS" free versions first; Snyk runs weekly, not per PR, to stay inside its monthly test quota. |
 | **Compute** | GCP Cloud Run | $10 - $25 (~$20 at launch) | Scale-to-zero. Only pay when users are active. |
 | **Database** | Managed Postgres (Small) | $15 - $30 | **Crucial:** Never self-host DB. Managed backups are worth the $15 premium. |

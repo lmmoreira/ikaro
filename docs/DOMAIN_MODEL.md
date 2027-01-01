@@ -1415,7 +1415,7 @@ Address {
 ### **Money**
 Lives in `src/shared/value-objects/money.ts`.
 - Amount (Decimal — never float)
-- Currency (any ISO-4217 3-letter code, upper-cased; `'BRL'` is the default — localization is no longer Brazil-only, see `docs/TENANTS_SETTINGS_SCHEMA.md`)
+- Currency (any ISO-4217 3-letter code, upper-cased; always passed explicitly, with no default — localization is no longer Brazil-only, see `docs/TENANTS_SETTINGS_SCHEMA.md`)
 - Display format: locale-driven (e.g. `R$ 1.234,56` for BRL in pt-BR)
 - Supports operations: add, subtract (same currency), isGreaterThan, isZero, format
 - Immutable

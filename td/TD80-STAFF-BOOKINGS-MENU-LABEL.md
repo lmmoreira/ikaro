@@ -12,7 +12,7 @@
 - **Related**: M13 (dashboard shell, where the label was specified)
 
 ## Problem
-The staff menu entry for `/dashboard/bookings` reads "Agenda" in pt-BR (`packages/i18n/locales/pt-BR/web.json:3128`) and "Bookings" in en. The report finds "Agenda" unintuitive; it also sits next to "Horários". The report suggested "Para Hoje", rejected because the page also lists items needing action, the next days and other periods.
+The staff menu entry for `/dashboard/bookings` reads "Agenda" in pt-BR (`packages/i18n/locales/pt-BR/web.json:3129`) and "Bookings" in en. The report finds "Agenda" unintuitive; it also sits next to "Horários". The report suggested "Para Hoje", rejected because the page also lists items needing action, the next days and other periods.
 
 ## Chosen approach (decided by the requester, 2026-12-26)
 pt-BR "Agendamentos"; en stays "Bookings"; the in-page "Filtrar agenda" and "Mostrar na agenda" stay; prototypes and journey notes change in the same PR.
@@ -37,6 +37,7 @@ In `journeys/**`, change only text that names this menu item or page: sidebar, b
 **Files to create/modify:**
 - `packages/i18n/locales/pt-BR/web.json`
 - `apps/web/e2e/scheduling-exceptions.spec.ts` (lines 305, 425, 457)
+- the generated shells, pages and exported screens that draw the menu, regenerated with `pnpm design-system:shells`, `design-system:pages` and `design-system:screens`
 - `apps/web/shells/dashboard/components/{Sidebar,BottomNav,Topbar}.spec.tsx` (mock labels)
 - `apps/web/shared/lib/i18n/dashboard-nav-labels.spec.ts` (new)
 - `apps/web/features/booking/components/dashboard/bookings/queue/AgendaFilterMenu.spec.tsx`

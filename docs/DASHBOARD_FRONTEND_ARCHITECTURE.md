@@ -231,7 +231,7 @@ The image is built from the repository's digest-pinned Node 22 Alpine base. Its 
 
 **CI/CD:** Full pipeline in `docs/CI_CD_PIPELINE.md` and `.github/workflows/deploy-staging.yml`. Summary:
 - PR gate: ESLint, `tsc --noEmit`, Vitest, Playwright, Gitleaks
-- Merge to `main`: build → GAR, deploy Cloud Run staging (auto)
+- Merge to `main`: test, build → GAR, deploy Cloud Run staging (auto)
 - Production: a separate, manually dispatched promotion of the staging image (`.github/workflows/deploy-production.yml`, 1 reviewer required)
 - Smoke test: `curl` against Cloud Run URL after deploy
 
