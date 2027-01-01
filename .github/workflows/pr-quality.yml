@@ -56,6 +56,10 @@ jobs:
       # one pins what the helper returns.
       - run: pnpm jest-cache-directory:test
 
+      # The script that decides what a push to main tests and deploys, and whether a staging run is
+      # stale (TD84-S0).
+      - run: pnpm ci-changed-paths:test
+
       # The lock heavy local runs take (TD82), its `local:int` entry point and the Jest guard. The
       # guard's spec starts real Jest, which needs the workspace packages built.
       - run: pnpm build:test-deps

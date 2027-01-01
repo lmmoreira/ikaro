@@ -31,7 +31,7 @@ This document provides a step-by-step operational guide for the entire lifecycle
 
 ### **Step 3: Merge to Main & Staging**
 1. **Merge:** Once approved and CI is green, merge (Squash & Merge) into `main`.
-2. **CD Trigger (Staging):** `deploy-staging.yml` runs on a merge to `main` that touches `apps/**`, `packages/**`, `pnpm-lock.yaml` or the workflow file itself; a docs-, `plan/`- or `infra/`-only merge does not deploy. It can also be started manually (`workflow_dispatch`) to redeploy `main`'s current tip. It then:
+2. **CD Trigger (Staging):** `deploy-staging.yml` runs on every merge to `main`; it tests and deploys when the merge touches a `deploy` path of `.github/app-paths.yml`, so a docs-, `plan/`- or `infra/`-only merge does not deploy, and one that touches only `app` (test) paths, such as `journeys/**`, runs the suite without deploying. The exception is a push holding a Git merge commit: it always tests and deploys. A failing test stops the deploy. It can also be started manually (`workflow_dispatch`) to test and redeploy `main`'s current tip. It then:
    - Build Docker images for the backend, BFF and web.
    - Push to Artifact Registry.
    - Run Database Migrations in the Staging environment.
@@ -57,7 +57,7 @@ When a critical bug is found in Production:
 2. **Fix:** Implement the fix + a regression test.
 3. **Fast-Track PR:** ask for prioritized review in the PR description. (No workflow, PR template or label gate enforces an "Emergency" label — it is a convention only.)
 4. **CI Bypass:** (NEVER allowed) All tests must still pass.
-5. **Deploy:** Once merged to `main` (when `apps/**`, `packages/**`, `pnpm-lock.yaml` or `deploy-staging.yml` changed; otherwise there is no staging deploy), it deploys to Staging automatically. Production is a separate manual promotion (`deploy-production.yml`, required-reviewer approval); its smoke job runs after the deploy.
+5. **Deploy:** Once merged to `main` (when a `deploy` path of `.github/app-paths.yml` changed or the push holds a merge commit; otherwise there is no staging deploy), it deploys to Staging automatically once the test suite passes on `main`. Production is a separate manual promotion (`deploy-production.yml`, required-reviewer approval); its smoke job runs after the deploy.
 
 ---
 

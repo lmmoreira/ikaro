@@ -10,7 +10,7 @@ This document describes the workflow topology that exists in the repository. Wor
 Two workflows provide the main PR gates:
 
 - `.github/workflows/pr-quality.yml` ("PR — Quality Gates") — formatting, linting, type-check, `architecture-check`, `dependency-cruise`, `knip`, `attw-check`, `actionlint`, `zizmor`, the `pubsub-catalog` and `env-contract` checks, the infra PR-shape guards (`no-infra-app-mix`, `no-foundation-plus-other-infra-mix`), and other static quality gates. See `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § 5.
-- `.github/workflows/pr-tests.yml` ("PR — Quality And Security") — the applicable unit, component, integration, and E2E suites, plus SonarCloud, dependency review, Gitleaks, Trivy, Checkov, and the `all-checks-passed` aggregate.
+- `.github/workflows/pr-tests.yml` ("PR — Quality And Security") — the applicable unit, component, integration, and E2E suites (the reusable `app-tests.yml`, which staging deployment calls too), plus SonarCloud, dependency review, Gitleaks, Trivy, Checkov, and the `all-checks-passed` aggregate.
   The `all-checks-passed` aggregate's `needs` are `test-suite-passed`, `gitleaks`, `trivy-scan`, `checkov` and `sonar` — **not** `dependency-review`, which reports as its own "Dependency Review" check (it runs only after `test-suite-passed` succeeds on an app change, and fails on `high` severity).
 
 Additional path-scoped validation:
@@ -28,16 +28,17 @@ The exact job list can evolve; do not duplicate it in milestone plans. Read the 
 
 `.github/workflows/deploy-staging.yml` is the application staging pipeline. Its implemented sequence is:
 
-1. build immutable application images;
-2. scan the images;
-3. push them to Artifact Registry;
-4. sync the hotsite template catalogue's images to the public bucket (create-only, then verified — details below), then execute the migration Cloud Run job and wait for success;
-5. deploy the application services;
-6. run smoke/health verification.
+1. run the whole test suite (`app-tests.yml`), in parallel with the next three steps (deployment waits for both);
+2. build immutable application images;
+3. scan the images;
+4. push them to Artifact Registry;
+5. sync the hotsite template catalogue's images to the public bucket (create-only, then verified — details below), then execute the migration Cloud Run job and wait for success;
+6. deploy the application services;
+7. run smoke/health verification.
 
-The workflow runs on a path-filtered push to `main` and can also be started by hand with `workflow_dispatch` to redeploy `main`'s current tip with no code change (`gh run rerun` is not a substitute — `check-current`'s staleness guard blocks a rerun once `main` has moved on; see `docs/CI_TRAPS.md`).
+The workflow runs on every push to `main`. Its `detect` job reads every commit of the push against `.github/app-paths.yml` (`scripts/ci-changed-paths.cjs`): an `app` path runs the test suite, a `deploy` path also builds and deploys (a push holding a merge commit does both, whatever it touched), so a test-only input is tested without a deploy and a red suite deploys nothing. It can also be started by hand with `workflow_dispatch`, which always tests and deploys. Only `main` pushes images or deploys.
 
-Before the migration, both `migrate-and-deploy` jobs sync the hotsite template catalogue's images to the public bucket (create-only, hash-checked, then verified over the public URL), so no code that references a catalogue path deploys before its image exists; staging additionally proves the deployer cannot overwrite a released object (`docs/RUNBOOKS.md` § Hotsite template catalogue). Migration failure blocks deployment. Applications never run schema synchronization at startup. A `check-current` job gates the migrate-and-deploy job on this run's commit still being the tip of `main`, so a slower older run cannot overwrite a newer deploy. A commit that does not match the workflow's path filter (docs or infra only) landing on `main` mid-run also makes `check-current` skip `migrate-and-deploy`, and no replacement run starts (its notice says a newer run will deploy): start one with `workflow_dispatch` (`docs/CI_TRAPS.md`, the staleness-check row).
+Before the migration, both `migrate-and-deploy` jobs sync the hotsite template catalogue's images to the public bucket (create-only, hash-checked, then verified over the public URL), so no code that references a catalogue path deploys before its image exists; staging additionally proves the deployer cannot overwrite a released object (`docs/RUNBOOKS.md` § Hotsite template catalogue). Migration failure blocks deployment. Applications never run schema synchronization at startup. A run is stale when a newer commit on `main` touched a `deploy` path, or the newer commits include a merge commit; `check-current` asks, and `migrate-and-deploy` asks again before any side effect, so a slower older run cannot overwrite a newer deploy. Other newer commits do not stop it, and a deploy already running is never cancelled. Infrastructure jobs share the `staging-mutations` group, where only one job can wait: one of them can replace a waiting app deploy, which is then started by hand with `workflow_dispatch`.
 
 ## Production promotion and rollback
 

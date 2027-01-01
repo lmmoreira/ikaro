@@ -67,7 +67,7 @@ Snyk (dependency SCA) is **not** part of this per-PR gate — see §5 below.
 ### **What GitHub itself enforces on `main`** (read from the API 2026-12-29)
 - **Ruleset "Iki needs approval":** a pull request with one approving review (stale approvals dismissed on push), no force-push, no deletion. The repository-role bypass is `always`, so an admin can merge without the approval or push directly (how doc-only commits reach `main`). Do not treat the ruleset as proof that nothing unreviewed is on `main`. It also requires an extra approval for unattributed changes.
 - **Ruleset "Copilot Auto Review":** also active on `main` (no deletion, Copilot code review).
-- **Required status checks** (branch protection): `ESLint`, `Prettier`, `TypeScript`, `Architecture validation`, `Dependency graph validation`, `Terraform env-var contract`, `actionlint`, `zizmor`, `Backend Unit Tests`, `Backend Integration Tests`, `Gitleaks Secret Scan`, `Trivy Image Scan (backend)`, `(bff)`, `(web)`, `Checkov IaC Scan`, `SonarCloud Analysis`, `Infra PR Checks Passed`. `Web Unit Tests`, `BFF Unit Tests`, `BFF Component Tests`, `Playwright E2E`, `All Checks Passed`, `Test Suite Passed`, `Pub/Sub topic/subscription catalog` and the two infra PR-shape gates are **not** in that list. They still must be green before a merge; do not read a mergeable PR as proof that they passed. Re-read the live list with `gh api repos/lmmoreira/ikaro/branches/main/protection/required_status_checks --jq '.checks[].context'`.
+- **Required status checks** (branch protection): `ESLint`, `Prettier`, `TypeScript`, `Architecture validation`, `Dependency graph validation`, `Terraform env-var contract`, `actionlint`, `zizmor`, `Test Suite Passed`, `Gitleaks Secret Scan`, `Trivy Image Scan (backend)`, `(bff)`, `(web)`, `Checkov IaC Scan`, `SonarCloud Analysis`, `Infra PR Checks Passed`. The test jobs (reported as `App tests / <job>`), `All Checks Passed`, `Pub/Sub topic/subscription catalog` and the two infra PR-shape gates are **not** in that list. They still must be green before a merge; do not read a mergeable PR as proof that they passed. Re-read the live list with `gh api repos/lmmoreira/ikaro/branches/main/protection/required_status_checks --jq '.checks[].context'`.
 
 ---
 
@@ -91,13 +91,13 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 
 (This list is a summary, not exhaustive. Additional gating jobs: `architecture-check`, `actionlint`/`zizmor`, the Terraform env-var contract and `pubsub-catalog` (regenerates `infra/terraform/pubsub-catalog.json` and fails on a diff). The dependency-graph scan (`dependency-cruise`, job "Dependency graph validation") **blocks** on any finding (cross-context imports, application layering, import cycles). **Report-only, never blocking:** the unused-dependency and dead-export scan (`knip`) and the package publish-shape check (`attw-check`) run with `continue-on-error`.)
 
-**Aggregate jobs:** the aggregate jobs that summarise a PR's checks are `All Checks Passed` (`pr-tests.yml`: tests, Gitleaks, Trivy, Checkov, Sonar) and `Infra PR Checks Passed` (`infra-deploy.yml`), plus `Test Suite Passed` (`pr-tests.yml`, the aggregate of the app test jobs that the `sonar` job needs, not a separate required check), plus the individual `pr-quality.yml` jobs (ESLint, Prettier, TypeScript, Architecture validation); `pr-quality.yml` has no aggregator of its own.
+**Aggregate jobs:** the aggregate jobs that summarise a PR's checks are `All Checks Passed` (`pr-tests.yml`: tests, Gitleaks, Trivy, Checkov, Sonar) and `Infra PR Checks Passed` (`infra-deploy.yml`), plus `Test Suite Passed` (`pr-tests.yml`, the required check for the whole app test suite, which the `sonar` job also needs), plus the individual `pr-quality.yml` jobs (ESLint, Prettier, TypeScript, Architecture validation); `pr-quality.yml` has no aggregator of its own.
 
 **Infra PR-shape gates (both in `pr-quality.yml`):**
 - `no-infra-app-mix` — a PR touching Terraform and application code fails unless it carries the `infra-app-mix-ok` label. The label must already be on the PR **when CI first starts**: the check does not re-run on the `labeled` event. Details: `infra/terraform/README.md`.
 - `no-foundation-plus-other-infra-mix` — a PR may not change `foundation` together with any other Terraform root (hard fail, no label escape; the TD39 apply-order deadlock guard).
 
-**Sharded required checks:** `Backend Integration Tests` is an aggregator over the `Backend Integration Shard (i/4)` matrix, so the required context keeps one name. It runs with `if: always()` and fails closed, because a skipped required job counts as passing (`pr-tests.yml`). Shard a required job this way, never by renaming it in branch protection.
+**One test suite, two callers (TD84):** the app test jobs live in `app-tests.yml`, a reusable workflow that `pr-tests.yml` and `deploy-staging.yml` both call. A caller sees one result for it, so its last job, `Test Verdict`, fails unless every job succeeded, and `Test Suite Passed` accepts a skipped suite only when `detect-changes` succeeded and found no app change. `Backend Integration Tests` is still the aggregator over the `Backend Integration Shard (i/4)` matrix. A new test job goes into `app-tests.yml` and into `Test Verdict`'s `needs` and results; it needs no branch protection change. Which paths run the suite is `.github/app-paths.yml`.
 
 **`architecture-check`** runs the detector suite's own tests (`pnpm --filter @ikaro/architecture-check test`) before the detectors themselves, and the same job also runs the integration-tooling checks (`pnpm integration-tooling:test`, `pnpm integration-projects:check`) and `pnpm pr-round-status:test`, `pnpm external-review:test`, `pnpm jest-cache-directory:test` and `pnpm heavy-lock:test`; the detectors are listed below (run `pnpm architecture-check` locally; rule ids are what the failure message prints; their policy lives in `packages/architecture-check/architecture-policy.json`).
 
@@ -130,7 +130,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 
 ## 6. Release Management
 
-- **Continuous Deployment:** Merges to `main` that touch the `deploy-staging.yml` path filter (`apps/**`, `packages/**`, `pnpm-lock.yaml`, the workflow itself) are automatically deployed to **Staging**; other merges (docs, `plan/`, `infra/`-only) do not deploy. `deploy-staging.yml` also has a manual `workflow_dispatch` that redeploys `main`'s current tip with no code change.
+- **Continuous Deployment:** Merges to `main` that touch a `deploy` path of `.github/app-paths.yml` are automatically deployed to **Staging** once the whole test suite passes on `main`; other merges (docs, `plan/`, `infra/`-only) do not deploy, unless the push holds a merge commit, which always deploys. `deploy-staging.yml` also has a manual `workflow_dispatch` that tests and redeploys `main`'s current tip with no code change.
 - **Production Promotion:** Staging deploys as above. **Production** is promoted manually through `deploy-production.yml` (`workflow_dispatch`); its `migrate-and-deploy` job needs the `production` environment's required-reviewer approval, and the smoke test runs after the deploy.
 
 ---
@@ -212,7 +212,7 @@ The `scope` parameter is **mandatory** in matrix jobs. Without it, the three Tri
 Coverage must be generated **once** per PR, not re-run by the Sonar job:
 
 1. Test jobs (`backend-unit`, `bff-unit`, `web-unit`) run `test:cov` and upload `lcov.info` via `actions/upload-artifact`
-2. The `sonar` job declares `needs: [detect-changes, test-suite-passed, backend-unit, bff-unit, web-unit]`, runs only when `needs.detect-changes.outputs.app == 'true'` (and `test-suite-passed` succeeded), and downloads those artifacts via `actions/download-artifact`
+2. The `sonar` job declares `needs: [detect-changes, test-suite-passed, tests]`, runs only when `needs.detect-changes.outputs.app == 'true'` (and `test-suite-passed` succeeded), and downloads those artifacts via `actions/download-artifact`
 3. The `sonar` job only runs `test:cov` for packages not covered by those sibling jobs (`@ikaro/observability`, `@ikaro/env-validation`, `@ikaro/validation`, `@ikaro/hotsite-templates`)
 
 Never add a Sonar job that re-runs all `test:cov` suites from scratch — see `docs/CI_TRAPS.md § CI workflow configuration traps`.

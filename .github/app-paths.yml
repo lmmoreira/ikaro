@@ -1,0 +1,46 @@
+# The paths that decide what CI does with a change. `app`: run the test suite (pr-tests.yml through
+# dorny/paths-filter, deploy-staging.yml through scripts/ci-changed-paths.cjs). `deploy`: build,
+# push and deploy to staging, and make an older staging run stale. A deploy path always also runs
+# the tests, listed under `app` or not. A range holding a merge commit counts as touching both lists.
+#
+# Both readers must agree, so a pattern is an exact path or uses only `*` and `**`; the script
+# rejects anything else.
+app:
+  - 'apps/**'
+  - 'packages/**'
+  # The generated token stylesheets the prototypes read: a change to one must run the unit job
+  # whose generated-files spec compares them with the generator's output.
+  - 'design-system/**'
+  # The exported spec screens: the unit job compares them with a fresh render.
+  - 'prototypes/**'
+  # Read by web unit specs (the manifests and the shared stylesheets).
+  - 'journeys/**'
+  # Read by a backend unit spec.
+  - 'docs/TESTING_STRATEGY.md'
+  - 'package.json'
+  - 'pnpm-lock.yaml'
+  - 'pnpm-workspace.yaml'
+  - '.npmrc'
+  - '.nvmrc'
+  - 'docker/**'
+  # The scripts the integration job runs and reports with (TD62): a change to one must run the job
+  # that exercises it, not only their own node:test specs.
+  - 'scripts/integration-*.cjs'
+  - 'scripts/jest-cache-directory.cjs'
+  - 'scripts/ci-changed-paths.cjs'
+  - '.github/app-paths.yml'
+  - '.github/workflows/app-tests.yml'
+  - '.github/workflows/deploy-staging.yml'
+  - '.github/workflows/pr-tests.yml'
+  - '.github/workflows/pr-quality.yml'
+deploy:
+  - 'apps/**'
+  - 'packages/**'
+  - 'package.json'
+  - 'pnpm-lock.yaml'
+  - 'pnpm-workspace.yaml'
+  - '.npmrc'
+  # The deploy job installs Node from it to run the asset sync.
+  - '.nvmrc'
+  - '.github/app-paths.yml'
+  - '.github/workflows/deploy-staging.yml'

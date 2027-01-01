@@ -6,7 +6,7 @@ import { Client } from 'pg';
 // else: every other step of a spec goes through the real BFF.
 //
 // Defaults to the local/CI compose database and its migrator role (`docker/docker-compose.yml`,
-// `pr-tests.yml`); PLAYWRIGHT_DB_URL overrides it.
+// `app-tests.yml`); PLAYWRIGHT_DB_URL overrides it.
 const DB_URL =
   process.env.PLAYWRIGHT_DB_URL ?? 'postgres://ikaro_migrator:ikaro_migrator@localhost:5432/ikaro';
 
