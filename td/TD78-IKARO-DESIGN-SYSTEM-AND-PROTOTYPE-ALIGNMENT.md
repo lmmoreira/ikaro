@@ -1212,6 +1212,52 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Each cut story checks (from `docs/design-system/td78-s15b-verdict.md`, load it at discovery):** the frame the journey needs exists (dashboard, hotsite, or one Story 18a adds); a new tenant needs two shell variants (`shells/hotsite-frame.tsx`, `shells/variants.ts`); fixtures are `*.fixture.ts`; classes the screens use live in the journey folder; the export is `pt-BR`.
 **Known inbound link:** `docs/discovery/smart-onboarding/prototype/` links into `journeys/manager/prototypes/equipe/`; the `equipe` cut repoints those links.
 
+**Migration table (Story 17).** Every journey and every old prototype folder, in run order; screens are the `.html` files other than `index.html` on 2027-01-02, nested folders included. Each migration re-reads its folder, which may have changed since. 43 stories in all.
+
+- **Dependencies:** every row needs `TD78-S10`, `S16`, `S17` and `S18`; a row marked "yes" also needs `S18a`; a row marked "confirm" is on hotsite routes, and its story checks before it starts whether any screen needs the customer-account or login frame. The parts of a split journey run one after another, and the first part assigns every old screen to a part.
+- **Actions:** *migrate* follows `/prototype` § Migrating a built journey; *delete HTML* compares each old screen and state with the catalog patterns, keeps the journey `.md`, and deletes the old folder; *clean up* checks the old `equipe` screens against the exported ones, then deletes the old folder; *nothing* is already migrated.
+- **Order:** the three *delete HTML* rows come first because the `feedback-pane` hub links into folders that are migrated later. Any story that deletes a folder repoints the links into it.
+- **Names:** journey names are today's; `TD78-S18` renames the Portuguese ones first. Each migration picks the English folder name under `prototypes/`.
+- **Also in the old folders:** `manager/hotsite` holds `editor-vision/` and `hotsite-impl/` (design reference and about 78 MB of images). Its first part decides each in the map and checks that nothing builds from them.
+- **Not in this table:** `journeys/shared/` (removed by Story 20) and the prototypes under `docs/discovery/`, which this TD does not migrate.
+
+| Order | Journey | Old folder (`journeys/…`) | Screens | What happens | Needs 18a | Story ids |
+|---|---|---|---|---|---|---|
+| 1 | `manager/form-actions` | `manager/prototypes/form-actions` | 17 | delete HTML | no | S19a |
+| 2 | `customer/form-actions` | `customer/prototypes/form-actions` | 8 | delete HTML | no | S19b |
+| 3 | `manager/feedback-pane` | `manager/prototypes/feedback-pane` | 9 | delete HTML | no | S19c |
+| 4 | `manager/equipe` | `manager/prototypes/equipe` | 7 | clean up | no | S19d |
+| 5 | `manager/onboarding` | `manager/prototypes/onboarding` | 2 | migrate | no | S19e |
+| 6 | `manager/lead-form-config` | `manager/prototypes/lead-form` | 4 | migrate | no | S19f |
+| 7 | `manager/configuracoes` | `manager/prototypes/configuracoes` | 5 | migrate | no | S19g |
+| 8 | `manager/lead-form-submissions` | `manager/prototypes/leads` | 5 | migrate | no | S19h |
+| 9 | `manager/resources` | `manager/prototypes/resources` | 6 | migrate | no | S19i |
+| 10 | `staff/turmas` | `staff/prototypes/turmas` | 7 | migrate | no | S19j |
+| 11 | `staff/fidelidade` | `staff/prototypes/fidelidade` | 8 | migrate | no | S19k |
+| 12 | `manager/turmas` | `manager/prototypes/turmas` | 9 | migrate | no | S19l |
+| 13 | `manager/scheduling-exceptions` | `manager/prototypes/scheduling-exceptions` | 10 | migrate | no | S19m |
+| 14 | `staff/horarios` | `staff/prototypes/horarios` | 16 | migrate | no | S19n |
+| 15 | `staff/servicos` | `staff/prototypes/servicos` | 20 | migrate | no | S19o |
+| 16 | `manager/hotsite` | `manager/prototypes/hotsite` | 30 | migrate | no | S19p, S19q |
+| 17 | `staff/agenda` | `staff/prototypes/agenda` | 40 | migrate | no | S19r, S19s |
+| 18 | `manager/billing` | `manager/prototypes/billing` | 57 | migrate | no | S19t, S19u, S19v |
+| 19 | `platform/prices` | `platform/prototypes/prices` | 20 | migrate | no | S19w |
+| 20 | `platform/accounts` | `platform/prototypes/accounts` | 41 | migrate | no | S19x, S19y |
+| 21 | `guest/unpublished-hotsite` | `guest/prototypes/unpublished-hotsite` | 1 | migrate | no | S19z |
+| 22 | `guest/ask-chatbot` | `guest/prototypes/ask-chatbot` | 6 | migrate | no | S19aa |
+| 23 | `guest/service-detail` | `guest/prototypes/service-detail` | 6 | migrate | no | S19ab |
+| 24 | `guest/submit-info` | `guest/prototypes/submit-info` | 6 | migrate | no | S19ac |
+| 25 | `guest/submit-lead-form` | `guest/prototypes/lead-form` | 11 | migrate | no | S19ad |
+| 26 | `guest/ikaro-trial` | `guest/prototypes/ikaro-trial` | 16 | migrate | no | S19ae |
+| 27 | `guest/book-a-service` | `guest/prototypes/book-a-service` | 55 | migrate | no | S19af, S19ag, S19ah |
+| 28 | `customer/submit-lead-form` | `customer/prototypes/lead-form` | 2 | migrate | confirm | S19ai |
+| 29 | `customer/reservar-aula` | `customer/prototypes/reservar-aula` | 10 | migrate | confirm | S19aj |
+| 30 | `customer/login` | `customer/prototypes/login` | 11 | migrate | yes | S19ak |
+| 31 | `staff/login` | `staff/prototypes/login` | 11 | migrate | yes | S19al |
+| 32 | `customer/book-a-service` | `customer/prototypes/book-a-service` | 24 | migrate | confirm | S19am |
+| 33 | `customer/minha-conta` | `customer/prototypes/minha-conta` | 77 | migrate | yes | S19an, S19ao, S19ap, S19aq |
+| 34 | `guest/book-a-class` | — | 0 | nothing | no | — |
+
 **Prototype references:** every journey in the Story 17 table.
 **New migration / i18n keys / env vars / feature flags:** per cut story; copy in both locales.
 **Files to create/modify:**
