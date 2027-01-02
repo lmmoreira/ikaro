@@ -45,6 +45,9 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.app == 'true'
     uses: ./.github/workflows/app-tests.yml
+    with:
+      # The critical and related specs (TD84-S4); main runs everything (deploy-staging.yml).
+      selection: pr
 
   test-suite-passed:
     name: Test Suite Passed

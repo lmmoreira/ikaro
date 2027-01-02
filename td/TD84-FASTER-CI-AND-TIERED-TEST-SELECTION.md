@@ -316,7 +316,7 @@ Selector precedence, first match wins: a changed integration, component or E2E s
 
 ### Story 4 — PRs run the critical and related tests; `main` runs everything ⚪
 
-**Progress:** Part A (relabel and limit) merged 2027-01-02 in PR #1043: 41 of 242 backend integration specs (22% of their test time), 7 of 86 Playwright, 6 of 36 BFF component. Part B (PRs run critical and related specs) is not built; the story stays open until it is.
+**Progress:** Part A (relabel and limit) merged 2027-01-02 in PR #1043: 41 of 242 backend integration specs (22% of their test time), 7 of 86 Playwright, 6 of 36 BFF component. Part B (PRs run critical and related specs) is in PR 2; the story stays open until it merges and its live checks are recorded. Beyond the file list: the `test-catalog` detector and its spec follow the map keys `noTestReads` and `e2eRunEverything`. The BFF component job is not sharded, so it has no union check. `deploy-staging.yml` gains one marker step, `Nothing to test`, in its detect job (it changes nothing that runs): the API does not show job outputs, and `main-health.cjs` needs the detect answer.
 
 **Agent:** devops + backend-ts + web-ts
 **Complexity:** L

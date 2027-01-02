@@ -4,14 +4,69 @@ name: App test suite
 # deploy-staging.yml calls it on a push to main. The caller decides whether it runs; once it does,
 # every job runs and `Test Verdict` passes only if all of them succeeded. A new test job is added
 # here and to that job's `needs` and results.
+#
+# `selection` (TD84-S4): `full`, the default, runs everything. `pr`, which only pr-tests.yml passes,
+# runs the critical specs and those related to the PR's changes in the integration, component and
+# Playwright jobs; unit tests always run in full. `Select Tests` writes one list per suite and the
+# union checks compare what ran with it.
 
 on:
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      selection:
+        type: string
+        default: full
 
 permissions:
   contents: read
 
 jobs:
+  # Runs on every call, so the jobs that need it are never skipped; on `full` it has nothing to do.
+  select:
+    name: Select Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          # The merge commit and its parents: `HEAD^1..HEAD` is what the PR changes.
+          fetch-depth: 2
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: inputs.selection == 'pr'
+        with:
+          version: 11.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.selection == 'pr'
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      # Jest traces which specs import a changed file.
+      - run: pnpm install --frozen-lockfile
+        if: inputs.selection == 'pr'
+
+      - name: Write the selection lists
+        if: inputs.selection == 'pr'
+        # Not a pipe: the default shell would keep `tee`'s exit status and hide a selector error.
+        run: |
+          counts="$(node scripts/test-select.cjs plan --out test-selection)"
+          echo "$counts" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the selection lists
+        if: inputs.selection == 'pr'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-selection
+          path: test-selection/
+          if-no-files-found: error
+          retention-days: 7
+
   backend-unit:
     name: Backend Unit Tests
     runs-on: ubuntu-latest
@@ -19,6 +74,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every job tests the commit `select` read, even if a new head is pushed mid-run.
+          ref: ${{ github.sha }}
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -46,6 +106,7 @@ jobs:
   # Their result is read by the aggregator below, `Backend Integration Tests`.
   backend-integration-shard:
     name: Backend Integration Shard (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [select]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -58,6 +119,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every job tests the commit `select` read, even if a new head is pushed mid-run.
+          ref: ${{ github.sha }}
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -70,6 +136,13 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Download the test selection
+        if: inputs.selection == 'pr'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: test-selection
+
       # This shard of the `integration` project, and on the first shard the real-storage project
       # too, with per-suite time and heap (TD62). The script prints the summary and appends it to
       # the job summary itself, pass or fail.
@@ -77,8 +150,10 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
+          SELECTION: ${{ inputs.selection }}
         run: |
           if [ "$SHARD" = "1" ]; then set -- --gcs; fi
+          if [ "$SELECTION" = "pr" ]; then set -- "$@" --selection="$GITHUB_WORKSPACE/test-selection"; fi
           pnpm --filter @ikaro/backend test:integration:report --shard="$SHARD/$SHARD_TOTAL" "$@"
 
       - name: Upload integration run report
@@ -94,7 +169,7 @@ jobs:
   # only when every shard passed and their reports together hold every integration spec exactly once.
   backend-integration:
     name: Backend Integration Tests
-    needs: [backend-integration-shard]
+    needs: [select, backend-integration-shard]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -110,6 +185,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every job tests the commit `select` read, even if a new head is pushed mid-run.
+          ref: ${{ github.sha }}
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -121,10 +201,24 @@ jobs:
           pattern: backend-integration-report-*
           path: integration-reports
 
-      - name: Verify the shards ran every suite once
+      - name: Download the test selection
+        if: inputs.selection == 'pr'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: test-selection
+
+      - name: Verify the shards ran what they should, once each
         env:
           SHARDS: '4'
-        run: node scripts/integration-shard-union-check.cjs --dir integration-reports --shards "$SHARDS"
+          SELECTION: ${{ inputs.selection }}
+        run: |
+          if [ "$SELECTION" = "pr" ]; then
+            node scripts/test-select.cjs files test-selection backend > /dev/null
+            set -- --selection test-selection
+          fi
+          node scripts/integration-shard-union-check.cjs --dir integration-reports \
+            --shards "$SHARDS" "$@"
 
   bff-unit:
     name: BFF Unit Tests
@@ -133,6 +227,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every job tests the commit `select` read, even if a new head is pushed mid-run.
+          ref: ${{ github.sha }}
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -172,6 +271,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every job tests the commit `select` read, even if a new head is pushed mid-run.
+          ref: ${{ github.sha }}
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -226,6 +330,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every job tests the commit `select` read, even if a new head is pushed mid-run.
+          ref: ${{ github.sha }}
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -267,11 +376,17 @@ jobs:
 
   bff-component:
     name: BFF Component Tests
+    needs: [select]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every job tests the commit `select` read, even if a new head is pushed mid-run.
+          ref: ${{ github.sha }}
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -284,14 +399,35 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Download the test selection
+        if: inputs.selection == 'pr'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: test-selection
+
       # ConfigModule.forRoot({ validate: validateEnv }) runs synchronously the moment
       # app.module.ts is imported (transitively, at the top of every *.component.spec.ts
       # file) — before component-test.helpers.ts's createTestApp() body ever executes.
       # Its later process.env[...] assignments are too late for this validation; these
       # vars must already be present in the real process env. See CI_TRAPS.md.
       - name: Run component tests
-        run: pnpm --filter @ikaro/bff test:component
+        # Jest runs the whole suite when given no path, so an empty selection never reaches it.
+        run: |
+          if [ "$SELECTION" != "pr" ]; then
+            pnpm --filter @ikaro/bff test:component
+            exit
+          fi
+          specs="$(node scripts/test-select.cjs files test-selection bff)"
+          if [ -z "$specs" ]; then
+            echo "No component spec selected."
+            exit 0
+          fi
+          files=()
+          while IFS= read -r spec; do files+=("${spec#apps/bff/}"); done <<< "$specs"
+          pnpm --filter @ikaro/bff exec jest --runTestsByPath "${files[@]}"
         env:
+          SELECTION: ${{ inputs.selection }}
           JWT_SECRET: 'test-secret-must-be-at-least-64-chars-long-xxxxxxxxxxxxxxxxxxxxxxxxxxxx'
           BACKEND_INTERNAL_URL: 'https://backend-test:3001'
           FRONTEND_URL: 'http://localhost:3000'
@@ -307,6 +443,7 @@ jobs:
 
   e2e:
     name: Playwright E2E (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [select]
     runs-on: ubuntu-latest
     # Four parallel legs (TD59 started with two): Playwright splits the tests by file, each leg runs
     # its share against its own stack, database and seed, and the shard total comes from the matrix
@@ -326,6 +463,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every job tests the commit `select` read, even if a new head is pushed mid-run.
+          ref: ${{ github.sha }}
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -337,6 +479,13 @@ jobs:
           cache: 'pnpm'
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Download the test selection
+        if: inputs.selection == 'pr'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: test-selection
 
       - name: Start infrastructure (postgres, pubsub, gcs, mailhog)
         run: docker compose -f docker/docker-compose.yml up -d
@@ -509,13 +658,31 @@ jobs:
 
       # No `--` before the flag: it makes Playwright ignore --shard and run every test.
       # PWTEST_SHARD_WEIGHTS (TD84-S1), one weight per leg, moves where the file list is cut so the
-      # legs take similar time. It is not in Playwright's docs: docs/TESTING_STRATEGY.md.
+      # legs take similar time; it fits the whole suite only. It is not in Playwright's docs:
+      # docs/TESTING_STRATEGY.md. Playwright runs everything when given no file, so an empty
+      # selection writes an empty report instead. The JSON report feeds `Playwright Suite Check`.
       - name: Run Playwright E2E
-        run: pnpm --filter @ikaro/web e2e:ci --shard="${SHARD_INDEX}/${SHARD_TOTAL}"
+        run: |
+          files=()
+          if [ "$SELECTION" = "pr" ]; then
+            specs="$(node scripts/test-select.cjs files test-selection e2e)"
+            if [ -z "$specs" ]; then
+              mkdir -p apps/web/playwright-results
+              echo '{"suites":[],"errors":[]}' > apps/web/playwright-results/results.json
+              exit 0
+            fi
+            while IFS= read -r spec; do files+=("${spec#apps/web/}"); done <<< "$specs"
+            files+=(--pass-with-no-tests)
+          else
+            export PWTEST_SHARD_WEIGHTS='59:152:97:104'
+          fi
+          pnpm --filter @ikaro/web e2e:ci "${files[@]}" --reporter=list,html,json \
+            --shard="${SHARD_INDEX}/${SHARD_TOTAL}"
         env:
+          SELECTION: ${{ inputs.selection }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results/results.json
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
-          PWTEST_SHARD_WEIGHTS: '59:152:97:104'
           PLAYWRIGHT_BASE_URL: 'http://localhost:3000'
           INTERNAL_API_KEY: 'e2e-ci-internal-api-key-must-be-32-chars!!'
           JWT_SECRET: 'e2e-ci-jwt-secret-must-be-at-least-64-characters-long-xxxxxxxxxxxxx'
@@ -532,6 +699,15 @@ jobs:
       # Report and traces are kept whenever the leg was not cancelled, not only on failure: a test
       # that fails once and passes on retry leaves its trace here and nowhere else, and a green leg
       # would otherwise throw it away. Server logs stay failure-only (they are large).
+      - name: Upload Playwright results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results-${{ matrix.shard }}
+          path: apps/web/playwright-results/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -559,11 +735,65 @@ jobs:
             /tmp/web.log
           retention-days: 1
 
+  # Did the legs together run what they should? It always runs, so a failed leg is reported here.
+  e2e-union:
+    name: Playwright Suite Check
+    needs: [select, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the leg results
+        env:
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          if [ "$E2E_RESULT" != "success" ]; then
+            echo "legs: $E2E_RESULT"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Every job tests the commit `select` read, even if a new head is pushed mid-run.
+          ref: ${{ github.sha }}
+
+      - name: Log the tested commit
+        run: git log -1 --format='Tested commit %H'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Download the leg results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: playwright-results-*
+          path: e2e-results
+
+      - name: Download the test selection
+        if: inputs.selection == 'pr'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: test-selection
+
+      - name: Verify the legs ran what they should, once each
+        env:
+          SHARDS: '4'
+          SELECTION: ${{ inputs.selection }}
+        run: |
+          if [ "$SELECTION" = "pr" ]; then
+            node scripts/test-select.cjs files test-selection e2e > /dev/null
+            set -- --selection test-selection
+          fi
+          node scripts/e2e-shard-union-check.cjs --dir e2e-results --shards "$SHARDS" "$@"
+
   # A caller sees one result for this whole workflow, and a skipped job would not fail it, so this
   # job turns anything but "success" into a failure.
   test-verdict:
     name: Test Verdict
-    needs: [backend-unit, backend-integration, bff-unit, web-unit, bff-component, e2e]
+    needs:
+      [select, backend-unit, backend-integration, bff-unit, web-unit, bff-component, e2e, e2e-union]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -575,10 +805,13 @@ jobs:
           WEB_UNIT_RESULT: ${{ needs.web-unit.result }}
           BFF_COMPONENT_RESULT: ${{ needs.bff-component.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
+          E2E_UNION_RESULT: ${{ needs.e2e-union.result }}
+          SELECT_RESULT: ${{ needs.select.result }}
         run: |
           failed=false
           for result in "$BACKEND_UNIT_RESULT" "$BACKEND_INTEGRATION_RESULT" "$BFF_UNIT_RESULT" \
-                        "$WEB_UNIT_RESULT" "$BFF_COMPONENT_RESULT" "$E2E_RESULT"; do
+                        "$WEB_UNIT_RESULT" "$BFF_COMPONENT_RESULT" "$E2E_RESULT" "$E2E_UNION_RESULT" \
+                        "$SELECT_RESULT"; do
             if [ "$result" != "success" ]; then
               echo "Found a non-passing result: $result"
               failed=true

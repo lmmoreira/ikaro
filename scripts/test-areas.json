@@ -1,5 +1,22 @@
 {
   "criticalLimit": { "e2e": 7, "backend": 41, "bff": 6 },
+  "noTestReads": [
+    ".agents/**",
+    ".claude/**",
+    ".copilot/**",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "gemini.md",
+    "README.md",
+    "archive/**",
+    "infra/**",
+    "apps/*/http/**",
+    "packages/architecture-check/**",
+    "packages/infra-scripts/**",
+    "knip.config.ts",
+    "sonar-project.properties",
+    "prettier.config.js"
+  ],
   "runEverything": [
     "apps/**/migrations/**",
     "apps/backend/src/shared/database/seed*",
@@ -24,12 +41,14 @@
     "scripts/**"
   ],
   "skip": ["docs/**", "td/**", "plan/**", "journeys/**", "prototypes/**", "design-system/**"],
-  "e2eShared": [
-    "apps/*/src/shared/**",
-    "apps/web/shared/**",
-    "apps/web/providers/**",
-    "apps/web/proxy.ts",
-    "apps/web/app/dashboard/page.tsx"
+  "e2eRunEverything": [
+    "apps/web/app/[slug]/**",
+    "apps/web/playwright.config.ts",
+    "apps/web/e2e/global-setup.cjs",
+    "apps/web/e2e/helpers/**",
+    "apps/backend/src/shared/database/seed*",
+    "docker/**",
+    ".github/workflows/app-tests.yml"
   ],
   "alwaysOnBackendChange": [
     "apps/backend/src/contexts/billing/application/use-cases/tenant-purge.end-to-end.integration.spec.ts",

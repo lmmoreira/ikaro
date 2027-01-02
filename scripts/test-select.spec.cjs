@@ -33,10 +33,11 @@ const MAP = {
     'apps/web/app/booking/layout.tsx',
   ],
   skip: ['docs/**'],
-  e2eShared: ['apps/web/shared/**'],
+  noTestReads: ['tools/**', 'packages/tooling/**'],
+  e2eRunEverything: ['apps/web/app/[slug]/**', 'apps/web/e2e/helpers/**', 'docker/**'],
   alwaysOnBackendChange: [DISK_SPEC, DISK_SPEC_2],
   areas: {
-    booking: ['apps/web/app/booking/**', 'apps/web/shared/overlap.ts'],
+    booking: ['apps/web/app/booking/**', 'apps/web/shared/overlap.ts', 'packages/types/**'],
     billing: ['apps/web/app/billing/**'],
   },
 };
@@ -129,19 +130,44 @@ test('one area selects only its specs, several areas select the union', (t) => {
   );
 });
 
-test('an unknown path and shared code select every E2E spec, even inside an area', (t) => {
+test('shared, package, unmapped and deleted paths select only the areas that name them', (t) => {
   const root = fixture(t);
-  for (const file of ['apps/web/other/thing.ts', 'apps/web/shared/overlap.ts']) {
+  const specs = (file) => run(root, [file], ['--include-critical']).e2e;
+  for (const file of ['apps/web/other/thing.ts', 'apps/web/shared/other.ts', 'pnpm-lock.yaml']) {
+    assert.deepEqual(specs(file), { all: null, specs: [E2E_CRITICAL] }, file);
+  }
+  for (const file of ['apps/web/shared/overlap.ts', 'packages/types/src/a.ts']) {
+    assert.deepEqual(specs(file).specs, [E2E_CRITICAL, E2E_TOP], file);
+  }
+  assert.deepEqual(specs('apps/web/app/booking/gone.tsx').specs, [E2E_CRITICAL, E2E_TOP]);
+});
+
+test('each public page and harness path selects every E2E spec, deleted ones too', (t) => {
+  const root = fixture(t);
+  for (const file of [
+    'apps/web/app/[slug]/page.tsx',
+    'apps/web/app/[slug]/gone.tsx',
+    'apps/web/e2e/helpers/auth.ts',
+    'docker/docker-compose.yml',
+  ]) {
     const { e2e } = run(root, [file]);
     assert.ok(e2e.all, file);
     assert.deepEqual(e2e.specs, ALL_E2E);
   }
+  assert.equal(run(root, ['apps/web/app/s/page.tsx']).e2e.all, null);
 });
 
-test('a run-everything path selects every spec even when an area matches it', (t) => {
-  const { e2e } = run(fixture(t), ['apps/web/app/booking/layout.tsx']);
-  assert.ok(e2e.all);
-  assert.deepEqual(e2e.specs, ALL_E2E);
+test('a path no test reads selects nothing, even inside a run-everything folder', (t) => {
+  for (const suite of Object.values(run(fixture(t), ['packages/tooling/src/a.ts', 'tools/x']))) {
+    assert.deepEqual(suite, { all: null, specs: [] });
+  }
+});
+
+test('a run-everything path selects every integration and component spec', (t) => {
+  const result = run(fixture(t), ['apps/web/app/booking/layout.tsx']);
+  assert.ok(result.backend.all);
+  assert.ok(result.bff.all);
+  assert.deepEqual(result.e2e, { all: null, specs: [E2E_TOP] });
 });
 
 test('a skipped path selects nothing and does not hide a run-everything path', (t) => {
@@ -149,12 +175,11 @@ test('a skipped path selects nothing and does not hide a run-everything path', (
   for (const suite of Object.values(run(root, ['docs/a.md']))) {
     assert.deepEqual(suite, { all: null, specs: [] });
   }
-  for (const suite of Object.values(run(root, ['docs/run-everything.md']))) assert.ok(suite.all);
-  for (const suite of Object.values(run(root, ['docs/a.md', 'pnpm-lock.yaml'])))
-    assert.ok(suite.all);
+  assert.ok(run(root, ['docs/run-everything.md']).backend.all);
+  assert.ok(run(root, ['docs/a.md', 'pnpm-lock.yaml']).bff.all);
 });
 
-test('each run-everything trigger selects every spec of every suite', (t) => {
+test('each run-everything trigger selects every integration and component spec', (t) => {
   const root = fixture(t);
   for (const file of [
     'apps/backend/src/contexts/a/migrations/1-a.ts',
@@ -165,9 +190,10 @@ test('each run-everything trigger selects every spec of every suite', (t) => {
     'apps/bff/jest.config.ts',
     'docker/unknown.yml',
   ]) {
-    for (const [name, suite] of Object.entries(run(root, [file]))) {
-      assert.ok(suite.all, `${file} -> ${name}`);
-      assert.ok(suite.specs.length, `${file} -> ${name}`);
+    const { backend, bff } = run(root, [file]);
+    for (const suite of [backend, bff]) {
+      assert.ok(suite.all, file);
+      assert.ok(suite.specs.length, file);
     }
   }
 });
@@ -176,7 +202,6 @@ test('a deleted or renamed source and a non-TypeScript file cannot be traced', (
   const root = fixture(t);
   assert.ok(run(root, ['apps/backend/src/contexts/a/gone.ts']).backend.all);
   assert.ok(run(root, ['apps/bff/src/features/a/gone.ts']).bff.all);
-  assert.ok(run(root, ['apps/web/app/booking/gone.tsx']).e2e.all);
   const renamed = ['apps/backend/src/contexts/a/old.ts', 'apps/backend/src/contexts/a/a.ts'];
   assert.ok(run(root, renamed).backend.all);
   assert.ok(run(root, ['apps/backend/src/contexts/a/template.json']).backend.all);
@@ -315,7 +340,7 @@ test('the real map names both disk-reading specs', () => {
 });
 
 test('the real map keeps cross-area changes covered', () => {
-  const e2e = (file) => select(ROOT, [file], { findRelated: noRelated }).e2e;
+  const e2e = (file) => select(ROOT, [file], { includeCritical: true, findRelated: noRelated }).e2e;
   const covers = (file, ...names) => {
     const { specs } = e2e(file);
     for (const name of names) {
@@ -343,15 +368,20 @@ test('the real map keeps cross-area changes covered', () => {
     'booking-variable-duration',
   );
   for (const file of [
-    'apps/web/features/customer/components/SwitchTenantClient.tsx',
-    'apps/web/app/dashboard/page.tsx',
     'apps/web/app/[slug]/page.tsx',
     'apps/web/app/[slug]/booking/page.tsx',
     'apps/web/app/[slug]/my-account/page.tsx',
     'apps/web/app/[slug]/lead-form/page.tsx',
+    'apps/web/playwright.config.ts',
+    'apps/web/e2e/global-setup.cjs',
+    'apps/web/e2e/helpers/auth/shared.ts',
+    'apps/backend/src/shared/database/seed.ts',
+    'docker/docker-compose.yml',
+    '.github/workflows/app-tests.yml',
   ]) {
     assert.ok(e2e(file).all, file);
   }
+  assert.equal(e2e('apps/web/app/dashboard/page.tsx').all, null);
 });
 
 test('the real map sends every test configuration change to every suite', () => {
@@ -365,8 +395,79 @@ test('the real map sends every test configuration change to every suite', () => 
     'apps/web/vitest.setup.ts',
     'apps/web/e2e/global-setup.cjs',
   ]) {
-    for (const [name, suite] of Object.entries(select(ROOT, [file], { findRelated: noRelated }))) {
-      assert.ok(suite.all, `${file} -> ${name}`);
-    }
+    const { backend, bff } = select(ROOT, [file], { findRelated: noRelated });
+    assert.ok(backend.all, file);
+    assert.ok(bff.all, file);
+  }
+});
+
+const gitIn =
+  (root) =>
+  (...args) => {
+    const identity = ['-c', 'user.email=t@example.com', '-c', 'user.name=t'];
+    const result = spawnSync('git', [...identity, ...args], { cwd: root, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+
+// `main` moves after the branch starts; the PR renames one page and deletes a backend source.
+function mergeFixture(t) {
+  const root = fixture(t);
+  const git = gitIn(root);
+  write(root, '.gitignore', 'out/\njest-calls.jsonl\n');
+  git('init', '-q', '-b', 'main');
+  git('add', '-A');
+  git('commit', '-qm', 'base');
+  git('checkout', '-qb', 'feature');
+  git('mv', 'apps/web/app/booking/page.tsx', 'apps/web/app/billing/moved.tsx');
+  git('rm', '-q', 'apps/backend/src/contexts/a/a.ts');
+  git('commit', '-qm', 'change');
+  git('checkout', '-q', 'main');
+  write(root, 'pnpm-lock.yaml', 'moved base');
+  git('add', '-A');
+  git('commit', '-qm', 'main moves');
+  return { root, git };
+}
+
+const readOut = (root, suite) =>
+  JSON.parse(fs.readFileSync(path.join(root, 'out', `${suite}.json`), 'utf8'));
+
+test('plan reads renames and deletions of the PR alone from the merge commit', (t) => {
+  const { root, git } = mergeFixture(t);
+  git('merge', '-q', '--no-ff', 'feature', '-m', 'merge');
+  const result = spawnCli(root, ['plan', '--out', 'out']);
+  assert.equal(result.status, 0, result.stderr);
+  // Both sides of the rename: booking and billing. The lockfile came from the base.
+  assert.deepEqual(readOut(root, 'e2e').specs, ALL_E2E);
+  assert.match(readOut(root, 'backend').all, /a\.ts cannot be traced/);
+  assert.equal(readOut(root, 'bff').all, null);
+  assert.deepEqual(readOut(root, 'bff').skipped, [BFF_SPEC]);
+});
+
+test('plan refuses a HEAD with one parent', (t) => {
+  const { root } = mergeFixture(t);
+  const result = spawnCli(root, ['plan', '--out', 'out']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /two parents/);
+  assert.ok(!fs.existsSync(path.join(root, 'out')));
+});
+
+test('files prints a list and what it skips; an empty list must say so', (t) => {
+  const root = fixture(t);
+  const summary = path.join(root, 'summary.md');
+  const files = (suite) =>
+    spawnSync(process.execPath, [CLI, 'files', 'out', suite], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+    });
+  const list = { suite: 'bff', all: null, specs: [], skipped: [BFF_SPEC] };
+  write(root, 'out/bff.json', JSON.stringify(list));
+  assert.deepEqual([files('bff').status, files('bff').stdout], [0, '']);
+  assert.match(fs.readFileSync(summary, 'utf8'), /0 of 1 spec files[\s\S]*a\.component\.spec\.ts/);
+  for (const content of [undefined, '{', '{}', JSON.stringify({ ...list, suite: 'e2e' })]) {
+    if (content !== undefined) write(root, 'out/backend.json', content);
+    const result = files('backend');
+    assert.equal(result.status, 1, content);
+    assert.match(result.stderr, /test-select:/);
   }
 });

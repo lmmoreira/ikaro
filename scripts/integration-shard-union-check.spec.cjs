@@ -1,10 +1,13 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
 const {
   checkShards,
   expectedReports,
+  main,
   parseArgs,
   suitePath,
 } = require('./integration-shard-union-check.cjs');
@@ -140,4 +143,47 @@ test('takes --dir and --shards only', () => {
   for (const argv of [[], ['--dir', 'r'], ['--dir', 'r', '--shards', '0'], ['--x']]) {
     assert.throws(() => parseArgs(argv));
   }
+});
+
+test('a pull request must run exactly the selected specs, with no floor', () => {
+  const files = { ...completeRun(), [GCS_1]: jest(), [MAIN_2]: jest() };
+  const selected = [ON_DISK[0]];
+  assert.equal(check(files, { selected, floor: { suites: 99, tests: 99 } }).ok, true);
+  assertFails(
+    check(files, { selected: [ON_DISK[0], ON_DISK[1]] }),
+    /b\.integration.*ran in no shard/,
+  );
+  assertFails(
+    check(completeRun(), { selected }),
+    /b\.integration\.spec\.ts: ran but was not selected/,
+  );
+});
+
+test('an explicit empty selection passes, and a missing report still fails', () => {
+  const empty = { [MAIN_1]: jest(), [GCS_1]: jest(), [MAIN_2]: jest() };
+  assert.equal(check(empty, { selected: [] }).ok, true);
+  assert.equal(check(empty).ok, false);
+  const missing = { [MAIN_1]: jest(), [GCS_1]: jest() };
+  assertFails(check(missing, { selected: [] }), /cannot be read/);
+});
+
+test('the command compares the shards with the selection list, and a missing list is an error', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'integration-union-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (file, content) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), content);
+  };
+  write('r/backend-integration-report-1/jest-main.json', jest(suite(ON_DISK[0])));
+  write('r/backend-integration-report-1/jest-gcs.json', jest());
+  const list = (specs) => JSON.stringify({ suite: 'backend', specs, skipped: [] });
+  const run = (lists) => {
+    const args = ['--dir', path.join(root, 'r'), '--shards', '1'];
+    return main([...args, '--selection', path.join(root, lists)], () => {});
+  };
+  write('lists/backend.json', list([`apps/backend/${ON_DISK[0]}`]));
+  assert.equal(run('lists'), 0);
+  write('lists/backend.json', list([`apps/backend/${ON_DISK[1]}`]));
+  assert.equal(run('lists'), 1);
+  assert.throws(() => run('nowhere'), /cannot be read/);
 });

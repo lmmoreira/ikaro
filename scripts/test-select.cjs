@@ -7,6 +7,12 @@
 //
 //   node scripts/test-select.cjs list [--tier <tier>] [--area <area>]
 //   node scripts/test-select.cjs select [--include-critical] [--] <changed path>...
+//   node scripts/test-select.cjs plan --out <dir>
+//   node scripts/test-select.cjs files <dir> <suite>
+//
+// `plan` is what a pull request runs (TD84-S4): from the merge commit CI checked out, it writes one
+// list per suite (the critical specs and what `select` answers for the PR's own changes). `files`
+// prints one list for a test job and writes what it skips to the job summary.
 //
 // `select` takes repository-relative paths; a path that no longer exists counts as deleted. It fails
 // on an unreadable map, an invalid header or a Jest error, and never answers with an empty selection
@@ -15,11 +21,17 @@
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { matchesAny } = require('./ci-changed-paths.cjs');
+const ciPaths = require('./ci-changed-paths.cjs');
 
 const MAP_FILE = 'scripts/test-areas.json';
 const TIERS = ['critical', 'standard'];
-const PATH_LISTS = ['runEverything', 'skip', 'e2eShared', 'alwaysOnBackendChange'];
+const PATH_LISTS = [
+  'noTestReads',
+  'runEverything',
+  'skip',
+  'e2eRunEverything',
+  'alwaysOnBackendChange',
+];
 // A suite is found by folder and suffix: a `**/` pattern would miss the top-level files.
 const SUITES = {
   e2e: { root: 'apps/web/e2e/', suffix: '.spec.ts', areas: true },
@@ -27,6 +39,12 @@ const SUITES = {
   bff: { root: 'apps/bff/src/', suffix: '.component.spec.ts', areas: false },
 };
 const HEADER_LINE = /^\/\/\s*@(\w+)\b(.*)$/;
+
+// Next.js names folders `[slug]`; the matcher takes only `*` and `**`, so both sides drop brackets.
+function matchesAny(files, patterns) {
+  const plain = (value) => value.replace(/[[\]]/g, '_');
+  return ciPaths.matchesAny(files.map(plain), patterns.map(plain));
+}
 
 function suiteOf(file) {
   return Object.keys(SUITES).find(
@@ -136,16 +154,21 @@ function judge(file, suite, map, exists) {
   const own = suiteOf(file);
   if (own === suite) return exists ? { spec: file } : {};
   if (own || isOtherSpec(file)) return {};
+  if (matchesAny([file], map.noTestReads)) return {};
+  if (suite === 'e2e') return judgeE2e(file, map);
   if (matchesAny([file], map.runEverything)) return { all: `${file} is shared by every test` };
   if (matchesAny([file], map.skip)) return {};
-  return suite === 'e2e' ? judgeE2e(file, map, exists) : judgeJest(file, suite, exists);
+  return judgeJest(file, suite, exists);
 }
 
-function judgeE2e(file, map, exists) {
-  if (!exists) return { all: `${file} was deleted or renamed` };
-  if (matchesAny([file], map.e2eShared)) return { all: `${file} is shared code` };
-  const areas = Object.keys(map.areas).filter((area) => matchesAny([file], map.areas[area]));
-  return areas.length ? { areas } : { all: `${file} belongs to no area` };
+// A browser test imports nothing of what it exercises, so only the public pages and its own
+// harness select everything; any other path selects its areas, and `main` runs the rest.
+function judgeE2e(file, map) {
+  if (matchesAny([file], map.e2eRunEverything)) {
+    return { all: `${file} is a public page or part of the test harness` };
+  }
+  if (matchesAny([file], map.skip)) return {};
+  return { areas: Object.keys(map.areas).filter((area) => matchesAny([file], map.areas[area])) };
 }
 
 // Import tracing walks only TypeScript files that still exist; the other apps never reach this one.
@@ -214,6 +237,70 @@ function select(cwd, changed, { includeCritical = false, findRelated = runJest }
   );
 }
 
+function git(cwd, args) {
+  const options = { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
+  return execFileSync('git', args, { ...options, maxBuffer: 64 * 1024 * 1024 });
+}
+
+// On `pull_request` CI checks out the merge commit, so its first parent is the base as tested.
+function mergeChanges(cwd) {
+  const commits = git(cwd, ['rev-list', '--parents', '-n', '1', 'HEAD']).trim().split(' ');
+  if (commits.length !== 3) {
+    throw new Error('HEAD is not a merge commit with two parents: cannot tell what the PR changed');
+  }
+  const output = git(cwd, ['diff', '--no-renames', '--name-only', '-z', 'HEAD^1', 'HEAD']);
+  return output.split('\0').filter(Boolean);
+}
+
+const listFile = (dir, suite) => path.join(dir, `${suite}.json`);
+
+function plan(cwd, out, { findRelated = runJest } = {}) {
+  const changed = mergeChanges(cwd);
+  const selection = select(cwd, changed, { includeCritical: true, findRelated });
+  const every = loadCatalog(cwd).specs;
+  fs.mkdirSync(path.resolve(cwd, out), { recursive: true });
+  return Object.entries(selection).map(([suite, { all, specs }]) => {
+    const skipped = every
+      .filter((spec) => spec.suite === suite && !specs.includes(spec.file))
+      .map((spec) => spec.file);
+    const list = { suite, all, specs, skipped };
+    fs.writeFileSync(listFile(path.resolve(cwd, out), suite), JSON.stringify(list, null, 2));
+    return `${suite}: ${specs.length} selected, ${skipped.length} skipped${all ? ` (${all})` : ''}`;
+  });
+}
+
+/** A list a test job can trust: anything else is an error, never "nothing to run". */
+function readList(dir, suite) {
+  const file = listFile(dir, suite);
+  let list;
+  try {
+    list = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`${file} cannot be read: ${error.message}`);
+  }
+  const paths = [list?.specs, list?.skipped];
+  const valid = paths.every((p) => Array.isArray(p) && p.every((item) => typeof item === 'string'));
+  if (list?.suite !== suite || !valid) throw new Error(`${file} is not a ${suite} selection list`);
+  return list;
+}
+
+function summarize({ suite, all, specs, skipped }) {
+  const total = specs.length + skipped.length;
+  const why = all ? `Everything runs: ${all}.` : 'Critical, changed and related specs run.';
+  const lines = [`### ${suite}: ${specs.length} of ${total} spec files selected`, '', why];
+  if (skipped.length) {
+    lines.push(
+      '',
+      `<details><summary>Skipped ${skipped.length}: not critical, not related to the change</summary>`,
+      '',
+      ...skipped.map((file) => `- ${file}`),
+      '',
+      '</details>',
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 function parseListArgs(args, map) {
   const options = {};
   for (let index = 0; index < args.length; index += 2) {
@@ -246,12 +333,25 @@ function main(argv, cwd) {
     const { includeCritical, paths } = parseSelectArgs(rest);
     return JSON.stringify(select(cwd, paths, { includeCritical }), null, 2);
   }
-  throw new Error('usage: test-select.cjs list|select ...');
+  if (command === 'plan') {
+    if (rest.length !== 2 || rest[0] !== '--out') throw new Error('usage: plan --out <dir>');
+    return plan(cwd, rest[1]).join('\n');
+  }
+  if (command === 'files') {
+    const [dir, suite] = rest;
+    if (rest.length !== 2 || !SUITES[suite]) throw new Error('usage: files <dir> <suite>');
+    const list = readList(path.resolve(cwd, dir), suite);
+    const summary = process.env.GITHUB_STEP_SUMMARY;
+    if (summary) fs.appendFileSync(summary, summarize(list));
+    return list.specs.join('\n');
+  }
+  throw new Error('usage: test-select.cjs list|select|plan|files ...');
 }
 
 if (require.main === module) {
   try {
-    process.stdout.write(`${main(process.argv.slice(2), process.cwd())}\n`);
+    const output = main(process.argv.slice(2), process.cwd());
+    if (output) process.stdout.write(`${output}\n`);
   } catch (error) {
     process.stderr.write(`test-select: ${error.message}\n`);
     process.exitCode = 1;
@@ -264,6 +364,7 @@ module.exports = {
   loadCatalog,
   matchesAny,
   parseHeader,
+  readList,
   readMap,
   select,
   suiteOf,

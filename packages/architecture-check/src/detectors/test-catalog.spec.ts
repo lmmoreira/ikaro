@@ -17,7 +17,8 @@ const MAP = {
   criticalLimit: { e2e: 0, backend: 2, bff: 2 },
   runEverything: ['packages/**'],
   skip: ['docs/**'],
-  e2eShared: ['apps/web/shared/**'],
+  noTestReads: ['packages/**'],
+  e2eRunEverything: ['packages/**'],
   alwaysOnBackendChange: [BACKEND],
   areas: { booking: ['apps/web/app/*/booking/**'] },
 };

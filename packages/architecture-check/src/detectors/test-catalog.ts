@@ -75,8 +75,9 @@ function checkMapPaths(
 ): Finding[] {
   const patterns = [
     ...map.runEverything,
+    ...map.noTestReads,
     ...map.skip,
-    ...map.e2eShared,
+    ...map.e2eRunEverything,
     ...map.alwaysOnBackendChange,
     ...Object.values(map.areas).flat(),
   ];

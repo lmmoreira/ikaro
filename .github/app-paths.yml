@@ -29,6 +29,8 @@ app:
   - 'scripts/jest-cache-directory.cjs'
   # The script the web unit aggregator runs (TD84-S1).
   - 'scripts/web-shard-*.cjs'
+  # The Playwright legs' union check (TD84-S4).
+  - 'scripts/e2e-shard-*'
   - 'scripts/ci-changed-paths.cjs'
   # The test catalog's selector and area map (TD84-S2).
   - 'scripts/test-select*'

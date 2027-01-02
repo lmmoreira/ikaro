@@ -139,6 +139,12 @@ jobs:
             node scripts/ci-changed-paths.cjs detect --base "$BEFORE" --head "$GITHUB_SHA"
           fi
 
+      # scripts/main-health.cjs passes a run over only when this step ran (TD84-S4): the API shows
+      # step results, not job outputs. Keep the name.
+      - name: Nothing to test
+        if: steps.paths.outputs.test == 'false'
+        run: echo "No test input changed."
+
   tests:
     name: App tests
     needs: detect

@@ -1,10 +1,13 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
 const {
   INVOCATIONS,
+  fileArgs,
+  filesOf,
   main,
   parseArgs,
   reportArgs,
@@ -109,4 +112,70 @@ test('main exits 2 before starting anything when given an unsupported argument',
     console.error = original;
   }
   assert.match(printed.join('\n'), /unsupported argument/);
+});
+
+test('a file list is split between the projects that own the files', () => {
+  const [main, gcs] = INVOCATIONS;
+  const specs = [
+    'apps/backend/src/a.integration.spec.ts',
+    'apps/backend/src/x-gcs.integration.spec.ts',
+  ];
+  assert.deepEqual(filesOf(main, specs), ['src/a.integration.spec.ts']);
+  assert.deepEqual(filesOf(gcs, specs), ['src/x-gcs.integration.spec.ts']);
+  assert.deepEqual(filesOf(gcs, [specs[0]]), []);
+  assert.deepEqual(fileArgs(['src/a.integration.spec.ts']), [
+    '--passWithNoTests',
+    '--runTestsByPath',
+    'src/a.integration.spec.ts',
+  ]);
+  assert.deepEqual(fileArgs(null), []);
+});
+
+test('--selection is parsed with or without a shard, once', () => {
+  assert.equal(parseArgs(['--selection=lists']).selection, 'lists');
+  assert.equal(parseArgs(['--shard=1/4', '--selection=lists', '--gcs']).selection, 'lists');
+  assert.equal(parseArgs([]).selection, undefined);
+  assert.throws(() => parseArgs(['--selection=a', '--selection=b']), /twice/);
+});
+
+test('a selection runs only its files in the project that owns them, and reports an empty one', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'integration-run-'));
+  const cwd = process.cwd();
+  process.chdir(dir);
+  t.after(() => {
+    process.chdir(cwd);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const select = (specs) =>
+    fs.writeFileSync('backend.json', JSON.stringify({ suite: 'backend', specs, skipped: [] }));
+  const run = (argv) => {
+    const calls = [];
+    const status = main(argv, (command, args) => {
+      if (command === 'pnpm') calls.push(args);
+      return { status: 0 };
+    });
+    return { status, calls };
+  };
+  const report = (name) => fs.readFileSync(`integration-report/jest-${name}.json`, 'utf8');
+
+  select(['apps/backend/src/a.integration.spec.ts']);
+  const one = run(['--report', '--shard=1/4', '--gcs', `--selection=${dir}`]);
+  assert.equal(one.status, 0);
+  assert.equal(one.calls.length, 1);
+  assert.equal(one.calls[0][1], 'test:integration:main');
+  assert.deepEqual(one.calls[0].slice(-3), [
+    '--passWithNoTests',
+    '--runTestsByPath',
+    'src/a.integration.spec.ts',
+  ]);
+  assert.equal(report('gcs'), '{"testResults":[]}');
+
+  select([]);
+  const none = run(['--report', '--shard=2/4', `--selection=${dir}`]);
+  assert.deepEqual([none.status, none.calls], [0, []]);
+  assert.equal(report('main'), '{"testResults":[]}');
+
+  fs.rmSync('backend.json');
+  t.mock.method(console, 'error', () => {});
+  assert.deepEqual(run([`--selection=${dir}`]), { status: 2, calls: [] });
 });
