@@ -336,7 +336,7 @@ Check at least one route from every distinct policy branch the middleware produc
 | `npx --prefix apps/web vitest run <file>` | `pnpm --prefix apps/web exec vitest run <file>` |
 | `npx --prefix apps/web vitest run` | `pnpm --filter @ikaro/web test` |
 
-**Rule:** to verify web tests locally in a way that matches CI, always use `pnpm --filter @ikaro/web test` (full suite) or `pnpm --prefix apps/web exec vitest run <file>` (single spec). Never use `npx vitest` for authoritative results.
+**Rule:** to verify web tests locally in a way that matches CI, always use `pnpm --filter @ikaro/web test` (full suite) or `pnpm --prefix apps/web exec vitest run <file>` (single spec); for the specs related to your change, `pnpm test:related`. Never use `npx vitest` for authoritative results.
 
 ---
 
@@ -683,5 +683,5 @@ Before every `git commit`, verify:
 - [ ] Global (non-tenant-scoped) cron use cases that read-then-write (e.g. `findUnprocessedDueBetween` → `markProcessedMany`) isolate each unit of work so a row that went stale across an `await` boundary fails one group, not the whole run
 - [ ] New/changed dependency override goes in `pnpm-workspace.yaml` — never `package.json`'s `pnpm` field (silently ignored on pnpm 11)
 - [ ] Before a bulk rename/`sed`, grepped every occurrence to confirm the identifier isn't reused by a different, unrelated DTO/contract — and ran the affected test suites afterward, not just `tsc --noEmit`
-- [ ] Web test results verified with `pnpm --filter @ikaro/web test` or `pnpm --prefix apps/web exec vitest run` — NOT `npx vitest` (different binary, produces false results)
+- [ ] Web test results verified with `pnpm test:related`, `pnpm --filter @ikaro/web test` or `pnpm --prefix apps/web exec vitest run` — NOT `npx vitest` (different binary, produces false results)
 - [ ] Any new `vi.mock()` for an external package that returns JSX → created `apps/web/__mocks__/<name>.ts` + added `resolve.alias` in `vitest.config.ts` instead of putting JSX inside the factory (Vite v8 rejects JSX at import-analysis time)
