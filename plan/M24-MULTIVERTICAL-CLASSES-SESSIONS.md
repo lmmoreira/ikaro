@@ -101,7 +101,7 @@ graph TD
 
 **Wave note (self-dry-run):** UC-092/UC-100/UC-106's own UC text explicitly says "same time-based check as UC-081's generation job (or piggybacked onto it)," which reads like they belong in S04. They were kept as a separate story (S10) instead, because all three require `ClassSessionBooking` rows to exist to have anything to check (an ended session's still-`WAITLISTED` entries, an unresolved `PENDING_APPROVAL` guest request, an expired `PROMOTION_PENDING` offer) — none of that exists until S07 ships. S10 reuses S04's cron-trigger *pattern* (same trigger-bus/`ITriggerBus` mechanism, same `CronBookingController`-style thin publisher), not its code.
 
-**Wave note (corrected during `/docs-audit`):** S15 (Manager Turmas frontend) originally depended on S06/S08 (session list/override, cancel/waitlist) — but `journeys/manager/turmas.md`'s own header scopes that journey to configuration only and explicitly delegates session-level daily operations to `staff/turmas.md`'s shared STAFF|MANAGER surface (S16); no manager-only session-management screen was ever promoted or prototyped. Removed S06/S08 from S15's dependencies and the mermaid graph — S15's wave stays 8 regardless (its remaining dependencies, S11 at wave 6 and S13 at wave 7, already put its floor at 8).
+**Wave note (corrected during `/docs-audit`):** S15 (Manager Turmas frontend) originally depended on S06/S08 (session list/override, cancel/waitlist) — but `journeys/manager/classes.md`'s own header scopes that journey to configuration only and explicitly delegates session-level daily operations to `staff/classes.md`'s shared STAFF|MANAGER surface (S16); no manager-only session-management screen was ever promoted or prototyped. Removed S06/S08 from S15's dependencies and the mermaid graph — S15's wave stays 8 regardless (its remaining dependencies, S11 at wave 6 and S13 at wave 7, already put its floor at 8).
 
 **Likely-independent stories (preview — not authoritative):** S01, S02, and S03 touch disjoint aggregates/tables (`class_schedule_templates`+slots+exceptions vs. `class_access_contracts` vs. two new columns on the existing `services` table) with no `Dependencies:` edge between them — a candidate 3-way `/run-batch` group once M21/M22/M23 land. S01 and S02 both add tables, so they still share files (`booking-purge-tables.ts`, `integration-global-setup.ts`, `booking.module.ts`, the error codes and both `errors.json`); see § Billing interaction. `/run-batch` re-derives this live at run time; this is a courtesy preview, not a green light.
 
@@ -810,10 +810,10 @@ Staff closes a session's roster after `endTime`, marks individual attendance, an
 **Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer, `docs/API_CONTRACTS.md` § 4b
 **Dependencies:** M24-S01, M24-S02, M24-S11, M24-S13, M25-S34 (the dashboard nav registry)
 **Pattern:** plain composition — matches `apps/web/features/booking/components/dashboard/services/` shape.
-**Prototype references:** `journeys/manager/turmas.md`, `journeys/manager/prototypes/turmas/01-turmas-list.html` through `07b-nova-matricula-erro.html`, `dev-notes.md`.
+**Prototype references:** `journeys/manager/classes.md`, `journeys/manager/prototypes/turmas/01-turmas-list.html` through `07b-nova-matricula-erro.html`, `dev-notes.md`.
 
 **Description:**
-Build the manager admin surface: template CRUD, contracts, and matrículas (enrollments) view — following `journeys/manager/prototypes/turmas/` exactly. **Session list/override/cancel is deliberately out of scope here** — `journeys/manager/turmas.md`'s own header scopes this journey to configuration only (UC-079/080/096/099/103/104) and explicitly says session-level daily operations belong to `staff/turmas.md`'s shared STAFF|MANAGER surface (S16); no manager-only session-management screen was ever promoted or prototyped (`docs-audit` found `01-turmas-list.html`'s "Ver sessões"/"Editar" links were dead `#` placeholders with no destination screen — this correction removes that dangling scope rather than treating it as a gap to fill). A manager wanting to manage sessions day-to-day uses S16 directly, same as a staff member. New MANAGER-only sidebar item "Turmas" (one manager entry in the `dashboard-nav.ts` registry that M25-S34 introduces; `Sidebar.tsx`, `BottomNav.tsx` and `MoreSheet.tsx` read it).
+Build the manager admin surface: template CRUD, contracts, and matrículas (enrollments) view — following `journeys/manager/prototypes/turmas/` exactly. **Session list/override/cancel is deliberately out of scope here** — `journeys/manager/classes.md`'s own header scopes this journey to configuration only (UC-079/080/096/099/103/104) and explicitly says session-level daily operations belong to `staff/classes.md`'s shared STAFF|MANAGER surface (S16); no manager-only session-management screen was ever promoted or prototyped (`docs-audit` found `01-turmas-list.html`'s "Ver sessões"/"Editar" links were dead `#` placeholders with no destination screen — this correction removes that dangling scope rather than treating it as a gap to fill). A manager wanting to manage sessions day-to-day uses S16 directly, same as a staff member. New MANAGER-only sidebar item "Turmas" (one manager entry in the `dashboard-nav.ts` registry that M25-S34 introduces; `Sidebar.tsx`, `BottomNav.tsx` and `MoreSheet.tsx` read it).
 
 **Files to create/modify:**
 - `apps/web/app/dashboard/classes/page.tsx`, `new/page.tsx`, `[id]/page.tsx`, `[id]/enrollments/page.tsx` (new)
@@ -846,7 +846,7 @@ Build the manager admin surface: template CRUD, contracts, and matrículas (enro
 **Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`
 **Dependencies:** M24-S06, M24-S08, M24-S09, M24-S14
 **Pattern:** plain composition.
-**Prototype references:** `journeys/staff/turmas.md`, `journeys/staff/prototypes/turmas/01-turmas-proximas.html` through `05b-guest-approval-erro.html`, `dev-notes.md`.
+**Prototype references:** `journeys/staff/classes.md`, `journeys/staff/prototypes/turmas/01-turmas-proximas.html` through `05b-guest-approval-erro.html`, `dev-notes.md`.
 
 **Description:**
 Staff's own "Turmas" view — upcoming sessions (scoped to their own resource), roster, guest-approval queue, close-out with attendance/payment.
@@ -875,7 +875,7 @@ Staff's own "Turmas" view — upcoming sessions (scoped to their own resource), 
 **Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (customer-facing pages follow the same transport rules), `docs/BFF_ARCHITECTURE.md`
 **Dependencies:** M24-S07, M24-S08
 **Pattern:** plain composition — actor-scoped view of the Booking domain's own aggregate, lives in the `booking` slice per `CLAUDE.md` §11, not `customer`.
-**Prototype references:** `journeys/customer/reservar-aula.md`, `journeys/customer/prototypes/reservar-aula/00-tipo-reserva.html` through `05b-success-waitlist.html`, `dev-notes.md`.
+**Prototype references:** `journeys/customer/book-a-class.md`, `journeys/customer/prototypes/reservar-aula/00-tipo-reserva.html` through `05b-success-waitlist.html`, `dev-notes.md`.
 
 **Description:**
 Authenticated customer browses upcoming sessions for a SESSION service, books drop-in (contract or pay-per-class) or a recurring series, following the prototype's exact flow.
@@ -903,7 +903,7 @@ Authenticated customer browses upcoming sessions for a SESSION service, books dr
 **Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`
 **Dependencies:** M24-S08, M24-S11, M24-S12
 **Pattern:** plain composition — extends the existing, shipped Minha Conta bookings list.
-**Prototype references:** `journeys/customer/minha-conta.md` (extension section), `journeys/customer/prototypes/minha-conta/08-turmas-lista.html` through `12b-waitlist-confirmed.html`, `dev-notes.md`. A waitlist offer is one seat (UC-090).
+**Prototype references:** `journeys/customer/my-account.md` (extension section), `journeys/customer/prototypes/minha-conta/08-turmas-lista.html` through `12b-waitlist-confirmed.html`, `dev-notes.md`. A waitlist offer is one seat (UC-090).
 
 **Description:**
 Extend the existing `apps/web/features/customer/components/my-account/` surface with class-booking management: view upcoming class bookings/enrollments, cancel, skip an occurrence, reschedule ("reposição"), edit attendees, manage a waitlist offer.

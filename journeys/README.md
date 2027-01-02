@@ -178,7 +178,7 @@ The hub lists them under "Estados alternativos (unhappy paths)" (generated from 
 
 This file is the bridge between prototype and implementation. A future agent reading it must be able to write production React + TypeScript without asking questions.
 
-**Scope of the template:** it applies to a new `dev-notes.md` of a hand-written prototype. An exported journey gets none: its screen notes are in the journey `.md` (one exported from an older prototype, such as `manager/equipe`, still links its historical `dev-notes.md`). Prototypes that shipped before it existed may lack some of its sections (Overview, File map, per-screen sections, Known limitations); they are not backfilled, and a missing section is not a defect to fix unless the prototype is being changed.
+**Scope of the template:** it applies to a new `dev-notes.md` of a hand-written prototype. An exported journey gets none: its screen notes are in the journey `.md` (one exported from an older prototype, such as `manager/team`, still links its historical `dev-notes.md`). Prototypes that shipped before it existed may lack some of its sections (Overview, File map, per-screen sections, Known limitations); they are not backfilled, and a missing section is not a defect to fix unless the prototype is being changed.
 
 ```markdown
 # Dev Notes — <ROLE>: <Journey Title>
@@ -259,12 +259,12 @@ A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its S
 | CUSTOMER — Login & Tenant Selection | `customer/login.md` | `customer/prototypes/login/` | Reviewed |
 | STAFF — Login & First Access | `staff/login.md` | `staff/prototypes/login/` | Shipped (M13-S13); billing extension (suspended notice, UC-121): Built (M25-S29, M25-S31a) |
 | STAFF — Agenda (Booking Queue & Lifecycle Management) | `staff/agenda.md` | `staff/prototypes/agenda/` | Built (M13-S19, S20; M23 extensions; TD57-S12 built: failure states in the action pane — `01`, `03e` redrawn; `01e`, `04c`, `05d` added; the schedule page's failure states are in `staff/prototypes/horarios/11`); TD72 (Built, Stories 2 and 7): `03l` booking detail with two labelled equipment rows, `03m` Reatribuir from the source requirement's pool, `08c` recurring approval, `09d` new recurrence with two equipment groups |
-| STAFF — Horários (Schedule & Closure Management) | `staff/horarios.md` | `staff/prototypes/horarios/` | Built (M13-S21; M21-S05, M22-S06) |
-| CUSTOMER — Minha Conta (Bookings + Loyalty) | `customer/minha-conta.md` | `customer/prototypes/minha-conta/` | Reviewed (M23 extensions: ✅ built — `M23-S30`, `S12`, `S17`, `S22`, `S41`, `S43`; billing extension: tenant-suspended screens `16`, `16b`, `16f`, `16g` and `05b`, Built (M25-S31a) (`16c`, `16d` and `16e` removed: `UnavailablePage` covers a new booking and the detail and cancel page stay available); TD57-S11 feedback-pane migration: `03c`/`03d` + in-place updates, ✅ Done); TD72 (Built, Story 7): `02i` booking detail with labelled rows, `13i`/`13j` new recurrence and review, `15l` reschedule kept picks under labels |
-| STAFF — Serviços (Service Catalog) | `staff/servicos.md` | `staff/prototypes/servicos/` | Shipped (M22-S04); public-page tab `03g`–`03i` Built (TD56-S03); create/deactivate/list feedback states `01b`, `02b`, `02c`, `03j` Built (TD57-S13); TD72 (Built, Story 5): `03k`–`03o` Recursos tab with several requirements of one type (flat, legs, label errors, combined demand, limit) |
-| STAFF — Fidelidade (Customer Loyalty Lookup) | `staff/fidelidade.md` | `staff/prototypes/fidelidade/` | Built (M13-S25; TD57-S15 feedback states built: `00c` redrawn, `01d`, `01e` added) |
-| MANAGER — Equipe (Team Management) | `manager/equipe.md` | `../prototypes/manager/team/` | Built (M13-S43, M13-S44) |
-| MANAGER — Configurações (Tenant Settings) | `manager/configuracoes.md` | `manager/prototypes/configuracoes/` | Built (M13-S31) |
+| STAFF — Horários (Schedule & Closure Management) | `staff/schedule.md` | `staff/prototypes/horarios/` | Built (M13-S21; M21-S05, M22-S06) |
+| CUSTOMER — Minha Conta (Bookings + Loyalty) | `customer/my-account.md` | `customer/prototypes/minha-conta/` | Reviewed (M23 extensions: ✅ built — `M23-S30`, `S12`, `S17`, `S22`, `S41`, `S43`; billing extension: tenant-suspended screens `16`, `16b`, `16f`, `16g` and `05b`, Built (M25-S31a) (`16c`, `16d` and `16e` removed: `UnavailablePage` covers a new booking and the detail and cancel page stay available); TD57-S11 feedback-pane migration: `03c`/`03d` + in-place updates, ✅ Done); TD72 (Built, Story 7): `02i` booking detail with labelled rows, `13i`/`13j` new recurrence and review, `15l` reschedule kept picks under labels |
+| STAFF — Serviços (Service Catalog) | `staff/services.md` | `staff/prototypes/servicos/` | Shipped (M22-S04); public-page tab `03g`–`03i` Built (TD56-S03); create/deactivate/list feedback states `01b`, `02b`, `02c`, `03j` Built (TD57-S13); TD72 (Built, Story 5): `03k`–`03o` Recursos tab with several requirements of one type (flat, legs, label errors, combined demand, limit) |
+| STAFF — Fidelidade (Customer Loyalty Lookup) | `staff/loyalty.md` | `staff/prototypes/fidelidade/` | Built (M13-S25; TD57-S15 feedback states built: `00c` redrawn, `01d`, `01e` added) |
+| MANAGER — Equipe (Team Management) | `manager/team.md` | `../prototypes/manager/team/` | Built (M13-S43, M13-S44) |
+| MANAGER — Configurações (Tenant Settings) | `manager/settings.md` | `manager/prototypes/configuracoes/` | Built (M13-S31) |
 | MANAGER — Hotsite (Branding & Content) | `manager/hotsite.md` | `manager/prototypes/hotsite/` | Built (M13-S35, S36, S37; visual editor TD55; templates, NAVIGATION/CONTENT_BLOCK panels and presentation controls TD56) (Billing extension built in M26-S34: `TRIAL_SIGNUP_CTA` module panel `01g`/`01h`) |
 | GUEST — Submit Lead Form | `guest/submit-lead-form.md` | `guest/prototypes/lead-form/` | Built (M20-S07, M20-S09) |
 | CUSTOMER — Submit Lead Form | `customer/submit-lead-form.md` | `customer/prototypes/lead-form/` | Built (M20-S09) |
@@ -279,9 +279,9 @@ A journey with a `<slug>.manifest.json` beside its `.md` has its row here, its S
 | PLATFORM — Contas (operator actions on tenant subscriptions) | `platform/accounts.md` | `platform/prototypes/accounts/` | Built (M26-S42; UC-111, UC-137; 21 screens; use cases built in M25-S15b); M27 extension (UC-147, UC-149; M27-S19: `01e`, `01f`, `09`, `10` and variants, 20 more screens, 41 in all) built |
 | PLATFORM — Preços (list prices, adjustments, scheduled changes) | `platform/prices.md` | `platform/prototypes/prices/` | Built (M26-S42; UC-112; 20 screens; routes are built, M26-S38) |
 | MANAGER — Assinatura (Billing, Plan & Payment) | `manager/billing.md` | `manager/prototypes/billing/` | Built, Cobrança automática tab deferred (M26: BFF and backend built in S14 to S20, cancel and reactivate included; manager web screens built: the page shell, Resumo and Cobranças (S27), payment (S28), identity (S29), plan (S30), the cancel and reactivate pages (S31) and the banner (S32); the Cobrança automática tab stays a deferred "Em breve" preview) |
-| CUSTOMER — Reservar Aula (Turmas) | `customer/reservar-aula.md` | `customer/prototypes/reservar-aula/` | Draft (M24 Cluster 4) |
-| MANAGER — Turmas (Class Configuration & Enrollment Management) | `manager/turmas.md` | `manager/prototypes/turmas/` | Draft (M24 Cluster 4) |
-| STAFF — Turmas (Daily Class Operations) | `staff/turmas.md` | `staff/prototypes/turmas/` | Draft (M24 Cluster 4) |
+| CUSTOMER — Reservar Aula (Turmas) | `customer/book-a-class.md` | `customer/prototypes/reservar-aula/` | Draft (M24 Cluster 4) |
+| MANAGER — Turmas (Class Configuration & Enrollment Management) | `manager/classes.md` | `manager/prototypes/turmas/` | Draft (M24 Cluster 4) |
+| STAFF — Turmas (Daily Class Operations) | `staff/classes.md` | `staff/prototypes/turmas/` | Draft (M24 Cluster 4) |
 | GUEST — Book a Class (Trial/Drop-In) | `guest/book-a-class.md` | `../prototypes/guest/book-a-class/` | Draft (M24 Cluster 4) |
 
 ---

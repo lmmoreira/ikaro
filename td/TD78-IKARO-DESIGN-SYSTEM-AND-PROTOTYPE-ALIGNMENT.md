@@ -840,9 +840,9 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
 - Create: `packages/architecture-check/src/journeys/journey-manifest.ts` (schema, loader, file checks), `journey-manifest-render.ts` (pure renderers), `journey-manifest-cli.ts` (write and `--check`), each with its `.spec.ts`.
-- Create: `journeys/manager/equipe.manifest.json`, `journeys/guest/book-a-class.manifest.json`.
+- Create: `journeys/manager/team.manifest.json`, `journeys/guest/book-a-class.manifest.json`.
 - Modify: `packages/architecture-check/package.json` (`zod`, a `journey-manifest` script) and `pnpm-lock.yaml`.
-- Modify: `journeys/manager/prototypes/equipe/index.html` and `journeys/guest/prototypes/book-a-class/index.html` (generated); `journeys/manager/equipe.md`, `journeys/guest/book-a-class.md` (generated table regions); `journeys/README.md` (the two pilot index rows and how to edit a generated file); `docs/DESIGN_SYSTEM.md` §§ 4, 5, 7, 14.
+- Modify: `journeys/manager/prototypes/equipe/index.html` and `journeys/guest/prototypes/book-a-class/index.html` (generated); `journeys/manager/team.md`, `journeys/guest/book-a-class.md` (generated table regions); `journeys/README.md` (the two pilot index rows and how to edit a generated file); `docs/DESIGN_SYSTEM.md` §§ 4, 5, 7, 14.
 - Verify only: the pilots' screen HTML and `dev-notes.md` (not edited).
 
 **Acceptance criteria — product:**
@@ -861,7 +861,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Resolved during story-discovery (2026-12-29):**
 - **Pattern:** single source → generated views; force: a journey's status is written by hand in the hub, the README and the journey tables, which can disagree.
-- **Decisions:** 1. Schema → Zod, JSON manifests (user). 2. Home → `packages/architecture-check/src/journeys/` (user; Stories 14, 17 and 18 use the manifest there). The inventory files stay where they are. 3. Pilots → `manager/equipe` (lifecycle `built`) and `guest/book-a-class` (lifecycle `exploration`: the journey says Draft) (user). 4. Generate both the "Pages referenced" and "Prototype" tables (user). 5. A `built` hub gets the banner now; Story 17 reuses it, and excluding frozen journeys from agent context stays Story 16 (user). 6. `--check` is built here and wired into CI by Story 14; no workflow change in this story (author; a real-tree unit spec is ruled out by `docs/ENGINEERING_RULES_TESTING.md` § A unit test pins a rule on fixtures). 7. `EXISTS` requires component name and path, `GAP` a name only; hub links are structured data; retired follows `docs/DESIGN_SYSTEM.md` § 5 (reviewer-accepted).
+- **Decisions:** 1. Schema → Zod, JSON manifests (user). 2. Home → `packages/architecture-check/src/journeys/` (user; Stories 14, 17 and 18 use the manifest there). The inventory files stay where they are. 3. Pilots → `manager/team` (lifecycle `built`) and `guest/book-a-class` (lifecycle `exploration`: the journey says Draft) (user). 4. Generate both the "Pages referenced" and "Prototype" tables (user). 5. A `built` hub gets the banner now; Story 17 reuses it, and excluding frozen journeys from agent context stays Story 16 (user). 6. `--check` is built here and wired into CI by Story 14; no workflow change in this story (author; a real-tree unit spec is ruled out by `docs/ENGINEERING_RULES_TESTING.md` § A unit test pins a rule on fixtures). 7. `EXISTS` requires component name and path, `GAP` a name only; hub links are structured data; retired follows `docs/DESIGN_SYSTEM.md` § 5 (reviewer-accepted).
 - **Design review:** loader reads through an injected reader (as `journey-inventory.ts`); renderers are pure; CLI has the same shape as `journey-inventory-cli.ts`. Likely next changes: a screen field (schema + renderer), the Story 14 rule (imports the loader). Story 15 should consume a generated route → prototype-page file under `design-system/`, not import this package.
 - **Out of scope / Non-goals:** the `journey-integrity` detector and baseline (Story 14), navigation href rewriting (Story 15), freezing other journeys (Story 17), README split and skills (Story 16), the other 32 journeys, any screen HTML edit.
 - **Independent review:** Codex · 1 round · `BLOCKED_NEEDS_DECISION` (0 critical, 5 important, 1 minor); all findings accepted or settled by the user's decisions.
@@ -935,7 +935,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Also carried from Story 13 (discovery 2026-12-29):** the page expander reads a generated route → prototype-page file under `design-system/`, written from the manifests; `apps/web` does not import `packages/architecture-check`.
 
-**Description:** Implement the tier (b) path exactly as Story 2's record decides: a prototype screen written as TSX that composes catalogued components and shells with fixture data, with a provider wrapper (locale, tenant, router stubs) and a static export so reviewers without a dev server can open it. Pilot on the **built** journey `manager/equipe` (its manifest marks every screen `EXISTS`), covering every screen of that manifest, so the output can be checked against the running app. Compare each screen three ways, at desktop and mobile widths: running app, old prototype, new export. Record every difference and its cause (tooling, fixture data, missing catalog entry, old-prototype drift, app defect) and fix the tooling and catalog causes until the export matches the app; the app is the reference. The comparison is a one-off local check: no committed harness and no CI screenshot job (Story 5 decision). **If Story 2 recorded that tier (b) is not viable, this story instead delivers the documented HTML-against-generated-CSS authoring path (partials, generated classes, a screen template) and the pilot uses that; the story states which branch was taken.** Missing components surface as explicit `GAP` entries, never look-alikes.
+**Description:** Implement the tier (b) path exactly as Story 2's record decides: a prototype screen written as TSX that composes catalogued components and shells with fixture data, with a provider wrapper (locale, tenant, router stubs) and a static export so reviewers without a dev server can open it. Pilot on the **built** journey `manager/team` (its manifest marks every screen `EXISTS`), covering every screen of that manifest, so the output can be checked against the running app. Compare each screen three ways, at desktop and mobile widths: running app, old prototype, new export. Record every difference and its cause (tooling, fixture data, missing catalog entry, old-prototype drift, app defect) and fix the tooling and catalog causes until the export matches the app; the app is the reference. The comparison is a one-off local check: no committed harness and no CI screenshot job (Story 5 decision). **If Story 2 recorded that tier (b) is not viable, this story instead delivers the documented HTML-against-generated-CSS authoring path (partials, generated classes, a screen template) and the pilot uses that; the story states which branch was taken.** Missing components surface as explicit `GAP` entries, never look-alikes.
 
 **Prototype references:** `journeys/manager/prototypes/equipe/`.
 **New migration / i18n keys / env vars / feature flags:** none anticipated; copy lives in locale values in both locales.
@@ -943,14 +943,14 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - Create: `apps/web/design-system/spec-screens/` (screen definitions, typed fixtures, renderer, export writer, specs, and a `file://` browser check with its own Playwright config).
 - Modify: `apps/web/design-system/shells/variants.ts`, `render-shells.tsx`, `page-topbar-state.tsx`, `shells.spec.tsx`; `design-system/shells/**` and `design-system/css/prototype.css` (regenerated).
 - Modify: `packages/architecture-check/src/journeys/journey-manifest.ts`, `journey-manifest-render.ts`, `journey-manifest-outputs.ts`, `journey-manifest-cli.ts` and their specs (route map written under `design-system/`; a `prototypes/` folder in the README row; hub handoff links, stylesheet and banner).
-- Modify: `journeys/manager/equipe.manifest.json`, `journeys/manager/equipe.md`, `journeys/README.md` (index row), `journeys/manager/prototypes/equipe/dev-notes.md`.
+- Modify: `journeys/manager/team.manifest.json`, `journeys/manager/team.md`, `journeys/README.md` (index row), `journeys/manager/prototypes/equipe/dev-notes.md`.
 - Create (generated): `prototypes/manager/team/`, the route map under `design-system/`.
 - Modify: `apps/web/package.json`, `package.json` (screen scripts); `.github/workflows/pr-tests.yml` (`prototypes/**` in the `app` filter).
 - Modify or create: `docs/DESIGN_SYSTEM.md`, `design-system/README.md`, `prototypes/README.md`, a new comparison note for this story in `docs/design-system/`.
 - Verify-only: `apps/web/design-system/catalog/patterns/` (`bff-stub`, `fixtures`), `apps/web/design-system/pages/expand-shells.ts`, `apps/web/vitest.config.ts`, `sonar-project.properties`.
 
 **Acceptance criteria — product:**
-- [ ] `manager/equipe` is clickable from its generated index, shows every state of its manifest, and a missing component is labelled `GAP` instead of imitated.
+- [ ] `manager/team` is clickable from its generated index, shows every state of its manifest, and a missing component is labelled `GAP` instead of imitated.
 - [ ] A reviewer can open the static export without running the app.
 - [ ] Each exported screen matches the running app at desktop and mobile widths, and every remaining difference is listed with its cause.
 **Acceptance criteria — technical:**
@@ -1239,7 +1239,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Dependencies:** every row needs `TD78-S10`, `S16`, `S17` and `S18`; a row marked "yes" also needs `S18a`; a row marked "confirm" is on hotsite routes, and its story checks before it starts whether any screen needs the customer-account or login frame. The parts of a split journey run one after another, and the first part assigns every old screen to a part.
 - **Actions:** *migrate* follows `/prototype` § Migrating a built journey; *delete HTML* compares each old screen and state with the catalog patterns, moves what the code does not say from `dev-notes.md` into the kept journey `.md`, and deletes the old folder; *clean up* checks the old `equipe` screens against the exported ones, moves any remaining `dev-notes.md` note the same way, then deletes the old folder; *nothing* is already migrated.
 - **Order:** the three *delete HTML* rows come first because the `feedback-pane` hub links into folders that are migrated later. Any story that deletes a folder repoints the links into it.
-- **Names:** journey names are today's; `TD78-S18` renames the Portuguese ones first. Each migration picks the English folder name under `prototypes/`.
+- **Names:** journey names are the English ones `TD78-S18` gave them; old prototype folders keep theirs until migrated. Each migration picks the English folder name under `prototypes/`.
 - **Also in the old folders:** `manager/hotsite` holds `editor-vision/` and `hotsite-impl/` (design reference and about 78 MB of images). Its first part decides each in the map and checks that nothing builds from them.
 - **Not in this table:** `journeys/shared/` (removed by Story 20) and the prototypes under `docs/discovery/`, which this TD does not migrate.
 
@@ -1248,18 +1248,18 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 | 1 | `manager/form-actions` | `manager/prototypes/form-actions` | 17 | delete HTML | no | S19a |
 | 2 | `customer/form-actions` | `customer/prototypes/form-actions` | 8 | delete HTML | no | S19b |
 | 3 | `manager/feedback-pane` | `manager/prototypes/feedback-pane` | 9 | delete HTML | no | S19c |
-| 4 | `manager/equipe` | `manager/prototypes/equipe` | 7 | clean up | no | S19d |
+| 4 | `manager/team` | `manager/prototypes/equipe` | 7 | clean up | no | S19d |
 | 5 | `manager/onboarding` | `manager/prototypes/onboarding` | 2 | migrate | no | S19e |
 | 6 | `manager/lead-form-config` | `manager/prototypes/lead-form` | 4 | migrate | no | S19f |
-| 7 | `manager/configuracoes` | `manager/prototypes/configuracoes` | 5 | migrate | no | S19g |
+| 7 | `manager/settings` | `manager/prototypes/configuracoes` | 5 | migrate | no | S19g |
 | 8 | `manager/lead-form-submissions` | `manager/prototypes/leads` | 5 | migrate | no | S19h |
 | 9 | `manager/resources` | `manager/prototypes/resources` | 6 | migrate | no | S19i |
-| 10 | `staff/turmas` | `staff/prototypes/turmas` | 7 | migrate | no | S19j |
-| 11 | `staff/fidelidade` | `staff/prototypes/fidelidade` | 8 | migrate | no | S19k |
-| 12 | `manager/turmas` | `manager/prototypes/turmas` | 9 | migrate | no | S19l |
+| 10 | `staff/classes` | `staff/prototypes/turmas` | 7 | migrate | no | S19j |
+| 11 | `staff/loyalty` | `staff/prototypes/fidelidade` | 8 | migrate | no | S19k |
+| 12 | `manager/classes` | `manager/prototypes/turmas` | 9 | migrate | no | S19l |
 | 13 | `manager/scheduling-exceptions` | `manager/prototypes/scheduling-exceptions` | 10 | migrate | no | S19m |
-| 14 | `staff/horarios` | `staff/prototypes/horarios` | 16 | migrate | no | S19n |
-| 15 | `staff/servicos` | `staff/prototypes/servicos` | 20 | migrate | no | S19o |
+| 14 | `staff/schedule` | `staff/prototypes/horarios` | 16 | migrate | no | S19n |
+| 15 | `staff/services` | `staff/prototypes/servicos` | 20 | migrate | no | S19o |
 | 16 | `manager/hotsite` | `manager/prototypes/hotsite` | 30 | migrate | no | S19p, S19q |
 | 17 | `staff/agenda` | `staff/prototypes/agenda` | 40 | migrate | no | S19r, S19s |
 | 18 | `manager/billing` | `manager/prototypes/billing` | 57 | migrate | no | S19t, S19u, S19v |
@@ -1273,11 +1273,11 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 | 26 | `guest/ikaro-trial` | `guest/prototypes/ikaro-trial` | 16 | migrate | no | S19ae |
 | 27 | `guest/book-a-service` | `guest/prototypes/book-a-service` | 55 | migrate | no | S19af, S19ag, S19ah |
 | 28 | `customer/submit-lead-form` | `customer/prototypes/lead-form` | 2 | migrate | confirm | S19ai |
-| 29 | `customer/reservar-aula` | `customer/prototypes/reservar-aula` | 10 | migrate | confirm | S19aj |
+| 29 | `customer/book-a-class` | `customer/prototypes/reservar-aula` | 10 | migrate | confirm | S19aj |
 | 30 | `customer/login` | `customer/prototypes/login` | 11 | migrate | yes | S19ak |
 | 31 | `staff/login` | `staff/prototypes/login` | 11 | migrate | yes | S19al |
 | 32 | `customer/book-a-service` | `customer/prototypes/book-a-service` | 24 | migrate | confirm | S19am |
-| 33 | `customer/minha-conta` | `customer/prototypes/minha-conta` | 77 | migrate | yes | S19an, S19ao, S19ap, S19aq |
+| 33 | `customer/my-account` | `customer/prototypes/minha-conta` | 77 | migrate | yes | S19an, S19ao, S19ap, S19aq |
 | 34 | `guest/book-a-class` | — | 0 | nothing | no | — |
 
 **Prototype references:** every journey in the Story 17 table.

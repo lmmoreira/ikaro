@@ -315,3 +315,26 @@ describe('englishNamesPolicy', () => {
     expect(englishNamesPolicy({}).words).toEqual([]);
   });
 });
+
+describe('english-names: journeys and prototypes', () => {
+  it.each([
+    ['a journey document', 'journeys/manager/servicos.md'],
+    ['a prototype page', 'prototypes/manager/servicos/01-list.html'],
+  ])('fails %s with a Portuguese name', (_case, file) => {
+    expect(summary(scan({ [file]: '' }))).toEqual([`1: path "${file}"`]);
+  });
+
+  it('passes a file of an old prototype folder that awaits its migration', () => {
+    const result = scan({
+      'journeys/manager/prototypes/servicos/01-servicos.html': '',
+      'journeys/manager/services.md': '',
+    });
+    expect(result.findings).toEqual([]);
+    expectScannedTargets(result, 1);
+  });
+
+  it('reads a document path only, never its content', () => {
+    const result = scan({ 'prototypes/manager/services/copy.ts': 'export const plano = 1;\n' });
+    expect(result.findings).toEqual([]);
+  });
+});

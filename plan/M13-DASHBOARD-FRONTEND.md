@@ -2682,7 +2682,7 @@ deactivateService(serviceId: string): Promise<void>
 
 **Agent:** `frontend-ts`
 **Complexity:** M
-**Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `journeys/staff/fidelidade.md`, `journeys/staff/prototypes/fidelidade/dev-notes.md`
+**Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `journeys/staff/loyalty.md`, `journeys/staff/prototypes/fidelidade/dev-notes.md`
 
 **Description:**
 Two pages under a new `/dashboard/loyalty` route. The search page lets staff find any customer by name/email; the detail page shows their active balance (with currency equivalent), earning history tab (active vs. expired entries), and redemption history tab.
@@ -3226,7 +3226,7 @@ fetchLoyaltyRedemptions(token): // GET /v1/loyalty/redemptions?limit=50 → Cust
 
 **Agent:** `frontend-ts`
 **Complexity:** L
-**Docs to load:** `docs/USE_CASES.md` § UC-026, `journeys/manager/configuracoes.md`, `journeys/manager/prototypes/configuracoes/dev-notes.md`
+**Docs to load:** `docs/USE_CASES.md` § UC-026, `journeys/manager/settings.md`, `journeys/manager/prototypes/configuracoes/dev-notes.md`
 
 **Description:**
 The settings form — sections matching the prototype (Geral, Agendamento, Fidelidade, Horário de funcionamento, Contato) plus a read-only Localização section and a Notificações section. See the "Scope expanded" note below for what changed after the original prototype/UC-026 scope.
@@ -3292,7 +3292,7 @@ renameTenant(body: RenameTenantRequest): Promise<RenameTenantResponse>          
 
 **Agent:** `frontend-ts`
 **Complexity:** M
-**Docs to load:** `docs/USE_CASES.md` § UC-028, UC-029; `journeys/manager/equipe.md`; `journeys/manager/prototypes/equipe/dev-notes.md`
+**Docs to load:** `docs/USE_CASES.md` § UC-028, UC-029; `journeys/manager/team.md`; `journeys/manager/prototypes/equipe/dev-notes.md`
 
 **Description:**
 The team list with Ativo / Convite pendente / Inativo filter tabs. The data model has no dedicated "pending invite" status — both a never-activated invitee and a deactivated former member have `isActive: false`. The displayed status is **precomputed in the BFF** (see discovery resolution below) — the web consumes it directly.

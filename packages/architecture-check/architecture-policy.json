@@ -1208,7 +1208,13 @@
       "resumo",
       "automatica",
       "recorrencia",
-      "tipo"
+      "tipo",
+      "configuracoes",
+      "turmas",
+      "fidelidade",
+      "horarios",
+      "reservar",
+      "aula"
     ]
   },
   "exceptions": [

@@ -382,7 +382,7 @@ The itinerary card shows one numbered step per leg, in order, with the leg's nam
 
 **Backend HTTP surface:** none — reuses the existing booking detail endpoints.
 **BFF endpoint spec:** none — the detail payload is unchanged.
-**Prototype references:** `journeys/staff/prototypes/agenda/` — `01-booking-detail`, `01e-acao-falhou`, `03-booking-detail-approved`, `03f-booking-detail-no-show`, `03h-booking-detail-completed`, `03i-booking-detail-cancelled`, `03j-booking-detail-precisa-decisao`, `03k-booking-detail-precisa-decisao-staff` (.html); `journeys/customer/prototypes/minha-conta/` — `02-agendamento-detail`, `02b-agendamento-info-requested`, `02c-agendamento-historico`, `02f-agendamento-nao-compareceu`, `02g-agendamento-cancelado`, `02h-agendamento-recusado` (.html); parent journeys `journeys/staff/agenda.md` (Trajeto row, ~line 168) and `journeys/customer/minha-conta.md` (Trajeto line, ~line 359).
+**Prototype references:** `journeys/staff/prototypes/agenda/` — `01-booking-detail`, `01e-acao-falhou`, `03-booking-detail-approved`, `03f-booking-detail-no-show`, `03h-booking-detail-completed`, `03i-booking-detail-cancelled`, `03j-booking-detail-precisa-decisao`, `03k-booking-detail-precisa-decisao-staff` (.html); `journeys/customer/prototypes/minha-conta/` — `02-agendamento-detail`, `02b-agendamento-info-requested`, `02c-agendamento-historico`, `02f-agendamento-nao-compareceu`, `02g-agendamento-cancelado`, `02h-agendamento-recusado` (.html); parent journeys `journeys/staff/agenda.md` (Trajeto row, ~line 168) and `journeys/customer/my-account.md` (Trajeto line, ~line 359).
 **New migration / i18n keys / env vars / feature flags:** i18n keys `booking.detailCards.itineraryLegFallback` (new) and `itineraryNote` (reworded), in `packages/i18n/locales/pt-BR/web.json` and `.../en/web.json`; no migration, env var or flag.
 
 **Files to create/modify:**
@@ -393,7 +393,7 @@ The itinerary card shows one numbered step per leg, in order, with the leg's nam
 - `packages/types/src/booking.dto.ts` (modify the comment on `BookingItineraryLeg` only, line ~245)
 - `apps/web/e2e/booking-detail.spec.ts` (modify; the existing itinerary scenario at line ~146)
 - The 14 prototype `.html` files listed under Prototype references (modify; the `?forma=trajeto` block and its `fx-note`)
-- `journeys/staff/prototypes/agenda/dev-notes.md`, `journeys/customer/prototypes/minha-conta/dev-notes.md`, `journeys/staff/agenda.md`, `journeys/customer/minha-conta.md` (modify; the Trajeto wording)
+- `journeys/staff/prototypes/agenda/dev-notes.md`, `journeys/customer/prototypes/minha-conta/dev-notes.md`, `journeys/staff/agenda.md`, `journeys/customer/my-account.md` (modify; the Trajeto wording)
 - `journeys/README.md` (modify only if its index mentions the card; checked at implementation)
 
 **Acceptance criteria — product:**

@@ -2,7 +2,7 @@
 
 **Actor(s):** GUEST (an authenticated CUSTOMER sees the same page, with the logged-in auth bar)
 **Goal:** Read a service's full description, photos and preparation notes on a branded page, then start booking with that exact service preselected
-**UCs covered:** UC-109 (visitor opens a service page) · UC-013 A5 (manager publishes it — see `staff/servicos.md`)
+**UCs covered:** UC-109 (visitor opens a service page) · UC-013 A5 (manager publishes it — see `staff/services.md`)
 **Status:** Built — `TD56-S03`
 
 ## Flow

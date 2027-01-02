@@ -31,7 +31,7 @@ export interface SpecScreen {
 }
 
 export interface SpecJourney {
-  /** The manifest the screens belong to, for example `manager/equipe`. */
+  /** The manifest the screens belong to, for example `manager/team`. */
   readonly id: string;
   /** Repository-relative output folder. */
   readonly directory: string;

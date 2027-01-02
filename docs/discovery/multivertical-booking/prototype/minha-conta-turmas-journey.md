@@ -1,12 +1,12 @@
 # CUSTOMER — Minha Conta: Turmas section (discovery-stage)
 
-> **Provenance:** This section was originally added 2026-08-21 directly inside the real, shipped `plan/journey/customer/minha-conta.md` (M13-S27–S30), interleaved with real Bookings/Loyalty content. Pulled back out and reverted to pristine shipped state on 2026-08-22 as part of restructuring this discovery into `docs/discovery/multivertical-booking/` — see `multivertical-booking.md` §9's dated entry. This file preserves that content verbatim; nothing here is implemented or promoted. _(`plan/journey/` is now `journeys/`.)_
+> **Provenance:** This section was originally added 2026-08-21 directly inside the real, shipped `plan/journey/customer/my-account.md` (M13-S27–S30), interleaved with real Bookings/Loyalty content. Pulled back out and reverted to pristine shipped state on 2026-08-22 as part of restructuring this discovery into `docs/discovery/multivertical-booking/` — see `multivertical-booking.md` §9's dated entry. This file preserves that content verbatim; nothing here is implemented or promoted. _(`plan/journey/` is now `journeys/`.)_
 
 **UCs covered:** CAND-25, CAND-27, CAND-28, CAND-38 (`../multivertical-booking_USECASES.md`)
 **Status:** Draft, discovery-complete prototype, no story/milestone yet (❓ GAP throughout).
 **Prototype screens:** `customer-minhasturmas-01-lista.html` through `customer-minhasturmas-04b-cancelar-erro.html` (this folder) — relocated from `plan/journey/customer/prototypes/minha-conta/06-minhas-turmas.html` etc. on 2026-08-22, renamed to the flat actor-prefixed convention. _(`plan/journey/` is now `journeys/`.)_
 
-## Flow (Turmas nodes, extracted from the shared minha-conta.md diagram)
+## Flow (Turmas nodes, extracted from the shared my-account.md diagram)
 
 ```mermaid
 flowchart TD

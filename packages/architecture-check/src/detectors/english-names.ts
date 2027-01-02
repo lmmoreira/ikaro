@@ -12,7 +12,12 @@ const REMEDIATION =
 // design), and the pt-BR content copy of the hotsite templates is not read at all.
 const LOCALE_FILE = /^packages\/i18n\/locales\/.+\.json$/;
 const CONTENT_COPY_PREFIX = 'packages/hotsite-templates/copy/';
-const SCANNED_ROOTS = /^(apps|packages)\//;
+const CODE_ROOTS = /^(apps|packages)\//;
+// Journeys and prototypes are documents: only their paths are names, and their content stays in the
+// product's language. Old hand-written prototype folders keep their names until they are migrated;
+// `journey-integrity` still judges a file that is newly added to one.
+const DOCUMENT_ROOTS = /^(journeys|prototypes)\//;
+const LEGACY_PROTOTYPE_FOLDER = /^journeys\/[^/]+\/prototypes\//;
 const SKIPPED_SEGMENTS = new Set(['node_modules', 'dist', '.next', 'coverage']);
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const TEST_ID_NAMES = new Set(['data-testid', 'testId']);
@@ -88,8 +93,9 @@ function key(path: string, name: string): string {
 }
 
 function isScanned(file: string): boolean {
+  if (DOCUMENT_ROOTS.test(file)) return !LEGACY_PROTOTYPE_FOLDER.test(file);
   return (
-    SCANNED_ROOTS.test(file) &&
+    CODE_ROOTS.test(file) &&
     !file.startsWith(CONTENT_COPY_PREFIX) &&
     !file.split('/').some((segment) => SKIPPED_SEGMENTS.has(segment))
   );
@@ -106,8 +112,10 @@ interface NameHit {
 }
 
 // A source file is judged by its path and by the names it declares; a locale file by its key names;
-// any other file by its path alone (a Portuguese folder or file name is a name too).
+// any other file, and everything under journeys/ and prototypes/, by its path alone (a Portuguese
+// folder or file name is a name too).
 function namesIn(file: string, readFile: FileReader): NameHit[] {
+  if (DOCUMENT_ROOTS.test(file)) return [{ kind: 'path', name: file, line: 1 }];
   if (LOCALE_FILE.test(file)) return localeKeys(readFile(file));
   const hits: NameHit[] = [{ kind: 'path', name: file, line: 1 }];
   if (SOURCE_FILE.test(file)) hits.push(...sourceNames(file, readFile(file)));

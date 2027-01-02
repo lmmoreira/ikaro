@@ -34,9 +34,9 @@ flowchart TD
     CascadeNote -.-> List
 ```
 
-Reactivation (UC-049) is a one-click row action directly on `ResourceListPage` (`ReactivateResourceAction`, in `ResourceRow.tsx`) — no confirmation screen, mirroring `manager/equipe.md`'s own established "Ativar" precedent for staff (UC-031). Corrected during live manual testing (2026-09-02), superseding an earlier confirm-screen implementation that shared the deactivate route via a now-deleted `ResourceDeactivateOrReactivate` wrapper. `/dashboard/resources/:id/deactivate` (`ResourceDeactivatePage`) now serves deactivation only, and redirects back to the list if reached for an already-inactive resource.
+Reactivation (UC-049) is a one-click row action directly on `ResourceListPage` (`ReactivateResourceAction`, in `ResourceRow.tsx`) — no confirmation screen, mirroring `manager/team.md`'s own established "Ativar" precedent for staff (UC-031). Corrected during live manual testing (2026-09-02), superseding an earlier confirm-screen implementation that shared the deactivate route via a now-deleted `ResourceDeactivateOrReactivate` wrapper. `/dashboard/resources/:id/deactivate` (`ResourceDeactivatePage`) now serves deactivation only, and redirects back to the list if reached for an already-inactive resource.
 
-`UC-048` (staff-deactivation cascade) has no dedicated screen — it's a system-triggered background effect of the existing `manager/equipe.md` deactivation flow (UC-029), surfacing only as the wrapped `Resource` showing "Inativo" the next time this list is viewed.
+`UC-048` (staff-deactivation cascade) has no dedicated screen — it's a system-triggered background effect of the existing `manager/team.md` deactivation flow (UC-029), surfacing only as the wrapped `Resource` showing "Inativo" the next time this list is viewed.
 
 ## Pages referenced
 
@@ -76,7 +76,7 @@ Folder: `manager/prototypes/resources/` — relocated from `docs/discovery/multi
 | `02b-criar-recurso-erro.html` | Criar recurso — erro (staff já vinculado / sem horário) | CAND-01 A1/A2 | ✅ Criado (inline error state) |
 | `dev-notes.md` | Implementation handoff (routes, BFF contracts, form fields) | — | ✅ Criado |
 
-**Working-hours edit and deactivate confirmation screens had no discovery-stage prototype** (the discovery's own prototype only ever built list + create + create-error — dev-notes flagged CAND-03/CAND-12 as having "zero entry points"). M21-S04 built them from existing precedents instead of inventing a new shape: `ResourceEditForm`'s working-hours section reuses `apps/web/features/platform/components/settings/SettingsHoursSection.tsx`'s per-weekday editor (extracted into the shared `WeekDayRow` component); `ResourceDeactivateConfirm` mirrors `manager/prototypes/equipe/03-deactivate-confirm.html`'s confirmation shape. Reactivation itself needed no new screen — it's the same inline row-action shape `manager/equipe.md`'s own "Ativar" precedent already established.
+**Working-hours edit and deactivate confirmation screens had no discovery-stage prototype** (the discovery's own prototype only ever built list + create + create-error — dev-notes flagged CAND-03/CAND-12 as having "zero entry points"). M21-S04 built them from existing precedents instead of inventing a new shape: `ResourceEditForm`'s working-hours section reuses `apps/web/features/platform/components/settings/SettingsHoursSection.tsx`'s per-weekday editor (extracted into the shared `WeekDayRow` component); `ResourceDeactivateConfirm` mirrors `manager/prototypes/equipe/03-deactivate-confirm.html`'s confirmation shape. Reactivation itself needed no new screen — it's the same inline row-action shape `manager/team.md`'s own "Ativar" precedent already established.
 
 ## Open questions / gaps
 

@@ -1,6 +1,6 @@
 # TD78 Story 15a: exported screens compared with the running app
 
-**Date:** 2026-12-31 · **Story:** TD78-S15a (`td/TD78-IKARO-DESIGN-SYSTEM-AND-PROTOTYPE-ALIGNMENT.md`) · **Journey:** `manager/equipe`
+**Date:** 2026-12-31 · **Story:** TD78-S15a (`td/TD78-IKARO-DESIGN-SYSTEM-AND-PROTOTYPE-ALIGNMENT.md`) · **Journey:** `manager/team`
 
 **What was compared.** For each screen, three full-page screenshots side by side at 1280 px and 390 px: the running app (local stack, seed tenant `lavacar-beloauto`, a manager signed in through dev-login), the export under `prototypes/manager/team/`, and the earlier hand-written page under `journeys/manager/prototypes/equipe/`. The capture script was a one-off and is not committed. The comparison was made by eye, not by pixel threshold: the app and the export show different data, so a pixel count would measure the data.
 

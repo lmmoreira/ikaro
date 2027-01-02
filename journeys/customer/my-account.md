@@ -275,7 +275,7 @@ flowchart TD
     MinhaConta["/{slug}/my-account<br/>Minha Conta (real, shipped)"] -->|"Tab 'Turmas' (nav)"| MinhasTurmas["❓ GAP: /{slug}/my-account/classes<br/>Minhas Turmas (08-turmas-lista)"]
     MinhasTurmas -->|"Clica card ativo"| TurmaDetail
     MinhasTurmas -->|"Clica card em fila"| TurmaWaitlist["❓ GAP: mesma rota, status WAITLISTED/PROMOTION_PENDING<br/>Fila/oferta (09b-turma-detail-waitlist)"]
-    MinhasTurmas -->|"'Ver agenda de turmas'"| Catalog["❓ GAP: /{slug}/classes<br/>(journey: reservar-aula.md)"]
+    MinhasTurmas -->|"'Ver agenda de turmas'"| Catalog["❓ GAP: /{slug}/classes<br/>(journey: book-a-class.md)"]
 
     TurmaDetail["❓ GAP: /{slug}/my-account/classes/[enrollmentId]<br/>Detalhe (09-turma-detail)"] -->|"tipo série"| TurmaSerieDetail["❓ GAP: mesma rota, variante série<br/>(09c-turma-detail-serie)"]
     TurmaDetail -->|"'Pular' (sessão futura)"| PularSessao

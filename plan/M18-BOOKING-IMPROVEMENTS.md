@@ -1283,7 +1283,7 @@ Decisions already made (Option A, user-chosen 2026-10-02; do not re-open at disc
 
 **Agent:** `backend-ts` (plus `bff-ts` for the response type pass-through and `web-ts` for the columns board)
 **Complexity:** L
-**Docs to load:** `docs/USE_CASES.md` § UC-057 and UC-059, `docs/DOMAIN_MODEL.md` (`resource_occupancy`, effective gap rule), `docs/DATABASE_SCHEMA.md` § `booking.resource_occupancy`, `docs/API_CONTRACTS.md` § `GET /schedule/day-grid`, `docs/ENGINEERING_RULES_BACKEND.md` § Migration backfills, `docs/ANTI_PATTERNS.md` § A plain `ALTER TABLE`, `docs/DEFINITION_OF_DONE.md` § Migration history, `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `docs/ENGINEERING_RULES_FRONTEND.md`, `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys, `docs/CODE_STANDARDS.md`, `docs/TESTING_STRATEGY.md`, `journeys/staff/horarios.md` (UC-057, TD43, TD44 sections), `journeys/staff/prototypes/horarios/dev-notes.md`
+**Docs to load:** `docs/USE_CASES.md` § UC-057 and UC-059, `docs/DOMAIN_MODEL.md` (`resource_occupancy`, effective gap rule), `docs/DATABASE_SCHEMA.md` § `booking.resource_occupancy`, `docs/API_CONTRACTS.md` § `GET /schedule/day-grid`, `docs/ENGINEERING_RULES_BACKEND.md` § Migration backfills, `docs/ANTI_PATTERNS.md` § A plain `ALTER TABLE`, `docs/DEFINITION_OF_DONE.md` § Migration history, `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `docs/ENGINEERING_RULES_FRONTEND.md`, `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys, `docs/CODE_STANDARDS.md`, `docs/TESTING_STRATEGY.md`, `journeys/staff/schedule.md` (UC-057, TD43, TD44 sections), `journeys/staff/prototypes/horarios/dev-notes.md`
 **Dependencies:** none (builds on shipped M22-S03 `resource_occupancy`, M22-S05 day-grid, M22-S06 columns board, TD43, TD44)
 **Pattern:** plain composition — no named pattern applies (one domain rule resolves `{minutes, source}` once, in `AvailabilityService`, and every consumer reads that result; a new `buffer` timeline-event kind on the web)
 
@@ -1336,7 +1336,7 @@ Make the Day-view resource columns board show, in every checked resource's colum
 1. `schedule-resource-columns.ts`: for each matched booking block with `block.endsAt > booking end`, derive a tail `{ resourceName, endsAt, gap }`; same for the multi-line and placeholder rules above.
 2. `schedule-timeline-events.ts` / `schedule-timeline.ts` / `schedule-timeline-event-list.ts`: new `BufferTimelineEvent` kind carrying resource name, release time and `gap`; lane assignment never gives it a lane of a booking; a tail overlapped by another event renders beneath it.
 3. `ScheduleTimelineEventRenderer.tsx` / `TimelineBlockShell.tsx` / `ScheduleResourceColumnsBoard.tsx`: render line 1, line 2 and the tooltip from the i18n keys; segment is `aria`-labelled with the tooltip text and is not focusable/clickable.
-**Prototype references:** `journeys/staff/prototypes/horarios/09-colunas-buffer.html` (3 columns: both origin types side by side, including a resource turnover holding only Walace and a service buffer holding every resource) and `09b-so-walace.html` (only Walace checked, label still names Walace and the origin). Baseline is `08-visao-geral-manager.html`. `horarios.md`, `dev-notes.md`, `staff/use-cases.md` and `index.html` are updated alongside.
+**Prototype references:** `journeys/staff/prototypes/horarios/09-colunas-buffer.html` (3 columns: both origin types side by side, including a resource turnover holding only Walace and a service buffer holding every resource) and `09b-so-walace.html` (only Walace checked, label still names Walace and the origin). Baseline is `08-visao-geral-manager.html`. `schedule.md`, `dev-notes.md`, `staff/use-cases.md` and `index.html` are updated alongside.
 **New migration / i18n keys / env vars / feature flags:**
 - Migration `AddGapToResourceOccupancy` (`1748500000025`, next after `1748500000024`, `contexts/booking/infrastructure/migrations/`): `ADD COLUMN gap_minutes INT NULL`, `ADD COLUMN gap_source VARCHAR(20) NULL`, `ADD CONSTRAINT CHK_booking_resource_occupancy_gap ... NOT VALID`, then a separate `VALIDATE CONSTRAINT`. Additive, backward-compatible, no backfill, nothing locked beyond a brief catalog change. `down()` drops the constraint then the columns.
 - i18n in BOTH `pt-BR` and `en` `web.json` next to `dayGridSpilloverOccupancy`: `dayGridBufferHeading` ("{resource} · até {time}"), `dayGridBufferServiceBuffer` ("Buffer do serviço {service} · {minutes} min"), `dayGridBufferResourceTurnover` ("Virada do recurso · {minutes} min"), `dayGridBufferUnknownOrigin` ("Origem não registrada"), plus `dayGridBufferTooltipServiceBuffer`, `dayGridBufferTooltipResourceTurnover`, `dayGridBufferTooltipUnknownOrigin`. No env var, no feature flag, no new error code.
@@ -1360,7 +1360,7 @@ Make the Day-view resource columns board show, in every checked resource's colum
 - `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
 - `apps/web/e2e/schedule-resource-columns.spec.ts` (+ helpers under `apps/web/e2e/helpers/` if a seed helper is needed)
 - Docs (doc gate applies, each needs its own yes at implementation time): `docs/DATABASE_SCHEMA.md` (two new `resource_occupancy` columns + constraint), `docs/API_CONTRACTS.md` (`gap` on the day-grid block), `docs/DOMAIN_MODEL.md` / `docs/USE_CASES.md` (UC-059 gap source, UC-057 note)
-- Journey/prototype (already drafted 2026-10-03): `journeys/staff/horarios.md`, `journeys/staff/use-cases.md`, `journeys/staff/prototypes/horarios/{09-colunas-buffer.html, 09b-so-walace.html, index.html, dev-notes.md}`
+- Journey/prototype (already drafted 2026-10-03): `journeys/staff/schedule.md`, `journeys/staff/use-cases.md`, `journeys/staff/prototypes/horarios/{09-colunas-buffer.html, 09b-so-walace.html, index.html, dev-notes.md}`
 
 **Acceptance criteria — product:**
 - [ ] In Day view with ≥1 resource checked, every booking in a column is followed by a distinct segment covering the time that resource stays blocked after the booking ends, labeled with the resource name, the release time and the origin.
@@ -1395,7 +1395,7 @@ Make the Day-view resource columns board show, in every checked resource's colum
 
 **Agent:** web-ts
 **Complexity:** S
-**Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `docs/ENGINEERING_RULES_FRONTEND.md`, `docs/CODE_STANDARDS.md`, `journeys/staff/agenda.md`, `journeys/staff/horarios.md`
+**Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`, `docs/ENGINEERING_RULES_FRONTEND.md`, `docs/CODE_STANDARDS.md`, `journeys/staff/agenda.md`, `journeys/staff/schedule.md`
 **Dependencies:** none
 **Pattern:** plain composition — a pure date-range formatter consumed by the shared `WeekNav`
 
@@ -1421,7 +1421,7 @@ When the first and final visible dates share a month and year, preserve the curr
 - `journeys/staff/prototypes/agenda/index.html`
 - `journeys/staff/agenda.md`
 - `journeys/staff/prototypes/agenda/dev-notes.md`
-- `journeys/staff/horarios.md`
+- `journeys/staff/schedule.md`
 - `journeys/staff/prototypes/horarios/dev-notes.md`
 
 **Acceptance criteria — product:**
