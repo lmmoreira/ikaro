@@ -12,7 +12,7 @@ Audit project documentation for staleness, internal inconsistency, cross-doc con
 Optional argument: `$ARGUMENTS`
 - A UC number or comma-separated list, e.g. `UC-021` or `UC-002,UC-021,UC-027` — scope to these UCs (full `docs/USE_CASES.md` still read for cross-reference context).
 - A milestone prefix, e.g. `M13` — read `plan/M13-*.md` (excluding `_IMPLEMENTATION_DETAILS_*` files) and scope to every doc/UC/journey/milestone path it actually cites (see Step 1).
-- A journey path, e.g. `staff/agenda` — scope to that actor's `<slug>.md` + `prototypes/<slug>/` folder (including `dev-notes.md`, `index.html`). For a journey with a manifest, the screens are in its `prototypeDir`; one under the root `prototypes/` is generated: never hand-edit it, fix the component or its screen definitions and run `pnpm design-system:screens`.
+- A journey path, e.g. `staff/agenda` — scope to that actor's `<slug>.md` + its prototype folder (including `dev-notes.md`, `index.html`). For a journey with a manifest, the screens are in its `prototypeDir`; scope its actual `prototypeDir`, wherever it is. A page with the exporter header is generated: never hand-edit it, fix the component or its screen definitions and run `pnpm design-system:screens`. A page without the header (a sketch, or a frame the exporter cannot draw) is hand-written and audited as such, also under `prototypes/`.
 - A folder, e.g. `journeys/staff`, `journeys`, `docs/discovery/multivertical-booking`, `td` — scope to every file under it (recursive), each classified by the normal rules. See "If the argument is a folder" in Step 1.
 - A TD id, e.g. `TD50` — scope to `td/TD50-*.md` (exactly one match expected, same ambiguity rule as milestones) and every doc/UC/journey/milestone path it cites (same grep rules as a milestone prefix in Step 1).
 - One or more doc paths and/or journey paths, comma-separated, e.g. `docs/API_CONTRACTS.md` or `docs/USE_CASES.md,docs/DOMAIN_MODEL.md,staff/agenda` — scope to exactly those. Step 3b's cross-doc consistency check runs across every pair in the batch, which is the main reason to pass more than one: verifying a just-promoted batch of docs (e.g. by `/discovery-to-milestone`) agrees with itself before anything references it — a freshly-promoted doc has no implemented code yet to deep-check against, so doc-to-doc consistency is what actually catches a mistake at that stage.
@@ -52,7 +52,7 @@ Find the plan file: `plan/<milestone>-*.md` — exclude `*_IMPLEMENTATION_DETAIL
 Grep the **entire file** (not just "Docs to load" lines — story blocks cite paths under inconsistent labels: "Docs to load", "Prototype references:", "Prototype reference:", "Journey prototype:", or as bare filenames inside a list) for:
 - `UC-\d+` → UC scope
 - `docs/[A-Z0-9_-]+\.md` → doc scope
-- `journeys/[a-z]+/.*\.(md|html|css)` → journey scope (the `css` case matters specifically for `journeys/shared/tokens.css` — a bare `.md`/`.html` pattern misses it entirely)
+- `(journeys|prototypes)/[a-z]+/.*\.(md|html|css)`, or a prototype folder such as `prototypes/<actor>/<slug>/` → journey scope (the `css` case matters specifically for `journeys/shared/tokens.css` — a bare `.md`/`.html` pattern misses it entirely)
 - `plan/M\d+.*\.md` → other-milestone scope (e.g. a "Depends on M08" reference)
 
 **Bare-filename rule:** within one citation list/line, a filename with no directory prefix (e.g. `dev-notes.md`, `05-reschedule.html`) inherits the most recent fully-qualified `journeys/.../` directory mentioned earlier in the same field.
@@ -73,7 +73,7 @@ Also note any prose-only mentions outside story blocks (e.g. an "Architecture & 
 ### If the argument is a folder (an existing directory path)
 Verify it exists and is under the repo; if it doesn't exist, or contains no `.md`/journey files, STOP and report that instead of guessing. Otherwise expand recursively and classify each file by the normal rules:
 - `journeys` → every actor folder (`guest`, `customer`, `staff`, `manager`) as journeys, plus `shared/`, plus `README.md`'s index.
-- `journeys/<actor>` → every journey of that actor (each `<slug>.md` + `prototypes/<slug>/`), that actor's `use-cases.md`, plus `journeys/shared/` and the README index rows for those journeys.
+- `journeys/<actor>` → every journey of that actor (each `<slug>.md` + its prototype folder: the manifest's `prototypeDir`, else `journeys/<actor>/prototypes/<slug>/`), that actor's `use-cases.md`, plus the README index rows for those journeys, and `journeys/shared/` and `journeys/LEGACY_PROTOTYPES.md` while any of them is unmigrated.
 - `docs` → equivalent to the blank scope's docs portion (every top-level doc, depth from its tags).
 - `docs/discovery/<name>` → light-check each file, plus a structure check: a discovery folder should match the shape `/discovery-to-milestone` expects (see `.claude/commands/create-discovery.md`); report missing or out-of-pattern files.
 - `td` → every `td/TD*.md` per the TD rules below.
@@ -90,7 +90,7 @@ Find `td/<TDNN>-*.md`; zero or multiple matches → STOP and surface it as a fin
 Split the argument's names on commas and run `docs-for --tag <name> <name>…` (separate arguments, not one comma-joined string); scope = the docs it lists, each at its `deep`/`light` depth, forming one pool for Step 3b/3g/3h. An unknown tag makes the helper exit non-zero: report the known tags it prints and stop. When the tag is `prototypes`, also add the journeys under the globs that tag covers in the policy (`journeys/**`, or its new location after the journeys move) with the Step 2c journey-vs-code check.
 
 ### If the argument is a journey path (e.g. `staff/agenda`)
-Scope = `journeys/<actor>/<slug>.md`, `journeys/<actor>/prototypes/<slug>/` (all files), `journeys/<actor>/use-cases.md`, `journeys/README.md`'s index row for this journey, **plus `journeys/shared/` in full** (`tokens.css` and the shared HTML fragments — `dashboard-shell.html`, `hotsite.html`, `login.html`, etc.). `shared/` belongs to no single actor, so every journey audit implicitly depends on it and must include it, not just the actor-specific paths. Light-check `shared/` for internal consistency: does every CSS custom property / shared fragment this journey's prototype actually references still exist there.
+Scope = `journeys/<actor>/<slug>.md`, its prototype folder (all files; the manifest's `prototypeDir`, else `journeys/<actor>/prototypes/<slug>/`), `journeys/<actor>/use-cases.md`, `journeys/README.md`'s index row for this journey, **plus, for an unmigrated journey only, `journeys/shared/` in full** and `journeys/LEGACY_PROTOTYPES.md`. A journey under `prototypes/<actor>/<slug>/` depends on neither: its manifest, its pages and, for exported pages, its screen definitions are in scope.
 
 ### If the argument is one or more doc/journey paths (comma-separated)
 Scope = exactly those files/journeys, each depth-classified from its tags (a doc path) or per the journey-path rules above (a journey path) — mixing both kinds in one invocation is expected, not a special case. With 2+ items in scope, Step 3b's cross-doc consistency check treats the whole batch as one pool to cross-reference, not independent single-doc passes — this is what a `/discovery-to-milestone` promotion-verification call relies on.
@@ -167,9 +167,9 @@ Each agent runs ONLY if at least one doc of its group is in the resolved scope.
 Step 3d only checks journeys against themselves. This step checks them against what was actually built, for each in-scope journey whose feature has shipped (a journey still marked `gap`/unimplemented in its own mermaid flow or `README.md` index is expected to have no code — report it as "not yet implemented", not as drift):
 
 - **Route & page:** the journey's target route/page exists under `apps/web/app/**`; the screens the prototype shows each have a corresponding component under `apps/web/features|shells/**/components/**`. Report prototype screens with no component, and implemented components/states the prototype never shows.
-- **`dev-notes.md` "BFF call":** every endpoint (method + path) named exists as a route in `apps/bff/src/features/**/*.controller.ts`; request/response field names and the validation table's rules match the BFF Zod schema (`*.schemas.ts`) and `@ikaro/types`; role/guard matches `@Roles(...)`.
-- **`dev-notes.md` "props" and "file map":** each listed component/file path exists; named props exist on the real component's props type.
-- **State machine / statuses:** states and transitions in `dev-notes.md` match the real enum/aggregate (e.g. booking statuses vs CLAUDE.md §5).
+- **Screen notes "BFF call":** every endpoint (method + path) named exists as a route in `apps/bff/src/features/**/*.controller.ts`; request/response field names and the validation table's rules match the BFF Zod schema (`*.schemas.ts`) and `@ikaro/types`; role/guard matches `@Roles(...)`.
+- **Screen notes "props" and "file map":** each listed component/file path exists; named props exist on the real component's props type.
+- **State machine / statuses:** states and transitions in the screen notes match the real enum/aggregate (e.g. booking statuses vs CLAUDE.md §5).
 - **i18n and CSS names:** copy keys the notes cite exist in `packages/i18n/locales/{pt-BR,en}`; class names the story/notes call "exact" still exist in the implemented component or `tokens.css`.
 - **"Known limitations" bullets:** for each, say whether the code still has that limitation (grep the relevant behavior) — stale if the code no longer has it.
 Report per journey: drift item · prototype/doc claim · what code does · file:line · **fix direction** (`code wins` — journey shipped, so the notes/prototype must describe what the code does; `story wins` — journey not shipped, so align with the milestone/TD story spec; `ask` — spec and notes disagree, or the code diverges from a spec that still looks intended). Each is fixable with approval under Step 5's file-type rules; `ask` items are batched into the Step 5 question round, never guessed.
@@ -197,11 +197,11 @@ Tables and lists that enumerate files, exports, constraints, locks, routes, erro
 
 ### 3d. Journey/prototype internal consistency — only if journey(s) in scope
 Direct-read pass per in-scope journey. Only promote to a real subagent — bounded to one per **actor folder** (max 4: guest/customer/staff/manager) — if the in-scope journey set is large enough to risk blowing the context budget in one pass; otherwise stay in this direct-read step:
-- Sidebar/bottom-nav/bottom-sheet items linking to `#` or self-looping instead of the real cross-journey path (see `journeys/README.md` Part 4 pitfall — grep `href="#"` and same-file self-links on `sidebar-nav-item`/`bottom-nav-item`/`bottom-sheet-item` classes)
-- The journey `.md`'s mermaid flow matches what the prototype folder actually contains (no node marked `gap` that's actually fully prototyped, and vice versa)
-- `dev-notes.md` has the mandatory sections per `journeys/README.md`'s template (file map, props, BFF call, validation table, state machine) for every screen that needs them
+- Sidebar/bottom-nav/bottom-sheet items linking to `#` or self-looping instead of the real cross-journey path (see `journeys/LEGACY_PROTOTYPES.md` § Pitfalls — grep `href="#"` and same-file self-links on `sidebar-nav-item`/`bottom-nav-item`/`bottom-sheet-item` classes)
+- The journey `.md`'s mermaid flow matches what the prototype folder actually contains (a `gap` node marks a route that is not built, prototyped or not: flag one whose route is built, and an unbuilt route without it)
+- The screen notes of an exported journey are its journey `.md` "Screen notes" section (no `dev-notes.md` to require); a hand-written folder's `dev-notes.md` has the mandatory sections per `journeys/README.md`'s template (file map, props, BFF call, validation table, state machine) for every screen that needs them
 - `index.html`'s screen list matches the files actually on disk; every lettered variant follows the `01b`/`01c` naming convention with no collisions
-- Every "Known limitations" bullet in `dev-notes.md` is either still accurate or stale
+- Every "Known limitations" bullet in the screen notes is either still accurate or stale
 - `journeys/shared/` consistency: every `var(--...)` custom property or shared class this journey's prototype references actually exists in `shared/tokens.css` or the generated `design-system/tokens/*.css` it imports (the `--ba-*` and `--ik-*` values live only there); every shared HTML fragment (`dashboard-shell.html`, `hotsite.html`, `login.html`, etc.) this journey's screens include/reference still exists and hasn't drifted in a way that breaks the reference
 
 ### 3e. `CLAUDE.md`/`.copilot/context.md` self-consistency — always runs (cheap, one file, no agent spawn)
@@ -212,7 +212,7 @@ Direct-read pass per in-scope journey. Only promote to a real subagent — bound
 - Section numbering: `context.md` currently has no §14 or §16. A citation to a section that does not exist (e.g. `§14`, `§16`, `§19`) is a dead pointer; a gap in the numbering is not itself a finding
 - §3's Bounded Contexts table matches `docs/BOUNDED_CONTEXTS.md`
 - §10's dynamic-loading table references files that actually exist on disk
-- §17's command table lists every file actually present in `.claude/commands/`, and vice versa
+- §17's command list names every file actually present in `.claude/commands/`, and vice versa
 
 ### 3f. Light-check pass — for every in-scope light-check doc and every in-scope completed milestone
 No code/config artifact to diff against, so this is a direct read, not a grep-driven check. For each in-scope light-check doc (see Step 1's list) and each in-scope completed milestone's `_IMPLEMENTATION_DETAILS_IA.md`:
@@ -310,8 +310,8 @@ For each "Cross-doc duplication" finding (only with its no-loss proof, per the G
 
 **File-type rules for what gets auto-fixed:**
 - ✅ Auto-fixable (with permission): any `.md` doc text — `docs/*.md`, `plan/M0X-*.md` (including the milestone file's own story headers and dependency references), `journeys/*/use-cases.md`, `journeys/README.md`'s index table, `CLAUDE.md`/`.copilot/context.md`. (Editing a `journeys/` `.md` file to correct a drifted index or stale cross-link is not the same thing CLAUDE.md §15's hard stop guards against — that hard stop is about *creating* new journey/prototype work casually, not about this audit fixing an existing inconsistency.)
-- ✅ Fixable with permission, direction-gated: `dev-notes.md`. Shipped journey → code is the source of truth; correct endpoints, field names, props, file paths, statuses/enums, i18n keys, class names and stale "Known limitations" bullets to match the code (each finding verified by a main-agent re-read of the cited file:line). Unshipped journey → align with the story spec in the milestone/TD file. Spec and notes disagree, or code diverges from a spec that still looks intended → `ask` via `AskUserQuestion`, never guess the direction.
-- ✅ Fixable with permission, mechanical defects only (never generated pages under the root `prototypes/`, which are regenerated instead): `.html` prototype files — `href="#"` or self-looping nav links, wrong shared class names, references to missing `tokens.css` properties or shared fragments, screen-list/file-on-disk mismatches in `index.html`.
+- ✅ Fixable with permission, direction-gated: screen notes (`journeys/README.md` § `dev-notes.md` template says where they live). Shipped journey → code is the source of truth; correct endpoints, field names, props, file paths, statuses/enums, i18n keys, class names and stale "Known limitations" bullets to match the code (each finding verified by a main-agent re-read of the cited file:line). Unshipped journey → align with the story spec in the milestone/TD file. Spec and notes disagree, or code diverges from a spec that still looks intended → `ask` via `AskUserQuestion`, never guess the direction.
+- ✅ Fixable with permission, mechanical defects only (never a page with the exporter header, which is regenerated instead): `.html` prototype files — `href="#"` or self-looping nav links, wrong shared class names, references to missing `tokens.css` properties or shared fragments, screen-list/file-on-disk mismatches in `index.html`.
 - ⚠️ A journey with a `<slug>.manifest.json` has its `index.html`, Status line, "Pages referenced" and "Prototype" tables and README index row generated: fix the manifest and run `pnpm --filter @ikaro/architecture-check journey-manifest`, never the generated text.
 - ❌ Never auto-fixed, always listed as a recommendation instead: `.html` changes that alter layout, states, screens or visual design (need the full journey workflow per CLAUDE.md §15); missing `.http` request blocks (need real payload/auth knowledge, not just doc text).
 

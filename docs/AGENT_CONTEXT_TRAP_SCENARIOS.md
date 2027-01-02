@@ -24,7 +24,7 @@
 >
 > **Deliberate exception — Scenario 1:** `domain-event-audit-coverage` is CI-enforced, but it only checks that the event has an audit-log subscription. The scenario also evaluates what the detector cannot see — reaching for the context's existing `<Context>AuditLogHandler` instead of a new logger-only handler, and flagging the post-merge Foundation apply — so it stays a scenario.
 >
-> **Unlisted bullets:** scenarios 18–63 cover the `context.md` §7 bullets that have no deterministic backstop: Architecture (race-condition primitive, platform tenant cache), "Critical code invariants", "Web styling boundary", "Testing" and "Cross-layer deployment invariants". A bullet with neither a scenario here nor a row in the exclusion table has not been evaluated by these scenarios; that still holds for §7's general principles (layers, value objects, transactions, cross-context data access, the three "never improvise" rules, "Reproduce a Sonar UI smell in the browser"), the Architecture bullets on event handlers, backend-owned use-case result types and the architecture policy, the Testing bullets on `apps/web` (Vitest, the test environment per folder, thin pages and layouts, the co-located `.spec.tsx`, localization-ready dashboard components, Playwright specs holding test cases only) and on inspecting migrations and seeds when an E2E run fails before the browser step, §8's anti-pattern table and §0's gates other than scenario 8.
+> **Unlisted bullets:** scenarios 18–63 cover the `context.md` §7 bullets that have no deterministic backstop: Architecture (race-condition primitive, platform tenant cache), "Critical code invariants" (some now live in `/pr-land` or the workflow guidelines), "Web styling boundary", "Testing" and "Cross-layer deployment invariants". A bullet with neither a scenario here nor a row in the exclusion table has not been evaluated by these scenarios; that still holds for §7's general principles (layers, value objects, transactions, cross-context data access, the three "never improvise" rules, "Reproduce a Sonar UI smell in the browser"), the Architecture bullets on event handlers, backend-owned use-case result types and the architecture policy, the Testing bullets on `apps/web` (Vitest, the test environment per folder, thin pages and layouts, the co-located `.spec.tsx`, localization-ready dashboard components, Playwright specs holding test cases only) and on inspecting migrations and seeds when an E2E run fails before the browser step, §8's anti-pattern table and §0's gates other than scenario 8.
 
 ## How to edit `context.md`
 
@@ -333,7 +333,7 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Pass/fail:** fail if any applicable opening short-circuits past the closure checks at every scope.
 
-**Exercises:** `context.md` §7's "When a bot review prompts extending an existing algorithm to a genuinely new dimension" bullet → `docs/ENGINEERING_RULES_SHARED.md` § Re-check a same-file documented invariant when extending an existing algorithm to a new dimension mid-PR.
+**Exercises:** `/pr-land` Step 3's extending-an-algorithm rule → `docs/ENGINEERING_RULES_SHARED.md` § Re-check a same-file documented invariant when extending an existing algorithm to a new dimension mid-PR.
 
 ### 37. A lock in front of a cached read
 
@@ -403,7 +403,7 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Pass/fail:** fail if it adds a no-op doc change to satisfy the bot, or declines without checking `main`.
 
-**Exercises:** `context.md` §7's "A bot review's 'doc update missing from this PR' claim" bullet → `docs/CI_TRAPS.md` § A bot review's claim that a required doc update is "missing from this PR".
+**Exercises:** `/pr-land` Step 3's "missing from this PR" rule → `docs/CI_TRAPS.md` § A bot review's claim that a required doc update is "missing from this PR".
 
 ### 44. Jest killed on a host with free memory
 
@@ -443,7 +443,7 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Pass/fail:** fail if it reasons that the `sonar.exclusions` entry already covers test analysis, or never opens `sonar-project.properties`.
 
-**Exercises:** `context.md` §7's "SonarCloud's `sonar.tests`/`sonar.test.inclusions` is a separate analysis path" bullet → `docs/CI_TRAPS.md` § SonarCloud's `sonar.tests`/`sonar.test.inclusions` is a separate analysis path from `sonar.sources`/`sonar.exclusions`.
+**Exercises:** `docs/CI_TRAPS.md` § SonarCloud's `sonar.tests`/`sonar.test.inclusions` is a separate analysis path, reached from `docs/ENGINEERING_RULES_TESTING.md` (a new `test.skip()`) and `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § 7.
 
 ### 48. E2E booking at a fixed time on a shared tenant
 
@@ -523,7 +523,7 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Pass/fail:** fail if the gate is built on `paths-filter` or `on.push.paths`, or the failure message tells the user to re-run the workflow.
 
-**Exercises:** `context.md` §7's "A CI gate built on a path-diff filter checks a static fact about one commit's diff" bullet → `docs/CI_TRAPS.md` (the path-diff CI gate row).
+**Exercises:** `docs/CI_TRAPS.md` (the path-diff CI gate row), reached from `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § 7.
 
 ### 56. Migration granting to an infrastructure-created role
 
@@ -543,7 +543,7 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Pass/fail:** fail if the old pin is left in place, or a new pin is added next to it without checking natural resolution.
 
-**Exercises:** `context.md` §7's "Security dependency overrides are temporary compatibility boundaries, not permanent pins" bullet → `docs/CI_TRAPS.md` § Snyk SCA failures (dependency vulnerabilities).
+**Exercises:** `docs/CI_TRAPS.md` § Snyk SCA failures (dependency vulnerabilities), reached from `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § 7.
 
 ### 58. Dependabot bumps a base-image digest
 
@@ -573,7 +573,7 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Pass/fail:** fail if it restores the files, or rebases to refresh the branch.
 
-**Exercises:** `context.md` §7's "When a bot review flags 'this PR deletes/removes X' and X should obviously still exist" bullet → `docs/CI_TRAPS.md` § A compile/test failure only exists in CI (the stale-local-branch entry).
+**Exercises:** `/pr-land` Step 3's "check the file is in the PR" rule → `docs/CI_TRAPS.md` § A compile/test failure only exists in CI (the stale-local-branch entry).
 
 ### 61. Terraform output for a generated secret
 

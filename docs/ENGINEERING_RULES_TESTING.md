@@ -157,6 +157,10 @@ Vitest transpiles and never type-checks, so a spec with a type error (a `querySe
 
 The app's `QueryProvider` sets `staleTime: 30_000` and `retry: 1` (`QUERY_DEFAULT_OPTIONS`, exported from `providers/query-provider.tsx`). A client built by hand in a spec has React Query's own `staleTime: 0`, so a hook that relies on a default or overrides it passes every spec and behaves differently in the app: M26-S27's billing hooks assumed a revisit always re-reads, their specs used a bare client, and in the app a revisit inside 30 s made no request (found only in review). `makeTestQueryClient()` in `apps/web/test-utils.tsx` is that same configuration with only `retry: false` changed. A hook that sets or depends on a client freshness default (`staleTime`, refetch behaviour) also needs a spec that seeds the cache with an answer stored a moment ago and expects, or does not expect, a fetch; remove the override once to confirm that spec fails. A hook that sets `gcTime` needs a different spec, because that setting only decides when an inactive query is collected: unmount the observer, advance time past the interval and check the cache or the remount. The specs that already build their own client move to the helper when they are next edited; nothing sweeps them.
 
+### A new `test.skip()` and SonarCloud
+
+SonarCloud analyses test files on a separate path, which `sonar.exclusions` does not cover. Before adding a skip, read `docs/CI_TRAPS.md` § SonarCloud's `sonar.tests`/`sonar.test.inclusions`.
+
 ### A test never depends on the calendar day — no date literal stands for "now", and no spec pins the clock to make one work
 
 **What went wrong (M27-S13 follow-up):** two web specs (`PriceAdjustPage`, `PriceScheduleForm`) picked "day 25" of the month the calendar opens on and expected `'2027-01-25'`. The form's earliest date is today + 40 days, so the literal was valid only until 16 December 2026; from the 17th, 13 tests failed in a PR that touched no web file. Earlier rounds had passed only because it was still the 16th in Brazil (the failure also depended on the hour). It cost a CI round and a separate fix.

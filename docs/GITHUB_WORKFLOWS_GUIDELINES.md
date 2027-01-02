@@ -103,6 +103,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 
 | Rule id | What it enforces |
 |---|---|
+| `skill-mirror` | every `.claude/commands/*.md` has a byte-identical copy at `.agents/skills/<name>/SKILL.md` (`bash scripts/codex-skill.sh` regenerates them) |
 | `agent-context-file` | `.copilot/context.md` exists, its pointers resolve, no PR-number/ISO-date literals, each section within its budget (`agent-context-policy.json`), the `CLAUDE.md`/`AGENTS.md`/`gemini.md` symlinks agree |
 | `doc-link-integrity` | every cited `docs/`, `plan/`, `td/`, `journeys/`, `infra/` or `design-system/` path exists, and a `` `path.md` § heading `` citation matches a heading, bold lead-in or table row in its target. Scans canonical docs, `.claude/commands/`, `.copilot/`, `docs/…` citations in non-spec code comments and non-frozen `plan/`/`td/` files; skips `docs/discovery/`, `archive/`, `> Frozen: <date>` files, fenced code blocks and lines marked `<!-- doc-link:example -->`; exceptions live under `docLinkIntegrity` in `architecture-policy.json` |
 | `doc-orientation` | every top-level `docs/*.md` opens, within its first 15 lines, with a `> **When to load:**` line (at least 20 characters) and a `> **Tags:**` line whose tags are all in the vocabulary (`docOrientation.tags` in `architecture-policy.json`, each tag with a description and code globs); every vocabulary tag is used by some doc and every tag with globs matches a tracked file. A doc is deep-checked by `/docs-audit` when one of its tags has globs, light-checked otherwise. The shared `doc-tags` module also backs the `docs-for` helper: `pnpm --filter @ikaro/architecture-check docs-for --tag <name…>` lists a tag's docs, `--file <path…>` or `--range <a>..<b>` lists the docs for changed files and the files no tag covers, `--json` for scripts |
@@ -137,6 +138,11 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 ---
 
 ## 7. CI Implementation Conventions
+
+**Traps to check before writing pipeline config:**
+- A gate that proves a prerequisite was done (a manual apply, another workflow) checks live state, never a path diff (`dorny/paths-filter`, `on.push.paths`): a rerun reuses the same diff and a later push has none (`docs/CI_TRAPS.md`, the path-diff gate row).
+- `sonar.exclusions` does not stop a file being analysed as a test: `sonar.test.inclusions` is a separate path (`docs/CI_TRAPS.md` § SonarCloud's `sonar.tests`/`sonar.test.inclusions`).
+- A security dependency override is temporary: drop it once the fixed upstream release is adopted (`docs/CI_TRAPS.md` § Snyk SCA failures).
 
 ### Action version pinning (supply-chain security)
 

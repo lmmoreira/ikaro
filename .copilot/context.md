@@ -2,7 +2,6 @@
 
 > **AGENT EDITING NOTICE:** `CLAUDE.md`, `AGENTS.md`, and `gemini.md` are all symlinks to **`.copilot/context.md`**. Always write to `.copilot/context.md` directly — never through the symlinks.
 
-**Symlinked as:** `CLAUDE.md`, `gemini.md`, `AGENTS.md`
 **Audience:** Any AI coding agent
 **Rule:** Read this file first. Then use §10 to load only the docs you need.
 
@@ -14,9 +13,9 @@
 
 **Doc/config gate:** Before writing or editing any `.md`, `.tf`, `.yml`, or config file: discuss → summarise → ask "May I now create/update `<path>`?" → write only after an explicit yes. Exception: once a story is approved, `.ts`/`.spec.ts` code files can be created autonomously — and so can the files a code change cannot ship without: i18n locale JSON (`packages/i18n/locales/**/*.json`, both locales in the same change), `.http` request files, test fixtures and generated-by-tool files that must be committed. Every other config-shaped file (`.tf`, `.yml`, CI workflows, `package.json`, `tsconfig`, policy/registry JSON such as `architecture-policy.json`, env files) still needs the explicit yes. Read-only ops (`Read`, `grep`, `ls`, `git status`, memory) are always free.
 
-**Autonomous implementation chain — one authorization, not per-step asks:** Once `/story-discovery` returns READY and the user confirms proceeding to implementation, that single authorization covers the entire chain through to an open, bot-reviewed PR — commit → push → `/pre-pr` → `gh pr create` → CI-fix loop → CodeRabbit/Codex bot-fix loop. No separate "may I commit / may I push / may I run pre-pr" prompts inside that chain. Mechanics: `/implement-story` → `/pre-pr` → `/pr-land`; stuck conditions, live-check gate: §9. The **merge gate is separate and stays mandatory** — always ask before merging (§9 Step 10) — and that review must be substantive: it is now the primary point where implementation-time surprises get caught, not a formality. For doc-only changes on `main` outside a story, still ask whether to use a feature branch or commit direct.
+**Autonomous implementation chain — one authorization, not per-step asks:** Once `/story-discovery` returns READY and the user confirms proceeding to implementation, that authorization covers the whole chain to an open, bot-reviewed PR: commit → push → `/pre-pr` → `gh pr create` → CI-fix loop → CodeRabbit/Codex bot-fix loop, with no "may I commit / push / run pre-pr" asks inside it (`/implement-story` → `/pre-pr` → `/pr-land`; stuck conditions, live-check gate: §9). The **merge gate is separate and mandatory** (§9 Step 10). Doc-only changes on `main` outside a story: ask whether to use a feature branch or commit direct.
 
-**Pre-push validation — NON-NEGOTIABLE:** `git push` automatically runs `ci:fast`; never use `git push --no-verify` to bypass it. If a terminal/session detaches while the hook runs, its result is unknown — capture the command's log, inspect the live process, and wait for its real exit status before treating the push as complete. A detached output stream is never evidence of a failed hook and never authorization to skip validation. **In an agent session, run the push detached** (`nohup git push </dev/null >/tmp/push.log 2>&1 &`) and wait on its PID, not a `pgrep -f` loop (`/implement-story` Step 4): a foreground push held open by a tool call was SIGKILLed (exit 137) mid-hook twice in the M22-S04 session, leaving the commit unpushed while the hook died. Confirm with `git log origin/<branch> -1` that the remote head actually moved — an exit status alone is not proof. **Never `pkill -f <pattern>` in a session** — it can match the agent's own shell (exit 144/137); list PIDs with `pgrep`/`ss -ltnp` and kill those.
+**Pre-push validation — NON-NEGOTIABLE:** `git push` runs `ci:fast`; never `--no-verify`. **Run it detached** (`nohup git push </dev/null >/tmp/push.log 2>&1 &`), since a foreground push held by a tool call gets SIGKILLed mid-hook, and wait on its PID, not a `pgrep -f` loop (`/implement-story` Step 4). A detached or silent stream is not a failed hook: read the log and wait for the real exit status. Done only when `git log origin/<branch> -1` shows the remote head moved. **Never `pkill -f <pattern>`** (it can match the agent's own shell); list PIDs and kill those.
 
 **Workspace ownership gate:** Never run root-owned or containerized installs against the mounted workspace, and never use privileged cleanup on repo files unless the user explicitly approves it. If `node_modules` ownership is broken, stop and ask before repairing it.
 
@@ -74,7 +73,7 @@ Raise a doc bug if a UC appears to violate these — do not "make it work."
 | **Loyalty** | Supporting | `LoyaltyEntry` (append-only), `LoyaltyBalance`, `LoyaltyRedemption` (append-only) |
 | **Notification** | Supporting | `NotificationTemplate`, `NotificationLog` |
 | **Platform** | Foundational | `Tenant`, `HotsiteConfig`, lead-form, chatbot |
-| **Billing** (partly built) | Supporting | `Subscription`, `Charge`, `FeaturePrice`, account |
+| **Billing** | Supporting | `Subscription`, `Charge`, `FeaturePrice`, account |
 
 All but Notification + `auth` = BFF/web `features/` slices (§11).
 
@@ -105,11 +104,11 @@ All but Notification + `auth` = BFF/web `features/` slices (§11).
 ```
 PENDING        → INFO_REQUESTED | APPROVED | REJECTED | CANCELLED
 INFO_REQUESTED → PENDING (customer responded) | APPROVED | REJECTED | CANCELLED
-APPROVED       → COMPLETED | CANCELLED | NO_SHOW   -- NO_SHOW added by M23 Cluster 3 (UC-074, M23-S09)
+APPROVED       → COMPLETED | CANCELLED | NO_SHOW
 COMPLETED / REJECTED / CANCELLED / NO_SHOW  (terminal; NO_SHOW → COMPLETED by manager correction only)
 ```
 
-`NO_SHOW` (`docs/USE_CASES.md` UC-074) is reachable only from `APPROVED`, after the appointment's end time; only a manager can correct it, and only to `COMPLETED`. UC-014 and UC-015 are **superseded** by UC-021/UC-022 — do not implement.
+`NO_SHOW` (`docs/USE_CASES.md` UC-074) is reachable only from `APPROVED`, after the appointment's end time; only a manager can correct it, and only to `COMPLETED`.
 
 ---
 
@@ -118,7 +117,7 @@ COMPLETED / REJECTED / CANCELLED / NO_SHOW  (terminal; NO_SHOW → COMPLETED by 
 **Traps — don't implement these as written:**
 - UC-014 (customer login), UC-015 (staff login) — superseded by UC-021/UC-022
 - UC-017 (booking analytics) — future, out of MVP
-- UC-030 today means "Admin Edits Staff Member Profile" — a different concept from an earlier draft where UC-030 covered staff deactivate/reactivate; that pair now lives at UC-029 (deactivate) / UC-031 (reactivate). Don't confuse the two when citing UC-030 — check `docs/USE_CASES.md`'s table first.
+- UC-030 is "Admin Edits Staff Member Profile"; deactivate/reactivate are UC-029/UC-031 (an old draft used UC-030 for them).
 
 **Missing UCs (do not implement until documented):** Customer profile edit beyond phone-collection (UC-021 A3), audit log view, notification template management, failed-notification retry.
 
@@ -128,26 +127,19 @@ COMPLETED / REJECTED / CANCELLED / NO_SHOW  (terminal; NO_SHOW → COMPLETED by 
 
 → Full detail split by task type across `docs/ENGINEERING_RULES_*.md` (see §10's loading table); baseline for any code: `docs/ENGINEERING_RULES_SHARED.md` + `docs/CODE_STANDARDS.md`.
 
-**How to edit this file:** a rule stays here only if it is (a) a non-negotiable gate, (b) CI-enforced (name + one line), or (c) a writing-time trap an agent would hit before it would think to load a doc; everything else is a `→ doc § heading` pointer. Before cutting or adding a bullet, read `docs/AGENT_CONTEXT_TRAP_SCENARIOS.md` § How to edit `context.md`.
+**Editing this file:** a rule stays only if it is a non-negotiable gate, CI-enforced (name + one line), or a writing-time trap hit before any doc loads; else a `→ doc § heading` pointer. How: `docs/AGENT_CONTEXT_TRAP_SCENARIOS.md`.
 
 ### No workarounds — best long-term solution only (NON-NEGOTIABLE)
 
-**Never apply workarounds, overrides, or short-term hacks when a proper fix exists.** Always fix the root cause with the best, most solid, long-term solution — even when it requires a major dependency upgrade or more work.
-
-Examples of what this means in practice:
-- A vulnerable transitive dependency → upgrade the direct dependency that pulls it in, not pin the transitive one via overrides.
-- A TypeScript API change in a major version → migrate the call sites, not suppress with `as unknown as`.
-- A CI gate failing due to a pre-existing issue → fix the issue in the same branch, not skip or ignore it.
-
-If the proper fix genuinely cannot be done in the current branch (e.g. no upstream patch exists yet), say so explicitly with a rationale — never silently apply a workaround as if it were a real fix. The CI test suite is the safety net for major upgrades: trust it.
+**Never apply workarounds, overrides or hacks when a proper fix exists:** fix the root cause with the most solid long-term solution, even if it needs a major upgrade (upgrade the direct dependency, don't pin a transitive one; migrate call sites, don't cast with `as unknown as`; fix a pre-existing CI failure in the same branch, don't skip it). If the proper fix can't be done in this branch, say so with the reason; never present a workaround as a fix.
 
 ### Never improvise — use given references, ask when unsure (NON-NEGOTIABLE)
 
-When the user gives explicit references (a library, a URL, a named example, a pattern), use them — don't invent a bespoke alternative and present it as equivalent. If tempted to improvise past what's given, stop and ask a clarifying question instead. Always prefer simple, solid solutions over workarounds or approximations.
+When the user gives references (a library, URL, example, pattern), use them; never invent a bespoke alternative and present it as equivalent. If tempted to improvise past them, ask. Prefer simple, solid solutions.
 
 ### Mounting complexity is a signal to reconsider the approach, not a cost to accept (NON-NEGOTIABLE)
 
-If a design keeps needing new safeguards or caveats as it's developed (e.g. "this needs a short TTL... and single-use enforcement... and encryption... and a way to derive that key..."), stop and ask whether a structurally different approach would need none of that machinery — rather than continuing to patch the one already chosen. Generate more than one candidate approach before committing to refining any single one, and prefer whichever fully satisfies the actual requirement with the least accumulated machinery, not the first plausible idea.
+If a design keeps needing new safeguards or caveats, stop and look for a structurally different approach that needs none. Generate more than one candidate before refining one; prefer the one that meets the requirement with the least machinery.
 
 ### Architecture
 - **Layers per context:** `domain/` (zero framework deps) → `application/` (use cases, ports, DTOs) → `infrastructure/` (adapters, controllers, persistence). Shared cross-cutting → `src/shared/`.
@@ -160,7 +152,7 @@ If a design keeps needing new safeguards or caveats as it's developed (e.g. "thi
 - **Architecture policy:** `packages/architecture-check/architecture-policy.json` is the canonical registry for dependency exceptions — cross-context imports go in `contextDependencyMatrix.permittedEdges`, other reviewed detector exceptions go in `exceptions`; every entry needs an exact path, rationale, owner, review date. Never a wildcard exception. → `docs/BOUNDED_CONTEXTS.md` § Rule 2 — Communication via Events or BFF Only
 - **Platform tenant cache:** keep tenant read caching in `CachingTenantRepository` behind `CachePort`, not in `TypeOrmTenantRepository`; invalidate best-effort, after the transaction commits. → `docs/ENGINEERING_RULES_TESTING.md` § Platform tenant cache — adapter boundary and invalidation timing
 
-### Critical code invariants (compressed — full narrative, dates, PR numbers: the relevant `docs/ENGINEERING_RULES_*.md` split file, cited per bullet below. Items marked **CI-enforced** fail a mechanical check even if unread.)
+### Critical code invariants (full narrative: the doc each bullet cites; **CI-enforced** ones fail a check even if unread)
 
 - **Everything in code is English: identifiers, file and folder names, route segments and URLs, i18n key names, `data-testid`s.** A language shows up only as the values in `packages/i18n/locales/**` and in localized content data. A spec, a prototype or an earlier story that names something in Portuguese is not precedent: translate the name and fix that source in the same change. **CI-enforced** for paths, i18n keys, test ids and declared names: `english-names` detector. → `docs/ANTI_PATTERNS.md`
 - **Protected-area layouts** read `resolveSupportedLocale(payload.locale ?? 'pt-BR')` from the decoded JWT — never hardcode `'pt-BR'`. A user-supplied LIKE term uses `escapeLikePattern()`. **CI-enforced**: ESLint `LOCALE_LITERAL_SELECTOR`, `LIKE_PATTERN_SELECTORS`. → `docs/ANTI_PATTERNS.md` § hardcodes a locale string
@@ -188,19 +180,15 @@ If a design keeps needing new safeguards or caveats as it's developed (e.g. "thi
 - **A Cloud Run service's `vpc_egress` mode determines whether outbound calls to public destinations even reach the VPC's firewall/NAT layer.** → `docs/ENGINEERING_RULES_INFRA.md` § Cloud Run `vpc_egress` mode
 - **A new `no-restricted-syntax` ESLint selector must be checked against the 3 already-documented bypass classes** before considering it complete. → `docs/ENGINEERING_RULES_SHARED.md` § `no-restricted-syntax` selectors must be checked
 - **Before a blind `Write` on a file believed to be new, grep for its expected exported symbols first** — the "must Read first" safeguard only tracks files *this session* has read. → `docs/ENGINEERING_RULES_SHARED.md` § Before a blind `Write` on a file
-- **Adding one new simple test can retroactively make SonarCloud's `S5976` flag a new 3+ duplicate-test group among pre-existing tests.** **CI-enforced**: SonarCloud quality gate. → `docs/ENGINEERING_RULES_TESTING.md` § SonarCloud's duplicate-test rule
 - **A lock only orders callers who both acquire it** — pair it with a cache-bypassing read or a fresh re-read of in-memory state loaded before the lock. → `docs/ENGINEERING_RULES_BACKEND.md` § A lock only orders callers
 - **An advisory lock's key format cannot change once it has protected real production traffic** — a rolling deploy runs old and new code side by side; a brand-new key can be namespaced freely. → `docs/ENGINEERING_RULES_BACKEND.md` § Choosing a race-condition primitive
 - **A new event handler's class name must be unique across the whole codebase, not just its own context** — the Pub/Sub generator keys by bare class name. → `docs/ENGINEERING_RULES_BACKEND.md` § Event Handlers (Pub/Sub consumers)
-- **When a bot review prompts extending an existing algorithm to a genuinely new dimension, re-derive the new code against every invariant already documented for that feature area.** → `docs/ENGINEERING_RULES_SHARED.md` § Re-check a same-file documented invariant
 - **`architecture-check`'s `transactional-save` detector requires `save()` to be textually inside the `txManager.run()` callback**, not merely reachable through a helper. **CI-enforced.** → `docs/ENGINEERING_RULES_BACKEND.md` § `architecture-check`'s `transactional-save` detector
 - **Locking several rows of the same kind together needs a single batched query with an explicit deterministic order**, not N sequential single-row locks. → `docs/ENGINEERING_RULES_BACKEND.md` § Choosing a race-condition primitive
 - **A repository that wholesale-replaces a child collection on every `save()` needs a dirty flag on the aggregate** so an untouched save skips the expensive delete+reinsert. → `docs/ENGINEERING_RULES_BACKEND.md` § A wholesale-replaced child collection
 - **A child table keyed only by a composite PK cannot represent "declared but empty"** — reject an empty grouping at the aggregate boundary. → `docs/ENGINEERING_RULES_BACKEND.md` § A child table with only a composite PK
-- **A bot review's "doc update missing from this PR" claim only checked this PR's diff, not whether the doc is already correct on `main`.** Verify with `gh api repos/<org>/<repo>/compare/main...<sha>`. → `docs/CI_TRAPS.md` (bot doc-update-diff-scoping entry)
 - **A Jest or `architecture-check` OOM kill on a host with plenty of free RAM is V8's default ~2.2GB heap ceiling, not a leak** — set `--max-old-space-size` explicitly on every entry point that can run a large suite. → `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit
 - **An integration test seeding fixtures under fixed/hardcoded tenant UUIDs needs symmetric, complete setup/teardown** — spec files of a Jest invocation share one Postgres container; an incomplete `afterAll` corrupts a later spec. → `docs/ENGINEERING_RULES_TESTING.md` § An integration test seeding fixtures
-- **SonarCloud's `sonar.tests`/`sonar.test.inclusions` is a separate analysis path from `sonar.sources`/`sonar.exclusions`** — excluding a directory from one doesn't exclude it from the other. → `docs/CI_TRAPS.md` § SonarCloud's `sonar.tests`/`sonar.test.inclusions`
 - **An E2E test computing "today" itself must match the app's own tenant-timezone computation, not the runner's clock** — they diverge for hours daily. → `docs/ENGINEERING_RULES_TESTING.md` § An E2E test that computes "today"
 - **A fixed-time-slot booking fixture on a shared/reused tenant needs a retry-on-conflict loop — or, check first, no booking at all.** → `docs/ENGINEERING_RULES_TESTING.md` § A fixed-time-slot booking fixture
 - **`scrollIntoView({ block: 'start' })` on a zero-height marker element is a fragile edge case for Playwright's `toBeInViewport()`** — use `block: 'center'`. → `docs/ENGINEERING_RULES_TESTING.md` § `scrollIntoView({ block: 'start' })`
@@ -217,18 +205,15 @@ If a design keeps needing new safeguards or caveats as it's developed (e.g. "thi
 - **Separate Terraform roots and states do not exchange outputs automatically** — Foundation/environment sequencing is a recurring source of apply-order failures. → `infra/terraform/README.md`
 - **A Terraform module with its own passing `terraform test` suite is not proof it's actually applied by any real root** — grep for a real `module` block first. → `infra/terraform/README.md` § Gotchas (dead-module / 3-places-IAM precedent)
 - **A manual diagnostic Cloud Run deploy can silently pin a service's traffic policy to one revision** — check `spec.traffic` for `latestRevision: true` after any manual operation. → `infra/terraform/README.md` § Gotchas (traffic-pin precedent)
-- **A CI gate built on a path-diff filter checks a static fact about one commit's diff, never live state — `gh run rerun` cannot clear it.** Verify against a system reflecting current reality instead. → `docs/CI_TRAPS.md` (path-diff CI gate row)
 - **Migrations that grant privileges to infrastructure-created database roles must enforce provisioning order or provide convergent reconciliation.** → `docs/ENGINEERING_RULES_BACKEND.md` § Migration-driven privilege grants to infrastructure-created roles
-- **Security dependency overrides are temporary compatibility boundaries, not permanent pins.** → `docs/CI_TRAPS.md` § Snyk SCA failures
 - **A Dependabot Docker base-image digest bump must be verified to stay within the same image variant/family before merging** — a digest-only pin gives Dependabot no tag to anchor to. → `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § Docker base-image digest pinning
-- **The autonomous implementation chain must not treat "tests pass, lint clean, bots clean" as sufficient for a story touching Terraform/IAM/Pub/Sub/CI-CD** — run the concrete live check the change implies (a module wired into a real root, an IAM grant that actually resolves, a real `terraform plan -refresh-only`) before presenting the PR as merge-ready; a failed or un-runnable check is its own stuck condition (3 separate M19 stories broke on live deploy despite clean bot review — none were spec-ambiguity or code-reading failures). *(§9's own live-verification gate cites this bullet as its "why" — kept substantive on purpose, not further compressed.)*
+- **"Tests pass, lint clean, bots clean" is not enough for a Terraform/IAM/Pub/Sub/CI-CD story:** before presenting it as merge-ready run the live check the change implies (module wired into a real root, IAM grant that resolves, real `terraform plan -refresh-only`); a failed or un-runnable check is a stuck condition.
 - **A Terraform `type = string` variable with no `default` does not reject an empty string** — only an explicit `validation` block fails closed. → `infra/terraform/README.md` § Gotchas (empty-string var precedent)
-- **When a bot review flags "this PR deletes/removes X" and X should obviously still exist, check whether the branch is simply stale relative to `main`** (`git merge origin/main`, never rebase). → `docs/CI_TRAPS.md` (stale-branch / shallow-clone entry)
 - **Before adding any Terraform `output` block, check whether its value derives from a secret/sensitive-marked resource attribute** — `sensitive = true` only masks terminal display. → `infra/terraform/README.md` § Public-repository security
 
 ### Web styling boundary
 
-*(`--ba-*` dashboard/hotsite boundary: see §8 below.)*
+*(`--ba-*` boundary: §8.)*
 - If a new component needs both SaaS and hotsite variants, build separate implementations rather than one component reading both branding systems.
 - **Before writing a UI control (calendar, picker, select, dialog), `ls apps/web/shared/components/ui/` and read its entry in `apps/web/design-system/catalog/entries/`, then reuse it — never hand-roll.** In a branded tree use `BrandedInput`/`BrandedTextarea`/`BrandedSelect`, never `ui/input` (no `--ba-*`). → `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model
 - Route-scoped chrome state visible in a shell header/topbar lives in a provider above both shell and page — never shell-local state or effect-based sync (`docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`).
@@ -236,7 +221,7 @@ If a design keeps needing new safeguards or caveats as it's developed (e.g. "thi
 
 ### Testing
 
-**Backend + BFF:** Unit (`.spec.ts`) · Integration (`.integration.spec.ts`) · E2E (Playwright). Builders (class + `withXxx()`/`build()`, never a plain factory), the `integration-global-setup.ts` registration requirement, and the `useClass`-not-`useExisting` root cause are all fully detailed in `docs/TESTING_STRATEGY.md` — don't restate them here.
+**Backend + BFF:** Unit (`.spec.ts`) · Integration (`.integration.spec.ts`) · E2E (Playwright). Builders (class + `withXxx()`/`build()`, never a plain factory), harness registration and `useClass`-not-`useExisting`: `docs/TESTING_STRATEGY.md`.
 - **An integration spec boots its context's `create<Context>IntegrationApp()` and takes the outbox, relay, inbox, transaction manager and `DataSource` from it** — never `new OutboxPublisher(...)`/`new OutboxRelayService(...)`/`new TypeOrmOutboxRepository(...)`, never a "real" relay over an in-memory inbox. Grep `apps/backend/src/test/` and the production module for what exists before writing any test helper, factory or world; a missing capability becomes a harness option (`useRealOutbox`, `outboxConfig`, `failableOutbox`); outbox rows are read and deleted with `findOutboxRows`/`deleteOutboxRows`. → `docs/ENGINEERING_RULES_TESTING.md` § An integration spec takes every bean from its context's integration app
 - **A test never depends on the calendar day.** No date literal stands for "now", as an input or an expectation; compute it from the clock the code reads, at the moment of use, and pin the clock only for a rule whose boundary is the clock. → `docs/ENGINEERING_RULES_TESTING.md` § A test never depends on the calendar day
 - If an E2E/Playwright workflow fails before the browser step starts, inspect migrations, seeds, and service bootstrap first. A red "Playwright" job is often a backend DB bootstrap failure, not a frontend/browser regression.
@@ -251,9 +236,9 @@ If a design keeps needing new safeguards or caveats as it's developed (e.g. "thi
 ### CI gates (block merge)
 ESLint + Prettier · `tsc --noEmit` · all tests · coverage ≥ 80% on changed code · SonarCloud GREEN · Gitleaks · Trivy · Checkov
 
-**Snyk SCA moved off the per-PR gate to a weekly scheduled scan** — no longer a required check on `main`; a deliberate, budget-driven tradeoff, not an oversight. → `docs/CI_TRAPS.md` § Snyk SCA failures
+**Snyk SCA runs weekly, not per PR** (deliberate, budget-driven). → `docs/CI_TRAPS.md` § Snyk SCA failures
 
-When SonarCloud is failing, treat the live issue list/quality gate as the only source of truth — never fix from stale logs or guess from the diff (see `docs/ANTI_PATTERNS.md`'s SonarCloud row for the exact discipline and how to verify a fix actually moved the metric).
+SonarCloud failing: fix only from the live issue list/quality gate, never stale logs or a guess (`docs/ANTI_PATTERNS.md`, SonarCloud row).
 
 ### Definition of Done
 Full checklist (coverage, migration pre-production exception, stale-reference sweep, all with precedents): `docs/DEFINITION_OF_DONE.md`. Checked before `/pre-pr` runs (§9 Steps 3–9).
@@ -282,24 +267,20 @@ Full list (narrower single-incident precedents included) in `docs/ANTI_PATTERNS.
 
 ## 9. Story Implementation Workflow (mandatory — every story)
 
-> ❗ **PR GATE — NON-NEGOTIABLE**
-> **`gh pr create` is FORBIDDEN until `/pre-pr` is complete.**
-> 1. `git push` → `ci:fast` runs (unit only — not sufficient alone)
-> 2. `/pre-pr` → script, agent checks, bad-smell-audit, integration tests
-> 3. Only after `/pre-pr` clears → `gh pr create`
+> ❗ **PR GATE — NON-NEGOTIABLE:** `gh pr create` is FORBIDDEN until `/pre-pr` is complete. The push's `ci:fast` is unit-only and not sufficient: `git push` → `/pre-pr` (script, agent checks, bad-smell-audit, integration tests) → only then `gh pr create`.
 
 **Before the first story of a new milestone:** offer to run `/docs-audit M0X` first.
 
 ### Step 0 — Run story discovery (BEFORE any code)
-Run `/story-discovery M0X-SYY` — wait for READY verdict before proceeding. Never skip for any story or TD. Discovery is the one deep, front-loaded decision point: it locks in the architectural pattern, a concrete test/e2e coverage plan and every business-rule ambiguity with the user (`story-discovery.md` § Pattern & test-strategy lock-in), has an independent reviewer check its draft (`/external-review`), writes the contract (`Resolved during story-discovery`) into the story's own spec, commits + pushes that update, and sets up the worktree or branch. Its READY verdict is the single authorization for everything through Step 9 (§0).
+Wait for READY before proceeding, for every story and TD. Discovery locks the pattern, test plan and business rules with the user, has them independently reviewed, writes the contract into the story, pushes it and sets up the worktree or branch (`/story-discovery`). Its READY verdict is the single authorization for everything through Step 9 (§0).
 
 ### Steps 1–2 — Branch and implement: `/implement-story`
-Never code on `main`. Discovery ends by invoking `/implement-story` (`.claude/commands/implement-story.md`), which verifies the branch, runs the worktree hygiene checks (shallow clone, gitignored env files), implements per the story spec and the pattern and test plan locked in discovery, self-verifies, commits, pushes and hands off to `/pre-pr`.
+Never code on `main`. `/implement-story` verifies the branch and workspace, implements the locked plan, self-verifies, commits, pushes and hands off to `/pre-pr`.
 
 ### Steps 3–9 — Autonomous chain (no per-step confirmation)
-Once implementation is self-verified locally (type-check, lint, tests all clean), the rest runs without asking again: commit (stage specific files, never `git add -A`; **Codex adds `Co-Authored-By: Codex <noreply@openai.com>` explicitly — not optional**) → push (§0: detached, `ci:fast` runs) → `/pre-pr` (script, agent checks, bad-smell-audit, integration tests; fix and re-run until zero issues) → `gh pr create` only after it clears → `/pr-land` (CI, SonarCloud and bot-review loop, Codex re-dispatched only for each code-changing round).
+With type-check, lint and tests clean, the rest runs without asking: commit (specific files, never `git add -A`; **Codex adds `Co-Authored-By: Codex <noreply@openai.com>` explicitly**) → push (§0) → `/pre-pr` (until zero issues) → `gh pr create` → `/pr-land` (CI, SonarCloud and bot-review loop).
 
-**Infra-touching stories — live-verification gate:** if this story touches Terraform, IAM, Pub/Sub, or CI/CD, run the concrete live check the change implies (a module referenced by a real `module` block, an IAM grant that actually resolves, a real `terraform plan -refresh-only`) **before** presenting the PR as ready for the human merge review — see §7's Cross-layer deployment invariants for why. A failed or un-runnable check is its own stuck condition (one only runnable after the merge goes to the merge ask: `/pr-land`).
+**Infra-touching stories — live-verification gate:** for Terraform, IAM, Pub/Sub or CI/CD, run the live check the change implies (§7 Cross-layer) **before** presenting the PR for merge; a failed or un-runnable check is a stuck condition (one only runnable after merge goes to the merge ask: `/pr-land`).
 
 **If the branch conflicts with `main` after it's already been pushed and reviewed:** merge, never rebase — full rule + fix: `docs/CI_TRAPS.md` § A compile/test failure only exists in CI, and won't reproduce even in a clean clone.
 
@@ -321,14 +302,14 @@ Ask: *"All checks are green on PR #N — happy to merge?"* Then:
 Always delete the local branch with `-D` (not `-d` — squash merges aren't recognized as fully merged).
 
 ### Step 11 — Mark done
-`/mark-done M0X-SYY` (or `TDNN-SYY` for a TD story) after the merge — the last-mile check, not just bookkeeping: it re-verifies AC evidence and that every Critical/Important finding on the merged PR was resolved, opens a bug-fix TD via `/create-td` for any real gap, then updates the plan file and commits to main. **If a worktree was used, `/mark-done` cleans it up immediately — no need to ask** (remove it, `-D` the local branch, prune the remote-tracking ref, verify with `git worktree list`).
+`/mark-done M0X-SYY` (or `TDNN-SYY`) after the merge: re-verifies AC evidence and that every Critical/Important finding was resolved (a real gap becomes a bug-fix TD), updates the plan file, and removes a used worktree without asking.
 
 ### Step 12 — Milestone complete?
 If all stories are `✅ Done`: `/mark-done`'s milestone block creates `plan/MXX-<NAME>_IMPLEMENTATION_DETAILS_IA.md` + `_DEVELOPER.md` (no §10 row), and runs the stale-documentation sweep.
 
 ### Parallel batch execution (optional)
 
-For a milestone with many independent stories, `/run-batch` runs a small batch (default 2, cap 5) of non-overlapping stories concurrently instead of one at a time — stricter than a milestone "wave." Full mechanics: `.claude/commands/run-batch.md`.
+`/run-batch` runs a small batch (default 2, cap 5) of non-overlapping stories concurrently: `.claude/commands/run-batch.md`.
 
 ---
 
@@ -342,7 +323,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Finishing a story / before PR | `docs/DEFINITION_OF_DONE.md` (18 KB) |
 | CI failure / pre-PR | `docs/CI_TRAPS.md` (142 KB) — the failing tool's own section only: `grep -n '^## ' docs/CI_TRAPS.md` |
 | Implement a UC | `docs/USE_CASES.md` (444 KB) — the UC's own section only: `grep -n 'UC-0NN'` + `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects (the aggregate's subsection) + `docs/DOMAIN_EVENTS.md` § Event Categories (the event's entry) |
-| Complex/cross-cutting business logic (algorithm/state machine/formula spanning multiple UCs or aggregates); booking scheduling: resources, window, recurrence, worklist, alerts, no-show (M21–M23) | `docs/BUSINESS_LOGIC_REFERENCE.md` (235 KB) — its bounded-context section only (booking: the matching `Booking — …` section, + DB/migration, UC rows) before re-deriving from scattered prose (see also `/story-discovery` 4r, `/mark-done` Step 4) |
+| Complex/cross-cutting business logic (algorithm/state machine/formula spanning multiple UCs or aggregates); booking scheduling: resources, window, recurrence, worklist, alerts, no-show (M21–M23) | `docs/BUSINESS_LOGIC_REFERENCE.md` (235 KB) — its bounded-context section only (booking: the matching `Booking — …` section, + DB/migration, UC rows) before re-deriving from prose |
 | Database / migration; a lock, a deadlock or a hung request | `docs/DATABASE_SCHEMA.md` § Global Standards + the context's `Schema:` section (`grep -n '^## Schema'`) + `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects + `docs/ENGINEERING_RULES_BACKEND.md` § Transactions (a migration: also § Migration backfills); locks: `docs/LOCK_CATALOG.md` § The order locks are taken in; heavy-run wait: `docs/LOCAL_RUN_LOCK.md` |
 | API endpoint | `docs/API_CONTRACTS.md` § Base Standards + the resource's own numbered section (`grep -n '^## ' docs/API_CONTRACTS.md`; 299 KB) + the cited UC |
 | Event handler | `docs/DOMAIN_EVENTS.md` § Event Publishing & Consumption (the event's entry: `grep -n '<EventName>'`) + `docs/BOUNDED_CONTEXTS.md` § Communication Patterns + `docs/ENGINEERING_RULES_BACKEND.md` § Event Handlers |
@@ -350,8 +331,8 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | New notification type | `docs/ENGINEERING_RULES_BACKEND.md` § Adding a new notification type |
 | New error code (`@ikaro/types`) | `docs/ENGINEERING_RULES_SHARED.md` § Adding a new error — checklist (step 2: translation entry in **both** locale files, or CI's exhaustiveness test fails) + `docs/ERROR_CATALOG.md` § Code Origins (where each code originates) |
 | New UI copy / locale key | `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys + `docs/CODE_STANDARDS.md` (19 KB) |
-| Hotsite / public frontend | `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (103 KB) — the task's numbered section only: `grep -n '^## ' docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (new module: § Adding a New Module) + `docs/API_CONTRACTS.md` § Tenant Hotsite Manifest + `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (49 KB) + `docs/ENGINEERING_RULES_FRONTEND.md` (95 KB) |
-| Dashboard / admin frontend | `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (49 KB) + `docs/API_CONTRACTS.md` § Base Standards + the resource's numbered section + `docs/ENGINEERING_RULES_FRONTEND.md` (95 KB) |
+| Hotsite / public frontend | `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (103 KB) — the task's numbered section only: `grep -n '^## ' docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (new module: § Adding a New Module) + `docs/API_CONTRACTS.md` § Tenant Hotsite Manifest + `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (49 KB) + `docs/ENGINEERING_RULES_FRONTEND.md` (95 KB) + `docs/DESIGN_SYSTEM.md` |
+| Dashboard / admin frontend | `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (49 KB) + `docs/API_CONTRACTS.md` § Base Standards + the resource's numbered section + `docs/ENGINEERING_RULES_FRONTEND.md` (95 KB) + `docs/DESIGN_SYSTEM.md` |
 | A surface that depends on a Billing feature (a hotsite section or its buttons, a customer tab or page, a Configurações section, a dashboard item) or on a suspended tenant | `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement (the adding-a-feature checklist) + `docs/ENGINEERING_RULES_FRONTEND.md` § A surface of a missing feature or a suspended tenant |
 | BFF implementation | `docs/BFF_ARCHITECTURE.md` (58 KB) — the task's own section only (a new controller: § Module & Controller Naming Conventions) + `docs/API_CONTRACTS.md` § Base Standards + the resource's numbered section + `docs/ENGINEERING_RULES_BACKEND.md` § Backend read use cases for cross-context access (also § Express `Request.user` typing) |
 | Web → BFF transport | `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer |
@@ -360,7 +341,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Testing patterns | `docs/TESTING_STRATEGY.md` § Mandatory Patterns (+ the layer's section) + `docs/ENGINEERING_RULES_TESTING.md` (98 KB, read whole); billing: § Testing the billing provider; specs by tier/area: `docs/TEST_CATALOG.md` |
 | apps/web test infrastructure | `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure |
 | Value objects / mappers | `docs/VALUE_OBJECTS_REFERENCE.md` + `docs/ENGINEERING_RULES_SHARED.md` (62 KB) |
-| CI / pipelines | `docs/CI_CD_PIPELINE.md` + `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (25 KB) |
+| CI / pipelines | `docs/CI_CD_PIPELINE.md` + `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (28 KB) |
 | Deployment / infra | `docs/DEPLOYMENT_STRATEGY.md` + `docs/TECH_STACK_DECISIONS.md` (54 KB) — the decision's numbered section only: `grep -n '^## [0-9]' docs/TECH_STACK_DECISIONS.md` + `docs/ENGINEERING_RULES_INFRA.md` (40 KB) |
 | Writing Terraform / infra code | vendored HashiCorp Terraform skills (`.claude/skills/`) + `plan/M17-CLOUD-DEPLOY.md` §0–§2 (299 KB doc: those sections only) + `infra/terraform/README.md` § Layout (68 KB; a new resource: § New-resource PR-sequencing playbook; IAM: § IAM binding review discipline) + `docs/ENGINEERING_RULES_INFRA.md` (40 KB) |
 | Foundation / IAM ownership | `infra/terraform/foundation/README.md` + `infra/terraform/README.md` § IAM binding review discipline, before editing Terraform or workflows |
@@ -369,18 +350,18 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Reading, adding or validating a `tenants.settings` key | `docs/TENANTS_SETTINGS_SCHEMA.md` § Settings by Category (the key's own entry; 55 KB) |
 | Implementing a milestone story | If the story extends a done milestone's code, load its `plan/<M0X>-<NAME>_IMPLEMENTATION_DETAILS_IA.md` (`ls plan/*_IMPLEMENTATION_DETAILS_IA.md`); else skip. Special case: `plan/M115-PRODUCTION-READINESS_IMPLEMENTATION_DETAILS_IA.md` |
 | Multivertical scheduling: `Resource` aggregate (M21); `Service.resourceRequirements`/`legs`/`bookingModel`/booking-policy/intake-schema, `resource_occupancy` exclusivity engine, day grid (M22); recurring reservations, availability alerts, future-commitment worklist, no-show, booking window, full booking detail (M23) | `plan/M21-MULTIVERTICAL-FOUNDATION_IMPLEMENTATION_DETAILS_IA.md` · `plan/M22-MULTIVERTICAL-SERVICE-AVAILABILITY_IMPLEMENTATION_DETAILS_IA.md` · `plan/M23-MULTIVERTICAL-APPOINTMENT-BOOKING_IMPLEMENTATION_DETAILS_IA.md` |
-| New journey or prototype | `/prototype` first, then `journeys/README.md` |
+| New journey or prototype, or a prototype screen | `/prototype` first (loads `docs/DESIGN_SYSTEM.md`), then `journeys/README.md` |
 | Starting a new discovery from an idea | `/create-discovery` |
 | Promoting a `docs/discovery/` doc into a milestone | `/discovery-to-milestone` |
 | Creating a brand-new TD | `/create-td` |
-| Appending one story to an existing TD or milestone (a live bug, a freshly spotted gap — no discovery doc, no new-container ceremony) | `/create-story` |
+| Appending one story to an existing TD or milestone (a live bug or gap) | `/create-story` |
 | Drafting or parsing any story (TD or milestone) | `docs/STORY_SCHEMA.md` — canonical field set; the story commands cite it, never restate it |
 | Anything not listed above (infra setup, data retention, business context, cost) | `pnpm --filter @ikaro/architecture-check docs-for --file <path>` (or `--tag <tag>`) lists the docs for a file or tag; read a doc's `When to load` line before the rest |
 
 **Anti-patterns reference:** `docs/ANTI_PATTERNS.md` — full table; `/pre-pr` greps it by diff.
-**Never load:** `archive/` (superseded) · `plan/*_DEVELOPER.md` (written for humans, not agents).
+**Never load:** `archive/` (superseded) · `plan/*_DEVELOPER.md` (written for humans) · a not-yet-migrated prototype under `journeys/*/prototypes/`, unless a story or journey cites it (flow and states only, never markup or classes).
 
-**Drafting a new milestone:** Consolidate into the single canonical `plan/M0X-<NAME>.md` before any story starts. Sequence backend/BFF-only stories in an early wave before any frontend story that depends on them.
+**Drafting a new milestone:** one canonical `plan/M0X-<NAME>.md` before any story starts; backend/BFF-only stories in a wave before the frontend stories that depend on them.
 
 ---
 
@@ -389,7 +370,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 Full trees: `docs/REPOSITORY_STRUCTURE.md` · Rationale: `docs/ARCHITECTURE.md` · BFF detail: `docs/BFF_ARCHITECTURE.md`. This is the live architecture, not a future plan.
 
 Three slice types, consistent across all three apps:
-- **Domain slices** (business capability, mirrors backend bounded contexts): `booking`, `customer`, `staff`, `loyalty`, `platform`, `billing` (partly built)
+- **Domain slices** (business capability, mirrors backend bounded contexts): `booking`, `customer`, `staff`, `loyalty`, `platform`, `billing`
 - **Shell slices** (web only — route composition, zero business policy; `app/` holds Next.js routes/layouts only, kept thin): `dashboard`, `hotsite`
 - **Technical slices** (not bounded contexts — never treat as domains): `auth`, `uploads`
 
@@ -412,62 +393,17 @@ Three slice types, consistent across all three apps:
 
 ---
 
-## 13. Self-Check Before Submitting
-
-1. `/story-discovery M0X-SYY` ran and returned READY — first action, no exceptions (§9 Step 0)
-2. Feature branch created before any code (§9 Steps 1–2, `/implement-story`)
-3. One authorization (the READY verdict) covers commit → push → `/pre-pr` → PR → CI-fix → bot-fix (§0); the merge ask (§9 Step 10) is separate and mandatory
-4. `/pre-pr` cleared before `gh pr create`; any stuck condition was escalated, not forced through (§9 Steps 3–9)
-5. Milestone complete? §9 Step 12
-
----
-
 ## 15. Journey & Prototype Workflow Rules
 
 > ❗ **HARD STOP — READ BEFORE TOUCHING ANY `journeys/` FILE**
-> `/docs-audit` MUST run and report a clean baseline first. Then: (1) write `<actor>/<slug>.md`, (2) update `<actor>/use-cases.md`, (3) update `journeys/README.md`'s index, (4) **only then** create files under `<actor>/prototypes/<slug>/`.
+> `/docs-audit` MUST run and report a clean baseline first. Then: (1) write `<actor>/<slug>.md`, (2) update `<actor>/use-cases.md`, (3) update `journeys/README.md`'s index, (4) **only then** create prototype screens. A one-sentence factual sync of an existing `journeys/**` file needs only the doc-gate yes.
 
-**Scope of the hard stop:** it covers *creating or restructuring* journeys and prototypes. A one-sentence factual sync of an existing `journeys/**` file (e.g. correcting a `dev-notes.md` line after the implementation changed) needs only the normal doc-gate yes — no `/docs-audit` baseline.
-
-**Any request for a new journey or prototype, or to change a prototype screen, starts with `/prototype`** — it finds the real component and the nearest sibling prototype first, treats built code as the source of truth (the prototype is updated, never the code), and keeps the journey `.md`, `dev-notes.md`, README index and story in step.
-
-Exported journeys live in `prototypes/`, never hand-edited. Rules and CSS gotchas: `journeys/README.md` — load for any journey or prototype work.
+**Any new journey or prototype, or a prototype screen change, starts with `/prototype`.** Built code is the source of truth. Hand-written HTML is a throwaway sketch: an approved design is exported from real components into `prototypes/` (exported pages are never hand-edited; a journey with a frame the exporter cannot draw is hand-written). Rules: `docs/DESIGN_SYSTEM.md`; spec: `journeys/README.md`.
 
 ---
 
 ## 17. Project Skills & Commands Registry
 
-Pinned Terraform skills live in `.claude/skills/`; refresh them by re-vendoring from upstream and updating each `VENDORED_FROM.md`.
+Vendored skills in `.claude/skills/<name>/` (refresh by re-vendoring, updating each `VENDORED_FROM.md`): `terraform-style-guide`, `terraform-test`, `terraform-search-import`, `refactor-module`, `terraform-stacks`, `skill-creator`, `grilling`.
 
-### Vendored skills
-
-| Skill | Path |
-|---|---|
-| `terraform-style-guide` | `.claude/skills/terraform-style-guide/` |
-| `terraform-test` | `.claude/skills/terraform-test/` |
-| `terraform-search-import` | `.claude/skills/terraform-search-import/` |
-| `refactor-module` | `.claude/skills/refactor-module/` |
-| `terraform-stacks` | `.claude/skills/terraform-stacks/` |
-| `skill-creator` | `.claude/skills/skill-creator/` |
-| `grilling` | `.claude/skills/grilling/` |
-
-### Command files
-
-| Command | File |
-|---|---|
-| `/bad-smell-audit [backend\|bff\|web]` | `.claude/commands/bad-smell-audit.md` |
-| `/create-discovery <idea \| brief \| slug>` | `.claude/commands/create-discovery.md` |
-| `/create-story <M0X \| TDNN + description>` | `.claude/commands/create-story.md` |
-| `/create-td <problem description>` | `.claude/commands/create-td.md` |
-| `/discovery-to-milestone <discovery-doc-path>` | `.claude/commands/discovery-to-milestone.md` |
-| `/docs-audit [UC\|M0X\|TDNN\|path\|changed]` | `.claude/commands/docs-audit.md` |
-| `/external-review` | `.claude/commands/external-review.md` |
-| `/implement-story M0X-SYY` | `.claude/commands/implement-story.md` |
-| `/mark-done <story-id>` | `.claude/commands/mark-done.md` |
-| `/pre-pr` | `.claude/commands/pre-pr.md` |
-| `/pr-land [PR#]` | `.claude/commands/pr-land.md` |
-| `/pr-review [PR#]` | `.claude/commands/pr-review.md` |
-| `/prototype <screen \| journey>` | `.claude/commands/prototype.md` |
-| `/run-batch [M0X \| M0X-SYY/TDNN ...]` | `.claude/commands/run-batch.md` |
-| `/story-discovery M0X-SYY` | `.claude/commands/story-discovery.md` |
-| `/story-discovery-review` | `.claude/commands/story-discovery-review.md` |
+Commands, each `.claude/commands/<name>.md`: `bad-smell-audit`, `create-discovery`, `create-story`, `create-td`, `discovery-to-milestone`, `docs-audit`, `external-review`, `implement-story`, `mark-done`, `pre-pr`, `pr-land`, `pr-review`, `prototype`, `run-batch`, `story-discovery`, `story-discovery-review`.

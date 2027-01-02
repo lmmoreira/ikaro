@@ -71,7 +71,7 @@ function isHotsite(frame: SpecFrame): frame is Extract<SpecFrame, { session: str
 
 function directive(frame: SpecFrame): string {
   if (!isHotsite(frame)) return `dashboard role=${frame.role} route=${frame.route}`;
-  const tenant = frame.tenant === 'studio' ? ' tenant=studio' : '';
+  const tenant = frame.tenant && frame.tenant !== 'default' ? ` tenant=${frame.tenant}` : '';
   return `hotsite state=${frame.session}${tenant}`;
 }
 

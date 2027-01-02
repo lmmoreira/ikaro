@@ -1072,6 +1072,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - modify: `docs/DEFINITION_OF_DONE.md`, `docs/ANTI_PATTERNS.md` (the `tokens.css` class-name row), `docs/ENGINEERING_RULES_FRONTEND.md` (the feedback reference that names an old prototype), `design-system/README.md`, `prototypes/README.md`.
 - create: `packages/architecture-check/src/detectors/skill-mirror.ts` and `skill-mirror.spec.ts`; modify: `packages/architecture-check/src/cli.ts`, `src/index.ts`.
 - modify: this TD file.
+- **Added at implementation (user's request, 2027-01-01):** the whole of `.copilot/context.md` was trimmed, not only §§ 10, 15 and 17, and every size budget lowered. Its review-time traps moved to `.claude/commands/pr-land.md` and `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § 7, with `docs/AGENT_CONTEXT_TRAP_SCENARIOS.md` repointed; the detector is also listed there and in `docs/ENGINEERING_RULES_SHARED.md`.
 
 **Acceptance criteria — product:**
 - [ ] An agent asked for a new prototype finds `docs/DESIGN_SYSTEM.md`, builds in `prototypes/`, flags a missing component and does not copy from a not-yet-migrated prototype.
@@ -1186,6 +1187,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 **Description:** Migrate every journey that Story 17 did not retire, shipped and planned, to `prototypes/` with the Story 15a path, preserving navigation, business intent and every meaningful state. For a built journey the running app is the reference; for a planned one the old prototype and the journey `.md` are. Each migration deletes the journey's old HTML in the same change (including folders already replaced, such as `equipe`): repoint the manifest, move the screen notes of `dev-notes.md` into the journey `.md` and delete it, update links and story citations and drop its baseline rows. This story is a **container**: before discovery it is cut with `/create-story` into one story per journey, a large journey split further (about 25 files each at most), ordered, with the shared-file overlap checked for `/run-batch`, each carrying its own file list, acceptance criteria and a named Playwright smoke. No journey may silently drop out; an unresolved defect is fixed or agreed as a separately scoped dependency with the story held blocked until the user accepts it.
 
+**Procedure:** `/prototype` § Migrating a built journey and `design-system/README.md` § Writing spec screens.
 **Each cut story checks (from `docs/design-system/td78-s15b-verdict.md`, load it at discovery):** the frame the journey needs exists (dashboard, hotsite, or one Story 18a adds); a new tenant needs two shell variants (`shells/hotsite-frame.tsx`, `shells/variants.ts`); fixtures are `*.fixture.ts`; classes the screens use live in the journey folder; the export is `pt-BR`.
 **Known inbound link:** `docs/discovery/smart-onboarding/prototype/` links into `journeys/manager/prototypes/equipe/`; the `equipe` cut repoints those links.
 

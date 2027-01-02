@@ -386,6 +386,7 @@ An acceptance criterion such as "negative, fractional, zero and empty input are 
 - **`occupancy-release-choke-point`:** resource occupancy is released only through its choke point.
 - **`doc-link-integrity`, `doc-orientation`:** doc pointers resolve, and every doc has its `When to load` / `Tags` header.
 - **`doc-detector-citations`, `doc-size-annotations`:** a detector id written next to the word "detector" is a rule the run prints (use the id from the `[architecture-check] <id>:` line, never a source-file name), and a `N KB` figure in `.copilot/context.md` stays within about 8% (at least 2 KB) of the doc's real size. Scope: the citation check reads `docs/` (not `docs/discovery/`), `.claude/commands/` and `.copilot/context.md`, skips fenced code blocks, and only sees an id written next to the word "detector" or "detectors"; the size check reads `.copilot/context.md` only.
+- **`skill-mirror`:** every `.claude/commands/<name>.md` is byte-identical to `.agents/skills/<name>/SKILL.md`; after editing a command run `bash scripts/codex-skill.sh` and commit both.
 - **`agent-context-file`:** guards `.copilot/context.md` itself (deleted gate, broken pointer, PR number or ISO-date literal, section budget, divergent `CLAUDE.md` / `AGENTS.md` / `gemini.md` symlink).
 
 ## A new `architecture-check` detector must be decidable from source text, and its corpus comes first

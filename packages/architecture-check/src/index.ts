@@ -48,6 +48,7 @@ export { checkOccupancyReleaseChokePoint } from './detectors/occupancy-release-c
 export { checkPrototypeChainSafety } from './detectors/prototype-chain';
 export { checkSharedValueObjectErrorMapperCoverage } from './detectors/shared-vo-error-mapping';
 export { checkEventHandlerSuspensionDeclaration } from './detectors/event-handler-suspension-declaration';
+export { checkSkillMirrors } from './detectors/skill-mirror';
 export { checkTenantAccessRouteMetadata } from './detectors/tenant-access-route-metadata';
 export type { TenantAccessRoutePolicy } from './detectors/tenant-access-route-metadata';
 export { checkTestBuilderCoverage } from './detectors/test-builder-coverage';

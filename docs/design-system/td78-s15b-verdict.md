@@ -37,7 +37,7 @@ The first export drew every message as the same panel. Success, waiting and warn
 - **Layout not covered by a catalogued piece is composed inside the journey** (the status icon, skeletons). A second journey that needs the same piece is the signal to catalogue it.
 - **Text is exported in `pt-BR` only.** The `en` copy is rendered by the journey spec, not published.
 - **The session is a stub.** The customer header shows the shell fixture's user, so journey fixtures use that name.
-- **The browser check is local** (`pnpm design-system:screens:browser`); CI runs only the drift and component specs.
+- **The browser check is local** (`pnpm local:e2e --exec pnpm design-system:screens:browser`); CI runs only the drift and component specs.
 
 ## For Stories 16 and 19
 

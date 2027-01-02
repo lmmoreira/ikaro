@@ -47,73 +47,69 @@
   ],
   "budgets": {
     "file": {
-      "maxLines": 474,
-      "maxChars": 57764
+      "maxLines": 410,
+      "maxChars": 49810
     },
     "sections": {
       "0": {
         "maxLines": 16,
-        "maxChars": 3532
+        "maxChars": 2836
       },
       "1": {
         "maxLines": 21,
-        "maxChars": 1762
+        "maxChars": 1759
       },
       "2": {
         "maxLines": 20,
-        "maxChars": 1487
+        "maxChars": 1476
       },
       "3": {
         "maxLines": 17,
-        "maxChars": 872
+        "maxChars": 838
       },
       "4": {
         "maxLines": 18,
-        "maxChars": 306
+        "maxChars": 303
       },
       "5": {
         "maxLines": 13,
-        "maxChars": 663
+        "maxChars": 505
       },
       "6": {
         "maxLines": 11,
-        "maxChars": 885
+        "maxChars": 554
       },
       "7": {
-        "maxLines": 136,
-        "maxChars": 25295
+        "maxLines": 122,
+        "maxChars": 21850
       },
       "8": {
         "maxLines": 20,
         "maxChars": 3102
       },
       "9": {
-        "maxLines": 52,
-        "maxChars": 5713
+        "maxLines": 48,
+        "maxChars": 4337
       },
       "10": {
         "maxLines": 52,
-        "maxChars": 8398
+        "maxChars": 8473
       },
       "11": {
-        "maxLines": 23,
-        "maxChars": 2141
+        "maxLines": 22,
+        "maxChars": 1830
       },
       "12": {
         "maxLines": 6,
         "maxChars": 167
       },
-      "13": {
-        "maxLines": 10,
-        "maxChars": 518
-      },
       "15": {
-        "maxLines": 13,
-        "maxChars": 1203
+        "maxLines": 9,
+        "maxChars": 821
       },
       "17": {
-        "maxLines": 37,
-        "maxChars": 1848
+        "maxLines": 6,
+        "maxChars": 596
       }
     }
   }
