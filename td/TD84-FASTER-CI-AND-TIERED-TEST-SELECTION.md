@@ -247,7 +247,7 @@ Selector precedence, first match wins: a changed integration, component or E2E s
 **IAM / permissions:** none.
 **PR sequence:** 1 PR.
 
-### Story 3 — Run only related web unit tests locally
+### Story 3 — Run only related web unit tests locally ✅ Done
 
 **Agent:** devops + web-ts
 **Complexity:** S
@@ -280,7 +280,7 @@ Selector precedence, first match wins: a changed integration, component or E2E s
   - [ ] a deleted or renamed non-spec file under `apps/web` (outside `e2e/`) runs the full suite
   - [ ] a deleted or renamed spec does not; a renamed or new spec is run
   - [ ] each full-suite trigger runs the full suite
-  - [ ] a package `apps/web` depends on, directly or through another, runs the full suite; one it does not (`packages/architecture-check`) does not
+  - [ ] a package `apps/web` depends on, directly or through another, runs the full suite; one it does not (`packages/architecture-check`, apart from its policy file: decision 5) does not
   - [ ] a missing or malformed package manifest is an error, never "nothing to run"
   - [ ] a change under `journeys/`, `prototypes/` or `design-system/` runs the always-run specs
   - [ ] a backend-only change and a clean tree run nothing and say so
@@ -295,7 +295,7 @@ Selector precedence, first match wins: a changed integration, component or E2E s
 **Resolved during story-discovery (2027-01-02):**
 - **Pattern:** plain composition: one script over Git and `vitest related`. Bare `vitest --changed` is rejected: it traces only files that still exist, and misses `?raw` imports and specs that read files from disk.
 - **Decisions:** 1. the E2E half is dropped (user). 2. The full-suite package trigger is `apps/web`'s workspace dependency closure, read from the manifests at run time, not all of `packages/**` (user). 3. The libraries are built before testing, because the web imports their `dist` (reviewer-accepted; `pnpm build:libs` took 21 s). 4. Specs that always run when anything runs: those that import `fs` or `child_process` or use `import.meta.glob`, plus every spec under `apps/web/design-system/`; no hand-kept path map (evidence: the disk-reading helpers found are all under `design-system/`). 5. Other full-suite triggers: root `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`, and `apps/web`'s `package.json`, `tsconfig.json`, `vitest.config.ts`, `vitest.setup.ts`, and (added in review) `apps/web/eslint.config.js` and `packages/architecture-check/architecture-policy.json`, which web lint-rule specs load without a manifest dependency. 6. Tests run only when the change touches `apps/web/`, `journeys/`, `prototypes/`, `design-system/` or a trigger. 7. Changed means the diff from the merge base with `origin/main` plus staged, unstaged and untracked files, deletions and both sides of a rename. 8. The script is not added to `app-paths.yml`: the app test jobs do not run it.
-- **Design review:** `web-related.cjs`, no port (a CLI over Git and Vitest); reuses `matchesAny` from `ci-changed-paths.cjs`.
+- **Design review:** `web-related.cjs`, no port (a CLI over Git and Vitest); standalone, its triggers are exact paths and folder prefixes.
 - **Out of scope / Non-goals:** any change to what CI runs for the apps or to coverage; E2E selection; integration and component selection; the heavy-run lock for web unit runs; labels on web unit specs.
 - **Known limits:** a widely imported file still runs much of the suite (`ui/button.tsx`: 521 of 995 files, 21 min). A spec that reads disk only through a helper outside `design-system/` would be missed locally; CI runs everything. No tree-scanning guard or detector for it (reviewer suggested a detector; rejected as too much for a local shortcut).
 - **Independent review:** Codex, 1 round, `BLOCKED_NEEDS_DECISION` (1 Critical, 5 Important, 1 Minor). Stale builds, the real-Vitest case and the rename rules accepted; the two choices decided by the user (Codex leaned to keeping the E2E command as specced).
