@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { DataSource, SelectQueryBuilder } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';

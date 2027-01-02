@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { INestApplication } from '@nestjs/common';
 import { CURRENT_TERMS_VERSION } from '@ikaro/types';

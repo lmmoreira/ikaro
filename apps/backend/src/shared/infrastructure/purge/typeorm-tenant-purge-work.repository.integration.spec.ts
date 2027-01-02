@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { uuidv7 } from '../../domain/uuid-v7';
 import { TenantPurgeWorkRecordBuilder } from '../../../test/builders/shared';

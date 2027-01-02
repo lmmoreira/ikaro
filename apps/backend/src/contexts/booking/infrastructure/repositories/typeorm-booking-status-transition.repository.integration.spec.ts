@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { DataSource } from 'typeorm';
 import { createTestDataSource } from '../../../../test/test-datasource';

@@ -88,6 +88,12 @@ function readMap(cwd) {
     }
   }
   if (!Object.keys(map.areas ?? {}).length) throw new Error(`${MAP_FILE}: no areas`);
+  for (const suite of Object.keys(SUITES)) {
+    const limit = map.criticalLimit?.[suite];
+    if (!Number.isInteger(limit) || limit < 0) {
+      throw new Error(`${MAP_FILE}: "criticalLimit.${suite}" must be a whole number`);
+    }
+  }
   return map;
 }
 

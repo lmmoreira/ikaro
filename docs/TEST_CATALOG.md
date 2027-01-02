@@ -12,7 +12,31 @@ Every backend integration spec, BFF component spec and Playwright spec declares 
 | `critical` | lose data or money, cross a tenant boundary, break sign-in, or stop a customer from booking | charging and payment, the tenant-access guard, login, submitting a booking, purging a tenant |
 | `standard` | break anything else | a list filter, a settings form, a notification template |
 
-The tier is per file and follows the file's **main subject**: a spec written to test money, access control, sign-in, data deletion or booking is `critical`. One such case inside a spec about something else (a tenant-isolation case in a loyalty or staff controller spec) does not make it `critical`.
+The tier is per file and follows the file's **main subject**. The table above is the meaning; the rule below decides.
+
+### The rule for a new spec
+
+A spec is `standard` unless all three hold:
+
+1. Its main subject is one of five guards: sign-in, customer booking, charging, tenant isolation, data deletion.
+2. If it fails, a user is harmed: money or data is lost, another tenant's data is reachable, someone cannot sign in or a customer cannot book. A wrong screen, filter, message or setting is not this.
+3. No `critical` spec already guards that harm on that flow. If one does, add the case to it, or mark the new spec `standard`.
+
+When unsure, `standard`: `main` runs it all the same. A new `critical` spec names, in the story's test plan and the PR body, the harm it guards and why no existing `critical` spec covers it. A change to a spec's tier is reviewed the same way.
+
+| Guard | `critical` | `standard` |
+|---|---|---|
+| Sign-in | the staff lookup at login | the branded alert of a failed sign-in |
+| Customer booking | creating and changing a booking | a further resource or basket variant of it |
+| Charging | the payment webhook | an operator's charge summary |
+| Tenant isolation | the guard that denies another tenant's read | a feature-gating case of one context |
+| Data deletion | the whole tenant purge, all participants | one participant's purge spec |
+
+Tenant isolation keeps at least one `critical` spec in every bounded context.
+
+### The limit
+
+`criticalLimit` in `scripts/test-areas.json` caps the number of `critical` specs per suite, and the `test-catalog` detector fails above it. Raise it only when a new spec passes the rule, in the same change, and say why in the PR. Lower it when specs leave.
 
 ## Areas
 
@@ -63,7 +87,7 @@ The header is the first lines of the file, before the imports:
 // @area billing, auth-team
 ```
 
-`@area` is for Playwright specs only. The `test-catalog` detector (`pnpm architecture-check`) fails a missing, repeated or unknown label, a map path that matches nothing, an area with no spec and a difference between the map's areas and the table above. It checks spelling and existence only: whether a tier is right and whether an area's paths are complete is for review.
+`@area` is for Playwright specs only. The `test-catalog` detector (`pnpm architecture-check`) fails a missing, repeated or unknown label, a map path that matches nothing, an area with no spec and a difference between the map's areas and the table above. It also fails more `critical` specs than `criticalLimit` allows. Otherwise it checks spelling and existence only: whether a tier is right and whether an area's paths are complete is for review.
 
 ## Changing an area
 

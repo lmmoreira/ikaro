@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 // @area billing, booking, customer-account, auth-team, loyalty, staff-agenda, platform
 
 import { expect, test } from '@playwright/test';

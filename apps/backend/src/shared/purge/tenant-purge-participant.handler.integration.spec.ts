@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { getActiveEntityManager } from '../infrastructure/transaction-context';
 import { RecordTenantPurgeFailureUseCase } from '../../contexts/billing/application/use-cases/record-tenant-purge-failure.use-case';

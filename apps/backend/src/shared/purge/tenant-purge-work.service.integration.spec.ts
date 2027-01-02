@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import {
   createTenantPurgeWorkWorld,

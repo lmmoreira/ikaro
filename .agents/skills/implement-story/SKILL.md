@@ -43,7 +43,7 @@ Write every file the story's `Files to create/modify` lists, following the patte
 
 Write each layer's tests with its code. A layering mistake caught after the first file is one edit; caught after ten it is a rewrite.
 
-**Every new integration, component or Playwright spec starts with its catalog header** (the tier and areas the story's test plan names); a spec the plan did not name is classified by `docs/TEST_CATALOG.md`.
+**Every new integration, component or Playwright spec starts with its catalog header** (the tier and areas the story's test plan names); a spec the plan did not name is classified by `docs/TEST_CATALOG.md` § The rule for a new spec (`standard` unless all three questions hold).
 
 - **Frontend story with a prototype:** open the prototype screen and its journey `.md` first. It says what the screen shows and which states exist; the components and classes come from the shipped `ui/` primitives and the built sibling, never from prototype markup (`docs/DESIGN_SYSTEM.md` § 13).
 - **Frontend story that ships a prototyped screen:** look the route up in `journeys/**/*.manifest.json` and the journey `.md` files (a journey with no manifest is updated by hand), not only in the story's references. Replace an exported screen's `GAP` piece with the real component, run `pnpm design-system:screens`, set the manifest screen to `EXISTS` (the journey `built` once all are) and run `journey-manifest`. Nothing in CI catches a skipped update.

@@ -14,6 +14,7 @@ const MAP_FILE = 'scripts/test-areas.json';
 const DOC = 'docs/TEST_CATALOG.md';
 
 const MAP = {
+  criticalLimit: { e2e: 0, backend: 2, bff: 2 },
   runEverything: ['packages/**'],
   skip: ['docs/**'],
   e2eShared: ['apps/web/shared/**'],
@@ -98,6 +99,33 @@ describe('checkTestCatalog', () => {
     for (const file of [E2E_TOP, E2E_NESTED]) {
       expect(messages({ [file]: source })).toEqual([expect.stringContaining(expected)]);
     }
+  });
+
+  it.each([
+    ['e2e', 0, E2E_TOP, '// @tier critical\n// @area booking\n', 1],
+    ['backend', 2, 'apps/backend/src/c.integration.spec.ts', JEST_HEADER, 3],
+    ['bff', 2, 'apps/bff/src/c.component.spec.ts', JEST_HEADER, 3],
+  ])('fails more critical %s specs than the limit of %i', (suite, limit, file, source, count) => {
+    expect(messages({ [file]: source })).toEqual([
+      expect.stringContaining(`${count} critical ${suite} specs, over the limit of ${limit}`),
+    ]);
+  });
+
+  it('passes a suite under its limit', () => {
+    const map = { ...MAP, criticalLimit: { e2e: 5, backend: 5, bff: 5 } };
+    expect(messages({ [MAP_FILE]: JSON.stringify(map) })).toEqual([]);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['missing a suite', { e2e: 1, backend: 1 }],
+    ['negative', { e2e: -1, backend: 1, bff: 1 }],
+    ['not a whole number', { e2e: 1, backend: 1.5, bff: 1 }],
+    ['text', { e2e: 1, backend: 1, bff: '1' }],
+  ])('fails a limit that is %s', (_name, criticalLimit) => {
+    expect(messages({ [MAP_FILE]: JSON.stringify({ ...MAP, criticalLimit }) })).toEqual([
+      expect.stringContaining('criticalLimit'),
+    ]);
   });
 
   it('fails a map path that matches no file', () => {

@@ -1,4 +1,4 @@
-// @tier standard
+// @tier critical
 
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';

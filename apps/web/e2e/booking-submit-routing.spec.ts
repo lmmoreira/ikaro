@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 // @area booking
 
 import { expect, test, type Page } from '@playwright/test';

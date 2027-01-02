@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { TenantPurgeContextCompleted } from '../../purge/events/tenant-purge-context-completed.event';
 import { PURGE_LEASE_TTL_MS } from '../../purge/tenant-purge-kit.constants';

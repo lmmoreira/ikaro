@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { HttpException, INestApplication } from '@nestjs/common';
 import { MockBackendHttpService, createTestApp, request } from '../../test/component-test.helpers';

@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 // @area booking
 
 import AxeBuilder from '@axe-core/playwright';

@@ -121,6 +121,7 @@ describe('TypeOrmLoyaltyEntryRepository (integration)', () => {
       const result = await repo.findByCustomerPaginated(TENANT_A, customerA, 1, 10);
       expect(result.total).toBe(1);
       expect(result.items[0].customerId).toBe(customerA);
+      expect((await repo.findByCustomerPaginated(TENANT_B, customerA, 1, 10)).total).toBe(0);
     });
   });
 

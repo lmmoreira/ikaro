@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';

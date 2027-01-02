@@ -9,6 +9,7 @@ export interface TestAreaMap {
   e2eShared: string[];
   alwaysOnBackendChange: string[];
   areas: Record<string, string[]>;
+  criticalLimit: Record<SuiteName, number>;
 }
 
 export function matchesAny(files: string[], patterns: string[]): boolean;
