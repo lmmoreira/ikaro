@@ -1229,11 +1229,11 @@ Test runner: **Vitest** (not Jest) — config at `apps/web/vitest.config.ts`. Sc
 
 **Locally, run only the related specs: `pnpm test:related`** (`scripts/web-related.cjs`, TD84-S3), without coverage; the full suite takes many minutes and CI runs it. Changed means everything between the merge base with `origin/main` and the working tree, untracked files included. It builds the workspace libraries first, then:
 
-- **the full suite**, when tracing cannot be trusted: a change to a package `apps/web` depends on (directly or through another), the root or web `package.json`, the lockfile, the workspace, Node or npm settings, the web `tsconfig.json`, Vitest config or setup, or a deleted or renamed source file under `apps/web`;
+- **the full suite**, when tracing cannot be trusted: a change to a package `apps/web` depends on (directly or through another), the root or web `package.json`, the lockfile, the workspace, Node or npm settings, the web `tsconfig.json`, Vitest config or setup, the web ESLint config or the architecture policy it reads, or a deleted or renamed non-spec file under `apps/web` (outside `e2e/`);
 - **`vitest related`** for a change under `apps/web/`, `journeys/`, `prototypes/` or `design-system/`, plus the specs that always run then: those that import `fs` or `child_process` or use `import.meta.glob`, and everything under `apps/web/design-system/`;
 - **nothing** otherwise, and it says so.
 
-A widely imported file still selects much of the suite. A spec that reads disk only through a helper outside `design-system/` is not picked up locally: keep such helpers there, or give the spec its own `fs` import.
+A widely imported file still selects much of the suite. A spec that reads disk only through a helper outside `design-system/` is not picked up locally: put such a spec under `design-system/`, or give it its own `fs` import.
 
 ### Environment setup
 

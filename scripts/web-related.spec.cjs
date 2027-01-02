@@ -19,8 +19,14 @@ const COMPONENT_SPEC = 'apps/web/features/a/a.spec.ts';
 const OTHER_SPEC = 'apps/web/features/b/b.spec.ts';
 const DISK_SPEC = 'apps/web/shared/disk.spec.ts';
 const GLOB_SPEC = 'apps/web/shared/glob.spec.tsx';
+const IMPORT_SPEC = 'apps/web/shared/import.spec.ts';
 const DESIGN_SPEC = 'apps/web/design-system/plain.spec.ts';
-const ALWAYS = ['design-system/plain.spec.ts', 'shared/disk.spec.ts', 'shared/glob.spec.tsx'];
+const ALWAYS = [
+  'design-system/plain.spec.ts',
+  'shared/disk.spec.ts',
+  'shared/glob.spec.tsx',
+  'shared/import.spec.ts',
+];
 
 const FAKE_PNPM = `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -81,6 +87,8 @@ function fixture(t) {
   write(root, OTHER_SPEC, "import { b } from './b';\ntest('b', () => expect(b).toBe(1));\n");
   write(root, DISK_SPEC, "import { readFileSync } from 'node:fs';\ntest('disk', () => {});\n");
   write(root, GLOB_SPEC, "test('glob', () => import.meta.glob('./*.none'));\n");
+  write(root, IMPORT_SPEC, "test('import', async () => void (await import('node:fs')));\n");
+  write(root, 'apps/web/features/a/notes.md');
   write(root, DESIGN_SPEC, "test('design', () => {});\n");
   write(root, 'apps/web/e2e/flow.spec.ts', "import fs from 'node:fs';\n");
   write(root, 'apps/backend/src/x.ts');
@@ -157,6 +165,7 @@ test('commits since the merge base count, commits only on origin/main do not', (
 
 for (const [name, change] of [
   ['deleted', (root) => fs.rmSync(path.join(root, COMPONENT))],
+  ['deleted Markdown', (root) => fs.rmSync(path.join(root, 'apps/web/features/a/notes.md'))],
   ['renamed', (root) => git(root, 'mv', COMPONENT, 'apps/web/features/a/z.ts')],
   ['moved out of apps/web', (root) => git(root, 'mv', COMPONENT, 'docs/z.ts')],
 ]) {
@@ -185,6 +194,8 @@ for (const file of [
   'apps/web/tsconfig.json',
   'apps/web/vitest.config.ts',
   'apps/web/vitest.setup.ts',
+  'apps/web/eslint.config.js',
+  'packages/architecture-check/architecture-policy.json',
   'packages/direct/src/index.ts',
   'packages/deep/src/new.ts',
 ]) {

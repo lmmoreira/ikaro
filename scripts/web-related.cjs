@@ -24,6 +24,9 @@ const FULL_RUN_FILES = new Set([
   'apps/web/tsconfig.json',
   'apps/web/vitest.config.ts',
   'apps/web/vitest.setup.ts',
+  // The lint-rule specs load the config with require(), and the config reads the policy.
+  'apps/web/eslint.config.js',
+  'packages/architecture-check/architecture-policy.json',
 ]);
 // Read by web specs from disk, so a change there counts although nothing imports it.
 const READ_BY_SPECS = [WEB, 'journeys/', 'prototypes/', 'design-system/'];
@@ -31,7 +34,7 @@ const SPEC = /\.spec\.tsx?$/;
 // Import tracing does not show what a spec reads from disk, so such a spec runs with every change.
 // Their helpers that read disk all live under design-system/, which always runs as a whole.
 const READS_DISK =
-  /(from\s+|require\()['"](node:)?(fs|fs\/promises|child_process)['"]|import\.meta\.glob/;
+  /(from\s+|require\(|import\()['"](node:)?(fs|fs\/promises|child_process)['"]|import\.meta\.glob/;
 const ALWAYS_FOLDER = `${WEB}design-system/`;
 
 function git(cwd, args) {
@@ -112,7 +115,7 @@ function webPackages(root) {
 
 function untraceable({ file, gone }) {
   const source = file.startsWith(WEB) && !file.startsWith(`${WEB}e2e/`);
-  return gone && source && !SPEC.test(file) && !file.endsWith('.md');
+  return gone && source && !SPEC.test(file);
 }
 
 function fullRunReason(changed, packages) {
