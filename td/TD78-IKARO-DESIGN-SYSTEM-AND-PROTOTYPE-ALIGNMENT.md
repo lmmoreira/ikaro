@@ -1161,23 +1161,45 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 **Complexity:** M
 **Docs to load:** `docs/ANTI_PATTERNS.md` (english-names); `packages/architecture-check` `english-names` detector; Story 1 inventory (list of Portuguese segments); Story 14.
 **Dependencies:** TD78-S14
-**Pattern:** scripted rename with link rewriting and a redirect-free cut-over.
+**Pattern:** plain rename: `git mv`, a one-off reference replace and a path rule in the existing gate, with no redirects.
 
-**Description:** Rename the Portuguese names of the journey `.md` files, and of the manifests that exist, under `journeys/` (for example `equipe` → `team`, `minha-conta` → `my-account`, `configuracoes` → `settings`) and rewrite every inbound link and citation in `docs/`, `plan/`, `td/`, `journeys/`, `.claude/` and `.agents/`. Old prototype folders and their files are not renamed: Story 19 deletes them (revision of 2026-12-31), and migrated screens are written with English names from the start. Extend `english-names` (or `journey-integrity`) to cover `journeys/` and `prototypes/`, excepting the old folders that still await Story 19. Visible copy inside prototypes stays pt-BR. The rename mapping is reviewed before it runs; use `git mv` so history follows. The script also rewrites the manifests and the path entries of Story 14's baseline in the same change, and a spec proves a pure rename leaves the baseline count unchanged.
+**Description:** Rename the Portuguese names of the journey `.md` files, and of the one manifest that has such a name, under `journeys/`, and rewrite every inbound link, citation and manifest id. The approved names: `customer/minha-conta` → `customer/my-account`, `customer/reservar-aula` → `customer/book-a-class`, `manager/configuracoes` → `manager/settings`, `manager/equipe` (manifest and its id included) → `manager/team`, `manager/turmas` → `manager/classes`, `staff/turmas` → `staff/classes`, `staff/fidelidade` → `staff/loyalty`, `staff/horarios` → `staff/schedule`, `staff/servicos` → `staff/services`. Old prototype folders and their files are not renamed (Story 19 deletes them), but their links to renamed documents are rewritten. Visible copy inside prototypes stays pt-BR. Use `git mv` so history follows. The replace runs once and no script is committed. `english-names` judges the path names (and only the paths) under `journeys/`, old prototype folders excepted, and under `prototypes/`; the `journey-integrity` rule that fails a newly added or renamed-to Portuguese prototype path stays, so a new Portuguese file inside an old folder still fails.
 
 **Prototype references:** the journey documents and manifests with Portuguese names in the Story 1 report.
 **New migration / i18n keys / env vars / feature flags:** none.
 **Files to create/modify:**
-- `journeys/**` paths (renames), the rewrite script, references in `docs/`, `plan/`, `td/`, `.claude/`, `.agents/`; detector reach in `packages/architecture-check/` (and `architecture-policy.json` only with an explicit yes).
+- rename: the nine journey `.md` files above and `journeys/manager/equipe.manifest.json`.
+- modify (references): `journeys/README.md`, the journey documents, `use-cases.md` lists and old prototype notes and hubs that link to a renamed file; `plan/` (M13, M18, M21–M25); `td/TD51-GENERAL-FIXES.md` and this TD (the Story 19 table included); `docs/DESIGN_SYSTEM.md`, `docs/design-system/td78-s15a-comparison.md`, `docs/design-system/td78-s15b-verdict.md`, `docs/discovery/multivertical-booking/prototype/` notes; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (the naming note: old folders keep their names until migrated); `.claude/commands/docs-audit.md`, `.claude/commands/story-discovery.md` and their `.agents` mirrors (`bash scripts/codex-skill.sh`); `design-system/README.md`; `apps/web/design-system/spec-screens/journeys/manager-team.tsx`, `apps/web/design-system/spec-screens/spec-journey.ts`.
+- regenerate, in the order `design-system/README.md` documents: manifest outputs and the exported team hub (`prototypes/manager/team/index.html`).
+- modify (gate): `packages/architecture-check/src/detectors/english-names.ts` and `.spec.ts`, `detectors/journey-integrity.spec.ts`, `packages/architecture-check/architecture-policy.json` (add `configuracoes`, `turmas`, `fidelidade`, `horarios`, `reservar`, `aula` to `portugueseWords`; approved by the user).
+- verify only: `archive/`, `docs/design-system/inventory.json` and `.md` (historical snapshot), `packages/architecture-check/src/journey-inventory.spec.ts` (invented fixtures), `journey-integrity-baseline.json`.
 
 **Acceptance criteria — product:**
 - [ ] No Portuguese path segment remains under `journeys/` (old prototype folders awaiting Story 19 excepted) or `prototypes/`, and no document links to an old path.
+
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] Rewrite-script spec: renames a folder and a file, rewrites relative and absolute references, reports an unresolved link.
-  - [ ] Detector spec: a Portuguese segment under `journeys/` fails.
-- E2E: none.
-- [ ] `doc-link-integrity` and `journey-integrity` clean; `git grep` for each old name returns nothing.
+  - [ ] `english-names.spec.ts`: a Portuguese journey document name under `journeys/` fails.
+  - [ ] `english-names.spec.ts`: a Portuguese name under `prototypes/` fails.
+  - [ ] `english-names.spec.ts`: a file in an existing old folder `journeys/*/prototypes/` passes.
+  - [ ] `journey-integrity.spec.ts`: a new Portuguese-named file inside an old prototype folder still fails.
+- Integration / Tenant isolation / E2E: none (no runtime code).
+- [ ] The existing generator and screen checks pass after regeneration: manifest, README index, hub and screen definition agree on `manager/team`.
+- [ ] `pnpm architecture-check` passes (`doc-link-integrity`, `journey-integrity`, `english-names`).
+- [ ] A repository-wide search finds no old journey path or id, plain-text citations included, except in `archive/`, the two inventory snapshots and the inventory spec fixtures.
+
+**Resolved during story-discovery (2027-01-02):**
+- **Pattern:** none: plain composition. Force: the rename runs once, so no tool is built around it.
+- **Decisions:**
+  1. The nine names in the description (decided by: user).
+  2. One-off replace instead of the rewrite script and its spec (user).
+  3. Path rule in `english-names`; `journey-integrity` keeps its new-path rule; the six words go into the policy file (user; reviewer preferred keeping both boundaries).
+  4. The old-name search covers journey paths and ids, not the words, and excepts the historical snapshots (user).
+  5. The spec for an unchanged baseline count is dropped: no baseline row names a renamed file, and `journey-integrity.spec.ts` already passes a renamed row (user).
+- **Design review:** no new component.
+- **Out of scope / Non-goals:** renaming old prototype folders or their files (Story 19), rewriting `archive/` or the inventory snapshots, changing pt-BR visible copy.
+- **Independent review:** Codex through `/external-review`, 1 round, `BLOCKED_NEEDS_DECISION` (0 critical, 6 important, 1 minor); its points are reflected above and its decisions are 1 to 5.
+- **Not verified:** generators and tests were not run; the reference file list needs one more sweep at implementation. The class routes are planned (the staff one is `/dashboard/classes/staff`).
 
 ### Story 18a — Frames for the journeys the exporter cannot draw yet
 **Agent:** frontend-ts
