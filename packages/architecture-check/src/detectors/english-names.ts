@@ -214,9 +214,11 @@ function literalText(node: ts.Node | undefined): string | undefined {
 }
 
 // The words of a name: camelCase and acronym boundaries (`APIConta` → `API`, `Conta`) and every run
-// of other characters split it; lower-cased.
+// of other characters split it; accents are dropped (`serviços` is `servicos`), lower-cased.
 export function wordsOf(name: string): string[] {
   return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .split(/[^A-Za-z0-9]+/)

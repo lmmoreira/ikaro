@@ -371,6 +371,20 @@ function folderClaims(reader: InventoryReader): Map<string, string[]> {
   return claims;
 }
 
+// The old prototype folder of each journey that was renamed to English: the folder keeps its name
+// until it is migrated, so the slug no longer says who owns it.
+const LEGACY_FOLDERS: Record<string, string> = {
+  'customer/book-a-class': 'reservar-aula',
+  'customer/my-account': 'minha-conta',
+  'manager/classes': 'turmas',
+  'manager/settings': 'configuracoes',
+  'manager/team': 'equipe',
+  'staff/classes': 'turmas',
+  'staff/loyalty': 'fidelidade',
+  'staff/schedule': 'horarios',
+  'staff/services': 'servicos',
+};
+
 function ownFolders(
   actor: string,
   slug: string,
@@ -379,8 +393,9 @@ function ownFolders(
   claims: Map<string, string[]>,
   slugOwners: Set<string>,
 ): string[] {
+  const named = [slug, LEGACY_FOLDERS[`${actor}/${slug}`]];
   return unique([
-    ...(folders.has(`${actor}/${slug}`) ? [slug] : []),
+    ...named.filter((folder) => folders.has(`${actor}/${folder}`)),
     ...mentionedFolders(actor, markdown).filter((folder) => {
       const key = `${actor}/${folder}`;
       return folders.has(key) && claims.get(key)?.length === 1 && !slugOwners.has(key);
@@ -413,6 +428,10 @@ function scanJourneys(
       .filter((match) => match && !NOT_JOURNEYS.has(match[2]) && match[1] !== 'shared')
       .map((match) => `${match![1]}/${match![2]}`),
   );
+  // A legacy folder belongs to its renamed journey, as if it still had that journey's name.
+  for (const [id, folder] of Object.entries(LEGACY_FOLDERS)) {
+    if (slugOwners.has(id)) slugOwners.add(`${id.split('/')[0]}/${folder}`);
+  }
   const journeys: InventoryJourney[] = [];
   const statusByFolder = new Map<string, { id: string; status: StatusClass }>();
   for (const path of reader.files()) {

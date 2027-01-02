@@ -40,6 +40,7 @@ describe('wordsOf', () => {
     ['contaCriada', ['conta', 'criada']],
     ['ContaCriadaPage', ['conta', 'criada', 'page']],
     ['APIConta', ['api', 'conta']],
+    ['configurações-serviços', ['configuracoes', 'servicos']],
     ['trial-conta-criada', ['trial', 'conta', 'criada']],
     ['apps/web/[slug]/entrar/page.tsx', ['apps', 'web', 'slug', 'entrar', 'page', 'tsx']],
     ['billing-tab-plano', ['billing', 'tab', 'plano']],
@@ -320,6 +321,8 @@ describe('english-names: journeys and prototypes', () => {
   it.each([
     ['a journey document', 'journeys/manager/servicos.md'],
     ['a prototype page', 'prototypes/manager/servicos/01-list.html'],
+    ['an accented journey document', 'journeys/manager/serviços.md'],
+    ['an accented prototype page', 'prototypes/manager/serviços/01-list.html'],
   ])('fails %s with a Portuguese name', (_case, file) => {
     expect(summary(scan({ [file]: '' }))).toEqual([`1: path "${file}"`]);
   });
