@@ -8,6 +8,7 @@ These rules keep an old page consistent while it is edited in place. A **new** d
 - A new page added to an old journey uses `ds:include` and `design-system/css/prototype.css`, and is listed in the journey's manifest (`docs/DESIGN_SYSTEM.md` § 13).
 - The snippets below with literal colours describe existing pages. A new page must not carry them (`journey-integrity` rejects hand-written colours): copy the catalog markup.
 - An existing page keeps `../../../shared/tokens.css`. Never create a local `tokens.css` and never hand-write a token value: they are generated into `design-system/tokens/`.
+- `.slot-btn` and `.day-pill` in `shared/tokens.css` draw the hotsite look only (`--ba-*`, green "available" border): hotsite and guest pages use them. A dashboard or customer-account page draws its date and slot picker with `shared/reschedule-picker.css`.
 
 ### Prototype folder contents
 

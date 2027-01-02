@@ -97,7 +97,7 @@ A prototype change is not done until the text that describes it says the same th
 6. **The story that fronts the screens** (`plan/` or `td/`): its prototype references, screen count, component and file lists and any decision the change settled, so the story does not describe a screen that is no longer drawn. Use `/create-story`'s doc-gate yes for the edit.
 7. **Docs that cite the screens** (`docs/USE_CASES.md`, `docs/API_CONTRACTS.md`, a runbook): grep the screen names, routes and component names across `docs/` and `plan/` and fix every stale mention. A fact the code owns (a route, a field) is checked against the code, not copied from another doc.
 
-Then run `/docs-audit journeys/<actor>` (or the journey path) and fix what it reports. When the code is the source of truth (Step 2), the notes change to match the code, never the code to match the notes.
+Then run `/docs-audit` on the journeys you touched (`<actor>/<slug>`, comma-separated), not a whole actor folder, and fix what it reports. When the code is the source of truth (Step 2), the notes change to match the code, never the code to match the notes.
 
 ## Never
 
