@@ -4,9 +4,10 @@ export const MAP_FILE: string;
 export const SUITES: Record<SuiteName, { root: string; suffix: string; areas: boolean }>;
 
 export interface TestAreaMap {
+  noTestReads: string[];
   runEverything: string[];
   skip: string[];
-  e2eShared: string[];
+  e2eRunEverything: string[];
   alwaysOnBackendChange: string[];
   areas: Record<string, string[]>;
   criticalLimit: Record<SuiteName, number>;

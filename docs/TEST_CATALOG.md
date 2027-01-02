@@ -61,10 +61,14 @@ Areas are for Playwright only: a browser test's imports do not show which app co
 |---|---|---|---|
 | Local self-verify | the specs written and the related ones, `pnpm local:int` | the specs the change touches, `pnpm local:e2e <spec>` | the related ones, `pnpm test:related` |
 | `/pre-pr` | related specs (`jest --findRelatedTests`), or the story's named specs when most of the suite is related | not run | not run |
-| PR CI (app change) | all | all | all |
+| PR CI (app change) | `critical`, the changed specs and the related ones | `critical`, the changed specs and the areas of the changed paths | all |
 | `main` (push that changes test inputs) | all, before a staging deploy | all, before a staging deploy | all, before a staging deploy |
 
-No tier or area changes what runs in CI today. Web unit specs carry no labels; how `pnpm test:related` picks them: `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure.
+Backend and BFF unit specs run in full everywhere. "Related" is what Jest's import tracing finds. A PR therefore does not prove the whole suite: a change can pass it and fail on `main`, so `/pr-land` checks `main` with `node scripts/main-health.cjs` before the merge ask.
+
+### On a PR
+
+`pr-tests.yml` calls `app-tests.yml` with `selection: pr`; `deploy-staging.yml` passes nothing and runs everything. The `Select Tests` job reads the PR's own changes from the merge commit (`HEAD^1..HEAD`, a rename counting as a delete and an add), writes one list per suite and fails the run on any error. Each job summary lists the specs it skipped. `Backend Integration Tests` and `Playwright Suite Check` fail unless exactly the listed specs ran, once each (on `main`: every spec on disk, no fewer than their floor). The BFF component job passes its list to one Jest run and has no separate check.
 
 ## Commands
 
@@ -76,7 +80,7 @@ pnpm test:catalog select <changed path>...      # what a change selects, per sui
 pnpm test:catalog select --include-critical <changed path>...
 ```
 
-`select` answers per suite with `all` (why everything is selected, or `null`) and `specs`. The first rule that matches a path wins: a changed spec selects itself; a `runEverything` path selects all; a `skip` path selects nothing; then, for Playwright, `e2eShared`, deleted or unmapped paths select all and a mapped path selects its areas; for integration and component specs, Jest traces the imports of a changed `.ts` file under that app's `src/`, and anything it cannot trace selects all. Two backend specs read source files from disk, so any backend source change selects them (`alwaysOnBackendChange`).
+`select` answers per suite with `all` (why everything is selected, or `null`) and `specs`. The first rule that matches a path wins: a changed spec selects itself; a `noTestReads` path selects nothing. Then, for Playwright, an `e2eRunEverything` path (public tenant pages and the test harness) selects all, a `skip` path selects nothing and any other path selects the areas that name it, which may be none; for integration and component specs, a `runEverything` path selects all, a `skip` path selects nothing, Jest traces the imports of a changed `.ts` file under that app's `src/`, and anything it cannot trace selects all. All lists are in `scripts/test-areas.json`. Add a path to `noTestReads` only after checking that no test reads it. Two backend specs read source files from disk, so any backend source change selects them (`alwaysOnBackendChange`).
 
 ## Labelling a spec
 
@@ -93,6 +97,6 @@ The header is the first lines of the file, before the imports:
 
 A spec carries the area of every dashboard page it visits, not only of the feature it is about: the landing page after a sign-in or the page a back link returns to counts.
 
-Public tenant pages (`apps/web/app/[slug]/**`) belong to no area on purpose: journeys cross them, so a change there selects every spec. Do not map them. The map is not proven complete anywhere: a change to a mapped component, feature or context can still reach a spec of another area, so a consumer that runs only the selection must allow for that.
+Public tenant pages (`apps/web/app/[slug]/**`) belong to no area on purpose: journeys cross them, so a change there selects every spec. Do not map them. The map is not proven complete anywhere: shared code, a deleted file or an unmapped path adds no area, so such a change runs only the `critical` specs on its PR and a spec of another area can fail first on `main`. Map a path when a change there has broken a spec.
 
-Edit `scripts/test-areas.json`, the Areas table and the specs' headers in one change. Map a path only when it clearly belongs to the area: an unmapped path selects everything, which is safe, while a wrong mapping skips a test. The matcher supports `*` and `**` only, so a Next.js dynamic segment is written as `*`.
+Edit `scripts/test-areas.json`, the Areas table and the specs' headers in one change. The matcher supports `*` and `**` only, so a Next.js dynamic segment is written as `*` (`[slug]` is matched literally).

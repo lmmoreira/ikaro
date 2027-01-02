@@ -70,6 +70,10 @@ jobs:
       # The test catalog's selector (TD84-S2); its spec asks real Jest for related specs.
       - run: pnpm test-select:test
 
+      # What a PR's Playwright legs must have run, and whether main is green (TD84-S4).
+      - run: pnpm e2e-shard-union-check:test
+      - run: pnpm main-health:test
+
       # The related web unit run (TD84-S3); its spec ends with a real Vitest run.
       - run: pnpm web-related:test
 

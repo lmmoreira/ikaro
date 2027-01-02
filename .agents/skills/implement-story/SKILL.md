@@ -66,7 +66,7 @@ The per-layer checks above are the early signal; this is the final pass. Run the
 - `pnpm architecture-check` whenever the diff touches docs, `.claude/**` or `.copilot/context.md` (it enforces a size budget on that file), not only for a docs-only change. Judge it by exit status and read its `file:line [detector]` lines; a filtered tail once hid a violation that failed the push;
 - `terraform fmt -recursive -check` when HCL changes, in a container if the binary is missing, never as root against the worktree (`infra/terraform/README.md` § Gotchas);
 - a changed job selector or `ORDER BY`: order it like the index that serves it (`docs/ENGINEERING_RULES_TESTING.md` § An `EXPLAIN` assertion that passes locally proves little);
-- integration and component specs only through `pnpm local:int backend <path>` or `pnpm local:int bff <path>` (`scripts/local-int.sh`: it takes the shared lock, and a direct `jest` run is refused). Run the specs you wrote and the related ones; CI runs the full suites;
+- integration and component specs only through `pnpm local:int backend <path>` or `pnpm local:int bff <path>` (`scripts/local-int.sh`: it takes the shared lock, and a direct `jest` run is refused). Run the specs you wrote and the related ones; CI runs only the `critical` and related ones on a PR and everything on `main` (`docs/TEST_CATALOG.md`);
 - a story that adds integration suites: read the **Budget** line in each `Backend Integration Shard` job summary of the last green run before assuming two more files fit (`docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit);
 - a Dockerfile change: build and scan that image; an `infra/` change: the Terraform and Checkov checks.
 

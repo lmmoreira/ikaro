@@ -5,7 +5,10 @@
 // and no fewer suites and tests than the floor below. It reads Jest's own JSON only, and a report
 // that is missing or unreadable is a failure, never an empty shard.
 //
-//   node scripts/integration-shard-union-check.cjs --dir <folder> --shards <n>   (repository root)
+//   node scripts/integration-shard-union-check.cjs --dir <folder> --shards <n> [--selection <folder>]
+//
+// With `--selection` (a pull request, TD84-S4) the shards must have run exactly the backend specs
+// `test-select.cjs plan` listed, and the floor does not apply. Run from the repository root.
 //
 // `<folder>` holds one `backend-integration-report-<i>` folder per shard, as
 // actions/download-artifact writes them. The first shard also carries the real-storage project.
@@ -14,6 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { listOnDisk } = require('./integration-projects-check.cjs');
+const { readList } = require('./test-select.cjs');
 
 // The suite on `main` when sharding shipped. Lower them only in a reviewed diff that says which
 // tests were removed and why; they may be raised at any time.
@@ -71,7 +75,7 @@ function suiteProblems(suite) {
 }
 
 // One report's suites, or why the report cannot be trusted.
-function readReport(file, read) {
+function readReport(file, read, mayBeEmpty) {
   let report;
   try {
     report = JSON.parse(read(file));
@@ -82,27 +86,30 @@ function readReport(file, read) {
   if (!Array.isArray(results) || results.some((suite) => typeof suite?.name !== 'string')) {
     return { suites: [], problems: [`${file}: not a Jest JSON report`] };
   }
-  if (results.length === 0) return { suites: [], problems: [`${file}: ran no suites`] };
+  if (results.length === 0 && !mayBeEmpty)
+    return { suites: [], problems: [`${file}: ran no suites`] };
   return { suites: results, problems: [] };
 }
 
-function unionProblems(executed, onDisk) {
+// `expected` is the disk listing, or the selected list on a pull request.
+function unionProblems(executed, expected, unexpected) {
   const counts = new Map();
   for (const file of executed) counts.set(file, (counts.get(file) ?? 0) + 1);
-  const diskSet = new Set(onDisk);
+  const wanted = new Set(expected);
   return [
-    ...onDisk.filter((file) => !counts.has(file)).map((file) => `${file}: ran in no shard`),
+    ...expected.filter((file) => !counts.has(file)).map((file) => `${file}: ran in no shard`),
     ...[...counts]
       .filter(([, count]) => count > 1)
       .map(([file, count]) => `${file}: ran ${count} times`),
     ...[...counts.keys()]
-      .filter((file) => !diskSet.has(file))
-      .map((file) => `${file}: ran but is not on disk`),
+      .filter((file) => !wanted.has(file))
+      .map((file) => `${file}: ran but ${unexpected}`),
   ];
 }
 
-function checkShards({ dir, shards, folders, list, read, onDisk, floor = FLOOR }) {
-  const reports = expectedReports(dir, shards).map((file) => readReport(file, read));
+function checkShards({ dir, shards, folders, list, read, onDisk, selected = null, floor = FLOOR }) {
+  const partial = selected !== null;
+  const reports = expectedReports(dir, shards).map((file) => readReport(file, read, partial));
   const suites = reports.flatMap((report) => report.suites);
   const executed = suites.map((suite) => suitePath(suite.name));
   const tests = suites.reduce((sum, suite) => sum + (suite.assertionResults?.length ?? 0), 0);
@@ -111,23 +118,28 @@ function checkShards({ dir, shards, folders, list, read, onDisk, floor = FLOOR }
     ...unexpectedReports(dir, shards, list).map((file) => `${file}: unexpected report`),
     ...reports.flatMap((report) => report.problems),
     ...suites.flatMap(suiteProblems),
-    ...unionProblems(executed, onDisk),
+    ...(partial
+      ? unionProblems(executed, selected, 'was not selected')
+      : unionProblems(executed, onDisk, 'is not on disk')),
   ];
-  if (suites.length < floor.suites) {
+  if (!partial && suites.length < floor.suites) {
     problems.push(`${suites.length} suites ran, below the floor of ${floor.suites}`);
   }
-  if (tests < floor.tests) problems.push(`${tests} tests ran, below the floor of ${floor.tests}`);
+  if (!partial && tests < floor.tests)
+    problems.push(`${tests} tests ran, below the floor of ${floor.tests}`);
   return { problems, suites: suites.length, tests, ok: problems.length === 0 };
 }
 
 function parseArgs(argv) {
-  const [dirFlag, dir, shardsFlag, shards, ...rest] = argv;
+  const [dirFlag, dir, shardsFlag, shards, selectionFlag, selection, ...rest] = argv;
   const count = Number(shards);
-  if (dirFlag !== '--dir' || !dir || shardsFlag !== '--shards' || rest.length > 0) {
-    throw new Error('usage: --dir <folder> --shards <n>');
+  const selectionOk =
+    selectionFlag === undefined || (selectionFlag === '--selection' && Boolean(selection));
+  if (dirFlag !== '--dir' || !dir || shardsFlag !== '--shards' || !selectionOk || rest.length > 0) {
+    throw new Error('usage: --dir <folder> --shards <n> [--selection <folder>]');
   }
   if (!Number.isInteger(count) || count < 1) throw new Error('--shards needs a positive integer');
-  return { dir, shards: count };
+  return { dir, shards: count, ...(selection && { selection }) };
 }
 
 function listFolder(folder) {
@@ -135,7 +147,7 @@ function listFolder(folder) {
 }
 
 function main(argv, write) {
-  const { dir, shards } = parseArgs(argv);
+  const { dir, shards, selection = null } = parseArgs(argv);
   const backendDir = path.resolve(__dirname, '..', 'apps', 'backend');
   const result = checkShards({
     dir,
@@ -146,10 +158,14 @@ function main(argv, write) {
     onDisk: listOnDisk(path.join(backendDir, 'src'), backendDir).map((file) =>
       file.replaceAll('\\', '/'),
     ),
+    selected:
+      selection === null
+        ? null
+        : readList(selection, 'backend').specs.map((file) => suitePath(`/${file}`)),
   });
   write(`Shards ran ${result.suites} suites and ${result.tests} tests.`);
   if (result.ok) return 0;
-  write(['The shards did not run the whole suite:', ...result.problems].join('\n  '));
+  write(['The shards did not run what they should:', ...result.problems].join('\n  '));
   return 1;
 }
 

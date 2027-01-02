@@ -179,7 +179,7 @@ Wait for all invocations to complete before continuing. The audit reports findin
 
 ## Step 4 — Integration tests (autonomous)
 
-**Run integration and component specs only through `pnpm local:int`** (`scripts/local-int.sh`, TD82). It takes the lock that push hooks and other sessions also take, so it waits its turn and prints who holds it; a direct `jest` run of these specs is refused. Never kill the holder, and never run a full suite to be safe: CI runs both full suites on every app change.
+**Run integration and component specs only through `pnpm local:int`** (`scripts/local-int.sh`, TD82). It takes the lock that push hooks and other sessions also take, so it waits its turn and prints who holds it; a direct `jest` run of these specs is refused. Never kill the holder, and never run a full suite to be safe: CI runs the selected specs on a PR and both full suites on `main`.
 
 **Choose the scope from the diff, not by habit**, for each app the diff touches (`backend`: integration specs, `bff`: component specs). `jest --findRelatedTests` selects the specs that import a changed file, directly or through other files, and a changed spec selects itself. The input is **every changed file under that app's `src/`, specs included**, relative to the app. Count first, run nothing:
 

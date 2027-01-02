@@ -57,6 +57,8 @@
     "attw-check:test": "node --test scripts/attw-check-config.spec.cjs",
     "test:catalog": "node scripts/test-select.cjs",
     "test-select:test": "node --test scripts/test-select.spec.cjs",
+    "e2e-shard-union-check:test": "node --test scripts/e2e-shard-union-check.spec.cjs",
+    "main-health:test": "node --test scripts/main-health.spec.cjs",
     "pr-round-status:test": "node --test scripts/pr-round-status.spec.cjs",
     "external-review:test": "node --test scripts/external-review.spec.cjs",
     "jest-cache-directory:test": "node --test scripts/jest-cache-directory.spec.cjs",
