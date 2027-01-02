@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { INestApplication } from '@nestjs/common';
 import { BillingModule } from '../billing/billing.module';

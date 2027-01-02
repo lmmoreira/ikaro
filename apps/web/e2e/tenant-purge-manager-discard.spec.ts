@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 // @area platform, billing
 
 import { expect } from '@playwright/test';

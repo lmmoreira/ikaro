@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 // @area hotsite, auth-team
 
 import { test, expect } from '@playwright/test';

@@ -354,7 +354,7 @@ Walk this list for every AC and keep only the categories that apply, with the re
 
 Assign each row to the **lowest layer that can prove it** (domain unit → use case with `InMemory` ports → controller/BFF → integration with the real database → E2E), and for every new E2E row name the existing E2E of the same route and say why the new one is not a `test.step` of it (4q). A row with no layer, no spec file or no failing-if-removed answer is incomplete. The table is the story's **test plan**: Step 7 turns it into the named `Acceptance criteria — technical` bullets.
 
-For every **new** integration, component or Playwright spec the plan names, state its tier (and its areas for Playwright) as `docs/TEST_CATALOG.md` defines them, so the user sees the classification before any code.
+For every **new** integration, component or Playwright spec the plan names, state its tier (and its areas for Playwright) as `docs/TEST_CATALOG.md` defines them, so the user sees the classification before any code. A `critical` one also names the harm it guards and why no existing `critical` spec covers it (`docs/TEST_CATALOG.md` § The rule for a new spec).
 
 ### 4w. Project-invariants walk (the rules CI or review would otherwise find later)
 

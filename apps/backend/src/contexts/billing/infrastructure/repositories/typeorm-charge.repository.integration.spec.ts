@@ -121,6 +121,16 @@ describe('TypeOrmChargeRepository (integration)', () => {
       ]);
     });
 
+    it('tenant isolation: another tenant cannot read a charge by its id', async () => {
+      const owner = await newTenant();
+      const other = await newTenant();
+      const charge = period(owner);
+      await save(charge);
+
+      expect(await repo.findById(other.tenantId, charge.id)).toBeNull();
+      expect((await repo.findById(owner.tenantId, charge.id))?.id).toBe(charge.id);
+    });
+
     it('UNIQUE(tenant, subscription, period_start) rejects a second period charge and ignores a cancelled one', async () => {
       const t = await newTenant();
       const first = period(t);

@@ -21,6 +21,7 @@ const BFF_SPEC = 'apps/bff/src/features/a/a.component.spec.ts';
 const ALL_E2E = [E2E_CRITICAL, E2E_NESTED, E2E_TOP];
 
 const MAP = {
+  criticalLimit: { e2e: 1, backend: 0, bff: 0 },
   runEverything: [
     'packages/**',
     'apps/**/migrations/**',
@@ -236,6 +237,10 @@ test('an unreadable or malformed map and an invalid header are errors', (t) => {
   fails(fixture(t, { map: '{' }), ['docs/a.md'], /cannot be read/);
   fails(fixture(t, { map: { ...MAP, skip: [] } }), ['docs/a.md'], /"skip"/);
   fails(fixture(t, { map: { ...MAP, areas: {} } }), ['docs/a.md'], /no areas/);
+  for (const criticalLimit of [undefined, { e2e: 1 }, { e2e: 1, backend: -1, bff: 0 }]) {
+    const map = { ...MAP, criticalLimit };
+    fails(fixture(t, { map }), ['docs/a.md'], /criticalLimit/);
+  }
   const root = fixture(t);
   write(root, E2E_NESTED, 'import x from "y";\n');
   fails(root, ['docs/a.md'], /nested\.spec\.ts: needs exactly one/);

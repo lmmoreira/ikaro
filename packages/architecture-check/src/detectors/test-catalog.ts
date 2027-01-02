@@ -12,7 +12,7 @@ const AREA_ROW = /^\|\s*`([^`]+)`\s*\|/;
 type Selector = typeof import('../../../../scripts/test-select.cjs');
 
 // Every integration, component and Playwright spec declares a tier (and a Playwright spec its
-// areas), the area map points at files that exist and the catalog doc names the same areas. It
+// areas), no suite holds more critical specs than the map's limit, the area map points at files that exist and the catalog doc names the same areas. It
 // reads the headers with the selector's own parser. It proves spelling and existence only: not
 // that a tier is right, nor that an area's paths are complete.
 export function checkTestCatalog(rootDir: string, files: string[]): ScanResult {
@@ -27,6 +27,7 @@ export function checkTestCatalog(rootDir: string, files: string[]): ScanResult {
   const areaNames = Object.keys(map.areas);
   const findings: Finding[] = [];
   const usedAreas = new Set<string>();
+  const critical = { e2e: 0, backend: 0, bff: 0 };
   let scannedTargets = 0;
   for (const file of files) {
     const suite = selector.suiteOf(file);
@@ -35,6 +36,7 @@ export function checkTestCatalog(rootDir: string, files: string[]): ScanResult {
     const source = readFileSync(resolve(rootDir, file), 'utf8');
     const header = selector.parseHeader(source, suite, areaNames);
     header.areas.forEach((area) => usedAreas.add(area));
+    if (!header.problems.length && header.tier === 'critical') critical[suite] += 1;
     findings.push(
       ...header.problems.map((message) => ({
         rule: RULE,
@@ -44,9 +46,26 @@ export function checkTestCatalog(rootDir: string, files: string[]): ScanResult {
       })),
     );
   }
+  findings.push(...checkCriticalLimit(selector.MAP_FILE, map.criticalLimit, critical));
   findings.push(...checkMapPaths(selector, map, files));
   findings.push(...checkAreas(rootDir, selector.MAP_FILE, areaNames, usedAreas));
   return { rule: RULE, scannedTargets, findings };
+}
+
+// The limit keeps `critical` meaning something: raising it is a visible, reviewed edit.
+function checkCriticalLimit(
+  mapFile: string,
+  limits: Record<string, number>,
+  counts: Record<string, number>,
+): Finding[] {
+  return Object.entries(counts)
+    .filter(([suite, count]) => count > limits[suite])
+    .map(([suite, count]) => ({
+      rule: RULE,
+      file: mapFile,
+      line: 1,
+      message: `${count} critical ${suite} specs, over the limit of ${limits[suite]}. Apply the rule for a new spec in ${TEST_CATALOG_DOC} before raising "criticalLimit.${suite}".`,
+    }));
 }
 
 function checkMapPaths(

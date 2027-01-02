@@ -363,7 +363,7 @@ An acceptance criterion such as "negative, fractional, zero and empty input are 
 
 - **`entity-builder-pk-uuidv7-default`:** every TypeORM UUID-PK entity's builder defaults the key to `uuidv7()`.
 - **`test-builder-coverage`:** every TypeORM entity has a builder in `src/test/builders/<context>/`.
-- **`test-catalog`:** every integration, component and Playwright spec starts with `// @tier` (a Playwright spec also `// @area`), `scripts/test-areas.json` paths match a file, and its areas are the ones in `docs/TEST_CATALOG.md`.
+- **`test-catalog`:** every integration, component and Playwright spec starts with `// @tier` (a Playwright spec also `// @area`), `scripts/test-areas.json` paths match a file, its areas are the ones in `docs/TEST_CATALOG.md`, and no suite holds more `critical` specs than `criticalLimit` allows.
 - **`use-case-input-naming`, `use-case-result-naming`:** a use case's `execute()` input and output types are named `{ClassName}Input` and `{ClassName}Result`. `ClassName` includes the `UseCase` suffix (`GetFooUseCaseInput`, never `GetFooInput`).
 - **`bff-controller-inline-type`:** BFF response types and Zod schemas live in sibling `.types.ts` / `.schemas.ts` files, never inline in the controller.
 - **`no-jest-fn-for-repository-or-port`:** never stub a port-typed constructor parameter with `jest.fn()`; use an `InMemoryXxx` double.

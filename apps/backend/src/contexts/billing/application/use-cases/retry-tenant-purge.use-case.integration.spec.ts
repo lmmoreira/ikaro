@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { NON_ROOT_PURGE_PARTICIPANTS } from '../../../../shared/purge/purge-participants';

@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 // @area billing, staff-agenda
 
 import { expect, test } from '@playwright/test';

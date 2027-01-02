@@ -1,4 +1,4 @@
-// @tier critical
+// @tier standard
 
 import { DataSource, Repository } from 'typeorm';
 import { ITracingPort } from '@ikaro/observability';
