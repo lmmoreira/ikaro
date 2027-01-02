@@ -1046,7 +1046,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - Also modified: `.prettierignore` (the generated folder), `design-system/README.md`, and two citations of the deleted folder in this document.
 - Changed after the PR opened, on the user's review of old against new screens: decision 5 is reversed (`04-business-profile` dropped, no use case or story covers it); the cases without a screen were drawn (`02b7` UC-086 A1, `02b8` and `02f2` UC-087 A1, `03e` and `03f` UC-090 step 1, `03g` UC-090 A2, `03h` to `03j` the same choice after a class fills during verification, `02b9` UC-087 A2); success, waiting and warning states are told apart, through a `warning` variant of `BrandedFeedbackMessage`.
 
-### Story 16 — Skills, README split and agent-context updates
+### Story 16 — Skills, README split and agent-context updates ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `.claude/commands/prototype.md`; `.agents/skills/prototype/SKILL.md`; `.agents/skills/create-discovery/SKILL.md`; `.copilot/context.md` §15; `journeys/README.md`; `docs/AGENT_CONTEXT_TRAP_SCENARIOS.md` § How to edit `context.md`.
