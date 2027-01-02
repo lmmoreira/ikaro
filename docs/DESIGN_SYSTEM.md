@@ -177,7 +177,7 @@ Start with `/prototype`. The journey hard stop applies first: `/docs-audit` base
 
 **Every state is a screen:** each applicable state of `Patterns/Screen states` (§ 15) gets its own screen.
 
-**Names are English** (paths, ids, class names, test ids); visible copy is locale values (§ 10). `journey-integrity` fails a new or renamed Portuguese prototype path. `/create-discovery` prototypes stay in `docs/discovery/<NAME>/prototype/` and use only the generated CSS and shells.
+**Names are English** (paths, ids, class names, test ids); visible copy is locale values (§ 10). `english-names` fails a Portuguese path under `journeys/` or `prototypes/`, old prototype folders excepted, and `journey-integrity` fails a new or renamed Portuguese path inside those. `/create-discovery` prototypes stay in `docs/discovery/<NAME>/prototype/` and use only the generated CSS and shells.
 
 **What the checks cannot prove:** that a class on a hand-written page exists in the stylesheet (look at the screen at 390 and 1280), that an exported planned screen behaves like the future component (`docs/design-system/td78-s15b-verdict.md`), that a shipped feature's screens were updated, or that a hand-written copy of catalog markup is still current.
 

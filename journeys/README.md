@@ -60,6 +60,8 @@ Two UCs don't belong in any folder here:
 - `use-cases.md` — per-folder inventory of every UC relevant to that actor
 - `<journey-slug>.md` — one file per journey, e.g. `staff/agenda.md`
 
+Journey names are English. An old prototype folder may still carry an earlier name; the journey `.md` links it.
+
 A "journey" = a cluster of related UCs the actor would naturally work through in one sitting — group by **goal**, not by UC number. One UC can appear in multiple journeys/folders if multiple actors are involved.
 
 ### Journey file template
