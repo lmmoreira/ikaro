@@ -33,14 +33,14 @@ Areas are for Playwright only: a browser test's imports do not show which app co
 
 ## What runs when
 
-| When | Integration and component specs | Playwright |
-|---|---|---|
-| Local self-verify | the specs written and the related ones, `pnpm local:int` | the specs the change touches, `pnpm local:e2e <spec>` |
-| `/pre-pr` | related specs (`jest --findRelatedTests`), or the story's named specs when most of the suite is related | not run |
-| PR CI (app change) | all | all |
-| `main` (push that changes test inputs) | all, before a staging deploy | all, before a staging deploy |
+| When | Integration and component specs | Playwright | Web unit specs |
+|---|---|---|---|
+| Local self-verify | the specs written and the related ones, `pnpm local:int` | the specs the change touches, `pnpm local:e2e <spec>` | the related ones, `pnpm test:related` |
+| `/pre-pr` | related specs (`jest --findRelatedTests`), or the story's named specs when most of the suite is related | not run | not run |
+| PR CI (app change) | all | all | all |
+| `main` (push that changes test inputs) | all, before a staging deploy | all, before a staging deploy | all, before a staging deploy |
 
-No tier or area changes what runs in CI today.
+No tier or area changes what runs in CI today. Web unit specs carry no labels; how `pnpm test:related` picks them: `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure.
 
 ## Commands
 

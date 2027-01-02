@@ -28,6 +28,7 @@
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
     "test:watch": "vitest",
+    "test:related": "node ../../scripts/web-related.cjs",
     "e2e:ci": "playwright test --reporter=list,html"
   },
   "devDependencies": {

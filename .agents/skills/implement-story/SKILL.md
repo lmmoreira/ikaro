@@ -60,7 +60,7 @@ Write each layer's tests with its code. A layering mistake caught after the firs
 
 The per-layer checks above are the early signal; this is the final pass. Run the gates CI runs, each over the whole app, not only the folders you touched:
 
-- type-check, lint (`pnpm --filter <app> run lint`; `max-lines`, `max-lines-per-function` and the persistence-import ban fire on neighbours too) and the tests of every app the change touches;
+- type-check, lint (`pnpm --filter <app> run lint`; `max-lines`, `max-lines-per-function` and the persistence-import ban fire on neighbours too) and the tests of every app the change touches (apps/web: `pnpm test:related`, which picks the related specs or the whole suite itself; CI runs them all);
 - `pnpm dep-cruise` when the diff adds a file or an import;
 - `pnpm architecture-check` whenever the diff touches docs, `.claude/**` or `.copilot/context.md` (it enforces a size budget on that file), not only for a docs-only change. Judge it by exit status and read its `file:line [detector]` lines; a filtered tail once hid a violation that failed the push;
 - `terraform fmt -recursive -check` when HCL changes, in a container if the binary is missing, never as root against the worktree (`infra/terraform/README.md` § Gotchas);
