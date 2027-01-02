@@ -18,7 +18,7 @@ Measured over 27 successful PR runs (2026-12-29 to 31): median wall time 23m12s.
 
 ## Chosen approach (decided with the owner in session, 2026-12-31; story discovery has not run)
 
-First make `main` verified and the pipeline faster without dropping a test. Only then label tests and, if the measured gain justifies it, run fewer of them on a PR. TD62's "the set of tests that run in CI must not shrink" binds TD62's own stories; Story 4 here is the one story that changes it for PRs, and the full run on `main` (Story 0) is what makes that acceptable.
+First make `main` verified and the pipeline faster without dropping a test. Only then label tests and, if the measured gain justifies it, run fewer of them on a PR (Story 4 discovery replaced that condition, owner decision 5). TD62's "the set of tests that run in CI must not shrink" binds TD62's own stories; Story 4 here is the one story that changes it for PRs, and the full run on `main` (Story 0) is what makes that acceptable.
 
 ```mermaid
 graph TD
@@ -175,6 +175,19 @@ Three changes, one branch, one PR. (1) `trivy-scan` needs only `detect-changes`,
 - Story 3 `local:e2e --changed` (no critical set) would have answered "everything" for 140 of 150 commits, so it was dropped.
 - Web unit, with Story 3's rules: full suite 77, nothing 41, related only 32 (median 4% of spec files). Full suite 27 min; the 30 disk-reading specs alone 2 min.
 
+**Story 4 measurement, 2027-01-02 (Story 4 discovery).** Timings: 19 successful first-attempt `pr-tests.yml` runs with web shards (2027-01-01 14:50 to 2027-01-02, four branches). Changes: the last 150 squash-merged PR commits on `main` touching `apps/` or `packages/`. Each timed run is paired with each PR; the saving is the drop of the slowest test job, taken off the whole run (Trivy only gates the last job); the figure is the difference of the two medians.
+
+| What a PR would run | Median PR run |
+|---|---|
+| Everything (today) | 14.1 min |
+| Selection with today's rules (4 of 150 PRs can skip a Playwright spec, 7 with a selector cleanup) | 14.1 min |
+| Ceiling: Playwright, integration and component free on every PR | 11.7 min |
+| Story 4 (estimate) | 11.7 min |
+
+- The Story 4 estimate selects, per PR, critical specs, changed specs and mapped areas, with every spec for a public-page or harness change. A Playwright job is 2.5 min of setup plus the selected specs' seconds (one run, 2027-01-02) over four legs, never more than measured; web unit, integration, component and unit jobs keep their measured times.
+- Critical share of test time in that run: backend integration 232 of 356 s, Playwright 408 of 1270 s.
+- Limits: a small sample; queueing is not modelled; files deleted since a PR count as deleted.
+
 ### Story 2 — Test catalog: label every integration and E2E spec ✅ Done
 
 **Agent:** devops + backend-ts + web-ts
@@ -301,45 +314,82 @@ Selector precedence, first match wins: a changed integration, component or E2E s
 - **Independent review:** Codex, 1 round, `BLOCKED_NEEDS_DECISION` (1 Critical, 5 Important, 1 Minor). Stale builds, the real-Vitest case and the rename rules accepted; the two choices decided by the user (Codex leaned to keeping the E2E command as specced).
 - **Not verified:** how many specs a typical change selects beyond the replay below; whether the real-Vitest case runs in the `pr-quality` job; timings come from one run each.
 
-### Story 4 — Run critical and related specs on PRs, only if it pays ⚪
+### Story 4 — PRs run the critical and related tests; `main` runs everything ⚪
 
-**Agent:** devops
-**Complexity:** M
-**Docs to load:** `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/TESTING_STRATEGY.md`, `docs/CI_TRAPS.md`
-**Dependencies:** Stories 0, 1, 2 and TD62 Story 2
-**Pattern:** plain composition
+**Agent:** devops + backend-ts + web-ts
+**Complexity:** L
+**Docs to load:** `docs/TEST_CATALOG.md`, `docs/TESTING_STRATEGY.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_TRAPS.md` § CI workflow configuration traps
+**Dependencies:** Stories 0–3 and TD62 Story 2 (all done)
+**Pattern:** plain composition: one selector decides, each test job runs a file list; force: PR time must follow the core and the size of the change, not the size of the suite
 
 **Description:**
-First clean up the selector, before any measurement: it ignores files no test depends on (agent docs, `infra/`, `apps/*/http/`, lint and review settings, tooling packages), each entry checked for a test that reads it (`docs/TESTING_STRATEGY.md` is read by a backend unit spec); `.github/` keeps selecting everything. The replay under `## Findings` shows why: the median PR would still run all of E2E and backend integration, so the 3-minute bar may well not be met. Then collect: per-spec durations for integration, component and Playwright are not kept long enough today (artifacts last 1 to 14 days; component has no per-spec report), so record them for the next 30 merged PRs. Then replay the selector over those runs, modelling parallel jobs, shard scheduling and fixed startup cost (not a sum of spec durations), with the baseline, each run's changed paths and the assumptions written down; a run with missing data is excluded and replaced, never assumed. The measurements and the decision are recorded in this TD under `## Findings`. Collection ships first, on its own. Adopt only if the median drops by at least 3 minutes; otherwise record the numbers and close the story as dropped. If adopted, a PR runs the critical set plus related specs (integration and component by import tracing, Playwright by changed area); unit and web unit tests always run in full; the run on `main` (Story 0) stays full. The selection applies across every shard and the `integration-gcs` project, and TD62 Story 2's union check compares executed specs with the selected set on PRs and with all specs on disk on `main`; a selector failure fails the job. Coverage fed to Sonar comes from unit tests and is unchanged. The job summary prints what was skipped and why.
+Owner goal (2027-01-02): PR runs stay small as the application and its tests grow; `main` keeps running the whole suite before a staging deploy. This replaces the 3-minute adoption bar and the 30-PR collection (owner decision 5).
+
+Part A, relabel (no CI behaviour change). `critical` narrows to the core guards: sign-in, customer booking, charging, tenant isolation, data deletion; per core flow, the one or two specs that guard it. Variants, edge cases, alternative repositories and per-participant purge specs covered by an end-to-end purge spec become `standard`. Target: critical backend integration specs about 40% of that suite's test time (today 232 of 356 s, 65%, 133 of 242 specs; one CI run); Playwright (20 of 86, 32%) and BFF component (13 of 36) are re-read with the same rule. Tenant isolation stays guarded: for each bounded context at least one `critical` spec asserts cross-tenant denial. The PR body lists every spec that leaves `critical`, with the spec that still guards its flow, or says none does. The `test-catalog` detector gets a per-suite cap on the number of `critical` specs (`criticalLimit` in `scripts/test-areas.json`, set to the count after relabelling); raising it is a reviewed edit. The cap counts specs, not time: time is not decidable from source.
+
+**The rule for a new spec** (written into `docs/TEST_CATALOG.md` § Tiers, the one source the commands point to). A new spec is `standard` unless all three hold:
+1. Its main subject is one of the five guards: sign-in, customer booking, charging, tenant isolation, data deletion.
+2. If it fails, a user is harmed: money or data is lost, another tenant's data is reachable, someone cannot sign in or a customer cannot book. A wrong screen, filter, message or setting is not this.
+3. No `critical` spec already guards that harm on that flow. If one does, add the case to it, or mark the new spec `standard`.
+When unsure, `standard`: `main` still runs it. A new `critical` spec names, in the story's test plan and the PR body, the harm it guards and why no existing `critical` spec covers it; that is also the reason given when the limit is raised. A change to a spec's tier is reviewed the same way. `/story-discovery` and `/implement-story` apply the rule when naming a new spec, and `/pr-review` and `/story-discovery-review` report a `critical` label that does not meet it.
+
+Part B, selection on PRs. `app-tests.yml` takes an input `selection` (`full` default, `pr`); only `pr-tests.yml` passes `pr`, so `deploy-staging.yml` is unchanged and runs everything. Every test job checks out the same commit (`github.sha`), which the `select` job also uses. A `select` job reads the changed files from the commit the jobs actually test: on `pull_request` the checkout is the PR's merge commit, so the diff is `HEAD^1..HEAD` (fetch depth 2; renames as delete plus add): the PR's own changes against the base as tested. Commits that already reached a moved base are in the tested tree but do not add to the selection. It publishes one list file per suite. A missing or unreadable list, a `HEAD` without two parents or any selector error fails the run; an empty list is valid only when the file says so.
+- Playwright: critical + changed specs + the areas mapped to changed paths. Shared code, unmapped, deleted and `packages/**` paths no longer select everything. Public tenant pages (`apps/web/app/[slug]/**`) still do (Story 2 owner decision; 1 PR of 150 changes outcome), and so does the test harness: `apps/web/playwright.config.ts`, `apps/web/e2e/global-setup.cjs`, `apps/web/e2e/helpers/**`, the seed, `docker/**`, `app-tests.yml`. Shard weights apply to `full` only.
+- Backend integration (both Jest projects) and BFF component: critical + changed + import-related specs. Today's run-everything rules stay (migrations, seeds, `packages/**`, configuration, untraceable files), because tracing cannot follow them and this job is not the slowest. Selector cleanup so that files no test depends on (agent docs, `infra/`, `apps/*/http/`, tooling packages) select nothing, each entry checked for a test that reads it.
+- Web unit, backend unit and BFF unit always run in full, with today's coverage gates (changed code and each app's global floor). Selecting web unit specs was considered and left out: a partial run cannot be shown to feed Sonar the same coverage on every future change.
+- Union checks compare executed specs with the selected set on `pr` (no floor) and keep the disk listing and floor on `full`. Playwright has no union check today: add `scripts/e2e-shard-union-check.cjs`, which reads each leg's JSON report and fails on a selected spec file run in no leg or in two, an unselected spec, a test whose final outcome after retries is not passed or skipped (a pass on retry is a pass, and retries are not extra runs), or a missing or unreadable leg report. The JSON reporter is added beside the HTML one, so traces and reports stay. A leg with no selected spec is valid. Each job summary lists what was skipped and why.
+- Red `main`: before asking to merge, `/pr-land` runs `scripts/main-health.cjs`: it walks `deploy-staging.yml` runs on `main` from the newest. A run is passed over only when its detect job succeeded and said there is nothing to test; the first other run decides: green if its test jobs all passed, red if detect or a test failed or was cancelled, pending if still running. An API error, incomplete job data or no deciding run across all pages is unknown. Only green lets the merge ask go ahead unflagged.
+
+**Expected effect (estimate, not a target):** replaying the last 150 merged PRs over 19 timed runs, median PR wall time 14.1 → about 11.7 min. The median PR runs 35 of 86 Playwright specs (p25 33, p75 75). The web unit suite (about 7.5 min) then bounds most PRs; if it grows, it gets more shards. Backend integration narrows only on the PRs with no run-everything path (about 16 to 42 of 150, depending on the cleanup), so its relabel pays mainly as the suite grows.
+
+**Accepted risks:** a change to shared web code, a package or a migration can pass its PR's Playwright run and fail on `main`, after merge; staging is not deployed until fixed. The area map is hand-kept and not proven complete.
 
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
-- `.github/workflows/app-tests.yml`, `.github/workflows/pr-tests.yml` (modify)
-- `scripts/test-timings.cjs` and its spec (new: collect per-spec durations and replay)
-- `scripts/test-areas.json`, `scripts/test-select.cjs` and its spec, `docs/TEST_CATALOG.md` (modify: the selector cleanup)
-- `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: its "CI set does not shrink" and whole-suite union statements)
-- `scripts/integration-run.cjs`, `scripts/integration-run.spec.cjs` (modify: accept a file list)
-- TD62 Story 2's union-check script and spec (modify)
-- `docs/TESTING_STRATEGY.md`, `TEST_CATALOG.md`, `docs/CI_CD_PIPELINE.md`, `.claude/commands/pre-pr.md`, `.claude/commands/implement-story.md` and mirrors (modify: "CI runs the full suites" statements)
+- PR1 modify: headers of the relabelled specs; `scripts/test-areas.json` (`criticalLimit`); `scripts/test-select.cjs`, `.d.cts`, `.spec.cjs` (read the limit); `packages/architecture-check/src/detectors/test-catalog.ts` and `.spec.ts`; `docs/TEST_CATALOG.md` (tier definition, the rule for a new spec, limit); `.claude/commands/story-discovery.md`, `implement-story.md`, `pr-review.md`, `story-discovery-review.md` and their `.agents` mirrors; `docs/AGENT_PATTERNS.md` (its spec-template labels, where they state a tier)
+- PR2 modify: `scripts/test-select.cjs`, `.spec.cjs`, `scripts/test-areas.json` (PR rules); `scripts/integration-run.cjs`, `.spec.cjs` (accept a file list); `scripts/integration-shard-union-check.cjs`, `.spec.cjs`; `.github/workflows/app-tests.yml`, `pr-tests.yml`; `scripts/e2e-shard-union-check.cjs`, `scripts/main-health.cjs` and their specs (new); `package.json` and `.github/workflows/pr-quality.yml` (run the new specs); `.github/app-paths.yml` (`scripts/e2e-shard-*` in `app`; `main-health.cjs` runs only from `/pr-land`, so its spec in `pr-quality.yml` is its check)
+- PR2 docs: `docs/TEST_CATALOG.md`, `docs/TESTING_STRATEGY.md`, `docs/CI_CD_PIPELINE.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `.claude/commands/pr-land.md`, `pre-pr.md`, `implement-story.md` and their `.agents` mirrors, `td/TD84-FASTER-CI-AND-TIERED-TEST-SELECTION.md` (record the new decision and that it replaces owner decision 5; decision 4 stays; the archived TD62 is not edited)
+- verify-only: `.github/workflows/deploy-staging.yml`, `scripts/pr-round-status.sh` (check names unchanged)
 
 **Acceptance criteria — product:**
-- [ ] The adopt-or-drop decision is recorded with the measured numbers.
-- [ ] If adopted, a PR reports which specs it skipped, and `main` still runs all of them before staging.
-
-- [ ] If adopted, the "what runs when" table in `TEST_CATALOG.md` (Story 2) shows what a PR and `main` run.
+- [ ] A PR runs the critical and related tests and says which it skipped.
+- [ ] Every push to `main` that changes test inputs runs every test before a staging deploy, as today.
+- [ ] A new `critical` spec beyond the limit fails CI until the limit is raised in the same diff.
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] `integration-run.spec.cjs`: a file list runs only those files in both Jest projects; an empty list for one project passes
-- Integration: none. E2E: none
-- [ ] every job (both Jest projects, BFF component, each Playwright shard) proves the executed specs equal the selected set on a PR and the full catalog on `main`
-- [ ] the job summary lists skipped specs; an empty selection caused by a selector error fails
-- [ ] `actionlint` and `zizmor` clean
+  - [ ] `test-catalog.spec.ts`: over the limit fails per suite; at and under pass; a missing or malformed limit fails
+  - [ ] `test-select.spec.cjs`: a shared web file and a `packages/**` file select critical plus mapped areas only for Playwright; each harness path selects all; a changed, deleted or renamed `apps/web/app/[slug]/**` path selects all; a changed spec is selected; a deleted source does not select all Playwright specs; integration and component keep today's run-everything cases; a cleanup path selects only critical; a failing Jest or unreadable map is an error
+  - [ ] `test-select.spec.cjs`, revision: a rename and a deletion are read from `HEAD^1..HEAD`; a `HEAD` with one parent is an error
+  - [ ] `e2e-shard-union-check.spec.cjs`: missing or invalid leg report, spec run twice or not at all, unselected spec and finally-failed test fail; fail-then-pass on retry passes once; an empty leg passes; `pr` and `full` modes
+  - [ ] `main-health.spec.cjs`: failed, cancelled, pending, detect failed, API error, incomplete job data (a missing job, conclusion or detect output gives unknown), paginated, none found, and a newer nothing-to-test run after a red one (still red)
+  - [ ] `integration-run.spec.cjs`: a file list runs only those files in both projects; an empty list for one shard or project passes
+  - [ ] both union-check specs: a selected spec not run, an unselected spec run and a missing or unreadable list file each fail; an explicit empty list passes; `full` still enforces the disk listing and the floor
+- Integration: none. Tenant isolation: n/a (tooling; the per-context critical isolation spec is listed in PR1's body). E2E: none new
+- Relabel: [ ] the PR body has a table per bounded context naming the `critical` spec that asserts cross-tenant denial; a context without one gets no spec demoted until it has one
+- Relabel: [ ] no per-participant purge spec is demoted unless the PR names the test in a `critical` spec that exercises that participant
+- Relabel: [ ] `TEST_CATALOG.md` states the three-question rule with one `critical` and one `standard` example per guard, and each command named above points to it without restating it
+- Relabel: [ ] before/after counts and test time per suite; [ ] critical backend integration time at or near 40%, or the PR says which flow kept it higher
+- Workflow:
+  - [ ] every sharded job proves executed equals selected on `pr`, and equals the catalog on `full`
+  - [ ] a failed `select` job fails `Test Suite Passed`
+  - [ ] every test job logs the same checked-out commit as `select`, also when a new head is pushed mid-run
+  - [ ] `actionlint` and `zizmor` clean
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2027-01-02):**
+- **Pattern:** plain composition: one selector, each test job runs a list; force: PR time must follow the core and the change.
+- **Decisions:** 1. PRs run critical plus changed or related specs, `main` runs all, replacing the 3-minute bar and the 30-PR collection (user). 2. critical backend integration specs go to about 40% of test time, in this story (user). 3. a limit on the number of critical specs and a written rule for new ones (user). 4. web unit tests stay full on PRs (user, reviewer-accepted). 5. public tenant pages keep selecting every Playwright spec (evidence: Story 2 owner decision).
+- **Design review:** `e2e-shard-union-check.cjs` and `main-health.cjs` are small CLIs beside the existing union checks, no port; a new test job adds its list in `app-tests.yml`, a new harness path edits the selector's map.
+- **Out of scope / Non-goals:** selecting unit tests; more shards; changes to what `main` runs.
+- **Independent review:** Codex, 3 rounds: round 1 on the rewrite and round 2 `BLOCKED_NEEDS_DECISION` (1 Critical, 6 Important, 1 Minor each), round 3 `CHANGES_REQUESTED` (0 Critical, 2 Important, 1 Minor). All are applied; the round 3 fixes were not re-reviewed.
+- **Not verified:** the relabelled set and whether 40% is reached without losing a guard; real duration of a partial Playwright leg; queueing; the selector, union check and main-health behaviour on GitHub.
 
 **IAM / permissions:** none.
-**Live-verification check:** a one-area PR runs only the critical and related specs (counts in the summary); a migration PR runs everything.
-**PR sequence:** 2 PRs. PR1: collection. PR2, after 30 merged PRs: the decision and, if adopted, the selection.
+**Live-verification check:** before PR2 merges, one temporary commit runs the workflow with `selection: full` and shows every spec run; after merge, the `main` run shows the same. On PR2 and throwaway PRs: a one-page dashboard change runs critical plus its areas (counts in the summary); a migration PR runs all integration specs; a public-page change runs every Playwright spec; a PR behind a moved base selects its own changes correctly.
+**PR sequence:** 2 PRs. PR1: relabel and limit. PR2: selection (after PR1, so the first selected run uses the reviewed set).
 
 ---
 
@@ -362,7 +412,7 @@ First clean up the selector, before any measurement: it ignores files no test de
 2. BFF component specs are in the catalog.
 3. `critical`/`standard` labels on every integration, component and Playwright spec; area labels on Playwright only.
 4. Local runs take related tests only, without the critical set. Since 2027-01-02 the command covers web unit tests only; E2E `--changed` is dropped (Story 3).
-5. Story 4 is adopted only if it cuts median PR wall time by at least 3 minutes; the residual risk of a hand-kept E2E area map, caught only by the full run on `main`, is accepted.
+5. Story 4 is adopted only if it cuts median PR wall time by at least 3 minutes; the residual risk of a hand-kept E2E area map, caught only by the full run on `main`, is accepted. Replaced 2027-01-02 (Story 4 discovery): PR time follows the critical set and the size of the change. No 3-minute bar and no 30-PR collection. The risk that a shared, package or migration change fails only on `main` is accepted.
 6. A staging run is stale only when a newer commit touched a deploy path; newer commits outside those paths do not stop it, and nothing is re-dispatched (replaces the earlier latest-tip rule, decided in Story 0 discovery).
 
 ## Review record
