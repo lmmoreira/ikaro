@@ -1156,7 +1156,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - **Independent review:** Codex through `/external-review`, 1 round, `BLOCKED_NEEDS_DECISION` (0 critical, 7 important, 1 minor); its decisions are 3 to 8 above. It preferred moving the hotsite mockups to a permanent home; decision 8 removes the need.
 - **Not verified:** that the catalog patterns show every state the three pattern journeys draw (their migration checks it); that nothing builds from `hotsite-impl/` (the hotsite migration checks it); the number of parts per large journey.
 
-### Story 18 — English paths in `journeys/`
+### Story 18 — English paths in `journeys/` ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `docs/ANTI_PATTERNS.md` (english-names); `packages/architecture-check` `english-names` detector; Story 1 inventory (list of Portuguese segments); Story 14.
