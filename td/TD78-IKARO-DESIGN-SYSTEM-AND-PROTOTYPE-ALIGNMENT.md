@@ -1113,7 +1113,7 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 
 ## Phase 4 — Rollout from the inventory
 
-### Story 17 — Classify the journeys and plan the migration
+### Story 17 — Classify the journeys and plan the migration ✅ Done
 **Agent:** frontend-ts
 **Complexity:** M
 **Docs to load:** `docs/DESIGN_SYSTEM.md` §§ 5, 13; `.claude/commands/prototype.md` § Migrating a built journey; Story 1 inventory (re-run to a scratch folder, not committed).
