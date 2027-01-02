@@ -23,10 +23,10 @@ Any new screen needs `/docs-audit` clean first; a new or restructured journey th
 
 Only on request, and only as a story: TD78 Story 19 is a container, cut per journey with `/create-story` and run through `/story-discovery`. If its dependencies are not done, say so and let the user decide. Order, after `/docs-audit` is clean:
 
-1. The running app is the reference (a planned journey: the old pages and the journey `.md`). List every old screen and state, and map each to a new one or say why it is dropped.
+1. The running app is the reference (a planned journey: the old pages and the journey `.md`). List every old screen and state, including states a script shows inside one file, and map each to a new one or say why it is dropped. Record that map in the story; the user approves it before anything old is deleted. A page kept for design reference rather than as a screen is kept or deleted by an explicit decision in the map.
 2. Write the manifest and definitions (`design-system/README.md` § Writing spec screens), `prototypeDir` under `prototypes/<actor>/<english-slug>/`, and generate.
 3. Move the screen notes of `dev-notes.md` into the journey `.md` under "Screen notes", keeping what the code does not say; drop what is stale.
-4. Delete the old prototype folder in the same change. Repoint every link and citation to it (`git grep`), and drop its `journey-integrity-baseline.json` rows.
+4. Delete the old prototype folder in the same change. A journey split across stories differs: the first one maps every old screen and assigns it to a part, the manifest names the old folder in `historyDir`, the parts run one after another, the old folder stays untouched, and the last one deletes it. Repoint every link and citation to it (`git grep`), and drop its `journey-integrity-baseline.json` rows.
 5. Compare with the app at 1280 and 390 px, then Steps 5 and 6. Add the story's click-through smoke to `spec-screens/browser/spec-screens.pw.ts` (run it only as `pnpm local:e2e --exec pnpm design-system:screens:browser`).
 
 ## Step 1 — Find the references before drawing anything (mandatory, print it)
