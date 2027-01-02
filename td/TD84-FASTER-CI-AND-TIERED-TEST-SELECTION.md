@@ -316,6 +316,8 @@ Selector precedence, first match wins: a changed integration, component or E2E s
 
 ### Story 4 — PRs run the critical and related tests; `main` runs everything ⚪
 
+**Progress:** Part A (relabel and limit) merged 2027-01-02 in PR #1043: 41 of 242 backend integration specs (22% of their test time), 7 of 86 Playwright, 6 of 36 BFF component. Part B (PRs run critical and related specs) is not built; the story stays open until it is.
+
 **Agent:** devops + backend-ts + web-ts
 **Complexity:** L
 **Docs to load:** `docs/TEST_CATALOG.md`, `docs/TESTING_STRATEGY.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, `docs/CI_TRAPS.md` § CI workflow configuration traps
