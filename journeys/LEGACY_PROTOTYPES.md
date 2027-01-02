@@ -122,13 +122,13 @@ When the journey starts on the public hotsite (not on a dashboard), create `00-h
 
 The "Agendar" CTA links to `01-<first-booking-step>.html`. The "Entrar" link goes to `../../../shared/login.html` (shared login page).
 
-**For new journeys:** do not copy `00-hotsite.html` or create a new one — link directly to `../../../shared/hotsite.html` from `index.html`, or use the redirect pattern (see "Shared assets" section above).
+**Do not write another hotsite page:** when a journey has none of its own, its `00-hotsite.html` is a redirect stub to `../../../shared/hotsite.html` (see "Shared assets" above).
 
-**Do NOT skip `00-hotsite.html`** — without it, the login bar has no context. The reviewer needs to see where "Entrar" lives relative to the rest of the page before the booking flow starts.
+**Do NOT remove `00-hotsite.html`** (page or stub) — without it, the login bar has no context. The reviewer needs to see where "Entrar" lives relative to the rest of the page before the booking flow starts.
 
 ### Screen HTML conventions
 
-Each screen file must follow this structure:
+An existing screen file follows this structure (a new page uses `ds:include` and `design-system/css/prototype.css` instead, see above):
 
 ```html
 <!DOCTYPE html>
@@ -170,7 +170,7 @@ Each screen file must follow this structure:
 **HTML comment rules:**
 - Always open a block comment naming the React component, its file path, and `(EXISTS)` or `(GAP — <story>)`.
 - For BFF calls: include `METHOD /endpoint`, headers, and brief response shape.
-- For **minor conditional content** within a screen (e.g. a field that appears only when a condition is met): keep it commented-out so reviewers can toggle it inline. For **complete alternate states** (loading, fetch-error, empty, validation-error, submission, success): create a separate variant screen — see "Unhappy path variant screens (mandatory)" below.
+- For **minor conditional content** within a screen (e.g. a field that appears only when a condition is met): keep it commented-out so reviewers can toggle it inline. For **complete alternate states** (loading, fetch-error, empty, validation-error, submission, success): create a separate variant screen — see `journeys/README.md` § Unhappy path screens (mandatory).
 - For conditional sections (e.g. pickup address): keep them commented-out so the reviewer can toggle them.
 
 ### Summary card ("Revisar pedido")
@@ -210,7 +210,7 @@ It must also include a "what this prototype validates" block — 4–6 specific 
 ## Pitfalls
 
 ### ❌ Missing hotsite entry point
-Starting the prototype at the first booking step (`01-service-selection.html`) without a `00-hotsite.html`. The login bar has no context without the page it lives on. Always create `00-hotsite.html` when the journey begins on the public hotsite.
+Starting the prototype at the first booking step (`01-service-selection.html`) without a `00-hotsite.html`. The login bar has no context without the page it lives on. A journey that begins on the public hotsite keeps its `00-hotsite.html`, as a page or a redirect stub.
 
 ### ❌ Auth bar not clickable on customer screens
 The customer auth bar (showing the user's name) was initially a static `<div>`. It must be wrapped in an `<a href="00-login.html">` so the reviewer can navigate back to the login screen in the prototype. Every customer screen's auth bar must be a link.

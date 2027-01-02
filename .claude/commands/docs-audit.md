@@ -55,7 +55,7 @@ Grep the **entire file** (not just "Docs to load" lines — story blocks cite pa
 - `(journeys|prototypes)/[a-z]+/.*\.(md|html|css)`, or a prototype folder such as `prototypes/<actor>/<slug>/` → journey scope (the `css` case matters specifically for `journeys/shared/tokens.css` — a bare `.md`/`.html` pattern misses it entirely)
 - `plan/M\d+.*\.md` → other-milestone scope (e.g. a "Depends on M08" reference)
 
-**Bare-filename rule:** within one citation list/line, a filename with no directory prefix (e.g. `dev-notes.md`, `05-reschedule.html`) inherits the most recent fully-qualified `journeys/.../` directory mentioned earlier in the same field.
+**Bare-filename rule:** within one citation list/line, a filename with no directory prefix (e.g. `dev-notes.md`, `05-reschedule.html`) inherits the most recent fully-qualified `journeys/.../` or `prototypes/.../` directory mentioned earlier in the same field.
 
 **Every doc found stays in scope — nothing is dropped.** What varies is audit *depth*, decided by whether a concrete artifact exists to diff the doc against, and that is read from the doc's own header, not from a list in this skill.
 
@@ -72,7 +72,7 @@ Also note any prose-only mentions outside story blocks (e.g. an "Architecture & 
 
 ### If the argument is a folder (an existing directory path)
 Verify it exists and is under the repo; if it doesn't exist, or contains no `.md`/journey files, STOP and report that instead of guessing. Otherwise expand recursively and classify each file by the normal rules:
-- `journeys` → every actor folder (`guest`, `customer`, `staff`, `manager`) as journeys, plus `shared/`, plus `README.md`'s index.
+- `journeys` → every actor folder (`guest`, `customer`, `staff`, `manager`, `platform`) as journeys, plus `shared/`, plus `README.md`'s index.
 - `journeys/<actor>` → every journey of that actor (each `<slug>.md` + its prototype folder: the manifest's `prototypeDir`, else `journeys/<actor>/prototypes/<slug>/`), that actor's `use-cases.md`, plus the README index rows for those journeys, and `journeys/shared/` and `journeys/LEGACY_PROTOTYPES.md` while any of them is unmigrated.
 - `docs` → equivalent to the blank scope's docs portion (every top-level doc, depth from its tags).
 - `docs/discovery/<name>` → light-check each file, plus a structure check: a discovery folder should match the shape `/discovery-to-milestone` expects (see `.claude/commands/create-discovery.md`); report missing or out-of-pattern files.
@@ -162,7 +162,7 @@ Group the in-scope deep docs by tag. A doc goes to the **first agent, in this pr
 
 Each agent runs ONLY if at least one doc of its group is in the resolved scope.
 
-### (c) Journey/prototype vs implemented code — only if journeys in scope (1 Explore agent per actor folder, max 4; skip actors with nothing in scope)
+### (c) Journey/prototype vs implemented code — only if journeys in scope (1 Explore agent per actor folder, max 5; skip actors with nothing in scope)
 
 Step 3d only checks journeys against themselves. This step checks them against what was actually built, for each in-scope journey whose feature has shipped (a journey still marked `gap`/unimplemented in its own mermaid flow or `README.md` index is expected to have no code — report it as "not yet implemented", not as drift):
 
@@ -196,7 +196,7 @@ Tables and lists that enumerate files, exports, constraints, locks, routes, erro
 - Exactly one canonical `plan/M0X-*.md` file exists for this prefix (already checked in Step 1; re-confirm here if this step runs standalone via a doc-path argument)
 
 ### 3d. Journey/prototype internal consistency — only if journey(s) in scope
-Direct-read pass per in-scope journey. Only promote to a real subagent — bounded to one per **actor folder** (max 4: guest/customer/staff/manager) — if the in-scope journey set is large enough to risk blowing the context budget in one pass; otherwise stay in this direct-read step:
+Direct-read pass per in-scope journey. Only promote to a real subagent — bounded to one per **actor folder** (max 5: guest/customer/staff/manager/platform) — if the in-scope journey set is large enough to risk blowing the context budget in one pass; otherwise stay in this direct-read step:
 - Sidebar/bottom-nav/bottom-sheet items linking to `#` or self-looping instead of the real cross-journey path (see `journeys/LEGACY_PROTOTYPES.md` § Pitfalls — grep `href="#"` and same-file self-links on `sidebar-nav-item`/`bottom-nav-item`/`bottom-sheet-item` classes)
 - The journey `.md`'s mermaid flow matches what the prototype folder actually contains (a `gap` node marks a route that is not built, prototyped or not: flag one whose route is built, and an unbuilt route without it)
 - The screen notes of an exported journey are its journey `.md` "Screen notes" section (no `dev-notes.md` to require); a hand-written folder's `dev-notes.md` has the mandatory sections per `journeys/README.md`'s template (file map, props, BFF call, validation table, state machine) for every screen that needs them
@@ -209,7 +209,7 @@ Direct-read pass per in-scope journey. Only promote to a real subagent — bound
 - No rule/pattern named in `context.md` is restated in full elsewhere when it should only be a pointer — cross-check `context.md`'s own bullets against the Standards/structure agent's duplication findings (Step 2b) when that group is in scope; a `context.md` bullet describing a named pattern should point to its canonical doc (per TD41's canonical-home rule), not duplicate the explanation
 - Every criterion-(c) "writing-time trap" bullet in `context.md` (per TD41's keep-in-file test) has a matching scenario in `docs/AGENT_CONTEXT_TRAP_SCENARIOS.md`, and every scenario there still points to a bullet that exists — flag either direction of drift
 - §6's "Traps" and "Missing UCs" lists match `docs/USE_CASES.md` (status + title of each named UC; a "missing" UC that now exists is a finding)
-- Section numbering: `context.md` currently has no §14 or §16. A citation to a section that does not exist (e.g. `§14`, `§16`, `§19`) is a dead pointer; a gap in the numbering is not itself a finding
+- Section numbering: `context.md` currently has no §13, §14 or §16. A citation to a section that does not exist (e.g. `§13`, `§16`, `§19`) is a dead pointer; a gap in the numbering is not itself a finding
 - §3's Bounded Contexts table matches `docs/BOUNDED_CONTEXTS.md`
 - §10's dynamic-loading table references files that actually exist on disk
 - §17's command list names every file actually present in `.claude/commands/`, and vice versa

@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 // The catalog's real-browser checks (TD78 Story 6). Local only: no CI job runs them, so run
-// `pnpm design-system:catalog:check` before a PR that touches a catalogued component. It builds the
+// `pnpm local:e2e --exec pnpm design-system:catalog:check` before a PR that touches a catalogued component. It builds the
 // catalog, serves `storybook-static` and walks every story at 390 and 1280.
 // Must match the port fixed in serve-static.mjs.
 export const CATALOG_PORT = 6007;
