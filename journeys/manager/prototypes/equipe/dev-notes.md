@@ -104,7 +104,7 @@ Fields: `name` (editable), `email` (read-only, tied to the Google account), `rol
 
 ## UC-031 — Reactivate staff (one-click, `TeamListPage`)
 
-No dedicated screen — an inactive row in `TeamListPage` gets a one-click "Ativar" action calling `PATCH /staff/:id/activate`, mirroring the pattern already used for reactivating a service (`staff/servicos.md`).
+No dedicated screen — an inactive row in `TeamListPage` gets a one-click "Ativar" action calling `PATCH /staff/:id/activate`, mirroring the pattern already used for reactivating a service (`staff/services.md`).
 
 ## Resend invite (pending-invite row, as built)
 

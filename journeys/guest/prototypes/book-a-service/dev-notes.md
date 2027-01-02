@@ -244,7 +244,7 @@ Every component for the guest path already exists (M12-S07, extended by M23-S11a
 3. **A pool with `requiredQuantity > 1` needs nothing** (no screen, no hint). **Two same-type picks in one bundle** are two sections; the leg or requirement position in the heading tells them apart. **Duplicate service lines cannot happen** (Step 1 is a toggle set) — `resourceSelections` follow the `serviceIds` order.
 4. **Variable duration is a duration choice only (`12`).** Date and time come from the existing availability step (`02`, unchanged UI), re-fetched with `durationMinutes`. No free date/time input, no client-side midnight logic (the API's slot list is authoritative), "Total" from `/quote` with loading (`12d`) and error (`12c`) states; `BOOKING_DURATION_OUT_OF_RANGE` → `12b`.
 5. **The legs review (`10`) is the final Confirmation step of a legged service**, not an extra step; a taken slot, a bundle race and a leg race return to the **availability step** with only the slot cleared (`02e`, `09b`, `10b`).
-6. **Customer rescheduling is a separate story and prototype** (see `journeys/customer/minha-conta.md` § Reagendar) — it is no longer part of the booking flow.
+6. **Customer rescheduling is a separate story and prototype** (see `journeys/customer/my-account.md` § Reagendar) — it is no longer part of the booking flow.
 7. **Attendees are optional with no UI minimum** (the backend never requires one) — confirmed at `/story-discovery M23-S11a`.
 
 **Screens:**

@@ -7,7 +7,7 @@
 
 ## File map (❓ none exist yet)
 
-Story: `M24-S17` plans `app/[slug]/classes/page.tsx` + `classes/[serviceId]/page.tsx`, `ClassAgendaPage`, `ClassBookingConfirm` and `features/booking/api/class-session-bookings.ts` (booking slice). The page-component names below are the prototype's working labels; `/story-discovery` for M24-S17 settles the final tree (see `reservar-aula.md` § Pages referenced).
+Story: `M24-S17` plans `app/[slug]/classes/page.tsx` + `classes/[serviceId]/page.tsx`, `ClassAgendaPage`, `ClassBookingConfirm` and `features/booking/api/class-session-bookings.ts` (booking slice). The page-component names below are the prototype's working labels; `/story-discovery` for M24-S17 settles the final tree (see `book-a-class.md` § Pages referenced).
 
 | Prototype file | Production route | Page component |
 |---|---|---|
@@ -54,7 +54,7 @@ POST /v1/recurring-enrollments   -- contract: API_CONTRACTS Recurring Enrollment
 - **`00-tipo-reserva.html`** — only shown when `classType.allowsDropIn && classType.allowsSeries` are both true; otherwise the catalog links directly to `02-dropin.html` or `03b-serie-dias.html`.
 - **`02-dropin.html` / `02b-dropin-lotada.html`** — capacity badge (`remainingSpots`) drives whether "Reservar" or "Entrar na fila" renders; the lotada variant routes into UC-090's waitlist creation, not a dead end.
 - **`03-dropin-confirmar.html` / `04-serie-confirmar.html`** — must branch the confirmation copy on the resulting `status` (`CONFIRMED` vs `PENDING_APPROVAL`, the latter per UC-087's `trialSlots` threshold) — never assume instant confirmation.
-- **`05-success-ativo.html` / `05b-success-waitlist.html`** — the waitlist variant must show queue position (computed client-side from a value the BFF returns at read time, never a stored field — see `docs/DOMAIN_MODEL.md` § `ClassSessionBooking`) and link into `minha-conta.md`'s Turmas section for ongoing management.
+- **`05-success-ativo.html` / `05b-success-waitlist.html`** — the waitlist variant must show queue position (computed client-side from a value the BFF returns at read time, never a stored field — see `docs/DOMAIN_MODEL.md` § `ClassSessionBooking`) and link into `my-account.md`'s Turmas section for ongoing management.
 
 ## Known limitations
 

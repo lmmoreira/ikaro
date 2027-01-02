@@ -7,7 +7,7 @@ import { StaffDetailPage } from '@/features/staff/components/team/StaffDetailPag
 import { TeamListPage } from '@/features/staff/components/team/TeamListPage';
 import type { SpecJourney, SpecScreen } from '../spec-journey';
 
-// The `manager/equipe` journey (UC-028 to UC-031). The member the flows act on is `staff-1`, the one
+// The `manager/team` journey (UC-028 to UC-031). The member the flows act on is `staff-1`, the one
 // the generated detail frame is titled after.
 
 const ME = 'staff-me';
@@ -110,7 +110,7 @@ function deactivation(file: string, title: string, code?: string): SpecScreen {
 }
 
 export const MANAGER_TEAM: SpecJourney = {
-  id: 'manager/equipe',
+  id: 'manager/team',
   directory: 'prototypes/manager/team',
   routes: {
     [TEAM]: LIST,

@@ -5,7 +5,7 @@
 **UCs covered:** CAND-21, CAND-22, CAND-24, CAND-26 (`docs/discovery/multivertical-booking/multivertical-booking_USECASES.md`)
 **Status:** Draft — discovery-complete prototype (`journeys/customer/prototypes/reservar-aula/dev-notes.md`), no story/milestone yet. See the promotion-status note in `docs/discovery/multivertical-booking/multivertical-booking.md` and `journeys/README.md`.
 
-> Complements `minha-conta.md`'s Turmas section, which covers managing an *existing* enrollment (skip a session, cancel, watch a waitlist). This journey is the "before" — creating a new one.
+> Complements `my-account.md`'s Turmas section, which covers managing an *existing* enrollment (skip a session, cancel, watch a waitlist). This journey is the "before" — creating a new one.
 
 ## Flow
 
@@ -40,7 +40,7 @@ flowchart TD
     PostEnrollSerie -->|"status: ACTIVE"| Success
     PostEnrollSerie -->|"status: WAITLISTED / PROMOTION_PENDING"| Waitlist
 
-    Success -->|"'Ver minhas turmas'"| MinhasTurmas["❓ GAP: /{slug}/my-account/classes<br/>Minhas Turmas (journey: minha-conta.md)"]
+    Success -->|"'Ver minhas turmas'"| MinhasTurmas["❓ GAP: /{slug}/my-account/classes<br/>Minhas Turmas (journey: my-account.md)"]
     Waitlist -->|"'Ver minhas turmas'"| MinhasTurmas
 
     class Login existing
@@ -75,7 +75,7 @@ Full request/response shapes: `journeys/customer/prototypes/reservar-aula/dev-no
 - [ ] **No story/milestone exists for any route in this journey.** This whole flow needs to go through `/discovery-to-milestone` before implementation — see the promotion-status note in `docs/discovery/multivertical-booking/multivertical-booking.md`.
 - [x] **`EnrollmentCreated.status` is canonicalized.** The BFF projection exposes `CONFIRMED | PENDING_APPROVAL | WAITLISTED | PROMOTION_PENDING | CANCELLED` occurrence state and separates recurring intent.
 - [x] **`trial_slots`/`reserved_non_member_count` are part of the availability/access contract** for authenticated pay-per-class customers as well as guests.
-- [ ] Reposição/`classSkipWindowHours` (`CAND-38`, `CAND-27`) belong to `minha-conta.md`'s Turmas section (managing an *existing* enrollment), not here — this journey only covers creating a new one.
+- [ ] Reposição/`classSkipWindowHours` (`CAND-38`, `CAND-27`) belong to `my-account.md`'s Turmas section (managing an *existing* enrollment), not here — this journey only covers creating a new one.
 - [x] **`ClassType` is explicitly a BFF read model, not an aggregate.** It is mapped from `Service`, `ClassScheduleTemplate`, the next-session projection and resolved resource display data; it must not become a literal persistence endpoint or aggregate.
 - [x] **Catalog fields are documented in the schema companion.** `color`/`description`/`allowsDropIn`/`allowsSeries` belong to the SESSION service catalog contract.
 - [x] **Contract-less authenticated customers use `CAND-22b`.** The BFF contract branches between contract-backed access and pay-per-class access; no payment is processed by Ikaro.

@@ -7,7 +7,7 @@
 
 ## Verdict
 
-The method works for both kinds of journey. For a **built** journey (15a, `manager/equipe`, `docs/design-system/td78-s15a-comparison.md`) the export is the real page with fixtures and matched the running app at 1280 px and 390 px. For a **planned** journey it is a reviewable composition of shipped pieces: it proves layout, states, navigation and copy, not the behaviour of the component that does not exist yet.
+The method works for both kinds of journey. For a **built** journey (15a, `manager/team`, `docs/design-system/td78-s15a-comparison.md`) the export is the real page with fixtures and matched the running app at 1280 px and 390 px. For a **planned** journey it is a reviewable composition of shipped pieces: it proves layout, states, navigation and copy, not the behaviour of the component that does not exist yet.
 
 ## Old and new screens
 

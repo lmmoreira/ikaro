@@ -1,5 +1,5 @@
 {
-  "id": "manager/equipe",
+  "id": "manager/team",
   "actor": "manager",
   "context": "dashboard",
   "lifecycle": "built",
@@ -72,8 +72,8 @@
         "href": "../../../journeys/manager/prototypes/equipe/dev-notes.md"
       },
       {
-        "label": "manager/equipe.md",
-        "href": "../../../journeys/manager/equipe.md"
+        "label": "manager/team.md",
+        "href": "../../../journeys/manager/team.md"
       }
     ]
   },

@@ -281,7 +281,7 @@ Top docs by size · context.md headroom vs CI budget · §10 row load costs
 1. [UC-XXX] <flow> — no page under apps/web/app/... — candidate for journeys/<actor>/
 
 ### Journey / prototype issues
-1. [staff/horarios] 3 sidebar links self-loop instead of pointing to real cross-journey paths
+1. [staff/schedule] 3 sidebar links self-loop instead of pointing to real cross-journey paths
 
 ### Journey vs implemented code (Step 2c)
 1. [staff/agenda dev-notes "BFF call"] doc: `GET /v1/x` / code: `GET /v1/y` (`apps/bff/.../x.controller.ts:42`) · verified · direction: code wins → proposed fix: <old → new>

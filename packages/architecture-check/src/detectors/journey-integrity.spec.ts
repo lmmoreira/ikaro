@@ -178,6 +178,7 @@ describe('checkJourneyIntegrity: links and paths', () => {
   it.each([
     ['passes an English file in a folder that already had a Portuguese name', 'new.html', 0],
     ['fails on a Portuguese file name in that folder', 'nova-equipe.html', 1],
+    ['fails on an accented Portuguese file name in that folder', 'nova-équipe.html', 1],
   ])('%s', (_case, name, expected) => {
     const dir = 'journeys/staff/prototypes/equipe';
     const added = `${dir}/${name}`;

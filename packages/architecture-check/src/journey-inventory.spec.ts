@@ -520,3 +520,17 @@ describe('runJourneyInventory', () => {
     expect(result.err).toContain('refusing to write an empty inventory');
   });
 });
+
+describe('legacy prototype folders of renamed journeys', () => {
+  it('stay owned by the renamed journey, even when another journey mentions them too', () => {
+    const files = tree({
+      'journeys/manager/team.md': journeyDoc('✅ Built', ['✅ Done']),
+      'journeys/manager/other.md': 'See prototypes/equipe and prototypes/team.\n',
+      'journeys/manager/prototypes/equipe/00-a.html': SCREEN,
+    });
+    const journeys = buildInventory(readerOf(files), WORDS).journeys;
+    const owned = (id: string) => journeys.find((item) => item.id === id)?.prototypeFolders;
+    expect(owned('manager/team')).toEqual(['equipe']);
+    expect(owned('manager/other')).toEqual([]);
+  });
+});

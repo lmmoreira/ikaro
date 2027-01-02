@@ -72,7 +72,7 @@ flowchart TD
 
 ## Availability alert page (UC-072, M23-S31 — ✅ built)
 
-Creating an alert starts at the calendar step: an "Avise-me quando abrir" button sits in the nav row (Voltar · Avise-me quando abrir · Próximo), in every state of the step, **only when the basket holds exactly one service and it is alert-eligible** (an alert is for one service — matching evaluates one service's slots, so a multi-service basket never shows it). It opens the **alert page, a page of the booking flow itself** — same shell, tenant branding. The page has no use outside a booking attempt, so it is **not** a Minha Conta page; "Meus avisos" (`customer/minha-conta.md`, screen `07`) only lists and cancels what was created here (through a detail page and a confirmation page).
+Creating an alert starts at the calendar step: an "Avise-me quando abrir" button sits in the nav row (Voltar · Avise-me quando abrir · Próximo), in every state of the step, **only when the basket holds exactly one service and it is alert-eligible** (an alert is for one service — matching evaluates one service's slots, so a multi-service basket never shows it). It opens the **alert page, a page of the booking flow itself** — same shell, tenant branding. The page has no use outside a booking attempt, so it is **not** a Minha Conta page; "Meus avisos" (`customer/my-account.md`, screen `07`) only lists and cancels what was created here (through a detail page and a confirmation page).
 
 ```mermaid
 flowchart TD

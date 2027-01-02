@@ -5,7 +5,7 @@
 **UCs covered:** UC-085, UC-086, UC-087, UC-090, UC-093 (`docs/USE_CASES.md`)  
 **Status:** ❓ Gap — M24, Multi-Vertical Scheduling, Cluster 4 (Classes/Sessions). Stories: `M24-S17` (Reservar Aula frontend), `M24-S18` (Minha Conta class extension).
 
-> Promoted from `docs/discovery/multivertical-booking/prototype/reservar-aula-journey.md` via `/discovery-to-milestone` — that file already reached implementation-grade rigor (route tables, BFF contracts, GAP tags) during discovery UX work, so this promotion carries its content forward with canonical UC numbers substituted for `CAND-XX`, rather than redrafting from scratch. Complements `minha-conta.md`'s Turmas section, which covers managing an *existing* enrollment (skip a session, cancel, watch a waitlist, respond to a waitlist offer). This journey is the "before" — creating a new one.
+> Promoted from `docs/discovery/multivertical-booking/prototype/reservar-aula-journey.md` via `/discovery-to-milestone` — that file already reached implementation-grade rigor (route tables, BFF contracts, GAP tags) during discovery UX work, so this promotion carries its content forward with canonical UC numbers substituted for `CAND-XX`, rather than redrafting from scratch. Complements `my-account.md`'s Turmas section, which covers managing an *existing* enrollment (skip a session, cancel, watch a waitlist, respond to a waitlist offer). This journey is the "before" — creating a new one.
 
 ## Flow
 
@@ -40,7 +40,7 @@ flowchart TD
     PostEnrollSerie -->|"status: ACTIVE"| Success
     PostEnrollSerie -->|"status: WAITLISTED / PROMOTION_PENDING"| Waitlist
 
-    Success -->|"'Ver minhas turmas'"| MinhasTurmas["❓ GAP: /{slug}/my-account/classes<br/>Minhas Turmas (journey: minha-conta.md)"]
+    Success -->|"'Ver minhas turmas'"| MinhasTurmas["❓ GAP: /{slug}/my-account/classes<br/>Minhas Turmas (journey: my-account.md)"]
     Waitlist -->|"'Ver minhas turmas'"| MinhasTurmas
 
     class Login existing
@@ -78,7 +78,7 @@ Full request/response shapes: `docs/API_CONTRACTS.md` § Classes & Sessions.
 - [ ] **Stories exist for this journey:** `M24-S17` (routes of this journey), `M24-S18` (Minha Conta extension) — each still begins with `/story-discovery`.
 - [x] **`ClassSessionBooking.status` is canonicalized.** The BFF projection exposes `CONFIRMED | PENDING_APPROVAL | WAITLISTED | PROMOTION_PENDING | CANCELLED` occurrence state and separates recurring intent (`RecurringEnrollment`) from occurrence state.
 - [x] **`trialSlots`/`reservedNonMemberCount` are part of the availability/access contract** for authenticated pay-per-class customers (UC-087) as well as guests (UC-097).
-- [ ] Reposição/`classSkipWindowHours` (UC-102, UC-094) belong to `minha-conta.md`'s Turmas section (managing an *existing* enrollment), not here — this journey only covers creating a new one.
+- [ ] Reposição/`classSkipWindowHours` (UC-102, UC-094) belong to `my-account.md`'s Turmas section (managing an *existing* enrollment), not here — this journey only covers creating a new one.
 - [x] **`ClassType` is explicitly a BFF read model, not an aggregate.** Mapped from `Service`, `ClassScheduleTemplate`, the next-session projection, and resolved resource display data; must not become a literal persistence endpoint or aggregate.
 - [x] **Catalog fields are documented in the discovery data model only.** `class_catalog_color`/`class_catalog_allows_drop_in`/`class_catalog_allows_series` belong to the SESSION service catalog contract. They are not yet in the schema (`docs/DATABASE_SCHEMA.md` has no such columns); only `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` draws them.
 - [x] **Contract-less authenticated customers use UC-087.** The BFF contract branches between contract-backed access and pay-per-class access; no payment is processed by Ikaro.

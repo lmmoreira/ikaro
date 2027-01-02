@@ -331,7 +331,7 @@ flowchart TD
 
 ## M23-S50 addition — The floating filter can be dragged to another corner (✅ Criado, `M23-S50`)
 
-> Discovered 2026-10-16 while M23-S13 was in review: the "Filtrar agenda" pill (and Horários' two filters) is one shared component, fixed in the bottom-right corner, and covers content on a small screen or on a page whose content ends there. Prototype: `prototypes/agenda/11-filtro-flutuante.html`. Horários' side: `horarios.md` § "M23-S50 addition".
+> Discovered 2026-10-16 while M23-S13 was in review: the "Filtrar agenda" pill (and Horários' two filters) is one shared component, fixed in the bottom-right corner, and covers content on a small screen or on a page whose content ends there. Prototype: `prototypes/agenda/11-filtro-flutuante.html`. Horários' side: `schedule.md` § "M23-S50 addition".
 
 - **Four corners, not free placement.** Dragging the pill and releasing snaps it to the nearest of top-left, top-right, bottom-left, bottom-right. The default is bottom-right, so nobody who never drags sees any change.
 - **The popover opens toward the centre of the screen.** Upward from a bottom corner, downward from a top one; aligned to the right edge of the pill in a right corner and to the left edge in a left one. It is never cut off by the viewport.
