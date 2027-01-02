@@ -160,7 +160,7 @@ Three changes, one branch, one PR. (1) `trivy-scan` needs only `detect-changes`,
 - After the merge, a docs-only (#1037) and an infra-only (#1038) PR reported all three Trivy checks, passed, and were blocked only by the required review.
 - Two runs are a small sample: take the median again from later PR runs before relying on it.
 
-### Story 2 — Test catalog: label every integration and E2E spec
+### Story 2 — Test catalog: label every integration and E2E spec ✅ Done
 
 **Agent:** devops + backend-ts + web-ts
 **Complexity:** L
