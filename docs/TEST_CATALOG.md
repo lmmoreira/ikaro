@@ -97,6 +97,6 @@ The header is the first lines of the file, before the imports:
 
 A spec carries the area of every dashboard page it visits, not only of the feature it is about: the landing page after a sign-in or the page a back link returns to counts.
 
-Public tenant pages (`apps/web/app/[slug]/**`) belong to no area on purpose: journeys cross them, so a change there selects every spec. Do not map them. The map is not proven complete anywhere: shared code, a deleted file or an unmapped path adds no area, so such a change runs only the `critical` specs on its PR and a spec of another area can fail first on `main`. Map a path when a change there has broken a spec.
+Public tenant pages (`apps/web/app/[slug]/**`) belong to no area on purpose: journeys cross them, so a change there selects every spec. Do not map them. The map is not proven complete anywhere. Shared code and deleted files force no full run: a changed path selects only the areas that name it, and a path no area names adds none to the `critical` specs, so a spec of another area can fail first on `main`. Map a path when a change there has broken a spec.
 
 Edit `scripts/test-areas.json`, the Areas table and the specs' headers in one change. The matcher supports `*` and `**` only, so a Next.js dynamic segment is written as `*` (`[slug]` is matched literally).

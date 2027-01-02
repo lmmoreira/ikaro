@@ -15,6 +15,7 @@ const RUNS = 'repos/{owner}/{repo}/actions/workflows/deploy-staging.yml/runs';
 const JOBS = (id) => `repos/{owner}/{repo}/actions/runs/${id}/jobs`;
 // The job names of deploy-staging.yml and app-tests.yml.
 const DETECT = 'Detect changes';
+const NOTHING_TO_TEST = 'Nothing to test';
 const TESTS = 'App tests';
 const VERDICT = 'App tests / Test Verdict';
 const BROKEN = new Set(['failure', 'cancelled', 'timed_out', 'startup_failure']);
@@ -51,9 +52,11 @@ function judgeRun(run, jobs) {
 
   const tests = jobs.filter((job) => job.name === TESTS || job.name.startsWith(`${TESTS} /`));
   if (tests.some((job) => BROKEN.has(job.conclusion))) return 'red';
-  if (tests.length === 1 && tests[0].name === TESTS && tests[0].conclusion === 'skipped') {
-    return run.conclusion === 'cancelled' ? 'red' : null;
-  }
+  // A skipped test job alone proves nothing: a missing detect output skips it too.
+  const nothingToTest = detect.steps?.some(
+    (step) => step.name === NOTHING_TO_TEST && step.conclusion === 'success',
+  );
+  if (nothingToTest) return run.conclusion === 'cancelled' ? 'red' : null;
   const verdict = tests.find((job) => job.name === VERDICT);
   if (verdict?.conclusion === 'success' && tests.every((job) => job.conclusion === 'success')) {
     return 'green';
@@ -80,7 +83,7 @@ function mainHealth(api = ghApi) {
   }
 }
 
-module.exports = { judgeRun, mainHealth };
+module.exports = { NOTHING_TO_TEST, judgeRun, mainHealth };
 
 if (require.main === module) {
   const { health, reason } = mainHealth();

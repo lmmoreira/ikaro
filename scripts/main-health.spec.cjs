@@ -1,13 +1,19 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 
-const { mainHealth } = require('./main-health.cjs');
+const { NOTHING_TO_TEST, mainHealth } = require('./main-health.cjs');
 
 const job = (name, conclusion = 'success') => ({ name, conclusion });
 const GREEN = [job('Detect changes'), job('App tests / E2E'), job('App tests / Test Verdict')];
-const NOTHING = [job('Detect changes'), job('App tests', 'skipped')];
+const detected = (conclusion) => ({
+  ...job('Detect changes'),
+  steps: [{ name: NOTHING_TO_TEST, conclusion }],
+});
+const NOTHING = [detected('success'), job('App tests', 'skipped')];
 
 // Newest first, as the API answers. Each run is `{ jobs, status?, conclusion? }`.
 function fakeApi(runs, { perPage = 100, jobsPerPage = 100 } = {}) {
@@ -85,4 +91,23 @@ test('no deciding run, an API error and an unreadable reply are unknown', () => 
     'unknown',
   );
   assert.equal(mainHealth(() => ({})).health, 'unknown');
+});
+
+test('a skipped test job without a confirmed detect answer is unknown, not passed over', () => {
+  for (const detect of [job('Detect changes'), detected('skipped')]) {
+    const jobs = [detect, job('App tests', 'skipped')];
+    assert.equal(health([{ jobs }, { jobs: GREEN }]), 'unknown');
+  }
+});
+
+test('deploy-staging.yml has the step that confirms there is nothing to test', () => {
+  const workflow = fs.readFileSync(
+    path.join(__dirname, '../.github/workflows/deploy-staging.yml'),
+    'utf8',
+  );
+  assert.ok(
+    workflow.includes(
+      `- name: ${NOTHING_TO_TEST}\n        if: steps.paths.outputs.test == 'false'`,
+    ),
+  );
 });
