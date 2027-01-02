@@ -1,3 +1,5 @@
+// @tier critical
+
 import { HttpException, INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { SignupPublicController } from './signup.public.controller';

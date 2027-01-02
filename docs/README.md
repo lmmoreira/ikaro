@@ -49,7 +49,7 @@ The first 27 docs, in their original reading order:
 Every other doc, grouped by purpose:
 
 - **Code rules:** `CODE_STANDARDS.md`, `ENGINEERING_RULES_SHARED.md`, `ENGINEERING_RULES_BACKEND.md`, `ENGINEERING_RULES_FRONTEND.md`, `ENGINEERING_RULES_INFRA.md`, `ENGINEERING_RULES_TESTING.md`, `ANTI_PATTERNS.md`, `AGENT_PATTERNS.md`, `VALUE_OBJECTS_REFERENCE.md`, `REPOSITORY_STRUCTURE.md`.
-- **Delivery:** `DEFINITION_OF_DONE.md`, `CI_TRAPS.md`, `STORY_SCHEMA.md`, `RUNBOOKS.md`, `LOCAL_RUN_LOCK.md` (waiting on, or stopping, a heavy local run).
+- **Delivery:** `DEFINITION_OF_DONE.md`, `CI_TRAPS.md`, `STORY_SCHEMA.md`, `TEST_CATALOG.md` (test tiers, areas and what runs when), `RUNBOOKS.md`, `LOCAL_RUN_LOCK.md` (waiting on, or stopping, a heavy local run).
 - **Providers:** `ASAAS_PROVIDER.md` (the verified Asaas facts, sandbox observations and launch gates; `STRIPE_PROVIDER.md` for Stripe, observed in test mode, M28-S01).
 - **Design system:** `DESIGN_SYSTEM.md` (the entry point for UI, prototype and journey work: design contexts, token vocabularies, journey lifecycle, where design-system files live and what changes together).
 - **Agent context upkeep:** `AGENT_CONTEXT_TRAP_SCENARIOS.md` (the eval prompts for `.copilot/context.md`).

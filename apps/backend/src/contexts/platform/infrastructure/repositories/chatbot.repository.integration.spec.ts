@@ -1,3 +1,5 @@
+// @tier standard
+
 import { Decimal } from 'decimal.js';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { createTestDataSource } from '../../../../test/test-datasource';

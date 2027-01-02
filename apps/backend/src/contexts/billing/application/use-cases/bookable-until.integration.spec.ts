@@ -1,3 +1,5 @@
+// @tier critical
+
 import {
   ITransactionManager,
   TRANSACTION_MANAGER,

@@ -1,3 +1,6 @@
+// @tier standard
+// @area customer-account
+
 import { expect, test, type Page } from '@playwright/test';
 import type { ResourceSelectionQueryItem } from '@ikaro/types';
 import { loginAsCustomer, loginAsStaff, uniqueTestEmail } from './helpers/auth';

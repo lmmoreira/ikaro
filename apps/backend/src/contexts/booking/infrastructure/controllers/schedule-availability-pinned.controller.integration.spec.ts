@@ -1,3 +1,5 @@
+// @tier critical
+
 import { ServiceResourceRequirementEntity } from '../entities/service-resource-requirement.entity';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';

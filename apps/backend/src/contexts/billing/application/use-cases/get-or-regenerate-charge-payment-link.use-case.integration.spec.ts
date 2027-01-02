@@ -1,3 +1,5 @@
+// @tier critical
+
 import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
 import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 import {

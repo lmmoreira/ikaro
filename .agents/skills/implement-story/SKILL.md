@@ -43,6 +43,8 @@ Write every file the story's `Files to create/modify` lists, following the patte
 
 Write each layer's tests with its code. A layering mistake caught after the first file is one edit; caught after ten it is a rewrite.
 
+**Every new integration, component or Playwright spec starts with its catalog header** (the tier and areas the story's test plan names); a spec the plan did not name is classified by `docs/TEST_CATALOG.md`.
+
 - **Frontend story with a prototype:** read the prototype HTML first. Use the exact CSS class names from the story's reference table; do not substitute Tailwind for `tokens.css` names.
 - **Frontend story, any screen:** before the first component, name the screen's type (list, detail, form with an action pane, confirmation, dialog), open its built sibling and `ls apps/web/shared/components/ui/`, and write down in a comment-free note which `ui/` components and which layout the screen reuses (`docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives). The prototype says what the screen shows; the built sibling says how it is drawn, and when they differ the code wins and the prototype is corrected (M26-S42 drew the Accounts and Prices lists from the prototype, with the filter chips above the card instead of inside it, and the user found it in the browser). A hand-written `divide-y` with no colour is a lint error (black line, Tailwind 4); name `divide-border` or use `ListCardRows`.
 - **Every new `features/**/components/**/*.tsx`, `shells/**/components/**/*.tsx` or `shared/components/**/*.tsx` ships its `.spec.tsx` in the same commit** (`.copilot/context.md` §7 Testing).

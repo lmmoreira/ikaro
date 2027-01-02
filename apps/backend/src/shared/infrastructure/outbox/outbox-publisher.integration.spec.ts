@@ -1,3 +1,5 @@
+// @tier critical
+
 import { DataSource, Repository } from 'typeorm';
 import { ITracingPort } from '@ikaro/observability';
 import { TenantEntity } from '../../../contexts/platform/infrastructure/entities/tenant.entity';

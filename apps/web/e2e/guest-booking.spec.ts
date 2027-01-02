@@ -1,3 +1,6 @@
+// @tier critical
+// @area booking
+
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { loginAsStaff } from './helpers/auth';

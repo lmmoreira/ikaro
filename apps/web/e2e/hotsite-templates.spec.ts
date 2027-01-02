@@ -1,3 +1,6 @@
+// @tier standard
+// @area hotsite, booking, leads
+
 import { expect, test, type Page } from '@playwright/test';
 import type { HotsiteAdminContentResponse, HotsiteModuleType } from '@ikaro/types';
 import { loginAsStaff } from './helpers/auth';

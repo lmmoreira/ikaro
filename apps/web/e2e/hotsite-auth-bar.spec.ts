@@ -1,3 +1,6 @@
+// @tier standard
+// @area hotsite, auth-team
+
 import { test, expect } from '@playwright/test';
 import { loginAsCustomer, loginAsStaff, uniqueTestEmail } from './helpers/auth';
 import { completeCustomerProfile } from './helpers/customer';

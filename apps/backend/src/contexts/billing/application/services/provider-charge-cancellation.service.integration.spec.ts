@@ -1,3 +1,5 @@
+// @tier critical
+
 import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 import {
   createSweepWorld,

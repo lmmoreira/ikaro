@@ -1,3 +1,5 @@
+// @tier standard
+
 import type { DataSource, QueryRunner } from 'typeorm';
 import { createTestDataSource } from '../test-datasource';
 import { explainPlan, indexNamesOf } from './explain-plan';

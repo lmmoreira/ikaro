@@ -1,3 +1,5 @@
+// @tier critical
+
 import { BookableUntilGuard } from '../services/bookable-until.guard';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';

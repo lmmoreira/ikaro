@@ -1,3 +1,6 @@
+// @tier standard
+// @area staff-agenda, loyalty
+
 import { expect, test } from '@playwright/test';
 import { loginAsStaff, uniqueTestEmail } from './helpers/auth';
 import { createAuthenticatedBooking, createFreshApprovedBooking } from './helpers/booking';

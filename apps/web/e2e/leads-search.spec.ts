@@ -1,3 +1,6 @@
+// @tier standard
+// @area leads
+
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser } from '@playwright/test';
 import type { HotsiteAdminContentResponse, LeadFormConfigResponse } from '@ikaro/types';

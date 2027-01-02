@@ -1,3 +1,5 @@
+// @tier standard
+
 import { HttpException, INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type {

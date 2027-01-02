@@ -1,3 +1,6 @@
+// @tier standard
+// @area customer-account, loyalty
+
 import { expect, test } from '@playwright/test';
 import { loginAsCustomer, uniqueTestEmail } from './helpers/auth';
 import { createFreshApprovedBooking } from './helpers/booking';

@@ -1,3 +1,5 @@
+// @tier critical
+
 import { INestApplication } from '@nestjs/common';
 import { createTestApp, request } from '../../test/component-test.helpers';
 

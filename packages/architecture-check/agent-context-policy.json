@@ -48,7 +48,7 @@
   "budgets": {
     "file": {
       "maxLines": 474,
-      "maxChars": 57800
+      "maxChars": 57764
     },
     "sections": {
       "0": {
@@ -93,7 +93,7 @@
       },
       "10": {
         "maxLines": 52,
-        "maxChars": 8435
+        "maxChars": 8398
       },
       "11": {
         "maxLines": 23,

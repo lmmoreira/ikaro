@@ -1,3 +1,6 @@
+// @tier critical
+// @area auth-team
+
 import { test, expect } from '@playwright/test';
 import { loginAsCustomer, uniqueTestEmail } from './helpers/auth';
 import { completeCustomerProfile } from './helpers/customer';

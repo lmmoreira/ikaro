@@ -1,3 +1,5 @@
+// @tier critical
+
 import { DataSource } from 'typeorm';
 import { TenantEntityBuilder } from '../../../../test/builders/platform/tenant-entity.builder';
 import {

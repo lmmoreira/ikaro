@@ -1,3 +1,6 @@
+// @tier critical
+// @area hotsite, auth-team
+
 import { test, expect } from '@playwright/test';
 
 test.describe('TD57-S16 — Hotsite login failure', () => {

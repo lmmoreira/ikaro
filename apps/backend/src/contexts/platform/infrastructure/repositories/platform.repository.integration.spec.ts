@@ -1,3 +1,5 @@
+// @tier standard
+
 import { DataSource } from 'typeorm';
 import { HotsiteConfigEntity } from '../entities/hotsite-config.entity';
 import { LeadFormConfigEntity } from '../entities/lead-form-config.entity';

@@ -1,3 +1,6 @@
+// @tier standard
+// @area staff-agenda, customer-account
+
 import { expect, test, type Page } from '@playwright/test';
 import { loginAsCustomer, loginAsStaff } from './helpers/auth';
 import { createEndedApprovedBooking, createNoShowBooking } from './helpers/booking';

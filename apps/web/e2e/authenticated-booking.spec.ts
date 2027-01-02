@@ -1,3 +1,6 @@
+// @tier critical
+// @area booking
+
 import { expect, test, type Page } from '@playwright/test';
 import { gotoBookingPage } from './helpers/booking-form/goto';
 

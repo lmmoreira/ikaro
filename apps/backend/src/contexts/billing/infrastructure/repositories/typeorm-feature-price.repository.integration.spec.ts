@@ -1,3 +1,5 @@
+// @tier standard
+
 import { DataSource, QueryFailedError } from 'typeorm';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import { CountryCode } from '../../../../shared/value-objects/country-code.vo';

@@ -67,6 +67,9 @@ jobs:
       - run: pnpm build:test-deps
       - run: pnpm heavy-lock:test
 
+      # The test catalog's selector (TD84-S2); its spec asks real Jest for related specs.
+      - run: pnpm test-select:test
+
   dependency-cruise:
     name: Dependency graph validation
     runs-on: ubuntu-latest

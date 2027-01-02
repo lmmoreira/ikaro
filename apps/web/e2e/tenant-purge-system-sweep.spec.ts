@@ -1,3 +1,6 @@
+// @tier critical
+// @area platform
+
 import { expect } from '@playwright/test';
 import {
   clockTest as test,

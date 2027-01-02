@@ -30,6 +30,9 @@ app:
   # The script the web unit aggregator runs (TD84-S1).
   - 'scripts/web-shard-*.cjs'
   - 'scripts/ci-changed-paths.cjs'
+  # The test catalog's selector and area map (TD84-S2).
+  - 'scripts/test-select*'
+  - 'scripts/test-areas.json'
   - '.github/app-paths.yml'
   - '.github/workflows/app-tests.yml'
   - '.github/workflows/deploy-staging.yml'

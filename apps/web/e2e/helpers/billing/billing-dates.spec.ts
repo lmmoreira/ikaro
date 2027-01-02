@@ -1,3 +1,6 @@
+// @tier standard
+// @area billing
+
 import { expect, test } from '@playwright/test';
 import { daysUntilLocalDate, localDateAt, localDateOfInstant } from './billing-dates';
 
