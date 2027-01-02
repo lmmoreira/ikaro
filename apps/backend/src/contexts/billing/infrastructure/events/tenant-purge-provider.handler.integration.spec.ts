@@ -1,3 +1,5 @@
+// @tier critical
+
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { TenantPurgeContextCompleted } from '../../../../shared/purge/events/tenant-purge-context-completed.event';

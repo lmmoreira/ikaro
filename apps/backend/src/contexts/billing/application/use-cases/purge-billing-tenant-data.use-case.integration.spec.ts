@@ -1,3 +1,5 @@
+// @tier critical
+
 import { INestApplication } from '@nestjs/common';
 import { CURRENT_TERMS_VERSION } from '@ikaro/types';
 import { DataSource } from 'typeorm';

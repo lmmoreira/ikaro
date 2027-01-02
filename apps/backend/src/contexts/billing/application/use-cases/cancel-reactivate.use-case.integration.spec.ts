@@ -1,3 +1,5 @@
+// @tier critical
+
 import { TypeOrmBookableUntilLockAdapter } from '../../../../shared/infrastructure/typeorm-bookable-until-lock.adapter';
 import {
   addDaysUTC,

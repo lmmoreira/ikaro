@@ -1,3 +1,6 @@
+// @tier standard
+// @area booking
+
 import { expect, test, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import {

@@ -1,3 +1,5 @@
+// @tier standard
+
 import { Controller, Get, INestApplication, UseGuards } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';

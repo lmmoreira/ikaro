@@ -1,3 +1,5 @@
+// @tier critical
+
 import { DataSource, SelectQueryBuilder } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';

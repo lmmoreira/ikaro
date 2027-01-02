@@ -1,3 +1,5 @@
+// @tier critical
+
 import { INestApplication } from '@nestjs/common';
 import { BILLING_SUSPENSION_REASONS } from '@ikaro/types/protocol/billing-suspension';
 import { DataSource } from 'typeorm';

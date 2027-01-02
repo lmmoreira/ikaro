@@ -338,7 +338,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Web → BFF transport | `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer |
 | Architecture question; repo layout / new file location | `docs/ARCHITECTURE.md` (10 KB) + `docs/BOUNDED_CONTEXTS.md` § Context Descriptions (the context concerned) + `docs/REPOSITORY_STRUCTURE.md` § Web target structure (or the Backend / BFF one); §11 below has the quick summary |
 | Multi-tenancy / isolation; access gate | `docs/TENANT_ISOLATION_STRATEGY.md` (24 KB) + `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement |
-| Testing patterns | `docs/TESTING_STRATEGY.md` § Mandatory Patterns (+ the layer's section) + `docs/ENGINEERING_RULES_TESTING.md` (98 KB, read whole); billing: § Testing the billing provider |
+| Testing patterns | `docs/TESTING_STRATEGY.md` § Mandatory Patterns (+ the layer's section) + `docs/ENGINEERING_RULES_TESTING.md` (98 KB, read whole); billing: § Testing the billing provider; specs by tier/area: `docs/TEST_CATALOG.md` |
 | apps/web test infrastructure | `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure |
 | Value objects / mappers | `docs/VALUE_OBJECTS_REFERENCE.md` + `docs/ENGINEERING_RULES_SHARED.md` (62 KB) |
 | CI / pipelines | `docs/CI_CD_PIPELINE.md` + `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (28 KB) |
@@ -355,7 +355,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Promoting a `docs/discovery/` doc into a milestone | `/discovery-to-milestone` |
 | Creating a brand-new TD | `/create-td` |
 | Appending one story to an existing TD or milestone (a live bug or gap) | `/create-story` |
-| Drafting or parsing any story (TD or milestone) | `docs/STORY_SCHEMA.md` — canonical field set; the drafting commands cite it, never restate it |
+| Drafting or parsing any story (TD or milestone) | `docs/STORY_SCHEMA.md` — canonical field set; the story commands cite it, never restate it |
 | Anything not listed above (infra setup, data retention, business context, cost) | `pnpm --filter @ikaro/architecture-check docs-for --file <path>` (or `--tag <tag>`) lists the docs for a file or tag; read a doc's `When to load` line before the rest |
 
 **Anti-patterns reference:** `docs/ANTI_PATTERNS.md` — full table; `/pre-pr` greps it by diff.

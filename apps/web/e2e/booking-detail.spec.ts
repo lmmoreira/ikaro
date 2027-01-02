@@ -1,3 +1,6 @@
+// @tier standard
+// @area staff-agenda, customer-account
+
 import { expect, test } from '@playwright/test';
 import { loginAsCustomer, loginAsStaff, uniqueTestEmail } from './helpers/auth';
 import { bodySelections, journeyPicks, seedJourney, findFirstSlot } from './helpers/booking-form';

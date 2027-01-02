@@ -26,7 +26,7 @@ graph TD
   S0 --> S1
   S1[1: parallel pipeline] --> S4
   T[TD62 Story 2] --> S4
-  S2[2: catalog and check] --> S3[3: local E2E selection]
+  S2[2: catalog and check] --> S3[3: local web unit selection]
   S2 --> S4
 ```
 
@@ -160,7 +160,22 @@ Three changes, one branch, one PR. (1) `trivy-scan` needs only `detect-changes`,
 - After the merge, a docs-only (#1037) and an infra-only (#1038) PR reported all three Trivy checks, passed, and were blocked only by the required review.
 - Two runs are a small sample: take the median again from later PR runs before relying on it.
 
-### Story 2 — Test catalog: label every integration and E2E spec
+**Selection replay, measured 2027-01-02 (Story 3 discovery, `main` at `4f7b48bad`).** The last 150 non-merge commits touching `apps/` or `packages/` stand in for PRs. "Cleanup" means the selector ignoring files no test depends on.
+
+| Suite (critical specs included) | Runs in full today | After cleanup | Average share of spec files run, after cleanup |
+|---|---|---|---|
+| Playwright E2E | 140 | 126 | 89% |
+| Backend integration | 127 | 92 | 86% |
+| BFF component | 122 | 85 | 74% |
+
+- All three suites run in full on 122 commits today and 85 after cleanup. Critical specs: backend 133 of 242, BFF 13 of 36, E2E 20 of 86.
+- Today's noise: a change to `.agents/`, `.copilot/`, `infra/`, `.prettierignore`, `packages/architecture-check/` and the like selects everything.
+- What still selects everything after cleanup: mostly translations, shared types, shared app code, migrations, and deleted or non-TypeScript files.
+- Limits: these count spec files, not minutes. The cleanup list also ignored `.github/`, which should keep selecting everything, so the real gain is smaller. Files deleted since a commit were judged as deleted.
+- Story 3 `local:e2e --changed` (no critical set) would have answered "everything" for 140 of 150 commits, so it was dropped.
+- Web unit, with Story 3's rules: full suite 77, nothing 41, related only 32 (median 4% of spec files). Full suite 27 min; the 30 disk-reading specs alone 2 min.
+
+### Story 2 — Test catalog: label every integration and E2E spec ✅ Done
 
 **Agent:** devops + backend-ts + web-ts
 **Complexity:** L
@@ -169,19 +184,25 @@ Three changes, one branch, one PR. (1) `trivy-scan` needs only `detect-changes`,
 **Pattern:** declarative tags read by one selector (no per-runner mechanism)
 
 **Description:**
-Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the BFF's integration tier) and Playwright spec (86 files, 412 tests) starts with a header comment: `@tier critical` or `@tier standard`. Playwright specs also carry `@area <name>[, <name>]`; integration and component specs carry no area, because Jest already finds related ones by import tracing (`--findRelatedTests`) while a browser test's imports do not show which app code it exercises. Labels are per file, so Jest (which has no tags) and Playwright use the same mechanism. One checked-in area map lists, for each E2E area, the source paths it covers. An `architecture-check` detector fails on a spec with no header, an unknown area or tier, or an area-map path that no longer exists; the required `Architecture validation` check runs it. Critical means a failure would lose data or money, cross a tenant boundary, break sign-in, or stop a customer from booking. The detector also rejects a duplicated or empty header. It proves spelling and existence, not that a map is complete, so shared paths map to everything and an uncertain case selects everything; a changed spec is always selected, a deleted or renamed source path selects everything (import tracing walks only files that still exist), and an unreadable catalog is a hard error, never an empty selection. A selector script, `scripts/test-select.cjs`, takes a list of changed paths and prints the specs: E2E by area, integration and component by `--findRelatedTests`. A migration, a seed, `packages/**`, the lockfile or test or CI configuration selects everything, and so does, for E2E, an app path that no area covers.
+Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the BFF's integration tier) and Playwright spec (86 files, 412 tests) starts with a header comment: `@tier critical` or `@tier standard`. Playwright specs also carry `@area <name>[, <name>]`; integration and component specs carry no area, because Jest already finds related ones by import tracing (`--findRelatedTests`) while a browser test's imports do not show which app code it exercises. Labels are per file, so Jest (which has no tags) and Playwright use the same mechanism. One checked-in area map lists, for each E2E area, the source paths it covers. An `architecture-check` detector fails on a spec with no header, an unknown area or tier, or an area-map path that no longer exists; the required `Architecture validation` check runs it. Critical means a failure would lose data or money, cross a tenant boundary, break sign-in, or stop a customer from booking. The detector also rejects a duplicated or empty header. It proves spelling and existence, not that a map is complete, so shared paths map to everything and an uncertain case selects everything; a changed spec is always selected, a deleted or renamed source path selects everything (import tracing walks only files that still exist), and an unreadable catalog is a hard error, never an empty selection. A selector script, `scripts/test-select.cjs`, takes a list of changed paths and prints the specs: E2E by area, integration and component by `--findRelatedTests`. A migration, a seed, `packages/**`, the lockfile or test or CI configuration selects everything, and so does, for E2E, a path that is neither covered by an area nor on the skip list below.
+
+Selector precedence, first match wins: a changed integration, component or E2E spec is always selected; a path on the map's run-everything list (shared code and the triggers above) selects everything, even when an area also matches it; a path on the skip list selects nothing; a path covered by areas selects those areas; anything else selects everything. The skip list holds only `docs/`, `td/`, `plan/`, `journeys/`, `prototypes/`, `design-system/` and unit specs. A deleted or renamed source and a changed non-`.ts` file under the backend or BFF select everything. Two backend specs read source files from disk (`tenant-purge.end-to-end.integration.spec.ts`, `entity-column-types.integration.spec.ts`), so any backend source change selects them by name.
 
 **Documentation (owner requirement, 2027-01-01):** agents must be able to see each group of tests, its tier and area, and exactly what runs when. A new, short, hand-written `TEST_CATALOG.md` in `docs/` holds: what `critical` and `standard` mean, with examples; each area, what it covers and when a change touches it; a table of which groups run in local self-verify, `/pre-pr`, PR CI and on `main`; and the commands that list specs by tier or area. It lists no spec files: the headers are the source and the command prints the current list. Each area's source paths stay in `scripts/test-areas.json`. `.copilot/context.md` gets a row in its loading table, and `docs/TESTING_STRATEGY.md` links to the catalog.
 
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
-- every spec named above (header comment only)
-- `scripts/test-areas.json`, `scripts/test-select.cjs`, `scripts/test-select.spec.cjs` (new)
-- `.github/workflows/pr-tests.yml` (modify: the selector and catalog in the change filter)
-- `packages/architecture-check/src/detectors/test-catalog.ts` and its spec (new), plus its registration (exact files found in discovery); the detector scans all three spec roots and the real area map
-- `.github/workflows/pr-quality.yml`, `package.json` (modify: run the selector spec)
-- `TEST_CATALOG.md` (new, in `docs/`), `docs/TESTING_STRATEGY.md`, `.copilot/context.md` (modify)
+- modify (header only): 242 `apps/backend/src/**/*.integration.spec.ts`, 36 `apps/bff/src/**/*.component.spec.ts`, 86 Playwright specs under `apps/web/e2e/` (5 of them helper specs in subfolders, labelled `standard`)
+- create: `scripts/test-areas.json`, `scripts/test-select.cjs`, `scripts/test-select.d.cts`, `scripts/test-select.spec.cjs`
+- create: `packages/architecture-check/src/detectors/test-catalog.ts` and `test-catalog.spec.ts`
+- create: `TEST_CATALOG.md` in `docs/`, with the `When to load` and `Tags` header
+- modify: `packages/architecture-check/src/cli.ts`, `src/index.ts`
+- modify: `package.json` (list command and selector spec script), `.github/workflows/pr-quality.yml` (run the spec after `build:test-deps`)
+- modify: `.github/app-paths.yml` (add the selector and area map to `app`, not to `deploy`)
+- modify: `docs/TESTING_STRATEGY.md`, `docs/ENGINEERING_RULES_SHARED.md` (detector list), `.copilot/context.md` (loading table row)
+- added at implementation (user): `.claude/commands/story-discovery.md` and `implement-story.md` with their `.agents` mirrors (classify new specs); also `docs/README.md` (reading order) and `agent-context-policy.json` (budget ratchet)
+- verify-only: `scripts/ci-changed-paths.cjs`, `scripts/integration-projects-check.cjs`, `apps/backend/jest.config.ts`, `apps/bff/jest.config.ts`
 
 **Acceptance criteria — product:**
 - [ ] A contributor can list the critical specs and the E2E specs of one area with one command.
@@ -190,53 +211,95 @@ Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the B
 - [ ] An agent can read, in `TEST_CATALOG.md`, what each tier and area means and which groups run at each point.
 
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] listing by tier and by area through the real command line
-  - [ ] through the real selector entry point: unreadable or malformed map fails, a shared or unmapped path selects all, a deleted and a renamed source select all, and real `--findRelatedTests` output for backend and BFF
-  - [ ] detector spec: duplicate or empty header, missing header, unknown area, unknown tier, stale map path, an area in the map but not in `TEST_CATALOG.md` and the reverse, and a passing case
-  - [ ] `test-select.spec.cjs`: one area, several areas, unmapped path selects all, migration selects all, `packages/**` selects all, critical always included when asked
-- Integration: none. E2E: none
-- [ ] No test behaviour changes: the list of test names is identical
-- [ ] Every Playwright spec is edited, so the whole suite is run once with `pnpm local:e2e --all` (`docs/TESTING_STRATEGY.md` rule 4)
-
-**Live-verification check:** on the PR, a throwaway unlabelled spec fails `Architecture validation`.
+- Unit (`scripts/test-select.spec.cjs`, through the real command line):
+  - [ ] lists by tier and by area with exact membership
+  - [ ] one area selects only its specs; several areas select the union
+  - [ ] an unknown path selects all; a run-everything path selects all even when an area matches it
+  - [ ] a skipped path selects nothing and does not hide a run-everything path beside it
+  - [ ] migration, seed, `packages/**`, lockfile, CI or test configuration, a deleted source, a renamed source and a non-`.ts` backend or BFF file each select all
+  - [ ] a changed spec is selected even under the skip list; `--include-critical` adds the critical set
+  - [ ] a backend source change selects the two disk-reading specs
+  - [ ] an unreadable or malformed map and a failed Jest run are errors, never an empty selection; zero related specs is a valid result
+  - [ ] real `--findRelatedTests` output: both backend Jest projects (a GCS spec included), and BFF component specs without its unit specs
+  - [ ] specs are found by folder and suffix at both depths (top-level and nested)
+- Unit (`test-catalog.spec.ts`):
+  - [ ] missing, duplicate or empty header, unknown tier, unknown area, E2E spec without an area, area on an integration or component spec, each at both depths
+  - [ ] a map path matching no file, an area with no spec, an area in the map but not in `TEST_CATALOG.md` and the reverse
+  - [ ] no spec found is a failure; a correct tree passes
+- Integration: none. Tenant isolation: n/a (tooling only). E2E: none new
+- [ ] The detector follows `docs/ENGINEERING_RULES_SHARED.md` on new detectors: decidable from source text, corpus first, limits documented
+- [ ] No test behaviour changes: Playwright test names are identical before and after, and each spec's diff adds only header lines
+- [ ] Every Playwright spec is edited, so the whole suite is run once with `pnpm local:e2e --all`
 - [ ] `tsc --noEmit` clean, lint clean
 
-### Story 3 — Run only related E2E and web unit tests locally
+**Live-verification check:** on the PR, a throwaway unlabelled spec fails `Architecture validation`.
 
-**Agent:** devops
+**Resolved during story-discovery (2027-01-01):**
+- **Pattern:** declarative header tags with one parser; force: Jest has no tags, and the selector and the CI check must not disagree.
+- **Decisions:** 1. areas (user): `booking` (public booking and service pages), `customer-account` (my-account, profile prompt), `staff-agenda` (dashboard bookings, schedule, approvals), `catalog` (services, resources), `hotsite` (editor, templates, chatbot, localization, not-found), `leads`, `loyalty`, `billing` (with trial signup), `auth-team` (logins, tenant switch, team), `platform` (platform owner, tenant purge, settings); a spec may carry several. 2. the selector skips only the paths listed in the description (user). 3. headers are `// @tier …` and `// @area …` as the first lines (evidence: no spec has a leading comment). 4. the implementer assigns tiers; a file is `critical` if its main subject protects against data loss, money errors, cross-tenant access, broken sign-in or a blocked booking, not merely because one case in it does (changed at implementation, user: 181 of 242 backend specs hold a tenant-isolation case); the PR body lists every `critical` file (reviewer-accepted).
+- **Design review:** `test-select.cjs` owns header and map parsing and the detector imports it, as `jest-cache-directory` does. A new area edits the map, the catalog doc and headers; a new test root edits the selector only. Specs are not found with `matchesAny` and a `**/` pattern, which misses top-level files.
+- **Out of scope / Non-goals:** running fewer tests anywhere (Stories 3 and 4); labels on unit or web unit specs.
+- **Changed after review (user, 2027-01-01):** public tenant pages (`apps/web/app/[slug]/**`) belong to no area, so any change there selects every E2E spec; areas narrow dashboard pages, features and contexts. The map is not proven complete, which Story 4 must allow for.
+- **Risks:** the TD78-S16 story also adds a detector and edits `context.md`, so merge `main` before the PR; a `context.md` row must fit its section budget (trim in the same section, or ask) and needs the trap scenarios re-run.
+- **Independent review:** Codex, 1 round, `BLOCKED_NEEDS_DECISION` (2 Critical, 4 Important, 1 Minor); all accepted, the two open choices decided by the user; the reworked text was not re-reviewed.
+- **Not verified:** how many specs a one-context change reaches (matters for Story 4); TD78-S16's pending edits; the exact current test count.
+
+**IAM / permissions:** none.
+**PR sequence:** 1 PR.
+
+### Story 3 — Run only related web unit tests locally
+
+**Agent:** devops + web-ts
 **Complexity:** S
-**Docs to load:** `docs/TESTING_STRATEGY.md` § Running Playwright locally
-**Dependencies:** Story 2 (the web unit part needs nothing)
+**Docs to load:** `docs/TESTING_STRATEGY.md`, `docs/TEST_CATALOG.md`, `docs/LOCAL_RUN_LOCK.md`
+**Dependencies:** none (Story 2's catalog doc is updated here)
 **Pattern:** plain composition
 
 **Description:**
-`pnpm local:e2e --changed` runs the specs of the areas touched, through the selector. Changed means the diff from the merge base with `origin/main` plus staged, unstaged and untracked files, deletions and both sides of a rename; a missing `origin/main` is an error. `--changed` cannot be combined with spec paths or `--exec`, and an empty selection ends before the heavy lock is taken. Today the agent picks specs by judgement. It does not add the critical set. When the selector answers "everything", the command prints that and stops, unless `--all` is given, because a local full run takes about 20 minutes and holds the heavy-run lock. Integration and component selection stays as `/pre-pr` Step 4 has it (`--findRelatedTests`). Web unit tests, which self-verify runs in full today (`implement-story.md` Step 2), run locally only as related: a `test:related` script using Vitest's change tracing from the merge base, uncommitted files included, without coverage thresholds. It runs the full suite when the Vitest config or setup, `package.json`, the lockfile or `packages/**` change. Specs that read files from disk (the generated-files spec over `design-system/**`) are not found by import tracing, so those paths run them by name; discovery inventories every other spec that reads a file, and a deleted or renamed web source runs the full suite. CI keeps running the full web suite with coverage.
+`pnpm test:related` runs the web unit tests related to the current change, without coverage thresholds. Self-verify runs the whole web suite today (`implement-story.md` Step 2), which took 27 minutes on the 2-core development machine. CI keeps running the full web suite with coverage. The E2E half this story first had (`pnpm local:e2e --changed`) is dropped: see `## Findings`.
 
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
-- `scripts/local-e2e.sh`, `scripts/local-e2e.spec.cjs` (modify)
-- `scripts/web-related.cjs`, `scripts/web-related.spec.cjs` (new), `apps/web/package.json`, root `package.json` (modify)
-- `.claude/commands/implement-story.md`, `.claude/commands/pre-pr.md` and their `.agents` mirrors, `docs/TESTING_STRATEGY.md`, `TEST_CATALOG.md` (modify)
+- create: `scripts/web-related.cjs`, `scripts/web-related.spec.cjs`
+- modify: `apps/web/package.json` (`test:related`), `package.json` (`test:related`, `web-related:test`)
+- modify: `.github/workflows/pr-quality.yml` (run `pnpm web-related:test` next to `pnpm test-select:test`)
+- modify: `.claude/commands/implement-story.md` and `.agents/skills/implement-story/SKILL.md` (self-verify runs the related web tests)
+- modify: `docs/TESTING_STRATEGY.md`, `docs/TEST_CATALOG.md` ("What runs when" and commands), `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (extra-checks list)
+- verify-only: `.claude/commands/pre-pr.md` (runs no web unit suite), `scripts/local-e2e.sh`, `.github/app-paths.yml`
 
 **Acceptance criteria — product:**
-- [ ] One command runs the E2E specs related to the current change.
 - [ ] One command runs the web unit tests related to the current change.
-
-- [ ] The "what runs when" table in `TEST_CATALOG.md` (Story 2) matches the new local commands.
+- [ ] The "what runs when" table in `TEST_CATALOG.md` matches the new command.
 
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] `web-related.spec.cjs`: a failing related test exits non-zero; deleted and renamed inputs
-  - [ ] `local-e2e.spec.cjs`: `--changed --all`, a selector failure ends before the lock
-  - [ ] `web-related.spec.cjs`: a component change, an uncommitted file, each full-suite trigger, the disk-reading paths, no change
-  - [ ] `local-e2e.spec.cjs`: staged, untracked, renamed and deleted files; missing `origin/main`; conflicting arguments
-  - [ ] `local-e2e.spec.cjs`: `--changed` passes the selected files; "everything" without `--all` exits with the message; no change selects nothing and says so
-- Integration: none. E2E: none
+- Unit (`scripts/web-related.spec.cjs`, through the real command line, temporary Git repository, fake `pnpm`/Vitest unless said):
+  - [ ] a component change passes it and the always-run specs to `vitest related`
+  - [ ] staged, unstaged and untracked files are included
+  - [ ] commits since the merge base with `origin/main` are included; commits only on `origin/main` are not
+  - [ ] a deleted or renamed non-spec file under `apps/web` (outside `e2e/`) runs the full suite
+  - [ ] a deleted or renamed spec does not; a renamed or new spec is run
+  - [ ] each full-suite trigger runs the full suite
+  - [ ] a package `apps/web` depends on, directly or through another, runs the full suite; one it does not (`packages/architecture-check`) does not
+  - [ ] a missing or malformed package manifest is an error, never "nothing to run"
+  - [ ] a change under `journeys/`, `prototypes/` or `design-system/` runs the always-run specs
+  - [ ] a backend-only change and a clean tree run nothing and say so
+  - [ ] the libraries are built before any test run, and a failed build exits non-zero
+  - [ ] a missing `origin/main`, a shallow clone and a failing Vitest run exit non-zero
+  - [ ] with the real Vitest on a small fixture, exactly the expected spec files execute (a changed spec, a changed import, an always-run spec)
+- Integration: none. Tenant isolation: n/a (tooling only). E2E: none
 - [ ] lint clean
 
-**Live-verification check:** one real `pnpm local:e2e --changed` on a one-area change runs the expected files.
+**Live-verification check:** one real `pnpm test:related` on a one-component change runs the expected files.
+
+**Resolved during story-discovery (2027-01-02):**
+- **Pattern:** plain composition: one script over Git and `vitest related`. Bare `vitest --changed` is rejected: it traces only files that still exist, and misses `?raw` imports and specs that read files from disk.
+- **Decisions:** 1. the E2E half is dropped (user). 2. The full-suite package trigger is `apps/web`'s workspace dependency closure, read from the manifests at run time, not all of `packages/**` (user). 3. The libraries are built before testing, because the web imports their `dist` (reviewer-accepted; `pnpm build:libs` took 21 s). 4. Specs that always run when anything runs: those that import `fs` or `child_process` or use `import.meta.glob`, plus every spec under `apps/web/design-system/`; no hand-kept path map (evidence: the disk-reading helpers found are all under `design-system/`). 5. Other full-suite triggers: root `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`, and `apps/web`'s `package.json`, `tsconfig.json`, `vitest.config.ts`, `vitest.setup.ts`. 6. Tests run only when the change touches `apps/web/`, `journeys/`, `prototypes/`, `design-system/` or a trigger. 7. Changed means the diff from the merge base with `origin/main` plus staged, unstaged and untracked files, deletions and both sides of a rename. 8. The script is not added to `app-paths.yml`: the app test jobs do not run it.
+- **Design review:** `web-related.cjs`, no port (a CLI over Git and Vitest); reuses `matchesAny` from `ci-changed-paths.cjs`.
+- **Out of scope / Non-goals:** any change to what CI runs for the apps or to coverage; E2E selection; integration and component selection; the heavy-run lock for web unit runs; labels on web unit specs.
+- **Known limits:** a widely imported file still runs much of the suite (`ui/button.tsx`: 521 of 995 files, 21 min). A spec that reads disk only through a helper outside `design-system/` would be missed locally; CI runs everything. No tree-scanning guard or detector for it (reviewer suggested a detector; rejected as too much for a local shortcut).
+- **Independent review:** Codex, 1 round, `BLOCKED_NEEDS_DECISION` (1 Critical, 5 Important, 1 Minor). Stale builds, the real-Vitest case and the rename rules accepted; the two choices decided by the user (Codex leaned to keeping the E2E command as specced).
+- **Not verified:** how many specs a typical change selects beyond the replay below; whether the real-Vitest case runs in the `pr-quality` job; timings come from one run each.
 
 ### Story 4 — Run critical and related specs on PRs, only if it pays ⚪
 
@@ -247,13 +310,14 @@ Each backend `*.integration.spec.ts` (242), BFF `*.component.spec.ts` (36, the B
 **Pattern:** plain composition
 
 **Description:**
-First collect: per-spec durations for integration, component and Playwright are not kept long enough today (artifacts last 1 to 14 days; component has no per-spec report), so record them for the next 30 merged PRs. Then replay the selector over those runs, modelling parallel jobs, shard scheduling and fixed startup cost (not a sum of spec durations), with the baseline, each run's changed paths and the assumptions written down; a run with missing data is excluded and replaced, never assumed. The measurements and the decision are recorded in this TD under `## Findings`. Collection ships first, on its own. Adopt only if the median drops by at least 3 minutes; otherwise record the numbers and close the story as dropped. If adopted, a PR runs the critical set plus related specs (integration and component by import tracing, Playwright by changed area); unit and web unit tests always run in full; the run on `main` (Story 0) stays full. The selection applies across every shard and the `integration-gcs` project, and TD62 Story 2's union check compares executed specs with the selected set on PRs and with all specs on disk on `main`; a selector failure fails the job. Coverage fed to Sonar comes from unit tests and is unchanged. The job summary prints what was skipped and why.
+First clean up the selector, before any measurement: it ignores files no test depends on (agent docs, `infra/`, `apps/*/http/`, lint and review settings, tooling packages), each entry checked for a test that reads it (`docs/TESTING_STRATEGY.md` is read by a backend unit spec); `.github/` keeps selecting everything. The replay under `## Findings` shows why: the median PR would still run all of E2E and backend integration, so the 3-minute bar may well not be met. Then collect: per-spec durations for integration, component and Playwright are not kept long enough today (artifacts last 1 to 14 days; component has no per-spec report), so record them for the next 30 merged PRs. Then replay the selector over those runs, modelling parallel jobs, shard scheduling and fixed startup cost (not a sum of spec durations), with the baseline, each run's changed paths and the assumptions written down; a run with missing data is excluded and replaced, never assumed. The measurements and the decision are recorded in this TD under `## Findings`. Collection ships first, on its own. Adopt only if the median drops by at least 3 minutes; otherwise record the numbers and close the story as dropped. If adopted, a PR runs the critical set plus related specs (integration and component by import tracing, Playwright by changed area); unit and web unit tests always run in full; the run on `main` (Story 0) stays full. The selection applies across every shard and the `integration-gcs` project, and TD62 Story 2's union check compares executed specs with the selected set on PRs and with all specs on disk on `main`; a selector failure fails the job. Coverage fed to Sonar comes from unit tests and is unchanged. The job summary prints what was skipped and why.
 
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
 - `.github/workflows/app-tests.yml`, `.github/workflows/pr-tests.yml` (modify)
 - `scripts/test-timings.cjs` and its spec (new: collect per-spec durations and replay)
+- `scripts/test-areas.json`, `scripts/test-select.cjs` and its spec, `docs/TEST_CATALOG.md` (modify: the selector cleanup)
 - `archive/td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: its "CI set does not shrink" and whole-suite union statements)
 - `scripts/integration-run.cjs`, `scripts/integration-run.spec.cjs` (modify: accept a file list)
 - TD62 Story 2's union-check script and spec (modify)
@@ -297,7 +361,7 @@ First collect: per-spec durations for integration, component and Playwright are 
 1. The full suite runs on every `main` commit that changes app code, whether or not it deploys; docs-only commits are skipped.
 2. BFF component specs are in the catalog.
 3. `critical`/`standard` labels on every integration, component and Playwright spec; area labels on Playwright only.
-4. Local runs take related tests only (E2E and web unit), without the critical set.
+4. Local runs take related tests only, without the critical set. Since 2027-01-02 the command covers web unit tests only; E2E `--changed` is dropped (Story 3).
 5. Story 4 is adopted only if it cuts median PR wall time by at least 3 minutes; the residual risk of a hand-kept E2E area map, caught only by the full run on `main`, is accepted.
 6. A staging run is stale only when a newer commit touched a deploy path; newer commits outside those paths do not stop it, and nothing is re-dispatched (replaces the earlier latest-tip rule, decided in Story 0 discovery).
 

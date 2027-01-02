@@ -1,3 +1,5 @@
+// @tier critical
+
 import { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import request from 'supertest';

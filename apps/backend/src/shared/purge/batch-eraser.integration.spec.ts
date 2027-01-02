@@ -1,3 +1,5 @@
+// @tier critical
+
 import { uuidv7 } from '../domain/uuid-v7';
 import {
   createTenantPurgeWorkWorld,

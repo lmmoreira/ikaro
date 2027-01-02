@@ -1,3 +1,5 @@
+// @tier critical
+
 import { DataSource } from 'typeorm';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { LoyaltyBalance } from '../../domain/loyalty-balance.aggregate';

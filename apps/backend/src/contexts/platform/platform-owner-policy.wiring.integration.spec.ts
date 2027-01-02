@@ -1,3 +1,5 @@
+// @tier critical
+
 import { INestApplication } from '@nestjs/common';
 import { BillingModule } from '../billing/billing.module';
 import { createSuspendedExperienceApp } from '../../test/utils/suspended-experience-integration-app';

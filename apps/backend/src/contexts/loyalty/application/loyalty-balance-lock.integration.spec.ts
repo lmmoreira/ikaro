@@ -1,3 +1,5 @@
+// @tier critical
+
 import { DataSource } from 'typeorm';
 import { getActiveEntityManager } from '../../../shared/infrastructure/transaction-context';
 import { uuidv7 } from '../../../shared/domain/uuid-v7';

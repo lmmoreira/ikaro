@@ -1,3 +1,6 @@
+// @tier standard
+// @area hotsite
+
 import { test, expect } from '@playwright/test';
 
 // TD02-S09 — app/not-found.tsx became an async server component (next-intl's getTranslations)

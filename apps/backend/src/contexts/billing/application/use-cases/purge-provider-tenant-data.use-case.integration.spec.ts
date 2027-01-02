@@ -1,3 +1,5 @@
+// @tier critical
+
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { AdvanceableClock } from '../../../../shared/infrastructure/clock/advanceable-clock.adapter';

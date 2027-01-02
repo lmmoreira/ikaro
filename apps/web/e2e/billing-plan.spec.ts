@@ -1,3 +1,6 @@
+// @tier standard
+// @area billing, booking
+
 import { expect, test } from '@playwright/test';
 import { uniqueTestEmail } from './helpers/auth';
 import {

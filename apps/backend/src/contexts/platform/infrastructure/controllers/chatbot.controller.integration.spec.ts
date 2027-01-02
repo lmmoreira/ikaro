@@ -1,3 +1,5 @@
+// @tier standard
+
 import { INestApplication } from '@nestjs/common';
 import { Decimal } from 'decimal.js';
 import request from 'supertest';

@@ -52,6 +52,7 @@ export { checkSkillMirrors } from './detectors/skill-mirror';
 export { checkTenantAccessRouteMetadata } from './detectors/tenant-access-route-metadata';
 export type { TenantAccessRoutePolicy } from './detectors/tenant-access-route-metadata';
 export { checkTestBuilderCoverage } from './detectors/test-builder-coverage';
+export { checkTestCatalog } from './detectors/test-catalog';
 export { checkTestDataHarnessRegistrations } from './detectors/test-harness-registration';
 export type { TestDataHarnessRegistration } from './detectors/test-harness-registration';
 export { checkTransactionalIo } from './detectors/transactional-io';

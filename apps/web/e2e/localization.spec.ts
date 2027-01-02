@@ -1,3 +1,6 @@
+// @tier standard
+// @area hotsite, booking
+
 import { test } from '@playwright/test';
 import { runLocalizationCheck, type LocalizationCase } from './helpers/localization';
 

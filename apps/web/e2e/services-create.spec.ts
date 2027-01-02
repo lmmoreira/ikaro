@@ -1,3 +1,6 @@
+// @tier standard
+// @area catalog
+
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';

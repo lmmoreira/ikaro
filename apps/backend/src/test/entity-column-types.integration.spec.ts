@@ -1,3 +1,5 @@
+// @tier standard
+
 import 'reflect-metadata';
 import { readdirSync, statSync } from 'fs';
 import { join } from 'path';

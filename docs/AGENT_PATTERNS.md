@@ -740,7 +740,9 @@ Canonical example: `apps/backend/src/test/utils/customer-integration-app.ts`
 ### 16. Integration Spec
 
 ```typescript
+// @tier <critical|standard>
 // src/contexts/<ctx>/infrastructure/controllers/xxx.controller.integration.spec.ts
+// The @tier line above is required, as the first line: docs/TEST_CATALOG.md says which to pick.
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -935,7 +937,9 @@ Canonical example: `apps/bff/src/features/customer/customers.controller.spec.ts`
 ### 20. BFF Component Spec
 
 ```typescript
+// @tier <critical|standard>
 // apps/bff/src/features/<domain>/xxxs.controller.component.spec.ts
+// The @tier line above is required, as the first line: docs/TEST_CATALOG.md says which to pick.
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {

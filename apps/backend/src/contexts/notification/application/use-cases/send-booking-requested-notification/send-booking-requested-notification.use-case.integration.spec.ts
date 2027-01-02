@@ -1,3 +1,5 @@
+// @tier standard
+
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { InboxRecordEntity } from '../../../../../shared/infrastructure/inbox/inbox-record.entity';

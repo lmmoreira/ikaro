@@ -1,3 +1,5 @@
+// @tier critical
+
 import request from 'supertest';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';

@@ -1,3 +1,6 @@
+// @tier standard
+// @area hotsite
+
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import type { HotsiteAdminContentResponse } from '@ikaro/types';

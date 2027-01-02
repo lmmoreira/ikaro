@@ -1,3 +1,5 @@
+// @tier critical
+
 import { ConfigService } from '@nestjs/config';
 import { DataSource, Repository } from 'typeorm';
 

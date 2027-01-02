@@ -1,3 +1,5 @@
+// @tier standard
+
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { TENANT_ACCESS_PORT } from '../../../../shared/ports/tenant-access.port';

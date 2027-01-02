@@ -1,3 +1,5 @@
+// @tier critical
+
 import { APP_GUARD } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ActiveStaffGuard } from './shared/guards/active-staff.guard';

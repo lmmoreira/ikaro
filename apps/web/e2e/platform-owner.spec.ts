@@ -1,3 +1,6 @@
+// @tier standard
+// @area platform, staff-agenda, loyalty, billing
+
 import { expect, test, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import {

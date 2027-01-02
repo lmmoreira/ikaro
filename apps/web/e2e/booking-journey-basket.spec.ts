@@ -1,3 +1,6 @@
+// @tier critical
+// @area booking
+
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import type { ResourceSelectionQueryItem } from '@ikaro/types';

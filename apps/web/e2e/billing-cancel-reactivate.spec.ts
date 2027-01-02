@@ -1,3 +1,6 @@
+// @tier standard
+// @area billing
+
 import { expect } from '@playwright/test';
 import {
   advancePastCancel,

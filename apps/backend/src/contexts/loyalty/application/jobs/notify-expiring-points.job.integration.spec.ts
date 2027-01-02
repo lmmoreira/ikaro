@@ -1,3 +1,5 @@
+// @tier standard
+
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';

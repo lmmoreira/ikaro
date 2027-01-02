@@ -1,3 +1,5 @@
+// @tier standard
+
 import { ConfigService } from '@nestjs/config';
 import { InvalidStoragePrefixError } from '../../domain/invalid-storage-prefix.error';
 import { GcsSignedUrlAdapter } from './gcs-signed-url.adapter';

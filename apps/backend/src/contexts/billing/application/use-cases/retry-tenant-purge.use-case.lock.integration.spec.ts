@@ -1,3 +1,5 @@
+// @tier critical
+
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import type { TenantPurgeWorkKey } from '../../../../shared/purge/tenant-purge-work.types';
 import {

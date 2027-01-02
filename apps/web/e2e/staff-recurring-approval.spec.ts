@@ -1,3 +1,6 @@
+// @tier standard
+// @area staff-agenda
+
 import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import { STAFF_EMAIL } from './helpers/booking/staff-new-booking';
