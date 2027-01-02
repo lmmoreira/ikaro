@@ -21,7 +21,7 @@ Any new screen needs `/docs-audit` clean first; a new or restructured journey th
 
 ## Migrating a built journey
 
-Only on request, and only as a story: TD78 Story 19 is a container, cut per journey with `/create-story` and run through `/story-discovery`. If its dependencies are not done, say so and let the user decide. A row of TD78's Story 19 migration table that is not *migrate* (delete HTML, clean up) follows that table's Actions list, not the steps below. Order, after `/docs-audit` is clean:
+Only on request, and only as a story: TD78 Story 19 is a container for Stories 19a to 19e (grouped by user type), each run through `/story-discovery`, with one screen map and one commit per journey. If its dependencies are not done, say so and let the user decide. A row of TD78's Story 19 migration table that is not *migrate* (delete HTML, clean up) follows that table's Actions list, not the steps below. Order, after `/docs-audit` is clean:
 
 1. The running app is the reference (a planned journey: the old pages and the journey `.md`). List every old screen and state, including states a script shows inside one file, and map each to a new one or say why it is dropped. Record that map in the story; the user approves it before anything old is deleted. A page kept for design reference rather than as a screen is kept or deleted by an explicit decision in the map.
 2. Write the manifest and definitions (`design-system/README.md` § Writing spec screens), `prototypeDir` under `prototypes/<actor>/<english-slug>/`, and generate.

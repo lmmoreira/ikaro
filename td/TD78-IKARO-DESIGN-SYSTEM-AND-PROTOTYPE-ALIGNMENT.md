@@ -10,9 +10,9 @@
 - **Revised**: 2026-12-30 (Story 15 split into 15a, built pilot, and 15b, planned pilot, so the method is checked against the app)
 - **Revised**: 2026-12-31 (user decision: every journey is migrated to the new prototypes and the old HTML is deleted, replacing "freeze shipped prototypes"; Stories 17–20 rewritten, Story 18a added; where a completed story's record still says frozen, this revision wins)
 - **Revised**: 2027-01-01 (user decisions at Story 16 discovery: until its journey is migrated, old prototype HTML may be edited in place and is never a source for a new journey, replacing "not hand-edited" in approach 3; an approved new journey is exported from the real components, and hand-written HTML is a throwaway exploration except where the exporter has no frame yet)
-- **Revised**: 2027-01-02 (user decisions at Story 17 discovery: Story 17 no longer generates manifests, it classifies the journeys and plans the Story 19 cut; each migration writes its journey's manifest, and the three pattern journeys are not rebuilt, only their old HTML is deleted; a large journey is migrated by several stories and its old folder is deleted by the last; old hubs get no new banner; where a completed story's record says otherwise, this revision wins)
+- **Revised**: 2027-01-02 (user decisions at Story 17 discovery: Story 17 no longer generates manifests, it classifies the journeys and plans the Story 19 cut; each migration writes its journey's manifest, and the three pattern journeys are not rebuilt, only their old HTML is deleted; a large journey is migrated by several stories and its old folder is deleted by the last; old hubs get no new banner; where a completed story's record says otherwise, this revision wins; later the same day the user replaced the 43 per-journey stories with five grouped by user type, `19a` to `19e`, which replaces Story 17 decisions 4 and 7)
 - **Discovered**: User-reported drift between prototypes and the built UI; review of the journeys workflow.
-- **Decision status**: Ready for story discovery in the dependency order below; each story still begins with `/story-discovery`. Story 19 is cut into per-journey stories from Story 17's migration table, each written just before it is picked up.
+- **Decision status**: Ready for story discovery in the dependency order below; each story still begins with `/story-discovery`. Story 19 is a container for Stories 19a to 19e, grouped by user type from Story 17's migration table.
 - **Related**: `journeys/README.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § The `--ba-*` exception, § Reuse the repo's UI primitives; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`; `.claude/commands/prototype.md`; `.agents/skills/prototype/SKILL.md`; `.agents/skills/create-discovery/SKILL.md`.
 
 ## Problem
@@ -70,7 +70,7 @@ Decided with the user (2026-12-22):
 | Exact root names `design-system/` and `prototypes/` | Settled by Story 3: top-level `design-system/` (generated output and markdown only) and `prototypes/` (new prototypes only); no collision with `.gitignore`, workspaces, Sonar or dependency-cruiser configs; the catalog's code folder in `apps/web` is `apps/web/design-system/` (`docs/DESIGN_SYSTEM.md` § 4) |
 | Boundary between design-system components and reusable feature components (`features/**/components`) and where the customer shell lives (`features/customer/components/`, not `shells/`) | Settled by Story 3: the boundary is `docs/DESIGN_SYSTEM.md` § 6; the customer shell stays where it is |
 | Which journeys are retired instead of migrated (no screens of their own, or superseded by catalog patterns) | Settled at Story 17 discovery: none is retired. The three pattern journeys keep their `.md` and lose only their old HTML |
-| Cut of Story 19 into per-journey stories | Story 17 migration table |
+| Journey table for Stories 19a to 19e | Story 17 migration table |
 
 The catalog's code folder is `apps/web/design-system/catalog/` (Story 3); where the table says a story writes into it (Stories 6 to 12), that is the folder. The top-level `design-system/` and `prototypes/` roots hold **no TSX or TS source**: they take generated static output (HTML, CSS, the catalog tool's built JavaScript bundles and images, if Story 6 decides to commit the built catalog) and markdown (Story 2 record, D6).
 
@@ -118,7 +118,7 @@ graph TD
   S06b --> S20
 ```
 
-Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-batch` confirms their file lists do not overlap. Story 6b may run in parallel with them (it only reads `ui/` and the catalog). Story 19 is a **container, not a runnable story**: it is cut into per-journey stories (about 25 files each at most) before discovery, and `/run-batch` never picks it up; every journey stays in scope.
+Stories 7–10 may run in parallel once Stories 6 and 6a land, provided `/run-batch` confirms their file lists do not overlap. Story 6b may run in parallel with them (it only reads `ui/` and the catalog). Story 19 is a **container, not a runnable story**: its work is Stories 19a to 19e, run one at a time; `/run-batch` never picks up any of them; every journey stays in scope.
 
 ---
 
@@ -1221,77 +1221,300 @@ The doc's `When to load` and `Tags: web, prototypes` header (tags that already e
 - E2E: none; the comparison with the app is a local one-off.
 - [ ] `journey-integrity` passes; the tenant hotsite is unchanged.
 
-### Story 19 — Migrate every journey to the design system (cut into per-journey stories)
+### Story 19 — Migrate every journey to the design system (container for Stories 19a to 19e)
 **Agent:** frontend-ts
-**Complexity:** L (container — not runnable until cut; `/run-batch` and `/story-discovery` operate only on its cut stories)
+**Complexity:** L (container — not runnable; `/story-discovery` operates on Stories 19a to 19e)
 **Docs to load:** `docs/DESIGN_SYSTEM.md`; Story 1 inventory; Stories 11–15b patterns and authoring path; `journeys/README.md`.
 **Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18, TD78-S18a
 **Pattern:** regenerate per journey, driven by the manifest and `journey-integrity`.
 
-**Description:** Handle every journey as its Story 17 table row says. Migrate each *migrate* row, shipped and planned, to `prototypes/` with the Story 15a path, preserving navigation, business intent and every meaningful state. For a built journey the running app is the reference; for a planned one the old prototype and the journey `.md` are. Each migration writes the journey's manifest and deletes its old HTML in the same change (including folders already replaced, such as `equipe`): repoint the manifest if there is one, move the screen notes of `dev-notes.md` into the journey `.md` and delete it, update links and story citations and drop its baseline rows. This story is a **container**: it is cut with `/create-story`, one story per journey, each written just before it is picked up, with its own file list, acceptance criteria and a named Playwright smoke. A journey above about 25 screens is split into consecutive stories; ids run `TD78-S19a`, `S19b` and so on, then `S19aa`, `S19ab` after `S19z`. The cut stories run one at a time, not through `/run-batch`: they share the journey registry, the README index, the compiled stylesheet, the route map and the baseline. No journey may silently drop out; an unresolved defect is fixed or agreed as a separately scoped dependency with the story held blocked until the user accepts it.
+**Description:** Handle every journey as its Story 17 table row says. Migrate each *migrate* row, shipped and planned, to `prototypes/` with the Story 15a path, preserving navigation, business intent and every meaningful state. For a built journey the running app is the reference; for a planned one the old prototype and the journey `.md` are. Each migration writes the journey's manifest and deletes its old HTML in the same change (including folders already replaced, such as `equipe`): repoint the manifest if there is one, move the screen notes of `dev-notes.md` into the journey `.md` and delete it, update links and story citations and drop its baseline rows. This story is a **container** for five stories grouped by user type: 19a manager operations, 19b staff, 19c billing and platform operator, 19d guest, 19e customer and logins. Each journey inside them is handled on its own: its own screen map approved by the user, its own commit and a click-through smoke. The five run one at a time, in order, not through `/run-batch`: they share the journey registry, the README index, the compiled stylesheet, the route map and the baseline. No journey may silently drop out; an unresolved defect is fixed or agreed as a separately scoped dependency with the story held blocked until the user accepts it.
 
 **Procedure:** `/prototype` § Migrating a built journey and `design-system/README.md` § Writing spec screens.
-**Each cut story checks (from `docs/design-system/td78-s15b-verdict.md`, load it at discovery):** the frame the journey needs exists (dashboard, hotsite, or one Story 18a adds); a new tenant needs two shell variants (`shells/hotsite-frame.tsx`, `shells/variants.ts`); fixtures are `*.fixture.ts`; classes the screens use live in the journey folder; the export is `pt-BR`.
-**Known inbound link:** `docs/discovery/smart-onboarding/prototype/` links into `journeys/manager/prototypes/equipe/`; the `equipe` cut repoints those links.
+**Each of the five stories checks (from `docs/design-system/td78-s15b-verdict.md`, load it at discovery):** the frame the journey needs exists (dashboard, hotsite, or one Story 18a adds); a new tenant needs two shell variants (`shells/hotsite-frame.tsx`, `shells/variants.ts`); fixtures are `*.fixture.ts`; classes the screens use live in the journey folder; the export is `pt-BR`.
+**Known inbound link:** `docs/discovery/smart-onboarding/prototype/` links into `journeys/manager/prototypes/equipe/`; Story 19a repoints those links.
 
-**Migration table (Story 17).** Every journey and every old prototype folder, in run order; screens are the `.html` files other than `index.html` on 2027-01-02, nested folders included. Each migration re-reads its folder, which may have changed since. 43 stories in all.
+**Migration table (Story 17).** Every journey and every old prototype folder, in run order; screens are the `.html` files other than `index.html` on 2027-01-02, nested folders included. Each migration re-reads its folder, which may have changed since. 33 journeys with old pages, in five stories; `guest/book-a-class` is already migrated.
 
-- **Dependencies:** every row needs `TD78-S10`, `S16`, `S17` and `S18`; a row marked "yes" also needs `S18a`; a row marked "confirm" is on hotsite routes, and its story checks before it starts whether any screen needs the customer-account or login frame. The parts of a split journey run one after another, and the first part assigns every old screen to a part.
+- **Dependencies:** every row needs `TD78-S10`, `S16`, `S17` and `S18`; a row marked "yes" also needs `S18a`; a row marked "confirm" is on hotsite routes, and its story checks before it starts whether any screen needs the customer-account or login frame.
 - **Actions:** *migrate* follows `/prototype` § Migrating a built journey; *delete HTML* compares each old screen and state with the catalog patterns, moves what the code does not say from `dev-notes.md` into the kept journey `.md`, and deletes the old folder; *clean up* checks the old `equipe` screens against the exported ones, moves any remaining `dev-notes.md` note the same way, then deletes the old folder; *nothing* is already migrated.
-- **Order:** the three *delete HTML* rows come first because the `feedback-pane` hub links into folders that are migrated later. Any story that deletes a folder repoints the links into it.
+- **Order:** 19a to 19e; the three *delete HTML* rows come first in 19a because the `feedback-pane` hub links into folders that are migrated later. Any story that deletes a folder repoints the links into it.
 - **Names:** journey names are the English ones `TD78-S18` gave them; old prototype folders keep theirs until migrated. Each migration picks the English folder name under `prototypes/`.
-- **Also in the old folders:** `manager/hotsite` holds `editor-vision/` and `hotsite-impl/` (design reference and about 78 MB of images). Its first part decides each in the map and checks that nothing builds from them.
+- **Also in the old folders:** `manager/hotsite` holds `editor-vision/` and `hotsite-impl/` (design reference and about 78 MB of images). Story 19a decides each in the map and checks that nothing builds from them.
 - **Not in this table:** `journeys/shared/` (removed by Story 20) and the prototypes under `docs/discovery/`, which this TD does not migrate.
 
 | Order | Journey | Old folder (`journeys/…`) | Screens | What happens | Needs 18a | Story ids |
 |---|---|---|---|---|---|---|
 | 1 | `manager/form-actions` | `manager/prototypes/form-actions` | 17 | delete HTML | no | S19a |
-| 2 | `customer/form-actions` | `customer/prototypes/form-actions` | 8 | delete HTML | no | S19b |
-| 3 | `manager/feedback-pane` | `manager/prototypes/feedback-pane` | 9 | delete HTML | no | S19c |
-| 4 | `manager/team` | `manager/prototypes/equipe` | 7 | clean up | no | S19d |
-| 5 | `manager/onboarding` | `manager/prototypes/onboarding` | 2 | migrate | no | S19e |
-| 6 | `manager/lead-form-config` | `manager/prototypes/lead-form` | 4 | migrate | no | S19f |
-| 7 | `manager/settings` | `manager/prototypes/configuracoes` | 5 | migrate | no | S19g |
-| 8 | `manager/lead-form-submissions` | `manager/prototypes/leads` | 5 | migrate | no | S19h |
-| 9 | `manager/resources` | `manager/prototypes/resources` | 6 | migrate | no | S19i |
-| 10 | `staff/classes` | `staff/prototypes/turmas` | 7 | migrate | no | S19j |
-| 11 | `staff/loyalty` | `staff/prototypes/fidelidade` | 8 | migrate | no | S19k |
-| 12 | `manager/classes` | `manager/prototypes/turmas` | 9 | migrate | no | S19l |
-| 13 | `manager/scheduling-exceptions` | `manager/prototypes/scheduling-exceptions` | 10 | migrate | no | S19m |
-| 14 | `staff/schedule` | `staff/prototypes/horarios` | 16 | migrate | no | S19n |
-| 15 | `staff/services` | `staff/prototypes/servicos` | 20 | migrate | no | S19o |
-| 16 | `manager/hotsite` | `manager/prototypes/hotsite` | 30 | migrate | no | S19p, S19q |
-| 17 | `staff/agenda` | `staff/prototypes/agenda` | 40 | migrate | no | S19r, S19s |
-| 18 | `manager/billing` | `manager/prototypes/billing` | 57 | migrate | no | S19t, S19u, S19v |
-| 19 | `platform/prices` | `platform/prototypes/prices` | 20 | migrate | no | S19w |
-| 20 | `platform/accounts` | `platform/prototypes/accounts` | 41 | migrate | no | S19x, S19y |
-| 21 | `guest/unpublished-hotsite` | `guest/prototypes/unpublished-hotsite` | 1 | migrate | no | S19z |
-| 22 | `guest/ask-chatbot` | `guest/prototypes/ask-chatbot` | 6 | migrate | no | S19aa |
-| 23 | `guest/service-detail` | `guest/prototypes/service-detail` | 6 | migrate | no | S19ab |
-| 24 | `guest/submit-info` | `guest/prototypes/submit-info` | 6 | migrate | no | S19ac |
-| 25 | `guest/submit-lead-form` | `guest/prototypes/lead-form` | 11 | migrate | no | S19ad |
-| 26 | `guest/ikaro-trial` | `guest/prototypes/ikaro-trial` | 16 | migrate | no | S19ae |
-| 27 | `guest/book-a-service` | `guest/prototypes/book-a-service` | 55 | migrate | no | S19af, S19ag, S19ah |
-| 28 | `customer/submit-lead-form` | `customer/prototypes/lead-form` | 2 | migrate | confirm | S19ai |
-| 29 | `customer/book-a-class` | `customer/prototypes/reservar-aula` | 10 | migrate | confirm | S19aj |
-| 30 | `customer/login` | `customer/prototypes/login` | 11 | migrate | yes | S19ak |
-| 31 | `staff/login` | `staff/prototypes/login` | 11 | migrate | yes | S19al |
-| 32 | `customer/book-a-service` | `customer/prototypes/book-a-service` | 24 | migrate | confirm | S19am |
-| 33 | `customer/my-account` | `customer/prototypes/minha-conta` | 77 | migrate | yes | S19an, S19ao, S19ap, S19aq |
+| 2 | `customer/form-actions` | `customer/prototypes/form-actions` | 8 | delete HTML | no | S19a |
+| 3 | `manager/feedback-pane` | `manager/prototypes/feedback-pane` | 9 | delete HTML | no | S19a |
+| 4 | `manager/team` | `manager/prototypes/equipe` | 7 | clean up | no | S19a |
+| 5 | `manager/onboarding` | `manager/prototypes/onboarding` | 2 | migrate | no | S19a |
+| 6 | `manager/lead-form-config` | `manager/prototypes/lead-form` | 4 | migrate | no | S19a |
+| 7 | `manager/settings` | `manager/prototypes/configuracoes` | 5 | migrate | no | S19a |
+| 8 | `manager/lead-form-submissions` | `manager/prototypes/leads` | 5 | migrate | no | S19a |
+| 9 | `manager/resources` | `manager/prototypes/resources` | 6 | migrate | no | S19a |
+| 10 | `staff/classes` | `staff/prototypes/turmas` | 7 | migrate | no | S19b |
+| 11 | `staff/loyalty` | `staff/prototypes/fidelidade` | 8 | migrate | no | S19b |
+| 12 | `manager/classes` | `manager/prototypes/turmas` | 9 | migrate | no | S19a |
+| 13 | `manager/scheduling-exceptions` | `manager/prototypes/scheduling-exceptions` | 10 | migrate | no | S19a |
+| 14 | `staff/schedule` | `staff/prototypes/horarios` | 16 | migrate | no | S19b |
+| 15 | `staff/services` | `staff/prototypes/servicos` | 20 | migrate | no | S19b |
+| 16 | `manager/hotsite` | `manager/prototypes/hotsite` | 30 | migrate | no | S19a |
+| 17 | `staff/agenda` | `staff/prototypes/agenda` | 40 | migrate | no | S19b |
+| 18 | `manager/billing` | `manager/prototypes/billing` | 57 | migrate | no | S19c |
+| 19 | `platform/prices` | `platform/prototypes/prices` | 20 | migrate | no | S19c |
+| 20 | `platform/accounts` | `platform/prototypes/accounts` | 41 | migrate | no | S19c |
+| 21 | `guest/unpublished-hotsite` | `guest/prototypes/unpublished-hotsite` | 1 | migrate | no | S19d |
+| 22 | `guest/ask-chatbot` | `guest/prototypes/ask-chatbot` | 6 | migrate | no | S19d |
+| 23 | `guest/service-detail` | `guest/prototypes/service-detail` | 6 | migrate | no | S19d |
+| 24 | `guest/submit-info` | `guest/prototypes/submit-info` | 6 | migrate | no | S19d |
+| 25 | `guest/submit-lead-form` | `guest/prototypes/lead-form` | 11 | migrate | no | S19d |
+| 26 | `guest/ikaro-trial` | `guest/prototypes/ikaro-trial` | 16 | migrate | no | S19d |
+| 27 | `guest/book-a-service` | `guest/prototypes/book-a-service` | 55 | migrate | no | S19d |
+| 28 | `customer/submit-lead-form` | `customer/prototypes/lead-form` | 2 | migrate | confirm | S19e |
+| 29 | `customer/book-a-class` | `customer/prototypes/reservar-aula` | 10 | migrate | confirm | S19e |
+| 30 | `customer/login` | `customer/prototypes/login` | 11 | migrate | yes | S19e |
+| 31 | `staff/login` | `staff/prototypes/login` | 11 | migrate | yes | S19e |
+| 32 | `customer/book-a-service` | `customer/prototypes/book-a-service` | 24 | migrate | confirm | S19e |
+| 33 | `customer/my-account` | `customer/prototypes/minha-conta` | 77 | migrate | yes | S19e |
 | 34 | `guest/book-a-class` | — | 0 | nothing | no | — |
 
 **Prototype references:** every journey in the Story 17 table.
-**New migration / i18n keys / env vars / feature flags:** per cut story; copy in both locales.
+**New migration / i18n keys / env vars / feature flags:** per story; copy in both locales.
 **Files to create/modify:**
-- Per cut story: screens and fixtures in `apps/web/design-system/`, the export under `prototypes/`, the manifest, the journey `.md`, the deleted old folder; production files only for proven defects.
+- Per story (19a to 19e): screens and fixtures in `apps/web/design-system/`, the export under `prototypes/`, the manifest, the journey `.md`, the deleted old folder; production files only for proven defects.
 
 **Acceptance criteria — product:**
 - [ ] Every *migrate* journey is exported from the design system, with its manifest, states and journey `.md` accurate; no journey in the table keeps old HTML.
 - [ ] Proposed and shipped behaviour remain distinguishable; planned screens that need an unbuilt component say so (`GAP`).
 **Acceptance criteria — technical:**
-- Unit: per cut story.
-- E2E: per cut story, a click-through smoke with axe.
+- Unit: per story.
+- E2E: per journey, a click-through smoke with axe.
 - [ ] `journey-integrity` clean for every covered journey; baseline did not grow.
+
+### Story 19a — Migrate the Manager operations journeys to the design system
+**Agent:** frontend-ts
+**Complexity:** L
+**Docs to load:** `docs/DESIGN_SYSTEM.md` §§ 5, 9, 13; `.claude/commands/prototype.md` § Migrating a built journey; `design-system/README.md` § Writing spec screens; `docs/design-system/td78-s15b-verdict.md`; each journey's `.md`.
+**Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18
+**Pattern:** regenerate per journey, driven by the manifest and `journey-integrity`.
+
+**Description:** Handle these 12 journeys (112 old screens on 2027-01-02) as their action says (Story 19 § Actions). For *migrate*, the running app is the reference for a built screen and the old page plus the journey `.md` for a planned one; export to `prototypes/<actor>/<slug>/`, write the manifest, move the screen notes of `dev-notes.md` into the journey `.md`, delete the old folder, repoint every link and citation (`git grep`) and drop the folder's `journey-integrity-baseline.json` rows. Work one journey at a time, one commit per journey, and never start deleting a journey's old folder before the user has approved that journey's map of old screens and states to new ones. A journey that stalls is fixed, or moved to a separately scoped story while this story stays blocked until the user accepts that; it is never dropped silently. The five stories run one at a time, in order, not through `/run-batch`: they share the journey registry, the browser suite, the route map, the stylesheet, the README index and the baseline.
+- `manager/feedback-pane`, `manager/form-actions` and `customer/form-actions` go first: the `feedback-pane` hub links into folders migrated later.
+- Repoint the `docs/discovery/smart-onboarding/prototype/` links into `manager/prototypes/equipe/` when that folder is deleted.
+- `manager/prototypes/hotsite` holds `editor-vision/` and `hotsite-impl/` (design reference and about 78 MB of images): decide each in the journey's screen map and check that nothing builds from them.
+- `journeys/manager/team.manifest.json` already exists: remove or reconcile its `historyDir` when `equipe` is deleted.
+
+| Journey | Old folder | Screens | Action |
+|---|---|---|---|
+| `manager/form-actions` | `journeys/manager/prototypes/form-actions` | 17 | delete HTML |
+| `customer/form-actions` | `journeys/customer/prototypes/form-actions` | 8 | delete HTML |
+| `manager/feedback-pane` | `journeys/manager/prototypes/feedback-pane` | 9 | delete HTML |
+| `manager/team` | `journeys/manager/prototypes/equipe` | 7 | clean up |
+| `manager/onboarding` | `journeys/manager/prototypes/onboarding` | 2 | migrate |
+| `manager/lead-form-config` | `journeys/manager/prototypes/lead-form` | 4 | migrate |
+| `manager/settings` | `journeys/manager/prototypes/configuracoes` | 5 | migrate |
+| `manager/lead-form-submissions` | `journeys/manager/prototypes/leads` | 5 | migrate |
+| `manager/resources` | `journeys/manager/prototypes/resources` | 6 | migrate |
+| `manager/scheduling-exceptions` | `journeys/manager/prototypes/scheduling-exceptions` | 10 | migrate |
+| `manager/classes` | `journeys/manager/prototypes/turmas` | 9 | migrate |
+| `manager/hotsite` | `journeys/manager/prototypes/hotsite` | 30 | migrate |
+
+**Prototype references:** the old folders above.
+**New migration / i18n keys / env vars / feature flags:** screen copy that has no key yet goes in both locales; nothing else.
+**Files to create/modify:**
+- create, per *migrate* journey: `apps/web/design-system/spec-screens/journeys/<actor>-<slug>.tsx` (with its fixtures), `prototypes/<actor>/<slug>/`, `journeys/<actor>/<slug>.manifest.json`.
+- modify: `apps/web/design-system/spec-screens/journeys.ts`, `apps/web/design-system/spec-screens/browser/spec-screens.pw.ts`, each journey `.md`, `journeys/README.md` (generated rows), `packages/architecture-check/journey-integrity-baseline.json` (rows removed), files that link into a deleted folder.
+- delete: the old folders above.
+- per journey where needed: its journey-local `locales/pt-BR.json` and `en.json`, fixtures and specs (named at discovery).
+- regenerate and commit in full, in the order `design-system/README.md` gives: `design-system/routes/prototype-routes.json`, `design-system/css/prototype.css`, and every already exported page under `prototypes/` that changes with them.
+- production files only for a proven defect.
+
+**Acceptance criteria — product:**
+- [ ] Every *migrate* journey above is exported from the design system, with its manifest, every meaningful state and an accurate journey `.md`.
+- [ ] No journey above keeps old HTML; what the code does not say is kept in its journey `.md`.
+- [ ] A screen of unbuilt behaviour says so (`GAP`).
+
+**Acceptance criteria — technical:**
+- Unit: the spec-screen generator spec covers each new definition, plus a targeted test where a definition's states or transitions are not pinned by it.
+- E2E (local only, `pnpm local:e2e --exec pnpm design-system:screens:browser`; CI does not run it): per *migrate* journey a click-through of its branches and back paths, with axe on its states.
+- [ ] Each journey's approved screen map is recorded in this story before its folder is deleted. It covers every state, including those a script shows and the loading, empty, error and retry states the journey offers, and gives a reason for each omission.
+- [ ] *delete HTML* and *clean up* journeys: the map compares each old screen with the catalog patterns or the export, and shows where each kept note went.
+- [ ] Each *migrate* journey is compared with the running app at 1280 and 390 px where built; unbuilt pieces show `GAP`.
+- [ ] No link or citation to a deleted folder remains (`git grep` and `journey-integrity`).
+- [ ] `pnpm architecture-check` passes; the baseline only shrinks; the tenant hotsite is unchanged.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+### Story 19b — Migrate the Staff journeys to the design system
+**Agent:** frontend-ts
+**Complexity:** L
+**Docs to load:** `docs/DESIGN_SYSTEM.md` §§ 5, 9, 13; `.claude/commands/prototype.md` § Migrating a built journey; `design-system/README.md` § Writing spec screens; `docs/design-system/td78-s15b-verdict.md`; each journey's `.md`.
+**Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18, TD78-S19a
+**Pattern:** regenerate per journey, driven by the manifest and `journey-integrity`.
+
+**Description:** Handle these 5 journeys (91 old screens on 2027-01-02) as their action says (Story 19 § Actions). For *migrate*, the running app is the reference for a built screen and the old page plus the journey `.md` for a planned one; export to `prototypes/<actor>/<slug>/`, write the manifest, move the screen notes of `dev-notes.md` into the journey `.md`, delete the old folder, repoint every link and citation (`git grep`) and drop the folder's `journey-integrity-baseline.json` rows. Work one journey at a time, one commit per journey, and never start deleting a journey's old folder before the user has approved that journey's map of old screens and states to new ones. A journey that stalls is fixed, or moved to a separately scoped story while this story stays blocked until the user accepts that; it is never dropped silently. The five stories run one at a time, in order, not through `/run-batch`: they share the journey registry, the browser suite, the route map, the stylesheet, the README index and the baseline.
+
+| Journey | Old folder | Screens | Action |
+|---|---|---|---|
+| `staff/classes` | `journeys/staff/prototypes/turmas` | 7 | migrate |
+| `staff/loyalty` | `journeys/staff/prototypes/fidelidade` | 8 | migrate |
+| `staff/schedule` | `journeys/staff/prototypes/horarios` | 16 | migrate |
+| `staff/services` | `journeys/staff/prototypes/servicos` | 20 | migrate |
+| `staff/agenda` | `journeys/staff/prototypes/agenda` | 40 | migrate |
+
+**Prototype references:** the old folders above.
+**New migration / i18n keys / env vars / feature flags:** screen copy that has no key yet goes in both locales; nothing else.
+**Files to create/modify:**
+- create, per *migrate* journey: `apps/web/design-system/spec-screens/journeys/<actor>-<slug>.tsx` (with its fixtures), `prototypes/<actor>/<slug>/`, `journeys/<actor>/<slug>.manifest.json`.
+- modify: `apps/web/design-system/spec-screens/journeys.ts`, `apps/web/design-system/spec-screens/browser/spec-screens.pw.ts`, each journey `.md`, `journeys/README.md` (generated rows), `packages/architecture-check/journey-integrity-baseline.json` (rows removed), files that link into a deleted folder.
+- delete: the old folders above.
+- per journey where needed: its journey-local `locales/pt-BR.json` and `en.json`, fixtures and specs (named at discovery).
+- regenerate and commit in full, in the order `design-system/README.md` gives: `design-system/routes/prototype-routes.json`, `design-system/css/prototype.css`, and every already exported page under `prototypes/` that changes with them.
+- production files only for a proven defect.
+
+**Acceptance criteria — product:**
+- [ ] Every *migrate* journey above is exported from the design system, with its manifest, every meaningful state and an accurate journey `.md`.
+- [ ] No journey above keeps old HTML; what the code does not say is kept in its journey `.md`.
+- [ ] A screen of unbuilt behaviour says so (`GAP`).
+
+**Acceptance criteria — technical:**
+- Unit: the spec-screen generator spec covers each new definition, plus a targeted test where a definition's states or transitions are not pinned by it.
+- E2E (local only, `pnpm local:e2e --exec pnpm design-system:screens:browser`; CI does not run it): per *migrate* journey a click-through of its branches and back paths, with axe on its states.
+- [ ] Each journey's approved screen map is recorded in this story before its folder is deleted. It covers every state, including those a script shows and the loading, empty, error and retry states the journey offers, and gives a reason for each omission.
+- [ ] *delete HTML* and *clean up* journeys: the map compares each old screen with the catalog patterns or the export, and shows where each kept note went.
+- [ ] Each *migrate* journey is compared with the running app at 1280 and 390 px where built; unbuilt pieces show `GAP`.
+- [ ] No link or citation to a deleted folder remains (`git grep` and `journey-integrity`).
+- [ ] `pnpm architecture-check` passes; the baseline only shrinks; the tenant hotsite is unchanged.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+### Story 19c — Migrate the Billing and platform operator journeys to the design system
+**Agent:** frontend-ts
+**Complexity:** L
+**Docs to load:** `docs/DESIGN_SYSTEM.md` §§ 5, 9, 13; `.claude/commands/prototype.md` § Migrating a built journey; `design-system/README.md` § Writing spec screens; `docs/design-system/td78-s15b-verdict.md`; each journey's `.md`.
+**Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18, TD78-S19b
+**Pattern:** regenerate per journey, driven by the manifest and `journey-integrity`.
+
+**Description:** Handle these 3 journeys (118 old screens on 2027-01-02) as their action says (Story 19 § Actions). For *migrate*, the running app is the reference for a built screen and the old page plus the journey `.md` for a planned one; export to `prototypes/<actor>/<slug>/`, write the manifest, move the screen notes of `dev-notes.md` into the journey `.md`, delete the old folder, repoint every link and citation (`git grep`) and drop the folder's `journey-integrity-baseline.json` rows. Work one journey at a time, one commit per journey, and never start deleting a journey's old folder before the user has approved that journey's map of old screens and states to new ones. A journey that stalls is fixed, or moved to a separately scoped story while this story stays blocked until the user accepts that; it is never dropped silently. The five stories run one at a time, in order, not through `/run-batch`: they share the journey registry, the browser suite, the route map, the stylesheet, the README index and the baseline.
+
+| Journey | Old folder | Screens | Action |
+|---|---|---|---|
+| `manager/billing` | `journeys/manager/prototypes/billing` | 57 | migrate |
+| `platform/prices` | `journeys/platform/prototypes/prices` | 20 | migrate |
+| `platform/accounts` | `journeys/platform/prototypes/accounts` | 41 | migrate |
+
+**Prototype references:** the old folders above.
+**New migration / i18n keys / env vars / feature flags:** screen copy that has no key yet goes in both locales; nothing else.
+**Files to create/modify:**
+- create, per *migrate* journey: `apps/web/design-system/spec-screens/journeys/<actor>-<slug>.tsx` (with its fixtures), `prototypes/<actor>/<slug>/`, `journeys/<actor>/<slug>.manifest.json`.
+- modify: `apps/web/design-system/spec-screens/journeys.ts`, `apps/web/design-system/spec-screens/browser/spec-screens.pw.ts`, each journey `.md`, `journeys/README.md` (generated rows), `packages/architecture-check/journey-integrity-baseline.json` (rows removed), files that link into a deleted folder.
+- delete: the old folders above.
+- per journey where needed: its journey-local `locales/pt-BR.json` and `en.json`, fixtures and specs (named at discovery).
+- regenerate and commit in full, in the order `design-system/README.md` gives: `design-system/routes/prototype-routes.json`, `design-system/css/prototype.css`, and every already exported page under `prototypes/` that changes with them.
+- production files only for a proven defect.
+
+**Acceptance criteria — product:**
+- [ ] Every *migrate* journey above is exported from the design system, with its manifest, every meaningful state and an accurate journey `.md`.
+- [ ] No journey above keeps old HTML; what the code does not say is kept in its journey `.md`.
+- [ ] A screen of unbuilt behaviour says so (`GAP`).
+
+**Acceptance criteria — technical:**
+- Unit: the spec-screen generator spec covers each new definition, plus a targeted test where a definition's states or transitions are not pinned by it.
+- E2E (local only, `pnpm local:e2e --exec pnpm design-system:screens:browser`; CI does not run it): per *migrate* journey a click-through of its branches and back paths, with axe on its states.
+- [ ] Each journey's approved screen map is recorded in this story before its folder is deleted. It covers every state, including those a script shows and the loading, empty, error and retry states the journey offers, and gives a reason for each omission.
+- [ ] *delete HTML* and *clean up* journeys: the map compares each old screen with the catalog patterns or the export, and shows where each kept note went.
+- [ ] Each *migrate* journey is compared with the running app at 1280 and 390 px where built; unbuilt pieces show `GAP`.
+- [ ] No link or citation to a deleted folder remains (`git grep` and `journey-integrity`).
+- [ ] `pnpm architecture-check` passes; the baseline only shrinks; the tenant hotsite is unchanged.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+### Story 19d — Migrate the Guest journeys to the design system
+**Agent:** frontend-ts
+**Complexity:** L
+**Docs to load:** `docs/DESIGN_SYSTEM.md` §§ 5, 9, 13; `.claude/commands/prototype.md` § Migrating a built journey; `design-system/README.md` § Writing spec screens; `docs/design-system/td78-s15b-verdict.md`; each journey's `.md`.
+**Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18, TD78-S19c
+**Pattern:** regenerate per journey, driven by the manifest and `journey-integrity`.
+
+**Description:** Handle these 7 journeys (101 old screens on 2027-01-02) as their action says (Story 19 § Actions). For *migrate*, the running app is the reference for a built screen and the old page plus the journey `.md` for a planned one; export to `prototypes/<actor>/<slug>/`, write the manifest, move the screen notes of `dev-notes.md` into the journey `.md`, delete the old folder, repoint every link and citation (`git grep`) and drop the folder's `journey-integrity-baseline.json` rows. Work one journey at a time, one commit per journey, and never start deleting a journey's old folder before the user has approved that journey's map of old screens and states to new ones. A journey that stalls is fixed, or moved to a separately scoped story while this story stays blocked until the user accepts that; it is never dropped silently. The five stories run one at a time, in order, not through `/run-batch`: they share the journey registry, the browser suite, the route map, the stylesheet, the README index and the baseline.
+- `guest/ikaro-trial` runs under the Ikaro tenant, which `apps/web/design-system/shells/hotsite-frame.tsx` does not have (only default and studio): add the tenant fixture and the session variants its screens need, compared with the running page.
+
+| Journey | Old folder | Screens | Action |
+|---|---|---|---|
+| `guest/unpublished-hotsite` | `journeys/guest/prototypes/unpublished-hotsite` | 1 | migrate |
+| `guest/ask-chatbot` | `journeys/guest/prototypes/ask-chatbot` | 6 | migrate |
+| `guest/service-detail` | `journeys/guest/prototypes/service-detail` | 6 | migrate |
+| `guest/submit-info` | `journeys/guest/prototypes/submit-info` | 6 | migrate |
+| `guest/submit-lead-form` | `journeys/guest/prototypes/lead-form` | 11 | migrate |
+| `guest/ikaro-trial` | `journeys/guest/prototypes/ikaro-trial` | 16 | migrate |
+| `guest/book-a-service` | `journeys/guest/prototypes/book-a-service` | 55 | migrate |
+
+**Prototype references:** the old folders above.
+**New migration / i18n keys / env vars / feature flags:** screen copy that has no key yet goes in both locales; nothing else.
+**Files to create/modify:**
+- create, per *migrate* journey: `apps/web/design-system/spec-screens/journeys/<actor>-<slug>.tsx` (with its fixtures), `prototypes/<actor>/<slug>/`, `journeys/<actor>/<slug>.manifest.json`.
+- modify: `apps/web/design-system/spec-screens/journeys.ts`, `apps/web/design-system/spec-screens/browser/spec-screens.pw.ts`, each journey `.md`, `journeys/README.md` (generated rows), `packages/architecture-check/journey-integrity-baseline.json` (rows removed), files that link into a deleted folder.
+- delete: the old folders above.
+- per journey where needed: its journey-local `locales/pt-BR.json` and `en.json`, fixtures and specs (named at discovery).
+- regenerate and commit in full, in the order `design-system/README.md` gives: `design-system/routes/prototype-routes.json`, `design-system/css/prototype.css`, and every already exported page under `prototypes/` that changes with them.
+- production files only for a proven defect.
+
+**Acceptance criteria — product:**
+- [ ] Every *migrate* journey above is exported from the design system, with its manifest, every meaningful state and an accurate journey `.md`.
+- [ ] No journey above keeps old HTML; what the code does not say is kept in its journey `.md`.
+- [ ] A screen of unbuilt behaviour says so (`GAP`).
+
+**Acceptance criteria — technical:**
+- Unit: the spec-screen generator spec covers each new definition, plus a targeted test where a definition's states or transitions are not pinned by it.
+- E2E (local only, `pnpm local:e2e --exec pnpm design-system:screens:browser`; CI does not run it): per *migrate* journey a click-through of its branches and back paths, with axe on its states.
+- [ ] Each journey's approved screen map is recorded in this story before its folder is deleted. It covers every state, including those a script shows and the loading, empty, error and retry states the journey offers, and gives a reason for each omission.
+- [ ] *delete HTML* and *clean up* journeys: the map compares each old screen with the catalog patterns or the export, and shows where each kept note went.
+- [ ] Each *migrate* journey is compared with the running app at 1280 and 390 px where built; unbuilt pieces show `GAP`.
+- [ ] No link or citation to a deleted folder remains (`git grep` and `journey-integrity`).
+- [ ] `pnpm architecture-check` passes; the baseline only shrinks; the tenant hotsite is unchanged.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
+
+### Story 19e — Migrate the Customer and logins journeys to the design system
+**Agent:** frontend-ts
+**Complexity:** L
+**Docs to load:** `docs/DESIGN_SYSTEM.md` §§ 5, 9, 13; `.claude/commands/prototype.md` § Migrating a built journey; `design-system/README.md` § Writing spec screens; `docs/design-system/td78-s15b-verdict.md`; each journey's `.md`.
+**Dependencies:** TD78-S10, TD78-S16, TD78-S17, TD78-S18, TD78-S18a, TD78-S19d
+**Pattern:** regenerate per journey, driven by the manifest and `journey-integrity`.
+
+**Description:** Handle these 6 journeys (135 old screens on 2027-01-02) as their action says (Story 19 § Actions). For *migrate*, the running app is the reference for a built screen and the old page plus the journey `.md` for a planned one; export to `prototypes/<actor>/<slug>/`, write the manifest, move the screen notes of `dev-notes.md` into the journey `.md`, delete the old folder, repoint every link and citation (`git grep`) and drop the folder's `journey-integrity-baseline.json` rows. Work one journey at a time, one commit per journey, and never start deleting a journey's old folder before the user has approved that journey's map of old screens and states to new ones. A journey that stalls is fixed, or moved to a separately scoped story while this story stays blocked until the user accepts that; it is never dropped silently. The five stories run one at a time, in order, not through `/run-batch`: they share the journey registry, the browser suite, the route map, the stylesheet, the README index and the baseline.
+
+| Journey | Old folder | Screens | Action |
+|---|---|---|---|
+| `customer/submit-lead-form` | `journeys/customer/prototypes/lead-form` | 2 | migrate |
+| `customer/book-a-class` | `journeys/customer/prototypes/reservar-aula` | 10 | migrate |
+| `customer/login` | `journeys/customer/prototypes/login` | 11 | migrate |
+| `staff/login` | `journeys/staff/prototypes/login` | 11 | migrate |
+| `customer/book-a-service` | `journeys/customer/prototypes/book-a-service` | 24 | migrate |
+| `customer/my-account` | `journeys/customer/prototypes/minha-conta` | 77 | migrate |
+
+**Prototype references:** the old folders above.
+**New migration / i18n keys / env vars / feature flags:** screen copy that has no key yet goes in both locales; nothing else.
+**Files to create/modify:**
+- create, per *migrate* journey: `apps/web/design-system/spec-screens/journeys/<actor>-<slug>.tsx` (with its fixtures), `prototypes/<actor>/<slug>/`, `journeys/<actor>/<slug>.manifest.json`.
+- modify: `apps/web/design-system/spec-screens/journeys.ts`, `apps/web/design-system/spec-screens/browser/spec-screens.pw.ts`, each journey `.md`, `journeys/README.md` (generated rows), `packages/architecture-check/journey-integrity-baseline.json` (rows removed), files that link into a deleted folder.
+- delete: the old folders above.
+- per journey where needed: its journey-local `locales/pt-BR.json` and `en.json`, fixtures and specs (named at discovery).
+- regenerate and commit in full, in the order `design-system/README.md` gives: `design-system/routes/prototype-routes.json`, `design-system/css/prototype.css`, and every already exported page under `prototypes/` that changes with them.
+- production files only for a proven defect.
+
+**Acceptance criteria — product:**
+- [ ] Every *migrate* journey above is exported from the design system, with its manifest, every meaningful state and an accurate journey `.md`.
+- [ ] No journey above keeps old HTML; what the code does not say is kept in its journey `.md`.
+- [ ] A screen of unbuilt behaviour says so (`GAP`).
+
+**Acceptance criteria — technical:**
+- Unit: the spec-screen generator spec covers each new definition, plus a targeted test where a definition's states or transitions are not pinned by it.
+- E2E (local only, `pnpm local:e2e --exec pnpm design-system:screens:browser`; CI does not run it): per *migrate* journey a click-through of its branches and back paths, with axe on its states.
+- [ ] Each journey's approved screen map is recorded in this story before its folder is deleted. It covers every state, including those a script shows and the loading, empty, error and retry states the journey offers, and gives a reason for each omission.
+- [ ] *delete HTML* and *clean up* journeys: the map compares each old screen with the catalog patterns or the export, and shows where each kept note went.
+- [ ] Each *migrate* journey is compared with the running app at 1280 and 390 px where built; unbuilt pieces show `GAP`.
+- [ ] No link or citation to a deleted folder remains (`git grep` and `journey-integrity`).
+- [ ] `pnpm architecture-check` passes; the baseline only shrinks; the tenant hotsite is unchanged.
+- [ ] Coverage ≥80% on changed code; `tsc --noEmit` and lint clean.
 
 ### Story 20 — Full reconciliation and handoff
 **Agent:** frontend-ts
