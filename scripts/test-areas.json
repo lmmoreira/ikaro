@@ -1,5 +1,5 @@
 {
-  "criticalLimit": { "e2e": 7, "backend": 39, "bff": 6 },
+  "criticalLimit": { "e2e": 7, "backend": 41, "bff": 6 },
   "runEverything": [
     "apps/**/migrations/**",
     "apps/backend/src/shared/database/seed*",
